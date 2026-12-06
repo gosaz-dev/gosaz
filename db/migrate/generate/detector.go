@@ -2,6 +2,7 @@ package generate
 
 import (
 	"fmt"
+	"maps"
 	"reflect"
 	"sort"
 	"strings"
@@ -81,18 +82,12 @@ func (d *Detector) DetectChangesWithOptions(current, previous []*generator.Model
 	if err != nil {
 		return nil, err
 	}
-	changes, err := d.detectChanges(current, previous, opts.NoRename, renames)
-	if err != nil {
-		return nil, err
-	}
-	if d.driver.IsPostgreSQL() {
-		if err := rejectCustomTypeChanges(changes, d.driver); err != nil {
-			return nil, err
-		}
-	}
-	return changes, nil
+	return d.detectChanges(current, previous, opts.NoRename, renames)
 }
 
+// rejectCustomTypeChanges refuses an automatic PostgreSQL type change to or
+// from a custom type, which needs a handwritten USING cast. It looks only at
+// SQL types: the TypedField builder name does not survive replay from SQL.
 func rejectCustomTypeChanges(changes []core.Change, driver core.Driver) error {
 	for _, change := range changes {
 		modify, ok := change.(*core.ModifyColumn)
@@ -104,9 +99,7 @@ func rejectCustomTypeChanges(changes []core.Change, driver core.Driver) error {
 		if oldType == newType {
 			continue
 		}
-		oldCustom := generator.NormalizeFieldType(modify.OldColumn.Type) == "TypedField" || !parse.IsBuiltInSQLType(oldType)
-		newCustom := generator.NormalizeFieldType(modify.NewColumn.Type) == "TypedField" || !parse.IsBuiltInSQLType(newType)
-		if oldCustom || newCustom {
+		if !parse.IsBuiltInSQLType(oldType) || !parse.IsBuiltInSQLType(newType) {
 			return fmt.Errorf("custom column type change %s.%s: %s -> %s needs a handwritten USING cast; write it in a SQL migration (saz makemigrations <name> --empty) and re-run",
 				modify.Table, modify.NewColumn.Name, oldType, newType)
 		}
@@ -230,6 +223,13 @@ func (d *Detector) detectChanges(current, previous []*generator.ModelDefinition,
 		return nil, fmt.Errorf("%s", strings.Join(messages, "\n"))
 	}
 
+	// Every path that detects changes, previews included, refuses what
+	// makemigrations cannot generate.
+	if d.driver.IsPostgreSQL() {
+		if err := rejectCustomTypeChanges(changes, d.driver); err != nil {
+			return nil, err
+		}
+	}
 	return changes, nil
 }
 
@@ -426,7 +426,7 @@ func (d *Detector) fieldChanged(current, previous generator.FieldDefinition) boo
 		"max_length",
 		"max_digits",
 		"decimal_places",
-		"db_type",
+		core.DBTypeOption,
 		"db_column",
 		"db_default",
 		"generated",
@@ -559,8 +559,8 @@ func (d *Detector) compareColumnDDL(current, previous generator.FieldDefinition)
 	}
 	// ColumnDefinition includes the physical column name. A rename comparison
 	// must compare every other rendered attribute while deliberately ignoring it.
-	current = canonicalColumn(current)
-	previous = canonicalColumn(previous)
+	current = canonicalColumn(d.driver, current)
+	previous = canonicalColumn(d.driver, previous)
 	current.Name = "__gosaz_rename_comparison__"
 	previous.Name = "__gosaz_rename_comparison__"
 	currentDDL, err := sql.ColumnDefinition(d.driver, current)
@@ -607,24 +607,24 @@ func normalizeDDL(ddl string) string {
 
 // canonicalColumn states the nullability AutoNowAdd implies explicitly, so the
 // builder renders NOT NULL in the same position as for a column read back from
-// SQL, where it is an ordinary required field.
-func canonicalColumn(field generator.FieldDefinition) generator.FieldDefinition {
+// SQL, where it is an ordinary required field. Declared SQL types are spelled
+// canonically for driver.
+func canonicalColumn(driver core.Driver, field generator.FieldDefinition) generator.FieldDefinition {
 	if autoNowAdd, ok := field.Options["auto_now_add"].(bool); ok && autoNowAdd && !field.PrimaryKey {
 		field.Required = true
 	}
-	for _, key := range []string{"db_type", core.SQLTypeOption} {
+	var options map[string]interface{}
+	for _, key := range []string{core.DBTypeOption, core.SQLTypeOption, core.SQLiteTypeOption} {
 		value, ok := field.Options[key].(string)
 		if !ok || value == "" {
 			continue
 		}
-		if field.Options == nil {
-			break
+		if options == nil {
+			options = maps.Clone(field.Options)
 		}
-		options := make(map[string]interface{}, len(field.Options))
-		for optionKey, optionValue := range field.Options {
-			options[optionKey] = optionValue
-		}
-		options[key] = parse.CanonicalSQLType(value)
+		options[key] = parse.CanonicalSQLTypeFor(driver, value)
+	}
+	if options != nil {
 		field.Options = options
 	}
 	return field

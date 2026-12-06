@@ -78,3 +78,55 @@ func TestCustomFieldSerializerRoundTrip(t *testing.T) {
 	assert.Equal(t, customValuerText("scan:value"), out.Valuer)
 	assert.Equal(t, customJSONText("unmarshal:value"), out.JSON)
 }
+
+type customDefaultViewModel struct {
+	schema.BaseSchema
+	Label customValuerText `json:"label" db:"label"`
+}
+
+func (customDefaultViewModel) Fields() []schema.Field {
+	return []schema.Field{
+		schema.TypedField[customValuerText]("label", "text", schema.Default(customValuerText("preset"))),
+	}
+}
+
+func TestSchemaDefaultReachesCustomFieldAsGoValue(t *testing.T) {
+	data := map[string]interface{}{}
+	applySchemaDefaults(&customDefaultViewModel{}, data)
+	model := &customDefaultViewModel{}
+	require.NoError(t, populateFromMap(model, data))
+	assert.Equal(t, customValuerText("preset"), model.Label, "a default is assigned, not scanned")
+}
+
+// pointerMarshaled implements json.Marshaler only on its pointer.
+type pointerMarshaled string
+
+func (v pointerMarshaled) Value() (driver.Value, error) { return "valuer:" + string(v), nil }
+func (v *pointerMarshaled) Scan(any) error              { return nil }
+func (v *pointerMarshaled) MarshalJSON() ([]byte, error) {
+	return json.Marshal("json:" + string(*v))
+}
+
+type EmbeddedCustomFields struct {
+	Code pointerMarshaled `json:"code" db:"code"`
+}
+
+type embeddingCustomModel struct {
+	schema.BaseSchema
+	EmbeddedCustomFields
+}
+
+func (embeddingCustomModel) Fields() []schema.Field {
+	return []schema.Field{schema.TypedField[pointerMarshaled]("code", "text")}
+}
+
+func TestSerializeUsesPointerMarshalerOfEmbeddedCustomField(t *testing.T) {
+	model := embeddingCustomModel{EmbeddedCustomFields: EmbeddedCustomFields{Code: "x"}}
+	for name, input := range map[string]any{"pointer": &model, "value": model} {
+		t.Run(name, func(t *testing.T) {
+			encoded, err := json.Marshal(SerializeModel(input))
+			require.NoError(t, err)
+			assert.JSONEq(t, `{"code":"json:x"}`, string(encoded))
+		})
+	}
+}

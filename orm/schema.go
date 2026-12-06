@@ -47,6 +47,9 @@ type FieldInfo struct {
 	Serialize       bool
 	ForeignKey      *RelationInfo
 	StructFieldName string
+	// Custom marks a schema.TypedField column: its struct field converts
+	// itself through sql.Scanner and driver.Valuer.
+	Custom bool
 }
 
 // RelationInfo contains relation metadata
@@ -180,6 +183,7 @@ func BuildModelSchema(schemaInstance schema.Schema) (*ModelSchema, error) {
 			PrimaryKey: field.PrimaryKey,
 			Unique:     field.Unique,
 			Serialize:  field.Serialize,
+			Custom:     field.Type == schema.TypeCustom,
 		}
 
 		if field.DBColumn == "" {
@@ -189,8 +193,10 @@ func BuildModelSchema(schemaInstance schema.Schema) (*ModelSchema, error) {
 		if resolved, ok := schema.ResolveField(schemaInstance, field); ok {
 			fieldInfo.StructFieldName = resolved.GoName
 			fieldInfo.Aliases = resolved.Names()
+			fieldInfo.Type = customFieldStructType(field, ms.ModelType, resolved.GoName, fieldInfo.Type)
 		} else {
 			fieldInfo.Aliases = schema.ResolvedField{SchemaName: field.Name, DBColumn: field.DBColumn}.Names()
+			fieldInfo.Type = customFieldStructType(field, nil, "", fieldInfo.Type)
 		}
 
 		if field.PrimaryKey {
@@ -317,6 +323,25 @@ func fieldStructName(f FieldInfo) string {
 		return f.Name
 	}
 	return f.DBColumn
+}
+
+// customFieldStructType returns the Go type of the struct field backing a
+// custom (TypedField) column. An optional TypedField is generated as *T, and
+// typed filters and updates must check values against that type, not T.
+// Without a backing struct field, a non-required custom field is *T.
+func customFieldStructType(field schema.Field, modelType reflect.Type, goName string, declared reflect.Type) reflect.Type {
+	if field.Type != schema.TypeCustom || declared == nil {
+		return declared
+	}
+	if modelType != nil && modelType.Kind() == reflect.Struct && goName != "" {
+		if structField, ok := modelType.FieldByName(goName); ok {
+			return structField.Type
+		}
+	}
+	if !field.Required && !field.PrimaryKey && declared.Kind() != reflect.Ptr {
+		return reflect.PointerTo(declared)
+	}
+	return declared
 }
 
 // getGoType returns a field's concrete Go type when declared, otherwise it

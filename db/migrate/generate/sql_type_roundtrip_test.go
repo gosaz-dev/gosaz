@@ -1,6 +1,7 @@
 package generate
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/gosaz-dev/gosaz/codegen"
@@ -30,15 +31,10 @@ func TestDetectorCanonicalizesParsedSQLTypeAliases(t *testing.T) {
 		}
 	}
 
-	changes, err = NewDetectorForDriver(core.DriverPostgreSQL).DetectChanges(canonicalSQLTypeModel("VECTOR(1024)"), previous)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(changes) != 1 {
-		t.Fatalf("real type change produced %d changes, want 1: %#v", len(changes), changes)
-	}
-	if _, ok := changes[0].(*core.ModifyColumn); !ok {
-		t.Fatalf("real type change = %T, want *core.ModifyColumn", changes[0])
+	// A real change of a custom type is detected, and needs a handwritten cast.
+	_, err = NewDetectorForDriver(core.DriverPostgreSQL).DetectChanges(canonicalSQLTypeModel("VECTOR(1024)"), previous)
+	if err == nil || !strings.Contains(err.Error(), "custom column type change typed_values.emb: VECTOR(1536) -> VECTOR(1024)") {
+		t.Fatalf("real custom type change error = %v, want a handwritten cast error", err)
 	}
 }
 

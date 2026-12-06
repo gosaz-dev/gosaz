@@ -75,6 +75,11 @@ func TestLintCustomTypeChangeRequiresUsing(t *testing.T) {
 		{name: "custom_with_using", sql: `ALTER TABLE posts ALTER COLUMN body TYPE CITEXT USING body::CITEXT;`},
 		{name: "builtin_without_using", sql: `ALTER TABLE posts ALTER COLUMN body TYPE TEXT;`},
 		{name: "builtin_alias_without_using", sql: `ALTER TABLE posts ALTER COLUMN body TYPE INT8;`},
+		{name: "second_action_custom_without_using", sql: `ALTER TABLE posts ALTER COLUMN a TYPE TEXT USING a::TEXT, ALTER COLUMN body TYPE CITEXT;`, wantError: true},
+		{name: "quoted_column_custom_without_using", sql: `ALTER TABLE posts ALTER COLUMN "Body" TYPE CITEXT;`, wantError: true},
+		{name: "using_inside_string_is_not_a_clause", sql: `ALTER TABLE posts ALTER COLUMN body TYPE mytype('USING');`, wantError: true},
+		{name: "builtin_with_collate", sql: `ALTER TABLE posts ALTER COLUMN body TYPE TEXT COLLATE "C";`},
+		{name: "down_custom_without_using", sql: "ALTER TABLE posts ALTER COLUMN body TYPE TEXT USING body::TEXT;\n-- gosaz:down\nALTER TABLE posts ALTER COLUMN body TYPE CITEXT;", wantError: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "000001_"+tc.name+".sql")

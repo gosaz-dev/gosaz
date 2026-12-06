@@ -6,10 +6,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gosaz-dev/gosaz/api/internal/customfields"
+	"github.com/gosaz-dev/gosaz/internal/customfields"
 	"github.com/gosaz-dev/gosaz/schema"
 )
 
+// customFieldSerializationError carries a custom field encoding error through
+// the model map. SerializeModel and NewModelSerializer are public and return
+// no error, so the error surfaces when the response map is JSON-encoded.
 type customFieldSerializationError struct {
 	err error
 }
@@ -188,16 +191,28 @@ func modelToMap(model interface{}) map[string]interface{} {
 // modelToMapWithTypes converts a model struct to a map using schema field
 // types where their wire representation differs from Go's default encoding.
 func modelToMapWithTypes(model interface{}, schemaFields map[string]schema.Field) map[string]interface{} {
-	result := make(map[string]interface{})
 	v := reflect.ValueOf(model)
 	if v.Kind() == reflect.Ptr {
 		v = v.Elem()
 	}
-
 	if v.Kind() != reflect.Struct {
-		return result
+		return make(map[string]interface{})
 	}
+	if !v.CanAddr() {
+		// Copy a struct passed by value so pointer-receiver marshalers of
+		// its custom fields can run.
+		addressable := reflect.New(v.Type()).Elem()
+		addressable.Set(v)
+		v = addressable
+	}
+	return structToMap(v, model, schemaFields)
+}
 
+// structToMap walks an addressable struct value. Embedded structs are walked
+// as reflect values, not through Interface(), so their fields stay
+// addressable.
+func structToMap(v reflect.Value, model interface{}, schemaFields map[string]schema.Field) map[string]interface{} {
+	result := make(map[string]interface{})
 	t := v.Type()
 	for i := 0; i < v.NumField(); i++ {
 		field := t.Field(i)
@@ -214,7 +229,7 @@ func modelToMapWithTypes(model interface{}, schemaFields map[string]schema.Field
 				anonVal = anonVal.Elem()
 			}
 			if anonVal.Kind() == reflect.Struct {
-				embeddedMap := modelToMapWithTypes(anonVal.Interface(), schemaFields)
+				embeddedMap := structToMap(anonVal, anonVal.Interface(), schemaFields)
 				for k, v := range embeddedMap {
 					result[k] = v
 				}

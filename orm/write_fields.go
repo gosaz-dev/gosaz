@@ -1,7 +1,6 @@
 package orm
 
 import (
-	"database/sql/driver"
 	"fmt"
 	"reflect"
 	"strings"
@@ -50,15 +49,10 @@ func insertOmitsZeroValue(field schema.Field, value interface{}, fkColumns map[s
 		return true
 	}
 	if field.Type == schema.TypeCustom {
-		if rv.Kind() == reflect.Ptr && rv.IsNil() {
-			return true
-		}
-		if valuer, ok := value.(driver.Valuer); ok {
-			driverValue, err := valuer.Value()
-			// Write values whose conversion fails so database/sql returns the
-			// conversion error instead of silently turning it into an omission.
-			return err == nil && driverValue == nil
-		}
+		// Only an unset optional field (a nil pointer) is left to the column
+		// default. Every other value is written and converted once, by
+		// database/sql: a value whose Value() is nil stores NULL, as Update does.
+		return rv.Kind() == reflect.Ptr && rv.IsNil()
 	}
 	if !rv.IsZero() {
 		return false

@@ -165,7 +165,7 @@ func TestPostgresTypedFieldDomainLifecycle(t *testing.T) {
 	defer func() { require.NoError(t, cleanup()) }()
 
 	if _, err := conn.ExecContext(ctx, `CREATE DOMAIN short_code_probe AS varchar(16)`); err != nil {
-		t.Skipf("CREATE DOMAIN is unavailable for the PostgreSQL test user: %v", err)
+		testhelpers.SkipOrFailNoDB(t, "CREATE DOMAIN is unavailable for the PostgreSQL test user: %v", err)
 	}
 	_, err = conn.ExecContext(ctx, `DROP DOMAIN short_code_probe`)
 	require.NoError(t, err)

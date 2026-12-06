@@ -5,9 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
-	pathpkg "path"
 	"path/filepath"
-	"sort"
 	"strconv"
 	"strings"
 	"text/template"
@@ -61,7 +59,11 @@ func (w *Writer) WriteCombined(definitions []*ModelDefinition, outputDir string)
 func (w *Writer) renderCombined(definitions []*ModelDefinition) ([]byte, error) {
 	// Get package name from first model
 	packageName := definitions[0].Package
-	goImports, err := collectGoImports(definitions)
+	if err := validateTypedFields(definitions); err != nil {
+		return nil, err
+	}
+	needsTime := usesTimePackage(definitions)
+	imports, err := allocateGoImports(definitions, needsTime)
 	if err != nil {
 		return nil, err
 	}
@@ -86,9 +88,9 @@ func (w *Writer) renderCombined(definitions []*ModelDefinition) ([]byte, error) 
 	// Prepare template data
 	data := map[string]interface{}{
 		"Package":   packageName,
-		"Models":    definitions,
-		"NeedsTime": usesTimePackage(definitions),
-		"GoImports": goImports,
+		"Models":    imports.definitions,
+		"NeedsTime": needsTime,
+		"GoImports": imports.specs,
 	}
 
 	contents, err := executeTemplate(t, data)
@@ -99,7 +101,7 @@ func (w *Writer) renderCombined(definitions []*ModelDefinition) ([]byte, error) 
 }
 
 func schemaFieldExpression(field FieldDefinition) string {
-	typedField := NormalizeFieldType(field.Type) == "TypedField"
+	typedField := isTypedField(field)
 	builder := strings.TrimSuffix(field.Type, "Field") + "Field"
 	options := make([]string, 0, 8)
 	if field.PrimaryKey || optionBool(field.Options, "primary") || optionBool(field.Options, "primary_key") {
@@ -131,10 +133,10 @@ func schemaFieldExpression(field FieldDefinition) string {
 	if dbCol, ok := field.Options["db_column"].(string); ok && dbCol != "" {
 		options = append(options, "schema.DBColumn("+strconv.Quote(dbCol)+")")
 	}
-	if dbType, ok := field.Options["db_type"].(string); ok && dbType != "" && !typedField {
+	if dbType, ok := field.Options[optionDBType].(string); ok && dbType != "" && !typedField {
 		options = append(options, "schema.DBType("+strconv.Quote(dbType)+")")
 	}
-	if sqliteType, ok := field.Options["sqlite_type"].(string); ok && sqliteType != "" {
+	if sqliteType, ok := field.Options[optionSQLiteType].(string); ok && sqliteType != "" {
 		options = append(options, "schema.SQLiteType("+strconv.Quote(sqliteType)+")")
 	}
 	if dbDefault, ok := field.Options["db_default"].(string); ok && dbDefault != "" {
@@ -189,11 +191,8 @@ func schemaFieldExpression(field FieldDefinition) string {
 		options = append(options, "schema.HelpText("+strconv.Quote(helpText)+")")
 	}
 	if typedField {
-		goType, _ := field.Options["go_type"].(string)
-		if goType == "" {
-			goType = strings.TrimPrefix(field.GoType, "*")
-		}
-		dbType, _ := field.Options["db_type"].(string)
+		goType, _ := field.Options[optionGoType].(string)
+		dbType, _ := field.Options[optionDBType].(string)
 		args := []string{strconv.Quote(field.Name), strconv.Quote(dbType)}
 		args = append(args, options...)
 		return fmt.Sprintf("schema.TypedField[%s](%s)", goType, strings.Join(args, ", "))
@@ -203,70 +202,10 @@ func schemaFieldExpression(field FieldDefinition) string {
 
 func generatedFieldTag(field FieldDefinition) string {
 	tag := fmt.Sprintf(`json:%s db:%s`, strconv.Quote(field.Name), strconv.Quote(field.Name))
-	if NormalizeFieldType(field.Type) != "TypedField" {
+	if !isTypedField(field) {
 		tag += ` validate:` + strconv.Quote(field.ValidationTag)
 	}
 	return tag
-}
-
-func collectGoImports(definitions []*ModelDefinition) ([]string, error) {
-	aliasPaths := map[string]string{
-		"orm":      "github.com/gosaz-dev/gosaz/orm",
-		"schema":   "github.com/gosaz-dev/gosaz/schema",
-		"validate": "github.com/gosaz-dev/gosaz/validate",
-	}
-	fixedPaths := map[string]bool{
-		"github.com/gosaz-dev/gosaz/orm":      true,
-		"github.com/gosaz-dev/gosaz/schema":   true,
-		"github.com/gosaz-dev/gosaz/validate": true,
-	}
-	if usesTimePackage(definitions) {
-		aliasPaths["time"] = "time"
-		fixedPaths["time"] = true
-	}
-
-	seen := make(map[string]bool)
-	var imports []string
-	for _, definition := range definitions {
-		for _, field := range definition.Fields {
-			specs, _ := field.Options["go_imports"].([]string)
-			for _, spec := range specs {
-				alias, importPath, err := parseGoImportSpec(spec)
-				if err != nil {
-					return nil, fmt.Errorf("invalid generated import %q: %w", spec, err)
-				}
-				if previous, exists := aliasPaths[alias]; exists && previous != importPath {
-					return nil, fmt.Errorf("import alias %q refers to both %q and %q", alias, previous, importPath)
-				}
-				aliasPaths[alias] = importPath
-				importKey := alias + "\x00" + importPath
-				if fixedPaths[importPath] || seen[importKey] {
-					continue
-				}
-				seen[importKey] = true
-				imports = append(imports, spec)
-			}
-		}
-	}
-	sort.Strings(imports)
-	return imports, nil
-}
-
-func parseGoImportSpec(spec string) (string, string, error) {
-	parts := strings.Fields(spec)
-	if len(parts) != 1 && len(parts) != 2 {
-		return "", "", fmt.Errorf("expected a quoted path with an optional alias")
-	}
-	quotedPath := parts[len(parts)-1]
-	importPath, err := strconv.Unquote(quotedPath)
-	if err != nil || importPath == "" {
-		return "", "", fmt.Errorf("invalid import path")
-	}
-	alias := pathpkg.Base(importPath)
-	if len(parts) == 2 {
-		alias = parts[0]
-	}
-	return alias, importPath, nil
 }
 
 func optionBool(options map[string]interface{}, key string) bool {
@@ -340,30 +279,17 @@ func goLiteral(value interface{}) (string, bool) {
 }
 
 // usesTimePackage reports whether any generated field type refers to the time
-// package, so gen.go imports "time" only when it is used.
+// package, so gen.go imports "time" only when it is used. TypedField types
+// get their imports from allocateGoImports instead.
 func usesTimePackage(definitions []*ModelDefinition) bool {
 	for _, def := range definitions {
 		for _, field := range def.Fields {
-			if fieldUsesStandardTime(field) {
+			if !isTypedField(field) && strings.Contains(field.GoType, "time.") {
 				return true
 			}
 		}
 	}
 	return false
-}
-
-func fieldUsesStandardTime(field FieldDefinition) bool {
-	if !strings.Contains(field.GoType, "time.") {
-		return false
-	}
-	specs, _ := field.Options["go_imports"].([]string)
-	for _, spec := range specs {
-		alias, importPath, err := parseGoImportSpec(spec)
-		if err == nil && alias == "time" {
-			return importPath == "time"
-		}
-	}
-	return true
 }
 
 // WriteAPI writes all generated REST API code to an api_gen.go file

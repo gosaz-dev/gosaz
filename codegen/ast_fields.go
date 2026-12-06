@@ -142,15 +142,17 @@ func (p *ASTParser) extractFieldFromCall(call *ast.CallExpr) *FieldDefinition {
 	defaultValue := options["default"]
 
 	goType := p.mapFieldTypeToGoType(fieldType)
-	if fieldType == "TypedField" {
+	if fieldType == typedFieldType {
 		validationTag = ""
 		if bareType, imports, ok := p.resolveTypedFieldType(fieldBuilderCall); ok {
-			options["go_type"] = bareType
+			options[optionGoType] = bareType
 			if len(imports) > 0 {
-				options["go_imports"] = imports
+				options[optionGoImports] = imports
 			}
 			goType = bareType
-			if typedFieldUsesOptional(call) {
+			// A nullable column needs a pointer so NULL is distinct from the
+			// zero value; requiredness is final after every option applied.
+			if !required {
 				goType = "*" + goType
 			}
 		}
@@ -236,42 +238,6 @@ func (p *ASTParser) indexedFieldBuilderName(expr ast.Expr) (string, bool) {
 	return name, ok && p.schemaAliases[qualifier.Name]
 }
 
-func (p *ASTParser) resolveTypedFieldType(call *ast.CallExpr) (string, []string, bool) {
-	typeArg, ok := typedFieldTypeArgument(call)
-	if !ok {
-		return "", nil, false
-	}
-	typeExpr := p.expressionString(typeArg)
-	switch expr := typeArg.(type) {
-	case *ast.Ident:
-		return typeExpr, nil, true
-	case *ast.SelectorExpr:
-		qualifier, ok := expr.X.(*ast.Ident)
-		if !ok {
-			return typeExpr, nil, false
-		}
-		imported, ok := p.sourceImports[qualifier.Name]
-		if !ok {
-			return typeExpr, nil, false
-		}
-		return typeExpr, []string{imported.spec}, true
-	default:
-		return typeExpr, nil, false
-	}
-}
-
-func typedFieldTypeArgument(call *ast.CallExpr) (ast.Expr, bool) {
-	switch indexed := call.Fun.(type) {
-	case *ast.IndexExpr:
-		return indexed.Index, true
-	case *ast.IndexListExpr:
-		if len(indexed.Indices) == 1 {
-			return indexed.Indices[0], true
-		}
-	}
-	return nil, false
-}
-
 func (p *ASTParser) expressionString(expr ast.Expr) string {
 	if expr == nil {
 		return "expression"
@@ -281,23 +247,6 @@ func (p *ASTParser) expressionString(expr ast.Expr) string {
 		return "expression"
 	}
 	return output.String()
-}
-
-func typedFieldUsesOptional(expr ast.Expr) bool {
-	found := false
-	ast.Inspect(expr, func(node ast.Node) bool {
-		call, ok := node.(*ast.CallExpr)
-		if !ok {
-			return true
-		}
-		selector, ok := call.Fun.(*ast.SelectorExpr)
-		if ok && selector.Sel.Name == "Optional" {
-			found = true
-			return false
-		}
-		return true
-	})
-	return found
 }
 
 // extractOptionsFromChain extracts all options from a method chain
@@ -337,12 +286,12 @@ func (p *ASTParser) extractOptionsFromVariadicArgs(fieldBuilderCall *ast.CallExp
 		return
 	}
 	start := 1
-	if fieldType, ok := p.indexedFieldBuilderName(fieldBuilderCall.Fun); ok && fieldType == "TypedField" {
+	if fieldType, ok := p.indexedFieldBuilderName(fieldBuilderCall.Fun); ok && fieldType == typedFieldType {
 		start = 2
-		options["custom"] = true
+		options[optionCustom] = true
 		if len(fieldBuilderCall.Args) > 1 {
 			if sqlType, ok := unquoteStringLit(fieldBuilderCall.Args[1]); ok && strings.TrimSpace(sqlType) != "" {
-				options["db_type"] = strings.TrimSpace(sqlType)
+				options[optionDBType] = strings.TrimSpace(sqlType)
 			}
 		}
 	}
@@ -484,8 +433,8 @@ var fieldOptionParsers = map[string]func(p *ASTParser, call *ast.CallExpr, optio
 	"DBComment":            stringOption("db_comment"),
 	"DBCollation":          stringOption("db_collation"),
 	"DBTablespace":         stringOption("db_tablespace"),
-	"DBType":               stringOption("db_type"),
-	"SQLiteType":           stringOption("sqlite_type"),
+	"DBType":               stringOption(optionDBType),
+	"SQLiteType":           stringOption(optionSQLiteType),
 }
 
 func trueOption(key string) func(*ASTParser, *ast.CallExpr, map[string]interface{}) {

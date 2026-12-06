@@ -1,6 +1,10 @@
 package parse
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/gosaz-dev/gosaz/db/migrate/core"
+)
 
 // sqlTypeAliases maps PostgreSQL aliases to the spellings emitted by the SQL
 // builder. Modifiers and array suffixes are preserved by CanonicalSQLType.
@@ -15,380 +19,408 @@ var sqlTypeAliases = map[string]string{
 	"TIMESTAMPTZ":       "TIMESTAMP WITH TIME ZONE",
 	"TIMETZ":            "TIME WITH TIME ZONE",
 	"CHARACTER VARYING": "VARCHAR",
+	"CHAR VARYING":      "VARCHAR",
+	"CHARACTER":         "CHAR",
+	"BPCHAR":            "CHAR",
+	"VARBIT":            "BIT VARYING",
 	"DECIMAL":           "NUMERIC",
+	"DEC":               "NUMERIC",
 }
 
-// matchSQLTypeExpression returns the type expression at the beginning of sql
-// and the number of consumed bytes. It deliberately recognizes only type
-// syntax, leaving column constraints for the caller to parse.
+// sqlGrammarTypeKeywords are type names PostgreSQL's grammar translates. A
+// quoted spelling names the catalog type literally, which differs ("char" is
+// a one-byte internal type, not CHAR(1)) or does not exist ("integer"), so a
+// quoted keyword is never folded to the keyword.
+var sqlGrammarTypeKeywords = map[string]bool{
+	"BIGINT": true, "BIT": true, "BOOLEAN": true, "CHAR": true, "CHARACTER": true,
+	"DEC": true, "DECIMAL": true, "DOUBLE": true, "FLOAT": true, "INT": true,
+	"INTEGER": true, "NATIONAL": true, "NCHAR": true, "REAL": true, "SMALLINT": true,
+}
+
+// builtInSQLTypes lists, once, the PostgreSQL types that are not custom: what
+// the column builders emit for built-in field types plus PostgreSQL's
+// standard scalar types, in CanonicalSQLType spelling without modifiers and
+// array dimensions. A column type change between two of them needs no
+// handwritten USING cast.
+var builtInSQLTypes = map[string]bool{
+	// Numeric.
+	"SMALLINT": true, "INTEGER": true, "BIGINT": true, "NUMERIC": true,
+	"REAL": true, "DOUBLE PRECISION": true, "FLOAT": true, "MONEY": true,
+	// Character and binary.
+	"TEXT": true, "VARCHAR": true, "CHAR": true, `"char"`: true, "NAME": true,
+	"BYTEA": true, "BLOB": true,
+	// Boolean, bit strings, UUID.
+	"BOOLEAN": true, "BIT": true, "BIT VARYING": true, "UUID": true,
+	// Date and time.
+	"DATE": true, "TIME": true, "TIME WITH TIME ZONE": true,
+	"TIMESTAMP": true, "TIMESTAMP WITH TIME ZONE": true, "INTERVAL": true,
+	// JSON, XML and text search.
+	"JSON": true, "JSONB": true, "XML": true, "TSVECTOR": true, "TSQUERY": true,
+	// Network addresses.
+	"INET": true, "CIDR": true, "MACADDR": true, "MACADDR8": true,
+	// Geometric.
+	"POINT": true, "LINE": true, "LSEG": true, "BOX": true, "PATH": true,
+	"POLYGON": true, "CIRCLE": true,
+}
+
+// sqlTypeExpr is a parsed column type.
+type sqlTypeExpr struct {
+	parts    []sqlToken // schema-qualified name, one identifier token each
+	words    string     // second word of a multi-word name, upper-cased
+	modifier []sqlToken // tokens inside the type modifier parentheses
+	hasMod   bool
+	timeZone string // " WITH TIME ZONE" or " WITHOUT TIME ZONE"
+	arrays   []string
+}
+
+func (e sqlTypeExpr) qualified() bool { return len(e.parts) > 1 }
+
+func (e sqlTypeExpr) quoted() bool {
+	for _, part := range e.parts {
+		if part.kind == sqlQuoted {
+			return true
+		}
+	}
+	return false
+}
+
+// render spells the type named name with its modifier, time zone and array
+// suffixes, without insignificant whitespace.
+func (e sqlTypeExpr) render(name string) string {
+	var b strings.Builder
+	b.WriteString(name)
+	if e.hasMod {
+		b.WriteString("(" + renderSQLTokens(e.modifier) + ")")
+	}
+	b.WriteString(e.timeZone)
+	for _, array := range e.arrays {
+		b.WriteString(array)
+	}
+	return b.String()
+}
+
+// normalizedName spells the name with unquoted words upper-cased and quoted
+// identifiers kept exactly.
+func (e sqlTypeExpr) normalizedName() string {
+	name := renderSQLTokens(e.parts[:1])
+	for _, part := range e.parts[1:] {
+		name += "." + renderSQLTokens([]sqlToken{part})
+	}
+	if e.words != "" {
+		name += " " + e.words
+	}
+	return name
+}
+
+func (e sqlTypeExpr) normalized() string { return e.render(e.normalizedName()) }
+
+// sqlTypeParser reads one type expression from SQL text.
+type sqlTypeParser struct {
+	s   string
+	pos int
+}
+
+// peek returns the token at the parser position without consuming it.
+func (p *sqlTypeParser) peek() (sqlToken, bool) {
+	token, next, ok := nextSQLToken(p.s, p.pos)
+	if !ok || next == p.pos {
+		return sqlToken{}, false
+	}
+	return token, true
+}
+
+func (p *sqlTypeParser) take() (sqlToken, bool) {
+	token, ok := p.peek()
+	if ok {
+		p.pos = token.end
+	}
+	return token, ok
+}
+
+// takeWord consumes the next token if it is the unquoted keyword word.
+func (p *sqlTypeParser) takeWord(word string) bool {
+	token, ok := p.peek()
+	if !ok || !token.isWord(word) {
+		return false
+	}
+	p.pos = token.end
+	return true
+}
+
+func (p *sqlTypeParser) takePunct(punct string) bool {
+	token, ok := p.peek()
+	if !ok || !token.isPunct(punct) {
+		return false
+	}
+	p.pos = token.end
+	return true
+}
+
+func (p *sqlTypeParser) takeIdentifier() (sqlToken, bool) {
+	token, ok := p.peek()
+	if !ok || (token.kind != sqlWord && token.kind != sqlQuoted) {
+		return sqlToken{}, false
+	}
+	p.pos = token.end
+	return token, true
+}
+
+func (p *sqlTypeParser) parse() (sqlTypeExpr, bool) {
+	var expr sqlTypeExpr
+	first, ok := p.takeIdentifier()
+	if !ok {
+		return expr, false
+	}
+	expr.parts = []sqlToken{first}
+	for p.takePunct(".") {
+		part, ok := p.takeIdentifier()
+		if !ok {
+			return expr, false
+		}
+		expr.parts = append(expr.parts, part)
+	}
+
+	// A schema-qualified or quoted name is opaque: a following word starts a
+	// constraint, not a multi-word type name or a time zone suffix.
+	plain := !expr.qualified() && !expr.quoted()
+	if plain {
+		expr.words = p.multiWordSuffix(strings.ToUpper(first.text))
+	}
+	if p.takePunct("(") {
+		modifier, ok := p.modifierTokens()
+		if !ok {
+			return expr, false
+		}
+		expr.modifier, expr.hasMod = modifier, true
+	}
+	// Precision precedes this suffix, as in TIMESTAMP(3) WITH TIME ZONE.
+	if plain {
+		expr.timeZone = p.timeZoneSuffix()
+	}
+	arrays, ok := p.arraySuffixes()
+	if !ok {
+		return expr, false
+	}
+	expr.arrays = arrays
+	return expr, true
+}
+
+func (p *sqlTypeParser) multiWordSuffix(word string) string {
+	switch word {
+	case "DOUBLE":
+		if p.takeWord("PRECISION") {
+			return "PRECISION"
+		}
+	case "CHARACTER", "CHAR", "BIT":
+		if p.takeWord("VARYING") {
+			return "VARYING"
+		}
+	}
+	return ""
+}
+
+// modifierTokens reads the tokens up to the parenthesis closing the one
+// already consumed. A string literal is one token, so a ")" inside it does
+// not end the modifier.
+func (p *sqlTypeParser) modifierTokens() ([]sqlToken, bool) {
+	var tokens []sqlToken
+	depth := 1
+	for {
+		token, ok := p.take()
+		if !ok {
+			return nil, false
+		}
+		switch {
+		case token.isPunct("("):
+			depth++
+		case token.isPunct(")"):
+			depth--
+			if depth == 0 {
+				return tokens, true
+			}
+		}
+		tokens = append(tokens, token)
+	}
+}
+
+func (p *sqlTypeParser) timeZoneSuffix() string {
+	saved := p.pos
+	for _, prefix := range []string{"WITH", "WITHOUT"} {
+		if p.takeWord(prefix) && p.takeWord("TIME") && p.takeWord("ZONE") {
+			return " " + prefix + " TIME ZONE"
+		}
+		p.pos = saved
+	}
+	return ""
+}
+
+// arraySuffixes reads [n] and [] and the SQL-standard ARRAY and ARRAY[n].
+func (p *sqlTypeParser) arraySuffixes() ([]string, bool) {
+	var arrays []string
+	for {
+		switch {
+		case p.takePunct("["):
+			dimension, ok := p.arrayDimension()
+			if !ok {
+				return nil, false
+			}
+			arrays = append(arrays, dimension)
+		case p.takeWord("ARRAY"):
+			dimension := "[]"
+			if p.takePunct("[") {
+				var ok bool
+				if dimension, ok = p.arrayDimension(); !ok {
+					return nil, false
+				}
+			}
+			arrays = append(arrays, dimension)
+		default:
+			return arrays, true
+		}
+	}
+}
+
+// arrayDimension reads an optional size and the closing bracket.
+func (p *sqlTypeParser) arrayDimension() (string, bool) {
+	token, ok := p.take()
+	if !ok {
+		return "", false
+	}
+	if token.isPunct("]") {
+		return "[]", true
+	}
+	if token.kind != sqlNumber || !p.takePunct("]") {
+		return "", false
+	}
+	return "[" + token.text + "]", true
+}
+
+// parseSQLTypeAt parses the type expression at the beginning of sql and
+// returns it with the byte offset just past it.
+func parseSQLTypeAt(sql string) (sqlTypeExpr, int, bool) {
+	p := &sqlTypeParser{s: sql}
+	expr, ok := p.parse()
+	return expr, p.pos, ok
+}
+
+// parseWholeSQLType parses sqlType, which must hold nothing but one type.
+func parseWholeSQLType(sqlType string) (sqlTypeExpr, bool) {
+	expr, end, ok := parseSQLTypeAt(sqlType)
+	if !ok {
+		return expr, false
+	}
+	rest, complete := tokenizeSQL(sqlType[end:])
+	return expr, complete && len(rest) == 0
+}
+
+// matchSQLTypeExpression returns the normalized type expression at the
+// beginning of sql and the number of consumed bytes. It deliberately
+// recognizes only type syntax, leaving column constraints for the caller.
 func matchSQLTypeExpression(sql string) (string, int, bool) {
-	pos := skipSQLTypeSpace(sql, 0)
-	start := pos
-	_, end, quoted, ok := readSQLTypeIdentifier(sql, pos)
+	expr, end, ok := parseSQLTypeAt(sql)
 	if !ok {
 		return "", 0, false
 	}
-	pos = end
-	qualified := false
-	for {
-		dot := pos
-		if dot >= len(sql) || sql[dot] != '.' {
-			break
-		}
-		_, next, _, ok := readSQLTypeIdentifier(sql, dot+1)
-		if !ok {
-			return "", 0, false
-		}
-		qualified = true
-		pos = next
-	}
-
-	// PostgreSQL's built-in multi-word type names. A schema-qualified name is
-	// intentionally opaque: its following word starts a constraint, not a type.
-	if !qualified && !quoted {
-		word := strings.ToUpper(sql[start:end])
-		if second, next, ok := sqlTypeWordAfterSpace(sql, pos); ok &&
-			((word == "DOUBLE" && second == "PRECISION") ||
-				((word == "CHARACTER" || word == "BIT") && second == "VARYING")) {
-			pos = next
-		}
-	}
-
-	modifierStart := skipSQLTypeSpace(sql, pos)
-	if modifierStart < len(sql) && sql[modifierStart] == '(' {
-		next, ok := consumeSQLTypeModifier(sql, modifierStart)
-		if !ok {
-			return "", 0, false
-		}
-		pos = next
-	}
-
-	// Precision precedes this suffix, as in TIMESTAMP(3) WITH TIME ZONE.
-	if !qualified && !quoted {
-		if suffixEnd, ok := consumeTimeZoneSuffix(sql, pos); ok {
-			pos = suffixEnd
-		}
-	}
-
-	for {
-		arrayStart := skipSQLTypeSpace(sql, pos)
-		if arrayStart >= len(sql) || sql[arrayStart] != '[' {
-			break
-		}
-		next, ok := consumeSQLTypeArray(sql, arrayStart)
-		if !ok {
-			return "", 0, false
-		}
-		pos = next
-	}
-
-	return strings.TrimSpace(sql[start:pos]), pos, true
+	return expr.normalized(), end, true
 }
 
-func skipSQLTypeSpace(s string, pos int) int {
-	for pos < len(s) && (s[pos] == ' ' || s[pos] == '\t' || s[pos] == '\n' || s[pos] == '\r') {
-		pos++
-	}
-	return pos
-}
-
-func readSQLTypeIdentifier(s string, pos int) (string, int, bool, bool) {
-	if pos >= len(s) {
-		return "", pos, false, false
-	}
-	if s[pos] == '"' {
-		start := pos
-		pos++
-		for pos < len(s) {
-			if s[pos] != '"' {
-				pos++
-				continue
-			}
-			if pos+1 < len(s) && s[pos+1] == '"' {
-				pos += 2
-				continue
-			}
-			return s[start : pos+1], pos + 1, true, true
-		}
-		return "", pos, true, false
-	}
-	if !isSQLTypeIdentStart(s[pos]) {
-		return "", pos, false, false
-	}
-	start := pos
-	pos++
-	for pos < len(s) && isSQLTypeIdentPart(s[pos]) {
-		pos++
-	}
-	return s[start:pos], pos, false, true
-}
-
-func isSQLTypeIdentStart(c byte) bool {
-	return c == '_' || c == '$' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z'
-}
-
-func isSQLTypeIdentPart(c byte) bool {
-	return isSQLTypeIdentStart(c) || c >= '0' && c <= '9'
-}
-
-func sqlTypeWordAfterSpace(s string, pos int) (string, int, bool) {
-	start := skipSQLTypeSpace(s, pos)
-	if start == pos {
-		return "", pos, false
-	}
-	word, end, quoted, ok := readSQLTypeIdentifier(s, start)
-	if !ok || quoted {
-		return "", pos, false
-	}
-	return strings.ToUpper(word), end, true
-}
-
-func consumeSQLTypeModifier(s string, pos int) (int, bool) {
-	depth := 0
-	for i := pos; i < len(s); i++ {
-		switch s[i] {
-		case '(':
-			depth++
-		case ')':
-			depth--
-			if depth == 0 {
-				return i + 1, true
-			}
-		}
-	}
-	return pos, false
-}
-
-func consumeTimeZoneSuffix(s string, pos int) (int, bool) {
-	first, afterFirst, ok := sqlTypeWordAfterSpace(s, pos)
-	if !ok || (first != "WITH" && first != "WITHOUT") {
-		return pos, false
-	}
-	second, afterSecond, ok := sqlTypeWordAfterSpace(s, afterFirst)
-	if !ok || second != "TIME" {
-		return pos, false
-	}
-	third, afterThird, ok := sqlTypeWordAfterSpace(s, afterSecond)
-	if !ok || third != "ZONE" {
-		return pos, false
-	}
-	return afterThird, true
-}
-
-func consumeSQLTypeArray(s string, pos int) (int, bool) {
-	pos++
-	for pos < len(s) && s[pos] != ']' {
-		if !(s[pos] == ' ' || s[pos] == '\t' || s[pos] >= '0' && s[pos] <= '9') {
-			return pos, false
-		}
-		pos++
-	}
-	if pos >= len(s) {
-		return pos, false
-	}
-	return pos + 1, true
-}
-
-// NormalizeSQLType upper-cases SQL keywords and collapses whitespace outside
-// quoted identifiers. Quoted identifiers retain their original case.
+// NormalizeSQLType upper-cases unquoted SQL words and removes insignificant
+// whitespace. Quoted identifiers and string literals keep their exact
+// spelling, and both array syntaxes are spelled with brackets.
 func NormalizeSQLType(sqlType string) string {
-	var b strings.Builder
-	pendingSpace := false
-	inQuote := false
-	for i := 0; i < len(sqlType); i++ {
-		c := sqlType[i]
-		if inQuote {
-			b.WriteByte(c)
-			if c == '"' {
-				if i+1 < len(sqlType) && sqlType[i+1] == '"' {
-					b.WriteByte(sqlType[i+1])
-					i++
-				} else {
-					inQuote = false
-				}
-			}
-			continue
-		}
-		if c == ' ' || c == '\t' || c == '\n' || c == '\r' {
-			pendingSpace = b.Len() > 0
-			continue
-		}
-		if pendingSpace && c != '(' && c != '[' && c != ']' && c != ',' {
-			last := byte(0)
-			if b.Len() > 0 {
-				last = b.String()[b.Len()-1]
-			}
-			if last != '(' && last != '[' && last != ',' && last != '.' && c != '.' {
-				b.WriteByte(' ')
-			}
-		}
-		pendingSpace = false
-		if c == '"' {
-			inQuote = true
-			b.WriteByte(c)
-			continue
-		}
-		if c >= 'a' && c <= 'z' {
-			c -= 'a' - 'A'
-		}
-		b.WriteByte(c)
+	if expr, ok := parseWholeSQLType(sqlType); ok {
+		return expr.normalized()
 	}
-	return strings.TrimSpace(b.String())
+	tokens, ok := tokenizeSQL(sqlType)
+	if !ok {
+		return strings.TrimSpace(sqlType)
+	}
+	return renderSQLTokens(tokens)
+}
+
+// CanonicalSQLTypeFor returns the spelling under which two column types of
+// driver compare equal. PostgreSQL aliases are resolved only for PostgreSQL:
+// SQLite derives column affinity and rowid behavior from the declared
+// spelling, so INT and INTEGER differ there.
+func CanonicalSQLTypeFor(driver core.Driver, sqlType string) string {
+	if driver.IsPostgreSQL() {
+		return CanonicalSQLType(sqlType)
+	}
+	return NormalizeSQLType(sqlType)
 }
 
 // CanonicalSQLType maps PostgreSQL aliases to one comparison spelling while
 // preserving modifiers, dimensions and non-system schema qualification.
 func CanonicalSQLType(sqlType string) string {
-	normalized := NormalizeSQLType(sqlType)
-	base, arrays := splitSQLTypeArrays(normalized)
-	name, rest, qualified, ok := canonicalSQLTypeName(base)
+	expr, ok := parseWholeSQLType(sqlType)
 	if !ok {
-		return normalized
+		return NormalizeSQLType(sqlType)
 	}
-	modifier, suffix := splitSQLTypeModifier(rest)
-	if !qualified {
-		if alias, ok := sqlTypeAliases[name]; ok {
-			name = alias
-		}
-	}
-	baseName, canonicalSuffix := splitCanonicalTimeZoneSuffix(name)
-	if canonicalSuffix != "" {
-		name = baseName
-		if suffix == "" {
-			suffix = canonicalSuffix
-		}
-	}
-	if suffix != "" && !strings.HasPrefix(suffix, " ") {
-		suffix = " " + suffix
-	}
-	return name + modifier + suffix + arrays
-}
-
-// IsBuiltInSQLType reports whether sqlType is one of the SQL types emitted by
-// Gosaz's column builders. PostgreSQL aliases, modifiers, array dimensions and
-// pg_catalog qualification are accepted through CanonicalSQLType.
-func IsBuiltInSQLType(sqlType string) bool {
-	switch sqlTypeWithoutModifiers(sqlType) {
-	case "BIGINT", "INTEGER", "SMALLINT",
-		"TEXT", "VARCHAR", "CHAR",
-		"BOOLEAN",
-		"REAL", "DOUBLE PRECISION", "FLOAT",
-		"NUMERIC",
-		"DATE",
-		"TIMESTAMP", "TIMESTAMP WITH TIME ZONE", "TIMESTAMP WITHOUT TIME ZONE",
-		"TIME", "TIME WITH TIME ZONE", "TIME WITHOUT TIME ZONE",
-		"UUID",
-		"JSON", "JSONB",
-		"BYTEA", "BLOB":
-		return true
-	default:
-		return false
-	}
-}
-
-func splitSQLTypeArrays(s string) (string, string) {
-	var arrays string
-	for strings.HasSuffix(s, "]") {
-		open := strings.LastIndex(s, "[")
-		if open < 0 {
-			break
-		}
-		inner := s[open+1 : len(s)-1]
-		if strings.Trim(inner, " 0123456789\t") != "" {
-			break
-		}
-		arrays = s[open:] + arrays
-		s = strings.TrimSpace(s[:open])
-	}
-	return s, arrays
-}
-
-func canonicalSQLTypeName(s string) (string, string, bool, bool) {
-	parts := make([]string, 0, 2)
-	pos := 0
-	for {
-		part, end, _, ok := readSQLTypeIdentifier(s, pos)
-		if !ok {
-			return "", s, false, false
-		}
-		parts = append(parts, canonicalSQLTypeIdentifier(part))
-		pos = end
-		if pos >= len(s) || s[pos] != '.' {
-			break
-		}
-		pos++
-	}
-
-	qualified := len(parts) > 1
-	if len(parts) == 1 {
-		if second, end, ok := sqlTypeWordAfterSpace(s, pos); ok &&
-			((parts[0] == "DOUBLE" && second == "PRECISION") ||
-				((parts[0] == "CHARACTER" || parts[0] == "BIT") && second == "VARYING")) {
-			parts[0] += " " + second
-			pos = end
-		}
-	}
-	if len(parts) > 1 && parts[0] == "PG_CATALOG" {
+	parts := expr.parts
+	if len(parts) > 1 && canonicalSQLTypeIdentifier(parts[0]) == "PG_CATALOG" {
 		parts = parts[1:]
-		qualified = len(parts) > 1
 	}
-	return strings.Join(parts, "."), strings.TrimSpace(s[pos:]), qualified, true
+	name := canonicalSQLTypeIdentifier(parts[0])
+	for _, part := range parts[1:] {
+		name += "." + canonicalSQLTypeIdentifier(part)
+	}
+	if expr.words != "" {
+		name += " " + expr.words
+	}
+	if alias, ok := sqlTypeAliases[name]; ok && len(parts) == 1 {
+		name = alias
+	}
+	if base, suffix, ok := strings.Cut(name, " WITH TIME ZONE"); ok && suffix == "" && expr.timeZone == "" {
+		// TIMESTAMPTZ(3) is TIMESTAMP(3) WITH TIME ZONE.
+		name, expr.timeZone = base, " WITH TIME ZONE"
+	}
+	if expr.timeZone == " WITHOUT TIME ZONE" {
+		expr.timeZone = "" // PostgreSQL's default for TIME and TIMESTAMP.
+	}
+	return expr.render(name)
 }
 
-func canonicalSQLTypeIdentifier(identifier string) string {
-	if len(identifier) >= 2 && identifier[0] == '"' && identifier[len(identifier)-1] == '"' {
-		inner := strings.ReplaceAll(identifier[1:len(identifier)-1], `""`, `"`)
-		if isPlainLowerSQLIdentifier(inner) {
-			return strings.ToUpper(inner)
-		}
-		return identifier
+// canonicalSQLTypeIdentifier folds an identifier as PostgreSQL resolves it:
+// a quoted lower-case identifier names the same type as its unquoted
+// spelling, except for grammar keywords (see sqlGrammarTypeKeywords).
+func canonicalSQLTypeIdentifier(token sqlToken) string {
+	if token.kind == sqlWord {
+		return strings.ToUpper(token.text)
 	}
-	return strings.ToUpper(identifier)
+	name, _ := token.identifier()
+	if !isPlainLowerSQLIdentifier(name) || sqlGrammarTypeKeywords[strings.ToUpper(name)] {
+		return token.text
+	}
+	return strings.ToUpper(name)
 }
 
-func isPlainLowerSQLIdentifier(s string) bool {
-	if s == "" || !isSQLTypeIdentStart(s[0]) || s[0] == '$' {
+func isPlainLowerSQLIdentifier(name string) bool {
+	if name == "" || !isSQLIdentStart(name[0]) {
 		return false
 	}
-	for i := 1; i < len(s); i++ {
-		if !isSQLTypeIdentPart(s[i]) || s[i] >= 'A' && s[i] <= 'Z' {
+	for i := 0; i < len(name); i++ {
+		if !isSQLIdentPart(name[i]) || name[i] >= 'A' && name[i] <= 'Z' {
 			return false
 		}
 	}
 	return true
 }
 
-func splitSQLTypeModifier(rest string) (string, string) {
-	if !strings.HasPrefix(rest, "(") {
-		return "", rest
-	}
-	end, ok := consumeSQLTypeModifier(rest, 0)
-	if !ok {
-		return "", rest
-	}
-	return rest[:end], strings.TrimSpace(rest[end:])
+// IsBuiltInSQLType reports whether sqlType is a built-in PostgreSQL type (see
+// builtInSQLTypes). Aliases, modifiers, array dimensions and pg_catalog
+// qualification are accepted through CanonicalSQLType.
+func IsBuiltInSQLType(sqlType string) bool {
+	return builtInSQLTypes[sqlTypeWithoutModifiers(sqlType)]
 }
 
-func splitCanonicalTimeZoneSuffix(name string) (string, string) {
-	for _, suffix := range []string{" WITH TIME ZONE", " WITHOUT TIME ZONE"} {
-		if strings.HasSuffix(name, suffix) {
-			return strings.TrimSuffix(name, suffix), suffix
-		}
-	}
-	return name, ""
-}
-
+// sqlTypeWithoutModifiers returns the canonical type name without its
+// modifier and array dimensions.
 func sqlTypeWithoutModifiers(sqlType string) string {
-	base, _ := splitSQLTypeArrays(CanonicalSQLType(sqlType))
-	for {
-		open := strings.IndexByte(base, '(')
-		if open < 0 {
-			return strings.TrimSpace(base)
-		}
-		end, ok := consumeSQLTypeModifier(base, open)
-		if !ok {
-			return strings.TrimSpace(base)
-		}
-		base = base[:open] + base[end:]
+	canonical := CanonicalSQLType(sqlType)
+	expr, ok := parseWholeSQLType(canonical)
+	if !ok {
+		return canonical
 	}
+	expr.modifier, expr.hasMod, expr.arrays = nil, false, nil
+	return expr.normalized()
 }

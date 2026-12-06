@@ -151,7 +151,7 @@ func formatDefaultValue(value interface{}, goType string, fieldType string, fiel
 // mapFieldTypeToSQL maps field types to SQL types
 func mapFieldTypeToSQL(field generator.FieldDefinition, isSQLite, isPostgres bool) string {
 	if isSQLite {
-		if sqliteType, ok := field.Options["sqlite_type"].(string); ok && sqliteType != "" {
+		if sqliteType, ok := field.Options[core.SQLiteTypeOption].(string); ok && sqliteType != "" {
 			return sqliteType
 		}
 		fieldType := generator.NormalizeFieldType(field.Type)
@@ -160,7 +160,7 @@ func mapFieldTypeToSQL(field generator.FieldDefinition, isSQLite, isPostgres boo
 			return "TEXT"
 		}
 	}
-	if dbType, ok := field.Options["db_type"].(string); ok && dbType != "" {
+	if dbType, ok := field.Options[core.DBTypeOption].(string); ok && dbType != "" {
 		return dbType
 	}
 	if sqlType, ok := field.Options[core.SQLTypeOption].(string); ok && sqlType != "" {

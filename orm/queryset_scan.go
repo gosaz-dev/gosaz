@@ -149,7 +149,7 @@ func (qs *BaseQuerySet[T]) prepareScanArgs(instance *T, columns []string, fieldM
 				}
 			}
 			if field.IsValid() && field.CanSet() {
-				if scanner := scannerTarget(field); scanner != nil {
+				if scanner := customScannerTarget(info.fieldInfo, field); scanner != nil {
 					scanArgs[i] = scanner
 					continue
 				}
@@ -234,7 +234,7 @@ func (qs *BaseQuerySet[T]) prepareScanArgs(instance *T, columns []string, fieldM
 
 				// Populate fields
 				for fName, holder := range fields {
-					if holder == nil || *holder == nil {
+					if holder == nil {
 						continue
 					}
 
@@ -252,13 +252,17 @@ func (qs *BaseQuerySet[T]) prepareScanArgs(instance *T, columns []string, fieldM
 					}
 
 					if structField.IsValid() && structField.CanSet() {
-						if scanner := scannerTarget(structField); scanner != nil {
-							if err := scanner.(sql.Scanner).Scan(*holder); err != nil {
+						// The joined row exists, so a custom column scans NULL
+						// exactly like a direct load does.
+						if scanner := customScannerTarget(fInfo, structField); scanner != nil {
+							if err := scanner.Scan(*holder); err != nil {
 								return fmt.Errorf("scan related field %s.%s: %w", relName, fName, err)
 							}
 							continue
 						}
-						setFieldValue(structField, *holder)
+						if *holder != nil {
+							setFieldValue(structField, *holder)
+						}
 					}
 				}
 			}
@@ -269,10 +273,20 @@ func (qs *BaseQuerySet[T]) prepareScanArgs(instance *T, columns []string, fieldM
 	return scanArgs, postScan
 }
 
+// customScannerTarget returns the scan destination of a custom
+// (schema.TypedField) column. Other fields keep the ordinary conversion path
+// even when their type implements sql.Scanner.
+func customScannerTarget(info *FieldInfo, field reflect.Value) sql.Scanner {
+	if info == nil || !info.Custom {
+		return nil
+	}
+	return scannerTarget(field)
+}
+
 // scannerTarget returns a database/sql scan destination that preserves the
 // struct field's Scanner implementation. Pointer fields need a small adapter
 // so a non-NULL value can allocate T before calling (*T).Scan.
-func scannerTarget(field reflect.Value) interface{} {
+func scannerTarget(field reflect.Value) sql.Scanner {
 	if field.CanAddr() {
 		if scanner, ok := field.Addr().Interface().(sql.Scanner); ok {
 			return scanner

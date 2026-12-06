@@ -31,6 +31,13 @@ func TestColumnTypeExpressionsParseAcrossDDL(t *testing.T) {
 		{name: "sized array", sql: "integer[3][]", want: "INTEGER[3][]"},
 		{name: "qualified array", sql: "public.citext[]", want: "PUBLIC.CITEXT[]"},
 		{name: "modified array", sql: "varchar(20)[]", want: "VARCHAR(20)[]"},
+		{name: "spaced qualification", sql: "public . short_code", want: "PUBLIC.SHORT_CODE"},
+		{name: "space after qualification dot", sql: "public. short_code", want: "PUBLIC.SHORT_CODE"},
+		{name: "sized ARRAY keyword", sql: "integer ARRAY[4]", want: "INTEGER[4]"},
+		{name: "ARRAY keyword", sql: "integer ARRAY", want: "INTEGER[]"},
+		{name: "newlines inside brackets", sql: "integer[\n3\n]", want: "INTEGER[3]"},
+		{name: "parenthesis inside string modifier", sql: "mytype('a)b')", want: "MYTYPE('a)b')"},
+		{name: "string modifier keeps case", sql: "mytype('a')", want: "MYTYPE('a')"},
 	}
 
 	for _, tc := range types {
@@ -172,5 +179,48 @@ func TestMapSQLTypeToFieldTypeCanonicalizesAliasesAndDecorations(t *testing.T) {
 				t.Errorf("mapSQLTypeToFieldType(%q) = %q, want %q", tc.sqlType, got, tc.want)
 			}
 		})
+	}
+}
+
+func TestCanonicalSQLTypeKeepsQuotedGrammarKeywordsDistinct(t *testing.T) {
+	// PostgreSQL's quoted "char" is a one-byte internal type, not CHAR(1).
+	if got := CanonicalSQLType(`"char"`); got != `"char"` {
+		t.Errorf(`CanonicalSQLType("char" quoted) = %q, want "char" quoted`, got)
+	}
+	if CanonicalSQLType(`"char"`) == CanonicalSQLType("CHAR") {
+		t.Error(`quoted "char" and CHAR must not compare equal`)
+	}
+	if got := CanonicalSQLType(`"int8"`); got != "BIGINT" {
+		t.Errorf(`CanonicalSQLType("int8" quoted) = %q, want BIGINT`, got)
+	}
+}
+
+func TestCanonicalSQLTypePreservesStringModifiers(t *testing.T) {
+	if CanonicalSQLType("mytype('a')") == CanonicalSQLType("mytype('A')") {
+		t.Error("string typmods 'a' and 'A' must not compare equal")
+	}
+	if got := CanonicalSQLType("mytype('a)b', 2)"); got != "MYTYPE('a)b',2)" {
+		t.Errorf("CanonicalSQLType = %q, want MYTYPE('a)b',2)", got)
+	}
+}
+
+func TestCanonicalSQLTypeForIsDialectAware(t *testing.T) {
+	if CanonicalSQLTypeFor(core.DriverPostgreSQL, "INT") != CanonicalSQLTypeFor(core.DriverPostgreSQL, "integer") {
+		t.Error("PostgreSQL INT and INTEGER must compare equal")
+	}
+	// On SQLite, INTEGER PRIMARY KEY is a rowid alias and INT PRIMARY KEY is not.
+	if CanonicalSQLTypeFor(core.DriverSQLite, "INT") == CanonicalSQLTypeFor(core.DriverSQLite, "integer") {
+		t.Error("SQLite INT and INTEGER must not compare equal")
+	}
+	if got := CanonicalSQLTypeFor(core.DriverSQLite, "int"); got != "INT" {
+		t.Errorf("SQLite canonical type = %q, want INT", got)
+	}
+}
+
+func TestIsBuiltInSQLTypeCoversStandardPostgreSQLTypes(t *testing.T) {
+	for _, sqlType := range []string{"bit(8)", "varbit", "inet", "interval", "money", `"char"`, "timestamp without time zone", "character(3)"} {
+		if !IsBuiltInSQLType(sqlType) {
+			t.Errorf("IsBuiltInSQLType(%q) = false, want true", sqlType)
+		}
 	}
 }

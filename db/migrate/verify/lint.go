@@ -63,10 +63,24 @@ func (l *Linter) lintFile(path string, file sqlfile.ParsedFile) ([]LintResult, e
 	}
 
 	lines := strings.Split(file.UpSQL, "\n")
+	downLines := strings.Split(file.DownSQL, "\n")
 	for _, rule := range l.rules {
 		results = append(results, rule.Check(path, file.UpSQL, lines)...)
+		if _, ok := rule.(downSQLRule); ok && strings.TrimSpace(file.DownSQL) != "" {
+			for _, result := range rule.Check(path, file.DownSQL, downLines) {
+				result.Message = "down SQL: " + result.Message
+				results = append(results, result)
+			}
+		}
 	}
 	return results, nil
+}
+
+// downSQLRule marks a rule that also applies to down SQL. Most rules flag
+// what a rollback legitimately does, such as dropping what up created.
+type downSQLRule interface {
+	LintRule
+	checksDownSQL()
 }
 
 // LintMigrationsDir lints the single-file catalog in a directory.
@@ -122,8 +136,9 @@ func (r *CustomTypeUsingRule) Name() string {
 	return "custom-type-using"
 }
 
-var alterColumnTypeLintPattern = regexp.MustCompile(`(?is)^ALTER\s+TABLE\s+.*?\s+ALTER\s+(?:COLUMN\s+)?(?:"(?:[^"]|"")*"|'(?:[^']|'')*'|\w+)\s+(?:SET\s+DATA\s+)?TYPE\s+(.+)$`)
-var usingClauseLintPattern = regexp.MustCompile(`(?i)\bUSING\b`)
+// checksDownSQL: a rollback that changes a column back to a custom type
+// needs a cast as much as the forward migration does.
+func (r *CustomTypeUsingRule) checksDownSQL() {}
 
 func (r *CustomTypeUsingRule) Check(filePath, content string, lines []string) []LintResult {
 	statements, err := sqlfile.SplitStatements(content)
@@ -132,22 +147,16 @@ func (r *CustomTypeUsingRule) Check(filePath, content string, lines []string) []
 	}
 	var results []LintResult
 	for _, statement := range statements {
-		matches := alterColumnTypeLintPattern.FindStringSubmatch(strings.TrimSpace(statement))
-		if matches == nil {
-			continue
+		for _, change := range parse.AlterColumnTypeChanges(statement) {
+			if change.HasUsing || parse.IsBuiltInSQLType(change.Type) {
+				continue
+			}
+			results = append(results, LintResult{
+				File:    filePath,
+				Level:   "error",
+				Message: fmt.Sprintf("custom column type change of %s.%s to %s needs an explicit USING cast", change.Table, change.Column, parse.CanonicalSQLType(change.Type)),
+			})
 		}
-		typeSQL := strings.TrimSpace(matches[1])
-		if usingClauseLintPattern.MatchString(typeSQL) {
-			continue
-		}
-		if parse.IsBuiltInSQLType(typeSQL) {
-			continue
-		}
-		results = append(results, LintResult{
-			File:    filePath,
-			Level:   "error",
-			Message: fmt.Sprintf("custom column type change to %s needs an explicit USING cast", parse.CanonicalSQLType(typeSQL)),
-		})
 	}
 	return results
 }

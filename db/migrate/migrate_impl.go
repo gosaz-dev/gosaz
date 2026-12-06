@@ -85,6 +85,12 @@ func DetectChanges(current, previous []*generator.ModelDefinition) ([]Change, er
 	return detector.DetectChanges(current, previous)
 }
 
+// DetectChangesForDriver is DetectChanges with columns compared as driver
+// renders them, and the same checks makemigrations applies for driver.
+func DetectChangesForDriver(driver string, current, previous []*generator.ModelDefinition) ([]Change, error) {
+	return generate.NewDetectorForDriver(core.Driver(driver)).DetectChanges(current, previous)
+}
+
 // NewDetector creates a new change detector
 func NewDetector() ChangeDetector {
 	return generate.NewDetector()

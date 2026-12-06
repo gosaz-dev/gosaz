@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/token"
 	"sort"
+	"strings"
 )
 
 // Diagnostic reports a model expression that code generation cannot evaluate.
@@ -364,14 +365,14 @@ func (p *ASTParser) reportNestedConstructorHelpers(call *ast.CallExpr, assigned 
 		method, isSchemaPkg := p.chainMethod(callExpr)
 		start := 0
 		if isSchemaPkg && p.isFieldBuilder(method) {
-			if method == "TypedField" {
+			if method == typedFieldType {
 				p.reportTypedFieldDiagnostics(callExpr, model, methodName)
 			}
 			if len(callExpr.Args) > 0 {
 				p.reportConstructorArg(callExpr.Args[0], assigned, model, methodName, seenCalls, true)
 			}
 			start = 1
-			if method == "TypedField" {
+			if method == typedFieldType {
 				start = 2
 			}
 		}
@@ -449,8 +450,10 @@ func (p *ASTParser) chainMethod(call *ast.CallExpr) (string, bool) {
 func (p *ASTParser) reportTypedFieldDiagnostics(call *ast.CallExpr, model, methodName string) {
 	if len(call.Args) < 2 {
 		p.reportDiagnostic(call.Pos(), model, methodName, "TypedField SQL type argument is required")
-	} else if literal, ok := call.Args[1].(*ast.BasicLit); !ok || literal.Kind != token.STRING {
+	} else if sqlType, ok := unquoteStringLit(call.Args[1]); !ok {
 		p.reportDiagnostic(call.Args[1].Pos(), model, methodName, "TypedField SQL type must be a string literal")
+	} else if strings.TrimSpace(sqlType) == "" {
+		p.reportDiagnostic(call.Args[1].Pos(), model, methodName, "TypedField SQL type cannot be empty")
 	}
 
 	typeArg, ok := typedFieldTypeArgument(call)

@@ -63,9 +63,7 @@ func (c *Classifier) Classify(stmt string) StatementKind {
 		return StmtDropTable
 	case strings.HasPrefix(upper, "DROP INDEX"):
 		return StmtDropIndex
-	case strings.HasPrefix(upper, "CREATE DOMAIN "),
-		strings.HasPrefix(upper, "CREATE TYPE "),
-		strings.HasPrefix(upper, "CREATE EXTENSION "):
+	case isTypeSetupStatement(stmt):
 		// Custom types and extensions must precede tables that use them, but
 		// they do not have a representation in the reconstructed table state.
 		return StmtNonDDL
@@ -120,4 +118,43 @@ func (k StatementKind) String() string {
 	default:
 		return "UNKNOWN"
 	}
+}
+
+// typeSetupObjects are the objects whose DDL defines types rather than
+// tables: custom types, domains and the extensions that provide types.
+var typeSetupObjects = []string{"TYPE", "DOMAIN", "EXTENSION"}
+
+// isTypeSetupStatement reports whether stmt creates, alters, drops or
+// comments on a type, domain or extension. It reads tokens, so any
+// whitespace or comment may separate the keywords.
+func isTypeSetupStatement(stmt string) bool {
+	var words []sqlToken
+	for pos := 0; len(words) < 4; {
+		token, next, ok := nextSQLToken(stmt, pos)
+		if !ok || next == pos {
+			break
+		}
+		words = append(words, token)
+		pos = next
+	}
+	if len(words) < 2 {
+		return false
+	}
+	var object sqlToken
+	switch {
+	case words[0].isWord("CREATE") && len(words) >= 4 && words[1].isWord("OR") && words[2].isWord("REPLACE"):
+		object = words[3]
+	case words[0].isWord("CREATE"), words[0].isWord("ALTER"), words[0].isWord("DROP"):
+		object = words[1]
+	case words[0].isWord("COMMENT") && len(words) >= 3 && words[1].isWord("ON"):
+		object = words[2]
+	default:
+		return false
+	}
+	for _, name := range typeSetupObjects {
+		if object.isWord(name) {
+			return true
+		}
+	}
+	return false
 }

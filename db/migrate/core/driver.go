@@ -6,6 +6,14 @@ package core
 // renders back to the DDL it was parsed from and regeneration stays stable.
 const SQLTypeOption = "sql_type"
 
+// DBTypeOption is the field option that overrides the SQL type of a column
+// for every dialect.
+const DBTypeOption = "db_type"
+
+// SQLiteTypeOption is the field option that overrides the SQL type of a
+// column on SQLite.
+const SQLiteTypeOption = "sqlite_type"
+
 // Driver represents a database driver name
 type Driver string
 

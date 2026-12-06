@@ -111,9 +111,9 @@ func (p *DDLParser) parseAlterTable(sql string) ([]core.Change, error) {
 		p.SetTableContext(matches[1])
 	}
 
-	// ALTER TABLE ALTER COLUMN
-	if change := parseAlterColumn(sql); change != nil {
-		return []core.Change{change}, nil
+	// ALTER TABLE ALTER COLUMN, every action of a multi-action statement
+	if changes, ok, err := parseAlterColumns(sql); ok || err != nil {
+		return changes, err
 	}
 
 	// ALTER TABLE RENAME [COLUMN] a TO b | RENAME TO new_name
@@ -194,50 +194,6 @@ func (p *DDLParser) parseAddConstraint(sql string) *core.AddConstraint {
 		return nil
 	}
 	return &core.AddConstraint{Table: matches[1], Constraint: constraintDefinition(matches[2], matches[3], matches[4])}
-}
-
-// alterColumnRegex matches the ALTER TABLE .. ALTER COLUMN statements the
-// PostgreSQL builder emits for a modified column.
-var alterColumnRegex = regexp.MustCompile(`(?is)^ALTER\s+TABLE\s+["']?(\w+)["']?\s+ALTER\s+(?:COLUMN\s+)?["']?(\w+)["']?\s+(.*?)\s*;?\s*$`)
-
-var (
-	alterColumnTypeRegex       = regexp.MustCompile(`(?is)^(?:SET\s+DATA\s+)?TYPE(\s+.*)$`)
-	alterColumnSetDefaultRegex = regexp.MustCompile(`(?is)^SET\s+DEFAULT\s+(.*)$`)
-	alterColumnNotNullRegex    = regexp.MustCompile(`(?i)^(SET|DROP)\s+NOT\s+NULL$`)
-	alterColumnDropDefault     = regexp.MustCompile(`(?i)^DROP\s+DEFAULT$`)
-)
-
-// parseAlterColumn parses ALTER TABLE t ALTER COLUMN c TYPE .. | SET/DROP
-// NOT NULL | SET DEFAULT .. | DROP DEFAULT. It returns nil for any other
-// statement.
-func parseAlterColumn(sql string) *core.AlterColumn {
-	matches := alterColumnRegex.FindStringSubmatch(strings.TrimSpace(sql))
-	if matches == nil {
-		return nil
-	}
-	change := &core.AlterColumn{Table: matches[1], Column: matches[2]}
-	action := strings.TrimSpace(matches[3])
-	switch {
-	case alterColumnNotNullRegex.MatchString(action):
-		notNull := strings.EqualFold(alterColumnNotNullRegex.FindStringSubmatch(action)[1], "SET")
-		change.NotNull = &notNull
-	case alterColumnDropDefault.MatchString(action):
-		change.DropDefault = true
-	case alterColumnSetDefaultRegex.MatchString(action):
-		change.SetDefault = true
-		change.Default, change.DBDefault = parseDefault(readExpression(alterColumnSetDefaultRegex.FindStringSubmatch(action)[1]))
-	case alterColumnTypeRegex.MatchString(action):
-		typeSQL := alterColumnTypeRegex.FindStringSubmatch(action)[1]
-		typeName, _, ok := matchSQLTypeExpression(typeSQL)
-		if !ok {
-			return nil
-		}
-		field := fieldForSQLType("", typeName)
-		change.NewType = &field
-	default:
-		return nil
-	}
-	return change
 }
 
 var (

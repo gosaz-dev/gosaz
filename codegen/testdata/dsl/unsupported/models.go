@@ -37,7 +37,7 @@ func (Article) Fields() []schema.Field {
 		schema.TypedField[Money]("computed", customSQLType),                                     // want: TypedField SQL type must be a string literal
 		schema.TypedField[citext.Text]("unimported", "citext"),                                  // want: TypedField type argument citext.Text cannot be resolved
 		schema.TypedField[*Money]("pointer", "money"),                                           // want: TypedField type argument *Money cannot be resolved
-		schema.TypedField[Box[Money]]("generic", "box"),                                         // want: TypedField type argument Box[Money] cannot be resolved
+		schema.TypedField[Box[other.Money]]("generic", "box"),                                   // want: TypedField type argument Box[other.Money] cannot be resolved
 		schema.TypedField[Money]("missing"),                                                     // want: TypedField SQL type argument is required
 	}
 	for _, locale := range []string{"en", "fr"} { // want: loops cannot be evaluated

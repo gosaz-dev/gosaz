@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	generator "github.com/gosaz-dev/gosaz/codegen"
+	"github.com/gosaz-dev/gosaz/db/migrate/core"
 	"github.com/stretchr/testify/require"
 )
 
@@ -45,4 +46,15 @@ func TestTypedFieldColumnDefinitionUsesDialectType(t *testing.T) {
 			require.Equal(t, tt.want, got)
 		})
 	}
+}
+
+func TestPostgresModifyColumnSkipsTypeChangeForEquivalentSpelling(t *testing.T) {
+	statement, err := NewPostgreSQLBuilder().(*PostgreSQLBuilder).BuildModifyColumn(&core.ModifyColumn{
+		Table:     "posts",
+		OldColumn: generator.FieldDefinition{Name: "body", Type: "String", Options: map[string]interface{}{core.SQLTypeOption: "CITEXT"}},
+		NewColumn: generator.FieldDefinition{Name: "body", Type: "TypedField", Required: true, Options: map[string]interface{}{core.DBTypeOption: "citext"}},
+	})
+	require.NoError(t, err)
+	require.NotContains(t, statement, " TYPE ")
+	require.Contains(t, statement, "SET NOT NULL")
 }
