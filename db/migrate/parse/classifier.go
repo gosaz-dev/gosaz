@@ -2,6 +2,7 @@ package parse
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -128,33 +129,48 @@ var typeSetupObjects = []string{"TYPE", "DOMAIN", "EXTENSION"}
 // comments on a type, domain or extension. It reads tokens, so any
 // whitespace or comment may separate the keywords.
 func isTypeSetupStatement(stmt string) bool {
-	var words []sqlToken
-	for pos := 0; len(words) < 4; {
+	words := leadingSQLTokens(stmt, 4)
+	var objectAt int
+	switch {
+	case startsWithWords(words, "CREATE", "OR", "REPLACE"):
+		objectAt = 3
+	case startsWithWords(words, "CREATE"), startsWithWords(words, "ALTER"), startsWithWords(words, "DROP"):
+		objectAt = 1
+	case startsWithWords(words, "COMMENT", "ON"):
+		objectAt = 2
+	default:
+		return false
+	}
+	if objectAt >= len(words) {
+		return false
+	}
+	object := words[objectAt]
+	return slices.ContainsFunc(typeSetupObjects, object.isWord)
+}
+
+// leadingSQLTokens returns up to limit tokens from the start of stmt.
+func leadingSQLTokens(stmt string, limit int) []sqlToken {
+	var tokens []sqlToken
+	for pos := 0; len(tokens) < limit; {
 		token, next, ok := nextSQLToken(stmt, pos)
 		if !ok || next == pos {
 			break
 		}
-		words = append(words, token)
+		tokens = append(tokens, token)
 		pos = next
 	}
-	if len(words) < 2 {
+	return tokens
+}
+
+// startsWithWords reports whether tokens begin with the given keywords.
+func startsWithWords(tokens []sqlToken, words ...string) bool {
+	if len(tokens) < len(words) {
 		return false
 	}
-	var object sqlToken
-	switch {
-	case words[0].isWord("CREATE") && len(words) >= 4 && words[1].isWord("OR") && words[2].isWord("REPLACE"):
-		object = words[3]
-	case words[0].isWord("CREATE"), words[0].isWord("ALTER"), words[0].isWord("DROP"):
-		object = words[1]
-	case words[0].isWord("COMMENT") && len(words) >= 3 && words[1].isWord("ON"):
-		object = words[2]
-	default:
-		return false
-	}
-	for _, name := range typeSetupObjects {
-		if object.isWord(name) {
-			return true
+	for i, word := range words {
+		if !tokens[i].isWord(word) {
+			return false
 		}
 	}
-	return false
+	return true
 }
