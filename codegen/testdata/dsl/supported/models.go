@@ -10,10 +10,28 @@ package blog
 
 import (
 	"context"
+	"database/sql/driver"
 	"errors"
 
 	"github.com/gosaz-dev/gosaz/schema"
 )
+
+type Money string
+
+func (m Money) Value() (driver.Value, error) { return string(m), nil }
+
+func (m *Money) Scan(value any) error {
+	if value == nil {
+		*m = ""
+		return nil
+	}
+	text, ok := value.(string)
+	if !ok {
+		return errors.New("money value is not text")
+	}
+	*m = Money(text)
+	return nil
+}
 
 // Author has a scalar field of every supported type.
 type Author struct {
@@ -38,6 +56,7 @@ func (Author) Fields() []schema.Field {
 		schema.DateField("birth_date", schema.Optional()),
 		schema.TimeField("created_at", schema.AutoNowAdd()),
 		schema.DateTimeField("updated_at", schema.AutoNow()),
+		schema.TypedField[Money]("credit_limit", "NUMERIC(20,4)", schema.Optional(), schema.SQLiteType("TEXT")),
 	}
 }
 

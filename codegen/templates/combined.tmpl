@@ -5,6 +5,9 @@ import (
 {{- if .NeedsTime}}
 	"time"
 {{- end}}
+{{- range .GoImports}}
+	{{.}}
+{{- end}}
 	"github.com/gosaz-dev/gosaz/orm"
 	"github.com/gosaz-dev/gosaz/schema"
 	validate "github.com/gosaz-dev/gosaz/validate"
@@ -16,7 +19,7 @@ import (
 type {{.Name}}Generated struct {
 	schema.BaseSchema
 {{- range .Fields }}
-	{{ .Name | ToPascal }} {{ .GoType }} `json:"{{ .Name }}" db:"{{ .Name }}" validate:"{{ .ValidationTag }}"`
+	{{ .Name | ToPascal }} {{ .GoType }} `{{ FieldTag . }}`
 {{- end }}
 }
 

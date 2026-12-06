@@ -63,6 +63,21 @@ func TestLoadRejectsUnknownSchemaChange(t *testing.T) {
 	}
 }
 
+func TestLoadIgnoresCustomTypeSetupBeforeTable(t *testing.T) {
+	dir := writeMigrations(t, map[string]string{
+		"000001_domain.sql": `CREATE DOMAIN short_code AS varchar(16);`,
+		"000002_table.sql":  `CREATE TABLE posts (id BIGINT PRIMARY KEY, code short_code NOT NULL);`,
+	})
+	schema, err := LoadStateFromFiles(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	posts := schema.Tables["posts"]
+	if posts == nil || posts.Columns["code"] == nil {
+		t.Fatalf("custom type setup did not replay the following table: %+v", schema.Tables)
+	}
+}
+
 func TestLoadRejectsUnresolvedDeferredChange(t *testing.T) {
 	dir := writeMigrations(t, map[string]string{"000001_bad.sql": `CREATE INDEX missing_idx ON missing_table (id);`})
 	_, err := LoadStateFromFiles(dir)

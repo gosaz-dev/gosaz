@@ -1,8 +1,10 @@
 package generator
 
 import (
+	"bytes"
 	"fmt"
 	"go/ast"
+	"go/printer"
 	"go/token"
 	"strconv"
 	"strings"
@@ -139,10 +141,27 @@ func (p *ASTParser) extractFieldFromCall(call *ast.CallExpr) *FieldDefinition {
 
 	defaultValue := options["default"]
 
+	goType := p.mapFieldTypeToGoType(fieldType)
+	if fieldType == typedFieldType {
+		validationTag = ""
+		if bareType, imports, ok := p.resolveTypedFieldType(fieldBuilderCall); ok {
+			options[optionGoType] = bareType
+			if len(imports) > 0 {
+				options[optionGoImports] = imports
+			}
+			goType = bareType
+			// A nullable column needs a pointer so NULL is distinct from the
+			// zero value; requiredness is final after every option applied.
+			if !required {
+				goType = "*" + goType
+			}
+		}
+	}
+
 	return &FieldDefinition{
 		Name:          fieldName,
 		Type:          fieldType,
-		GoType:        p.mapFieldTypeToGoType(fieldType),
+		GoType:        goType,
 		ValidationTag: validationTag,
 		Required:      required,
 		PrimaryKey:    primaryKey,
@@ -156,6 +175,12 @@ func (p *ASTParser) extractFieldFromCall(call *ast.CallExpr) *FieldDefinition {
 func (p *ASTParser) findFieldBuilderInChain(expr ast.Expr) (*ast.CallExpr, string, string) {
 	switch x := expr.(type) {
 	case *ast.CallExpr:
+		if fieldType, ok := p.indexedFieldBuilderName(x.Fun); ok {
+			if p.isFieldBuilder(fieldType) {
+				fieldName := p.extractStringArg(x)
+				return x, fieldType, fieldName
+			}
+		}
 		if sel, ok := x.Fun.(*ast.SelectorExpr); ok {
 			// Check if this is a field builder call
 			fieldType := sel.Sel.Name
@@ -174,6 +199,54 @@ func (p *ASTParser) findFieldBuilderInChain(expr ast.Expr) (*ast.CallExpr, strin
 		return p.findFieldBuilderInChain(x.X)
 	}
 	return nil, "", ""
+}
+
+func indexedFieldBuilderName(expr ast.Expr) (string, bool) {
+	var base ast.Expr
+	switch indexed := expr.(type) {
+	case *ast.IndexExpr:
+		base = indexed.X
+	case *ast.IndexListExpr:
+		base = indexed.X
+	default:
+		return "", false
+	}
+	selector, ok := base.(*ast.SelectorExpr)
+	if !ok {
+		return "", false
+	}
+	return selector.Sel.Name, true
+}
+
+func (p *ASTParser) indexedFieldBuilderName(expr ast.Expr) (string, bool) {
+	name, ok := indexedFieldBuilderName(expr)
+	if !ok {
+		return "", false
+	}
+	var base ast.Expr
+	switch indexed := expr.(type) {
+	case *ast.IndexExpr:
+		base = indexed.X
+	case *ast.IndexListExpr:
+		base = indexed.X
+	}
+	selector, ok := base.(*ast.SelectorExpr)
+	if !ok {
+		return "", false
+	}
+	qualifier, ok := selector.X.(*ast.Ident)
+	return name, ok && p.schemaAliases[qualifier.Name]
+}
+
+func (p *ASTParser) expressionString(expr ast.Expr) string {
+	if expr == nil {
+		return "expression"
+	}
+	var output bytes.Buffer
+	if err := printer.Fprint(&output, p.fset, expr); err != nil {
+		return "expression"
+	}
+	return output.String()
 }
 
 // extractOptionsFromChain extracts all options from a method chain
@@ -212,8 +285,18 @@ func (p *ASTParser) extractOptionsFromVariadicArgs(fieldBuilderCall *ast.CallExp
 	if fieldBuilderCall == nil {
 		return
 	}
-	// Skip argument 0 (the field name string); process remaining variadic option args
-	for i := 1; i < len(fieldBuilderCall.Args); i++ {
+	start := 1
+	if fieldType, ok := p.indexedFieldBuilderName(fieldBuilderCall.Fun); ok && fieldType == typedFieldType {
+		start = 2
+		options[optionCustom] = true
+		if len(fieldBuilderCall.Args) > 1 {
+			if sqlType, ok := unquoteStringLit(fieldBuilderCall.Args[1]); ok && strings.TrimSpace(sqlType) != "" {
+				options[optionDBType] = strings.TrimSpace(sqlType)
+			}
+		}
+	}
+	// Skip constructor arguments; process the remaining variadic option args.
+	for i := start; i < len(fieldBuilderCall.Args); i++ {
 		arg := fieldBuilderCall.Args[i]
 		optionCall, ok := arg.(*ast.CallExpr)
 		if !ok {
@@ -254,6 +337,7 @@ func (p *ASTParser) isFieldBuilder(name string) bool {
 		"Float64Field", "DecimalField",
 		"Float32Field", "FloatField",
 		"ForeignKeyField", "OneToOneField", "OneToManyField", "ManyToManyField",
+		"TypedField",
 	}
 	for _, b := range builders {
 		if name == b {
@@ -349,7 +433,8 @@ var fieldOptionParsers = map[string]func(p *ASTParser, call *ast.CallExpr, optio
 	"DBComment":            stringOption("db_comment"),
 	"DBCollation":          stringOption("db_collation"),
 	"DBTablespace":         stringOption("db_tablespace"),
-	"DBType":               stringOption("db_type"),
+	"DBType":               stringOption(optionDBType),
+	"SQLiteType":           stringOption(optionSQLiteType),
 }
 
 func trueOption(key string) func(*ASTParser, *ast.CallExpr, map[string]interface{}) {
@@ -623,6 +708,9 @@ func (p *ASTParser) buildValidationTag(fieldType string, options map[string]inte
 	var tags []string
 
 	normalizedType := NormalizeFieldType(fieldType)
+	if normalizedType == "TypedField" {
+		return ""
+	}
 	required, _ := options["required"].(bool)
 	blank, _ := options["blank"].(bool)
 	isFormatField := normalizedType == "Email" || normalizedType == "URL" || normalizedType == "UUID"

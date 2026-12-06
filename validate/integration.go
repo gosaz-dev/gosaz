@@ -31,6 +31,8 @@ func GenerateValidationTag(field schema.Field) string {
 		tags = append(tags, "url")
 	case schema.TypeUUID:
 		tags = append(tags, "uuid")
+	case schema.TypeCustom:
+		// Custom types own their database conversion and have no built-in format.
 	}
 
 	// Length validations (for strings, bytes, arrays)

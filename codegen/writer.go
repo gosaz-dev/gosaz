@@ -59,6 +59,14 @@ func (w *Writer) WriteCombined(definitions []*ModelDefinition, outputDir string)
 func (w *Writer) renderCombined(definitions []*ModelDefinition) ([]byte, error) {
 	// Get package name from first model
 	packageName := definitions[0].Package
+	if err := validateTypedFields(definitions); err != nil {
+		return nil, err
+	}
+	needsTime := usesTimePackage(definitions)
+	imports, err := allocateGoImports(definitions, needsTime)
+	if err != nil {
+		return nil, err
+	}
 
 	// Create template functions
 	t := template.New("combined").Funcs(template.FuncMap{
@@ -68,10 +76,11 @@ func (w *Writer) renderCombined(definitions []*ModelDefinition) ([]byte, error) 
 		"ToPascal":           utils.ToPascal,
 		"SchemaFieldExpr":    schemaFieldExpression,
 		"SchemaRelationExpr": schemaRelationExpression,
+		"FieldTag":           generatedFieldTag,
 		"Quote":              strconv.Quote,
 	})
 
-	t, err := t.Parse(combinedTemplate)
+	t, err = t.Parse(combinedTemplate)
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse combined template: %w", err)
 	}
@@ -79,14 +88,20 @@ func (w *Writer) renderCombined(definitions []*ModelDefinition) ([]byte, error) 
 	// Prepare template data
 	data := map[string]interface{}{
 		"Package":   packageName,
-		"Models":    definitions,
-		"NeedsTime": usesTimePackage(definitions),
+		"Models":    imports.definitions,
+		"NeedsTime": needsTime,
+		"GoImports": imports.specs,
 	}
 
-	return executeTemplate(t, data)
+	contents, err := executeTemplate(t, data)
+	if err != nil {
+		return nil, err
+	}
+	return contents, nil
 }
 
 func schemaFieldExpression(field FieldDefinition) string {
+	typedField := isTypedField(field)
 	builder := strings.TrimSuffix(field.Type, "Field") + "Field"
 	options := make([]string, 0, 8)
 	if field.PrimaryKey || optionBool(field.Options, "primary") || optionBool(field.Options, "primary_key") {
@@ -118,8 +133,11 @@ func schemaFieldExpression(field FieldDefinition) string {
 	if dbCol, ok := field.Options["db_column"].(string); ok && dbCol != "" {
 		options = append(options, "schema.DBColumn("+strconv.Quote(dbCol)+")")
 	}
-	if dbType, ok := field.Options["db_type"].(string); ok && dbType != "" {
+	if dbType, ok := field.Options[optionDBType].(string); ok && dbType != "" && !typedField {
 		options = append(options, "schema.DBType("+strconv.Quote(dbType)+")")
+	}
+	if sqliteType, ok := field.Options[optionSQLiteType].(string); ok && sqliteType != "" {
+		options = append(options, "schema.SQLiteType("+strconv.Quote(sqliteType)+")")
 	}
 	if dbDefault, ok := field.Options["db_default"].(string); ok && dbDefault != "" {
 		options = append(options, "schema.DBDefault("+strconv.Quote(dbDefault)+")")
@@ -172,7 +190,22 @@ func schemaFieldExpression(field FieldDefinition) string {
 	if helpText, ok := field.Options["help_text"].(string); ok && helpText != "" {
 		options = append(options, "schema.HelpText("+strconv.Quote(helpText)+")")
 	}
+	if typedField {
+		goType, _ := field.Options[optionGoType].(string)
+		dbType, _ := field.Options[optionDBType].(string)
+		args := []string{strconv.Quote(field.Name), strconv.Quote(dbType)}
+		args = append(args, options...)
+		return fmt.Sprintf("schema.TypedField[%s](%s)", goType, strings.Join(args, ", "))
+	}
 	return fmt.Sprintf("schema.%s(%s, %s)", builder, strconv.Quote(field.Name), strings.Join(options, ", "))
+}
+
+func generatedFieldTag(field FieldDefinition) string {
+	tag := fmt.Sprintf(`json:%s db:%s`, strconv.Quote(field.Name), strconv.Quote(field.Name))
+	if !isTypedField(field) {
+		tag += ` validate:` + strconv.Quote(field.ValidationTag)
+	}
+	return tag
 }
 
 func optionBool(options map[string]interface{}, key string) bool {
@@ -246,11 +279,12 @@ func goLiteral(value interface{}) (string, bool) {
 }
 
 // usesTimePackage reports whether any generated field type refers to the time
-// package, so gen.go imports "time" only when it is used.
+// package, so gen.go imports "time" only when it is used. TypedField types
+// get their imports from allocateGoImports instead.
 func usesTimePackage(definitions []*ModelDefinition) bool {
 	for _, def := range definitions {
 		for _, field := range def.Fields {
-			if strings.Contains(field.GoType, "time.") {
+			if !isTypedField(field) && strings.Contains(field.GoType, "time.") {
 				return true
 			}
 		}

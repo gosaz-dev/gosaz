@@ -120,6 +120,63 @@ Gosaz includes first-class support for all common relational and modern data typ
 
 ---
 
+## Custom column types (`TypedField`)
+
+Use `schema.TypedField[T](name, sqlType, options...)` for a database-specific
+column type while keeping a concrete Go type in generated models:
+
+```go
+import (
+    "database/sql/driver"
+    "fmt"
+    "strings"
+)
+
+type ShortCode string
+
+func (v ShortCode) Value() (driver.Value, error) {
+    return strings.ToUpper(string(v)), nil
+}
+
+func (v *ShortCode) Scan(src any) error {
+    switch value := src.(type) {
+    case string:
+        *v = ShortCode(value)
+    case []byte:
+        *v = ShortCode(value)
+    case nil:
+        *v = ""
+    default:
+        return fmt.Errorf("cannot scan %T into ShortCode", src)
+    }
+    return nil
+}
+
+schema.TypedField[ShortCode]("code", "short_code", schema.Required())
+schema.TypedField[ShortCode]("backup_code", "public.short_code",
+    schema.Optional(),
+    schema.SQLiteType("TEXT"),
+)
+```
+
+`T` must implement `database/sql/driver.Valuer`, and `*T` must implement
+`database/sql.Scanner`. A required field generates as `T`; `schema.Optional()`
+generates it as `*T`, so SQL `NULL` round-trips as `nil`. `sqlType` is emitted
+verbatim for PostgreSQL. `schema.SQLiteType(typeName)` supplies the SQLite
+storage type; without it, SQLite uses `TEXT` for a typed custom field.
+
+Gosaz does not invent a `validate` struct tag for `TypedField`; add model-level
+validation when the database type's rules must also be checked before SQL is
+executed. API and admin handling is opaque text by default rather than a
+database-type-specific editor or parser. Standard JSON encoding still honors a
+custom type's `json.Marshaler` implementation.
+
+`schema.RegisterFieldType` and its registry helpers are deprecated. They remain
+available for compatibility, but code generation and migrations use
+`schema.TypedField` for custom column types.
+
+---
+
 ## Generated Columns
 
 `schema.GeneratedColumn(expr, stored)` defines a SQL computed column. `saz makemigrations` automatically emits `GENERATED ALWAYS AS (<expr>) STORED` on PostgreSQL (or `STORED` / `VIRTUAL` on SQLite depending on `stored`):

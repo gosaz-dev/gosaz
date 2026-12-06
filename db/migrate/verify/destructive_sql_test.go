@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestLintFlagsDropTableAndTruncate(t *testing.T) {
@@ -58,6 +60,39 @@ func TestLintNativeTransactionAndDirectionRules(t *testing.T) {
 			if got := strings.Join(errors, "\n"); (tc.want == "" && got != "") || !strings.Contains(got, tc.want) {
 				t.Fatalf("lint errors %q, want %q", got, tc.want)
 			}
+		})
+	}
+}
+
+func TestLintCustomTypeChangeRequiresUsing(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		sql       string
+		wantError bool
+	}{
+		{name: "custom_without_using", sql: `ALTER TABLE posts ALTER COLUMN body TYPE CITEXT;`, wantError: true},
+		{name: "qualified_custom_without_using", sql: `ALTER TABLE posts ALTER COLUMN body SET DATA TYPE public.short_code;`, wantError: true},
+		{name: "custom_with_using", sql: `ALTER TABLE posts ALTER COLUMN body TYPE CITEXT USING body::CITEXT;`},
+		{name: "builtin_without_using", sql: `ALTER TABLE posts ALTER COLUMN body TYPE TEXT;`},
+		{name: "builtin_alias_without_using", sql: `ALTER TABLE posts ALTER COLUMN body TYPE INT8;`},
+		{name: "second_action_custom_without_using", sql: `ALTER TABLE posts ALTER COLUMN a TYPE TEXT USING a::TEXT, ALTER COLUMN body TYPE CITEXT;`, wantError: true},
+		{name: "quoted_column_custom_without_using", sql: `ALTER TABLE posts ALTER COLUMN "Body" TYPE CITEXT;`, wantError: true},
+		{name: "using_inside_string_is_not_a_clause", sql: `ALTER TABLE posts ALTER COLUMN body TYPE mytype('USING');`, wantError: true},
+		{name: "builtin_with_collate", sql: `ALTER TABLE posts ALTER COLUMN body TYPE TEXT COLLATE "C";`},
+		{name: "down_custom_without_using", sql: "ALTER TABLE posts ALTER COLUMN body TYPE TEXT USING body::TEXT;\n-- gosaz:down\nALTER TABLE posts ALTER COLUMN body TYPE CITEXT;", wantError: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "000001_"+tc.name+".sql")
+			require.NoError(t, os.WriteFile(path, []byte(tc.sql), 0o600))
+			results, err := NewLinter().LintMigration(path)
+			require.NoError(t, err)
+			var found bool
+			for _, result := range results {
+				if result.Level == "error" && strings.Contains(result.Message, "explicit USING cast") {
+					found = true
+				}
+			}
+			require.Equal(t, tc.wantError, found, "results: %+v", results)
 		})
 	}
 }

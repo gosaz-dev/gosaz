@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/gosaz-dev/gosaz/db/migrate/core"
+	"github.com/gosaz-dev/gosaz/db/migrate/parse"
 )
 
 // PostgreSQLBuilder implements SQLBuilder for PostgreSQL
@@ -252,8 +253,10 @@ func (b *PostgreSQLBuilder) BuildModifyColumn(c *core.ModifyColumn) (string, err
 
 	var statements []string
 
-	// Change type with USING clause for safe conversion
-	if newType != oldType {
+	// Change type with USING clause for safe conversion. Types are compared
+	// as the detector compares them, so a column whose type was read back as
+	// an alias or another spelling (CITEXT for citext) is not retyped.
+	if parse.CanonicalSQLType(newType) != parse.CanonicalSQLType(oldType) {
 		statements = append(statements, fmt.Sprintf("ALTER TABLE %s ALTER COLUMN \"%s\" TYPE %s USING (\"%s\"::%s);",
 			c.Table, c.NewColumn.Name, newType, c.NewColumn.Name, newType))
 	}

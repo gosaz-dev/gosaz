@@ -216,7 +216,7 @@ func (s *InMemoryState) applyModifyColumn(c *core.ModifyColumn) error {
 
 // typeOptionKeys are the column options derived from its SQL type, which a
 // TYPE clause replaces.
-var typeOptionKeys = []string{core.SQLTypeOption, "db_type", "max_length", "max_digits", "decimal_places"}
+var typeOptionKeys = []string{core.SQLTypeOption, core.DBTypeOption, core.SQLiteTypeOption, "max_length", "max_digits", "decimal_places"}
 
 // defaultOptionKeys are the column options that render its default, which a
 // SET DEFAULT or DROP DEFAULT clause replaces.

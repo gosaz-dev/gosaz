@@ -38,6 +38,8 @@ func FromSchema[T any](schemaInstance schema.Schema) *TypedValidator[T] {
 			fieldBuilder.URL()
 		case schema.TypeUUID:
 			fieldBuilder.UUID()
+		case schema.TypeCustom:
+			// Custom types own their database conversion and have no built-in format.
 		}
 	}
 	return builder.Build()

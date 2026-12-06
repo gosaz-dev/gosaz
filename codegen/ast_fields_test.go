@@ -345,6 +345,29 @@ func (Contact) Fields() []schema.Field {
 	assert.Equal(t, "max=50", def.Fields[6].ValidationTag)
 }
 
+func TestTypedFieldEmitsCustomMigrationOptions(t *testing.T) {
+	src := `package models
+
+import "github.com/gosaz-dev/gosaz/schema"
+
+type Inet string
+type Host struct { schema.BaseSchema; Address Inet }
+
+func (Host) Fields() []schema.Field {
+	return []schema.Field{
+		schema.TypedField[Inet]("address", "inet", schema.SQLiteType("TEXT"), schema.Required()),
+	}
+}
+`
+	def := parseSingleModelDefinition(t, src)
+	require.Len(t, def.Fields, 1)
+	assert.Equal(t, "TypedField", def.Fields[0].Type)
+	assert.Equal(t, "inet", def.Fields[0].Options["db_type"])
+	assert.Equal(t, "TEXT", def.Fields[0].Options["sqlite_type"])
+	assert.Equal(t, true, def.Fields[0].Options["custom"])
+	assert.True(t, def.Fields[0].Required)
+}
+
 func TestNormalizeFieldType(t *testing.T) {
 	tests := []struct {
 		input string
@@ -396,6 +419,7 @@ func TestNormalizeFieldType(t *testing.T) {
 		{input: "OneToOneField", want: "OneToOne"},
 		{input: "OneToManyField", want: "OneToMany"},
 		{input: "ManyToManyField", want: "ManyToMany"},
+		{input: "TypedField", want: "TypedField"},
 		// Unknown names are returned unchanged
 		{input: "", want: ""},
 		{input: "Unknown", want: "Unknown"},

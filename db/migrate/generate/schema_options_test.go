@@ -12,6 +12,7 @@ import (
 	"github.com/gosaz-dev/gosaz/db/migrate/parse"
 	"github.com/gosaz-dev/gosaz/db/migrate/sql"
 	"github.com/gosaz-dev/gosaz/db/migrate/state"
+	"github.com/stretchr/testify/require"
 )
 
 const schemaOptionsModels = `package models
@@ -281,6 +282,30 @@ func TestAlterColumnReadBack(t *testing.T) {
 	if titleField.Default != "draft" {
 		t.Errorf("expected Default='draft' after SET DEFAULT, got %#v", titleField.Default)
 	}
+}
+
+func TestCustomAlterColumnUsingReadBack(t *testing.T) {
+	parser := parse.NewSQLParser()
+	mem := state.NewInMemoryState()
+
+	createChanges, err := parser.ParseUpSQL(`CREATE TABLE posts (id BIGINT PRIMARY KEY, body CITEXT NOT NULL);`)
+	require.NoError(t, err)
+	require.NoError(t, mem.Apply(createChanges))
+
+	alterChanges, err := parser.ParseUpSQL(`ALTER TABLE posts ALTER COLUMN body TYPE TEXT USING body::TEXT;`)
+	require.NoError(t, err)
+	require.NoError(t, mem.Apply(alterChanges))
+
+	defs := mem.GetState().ToModelDefinitions()
+	require.Len(t, defs, 1)
+	require.Len(t, defs[0].Fields, 2)
+	for _, field := range defs[0].Fields {
+		if field.Name == "body" {
+			require.Equal(t, "TEXT", field.Options[core.SQLTypeOption])
+			return
+		}
+	}
+	t.Fatal("body field missing from reconstructed state")
 }
 
 func TestDBIndexUsesDBColumn(t *testing.T) {

@@ -8,6 +8,7 @@ import (
 	"reflect"
 
 	"github.com/gosaz-dev/gosaz/admin/core"
+	"github.com/gosaz-dev/gosaz/internal/customfields"
 	"github.com/gosaz-dev/gosaz/schema"
 )
 
@@ -34,8 +35,17 @@ func safeAdminObject(admin core.AdminInterface, obj any) (any, error) {
 	return redactAdminObject(obj, hiddenResponseFields(admin))
 }
 
+// redactAdminObject encodes custom fields through their codec and removes
+// the hidden fields.
 func redactAdminObject(obj any, hidden []string) (any, error) {
-	if len(hidden) == 0 || obj == nil {
+	if obj == nil {
+		return nil, nil
+	}
+	obj, err := customfields.EncodeModel(obj)
+	if err != nil {
+		return nil, err
+	}
+	if len(hidden) == 0 {
 		return obj, nil
 	}
 	var result map[string]any
@@ -72,9 +82,6 @@ func respondAdminObject(w http.ResponseWriter, status int, admin core.AdminInter
 
 func filterAdminList(admin core.AdminInterface, response *core.PaginatedResponse) error {
 	hidden := hiddenListResponseFields(admin)
-	if len(hidden) == 0 {
-		return nil
-	}
 	items := interfaceSlice(response.Results)
 	results := make([]any, 0, len(items))
 	for _, item := range items {

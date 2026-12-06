@@ -201,13 +201,11 @@ func (p *TableParser) parseColumnDefinition(colDef string) (generator.FieldDefin
 	remaining := colDef[len(nameMatch[0]):]
 
 	// Extract SQL type
-	typeMatch := columnTypeRegex.FindStringSubmatch(remaining)
-	if len(typeMatch) < 2 {
+	sqlType, consumed, ok := matchSQLTypeExpression(remaining)
+	if !ok {
 		return generator.FieldDefinition{}, fmt.Errorf("could not parse column type")
 	}
-
-	sqlType := typeMatch[1]
-	remaining = remaining[len(typeMatch[0]):]
+	remaining = remaining[consumed:]
 
 	field := fieldForSQLType(columnName, sqlType)
 	// Keywords are matched outside quoted literals and the default
@@ -332,37 +330,18 @@ func splitColumnDefinitions(defs string) []string {
 // SQL type as a migration file declared it (see core.SQLTypeOption).
 const SQLTypeOption = core.SQLTypeOption
 
-// columnTypeRegex matches a column type, including the multi-word types the
-// SQL builder emits (DOUBLE PRECISION, TIMESTAMP WITH TIME ZONE) and
-// PostgreSQL array suffixes (TEXT[], INTEGER[3][]).
-var columnTypeRegex = regexp.MustCompile(`(?i)^\s+((?:DOUBLE\s+PRECISION|CHARACTER\s+VARYING|(?:TIMESTAMP|TIME)\s+WITH(?:OUT)?\s+TIME\s+ZONE|\w+)(?:\s*\([^)]+\))?(?:\s*\[\s*\d*\s*\])*)`)
-
-// NormalizeSQLType upper-cases a SQL type and collapses its whitespace so that
-// equivalent spellings compare equal.
-func NormalizeSQLType(sqlType string) string {
-	normalized := strings.Join(strings.Fields(strings.ToUpper(sqlType)), " ")
-	normalized = strings.ReplaceAll(normalized, " (", "(")
-	normalized = strings.ReplaceAll(normalized, " [", "[")
-	return strings.ReplaceAll(normalized, ", ", ",")
-}
-
 // mapSQLTypeToFieldType maps SQL types to field types
 func mapSQLTypeToFieldType(sqlType string) string {
-	sqlType = NormalizeSQLType(sqlType)
-
-	// Remove size/precision
-	if idx := strings.Index(sqlType, "("); idx > 0 {
-		sqlType = sqlType[:idx]
-	}
+	sqlType = sqlTypeWithoutModifiers(sqlType)
 
 	switch sqlType {
-	case "BIGINT", "INTEGER", "INT":
+	case "BIGINT", "INTEGER":
 		return "Int64"
 	case "SMALLINT":
 		return "Int32"
-	case "TEXT", "VARCHAR", "CHAR", "CHARACTER VARYING":
+	case "TEXT", "VARCHAR", "CHAR":
 		return "String"
-	case "BOOLEAN", "BOOL":
+	case "BOOLEAN":
 		return "Bool"
 	case "REAL", "DOUBLE PRECISION", "FLOAT":
 		return "Float64"

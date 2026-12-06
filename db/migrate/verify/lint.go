@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/gosaz-dev/gosaz/db/migrate/parse"
 	"github.com/gosaz-dev/gosaz/db/migrate/sqlfile"
 )
 
@@ -62,10 +63,24 @@ func (l *Linter) lintFile(path string, file sqlfile.ParsedFile) ([]LintResult, e
 	}
 
 	lines := strings.Split(file.UpSQL, "\n")
+	downLines := strings.Split(file.DownSQL, "\n")
 	for _, rule := range l.rules {
 		results = append(results, rule.Check(path, file.UpSQL, lines)...)
+		if _, ok := rule.(downSQLRule); ok && strings.TrimSpace(file.DownSQL) != "" {
+			for _, result := range rule.Check(path, file.DownSQL, downLines) {
+				result.Message = "down SQL: " + result.Message
+				results = append(results, result)
+			}
+		}
 	}
 	return results, nil
+}
+
+// downSQLRule marks a rule that also applies to down SQL. Most rules flag
+// what a rollback legitimately does, such as dropping what up created.
+type downSQLRule interface {
+	LintRule
+	checksDownSQL()
 }
 
 // LintMigrationsDir lints the single-file catalog in a directory.
@@ -108,8 +123,42 @@ func getDefaultRules() []LintRule {
 		&InconsistentNamingRule{},
 		&DestructiveOperationRule{},
 		&DataLossWarningRule{},
+		&CustomTypeUsingRule{},
 		&PerformanceImpactRule{},
 	}
+}
+
+// CustomTypeUsingRule requires an explicit conversion expression when a
+// handwritten migration changes a column to a custom PostgreSQL type.
+type CustomTypeUsingRule struct{}
+
+func (r *CustomTypeUsingRule) Name() string {
+	return "custom-type-using"
+}
+
+// checksDownSQL: a rollback that changes a column back to a custom type
+// needs a cast as much as the forward migration does.
+func (r *CustomTypeUsingRule) checksDownSQL() {}
+
+func (r *CustomTypeUsingRule) Check(filePath, content string, lines []string) []LintResult {
+	statements, err := sqlfile.SplitStatements(content)
+	if err != nil {
+		return nil
+	}
+	var results []LintResult
+	for _, statement := range statements {
+		for _, change := range parse.AlterColumnTypeChanges(statement) {
+			if change.HasUsing || parse.IsBuiltInSQLType(change.Type) {
+				continue
+			}
+			results = append(results, LintResult{
+				File:    filePath,
+				Level:   "error",
+				Message: fmt.Sprintf("custom column type change of %s.%s to %s needs an explicit USING cast", change.Table, change.Column, parse.CanonicalSQLType(change.Type)),
+			})
+		}
+	}
+	return results
 }
 
 // LargeMigrationRule checks for migrations that are too large

@@ -40,6 +40,72 @@ Treat generated SQL as a proposal and review it against the live data and deploy
 
 For multi-package applications, point `--models` at the parent directory containing the complete model tree (e.g., `--models ./app`, since AST parsing walks subdirectories recursively) rather than a single subpackage, so sibling tables are not mistaken for removals.
 
+### Custom PostgreSQL types
+
+Create PostgreSQL objects that define a column type in a handwritten SQL
+migration before the generated migration that creates a table using it. This
+includes `CREATE TYPE`, `CREATE EXTENSION`, and `CREATE DOMAIN`:
+
+```sql
+-- 000001_short_code_type.sql
+CREATE DOMAIN short_code AS varchar(16);
+
+-- gosaz:down
+DROP DOMAIN short_code;
+```
+
+After that migration exists, declare the field with
+`schema.TypedField[ShortCode]("code", "short_code", ...)` and run
+`makemigrations --auto`. Migration-state replay recognizes the preceding type
+setup while the generated table migration records the column's exact SQL type.
+
+Changing a column to or from a custom type is not auto-generated because the
+correct data conversion is application-specific. `makemigrations --auto` stops
+with an error such as:
+
+```text
+custom column type change posts.body: CITEXT -> TEXT needs a handwritten USING cast; write it in a SQL migration (saz makemigrations <name> --empty) and re-run
+```
+
+Create the migration and write the conversion explicitly:
+
+```bash
+saz makemigrations body_to_text --empty
+```
+
+```sql
+ALTER TABLE posts
+    ALTER COLUMN body TYPE text USING body::text;
+```
+
+After applying that migration, the SQL parser records the new type, so the next
+automatic run is a no-op. `saz migrate lint` also reports an error when an
+`ALTER COLUMN ... TYPE` targets a custom type without an explicit `USING`
+clause.
+
+Type comparison is case- and whitespace-insensitive outside quoted identifiers,
+preserves modifiers and array dimensions, and recognizes these builder types:
+`BIGINT`, `INTEGER`, `SMALLINT`, `TEXT`, `VARCHAR`, `CHAR`, `BOOLEAN`, `REAL`,
+`DOUBLE PRECISION`, `FLOAT`, `NUMERIC`, `DATE`, `TIMESTAMP` and its time-zone
+forms, `TIME` and its time-zone forms, `UUID`, `JSON`, `JSONB`, `BYTEA`, and
+`BLOB`. PostgreSQL aliases canonicalize as follows:
+
+| Accepted spelling | Compared as |
+| --- | --- |
+| `INT8` | `BIGINT` |
+| `INT4`, `INT` | `INTEGER` |
+| `INT2` | `SMALLINT` |
+| `BOOL` | `BOOLEAN` |
+| `FLOAT8` | `DOUBLE PRECISION` |
+| `FLOAT4` | `REAL` |
+| `TIMESTAMPTZ` | `TIMESTAMP WITH TIME ZONE` |
+| `TIMETZ` | `TIME WITH TIME ZONE` |
+| `CHARACTER VARYING` | `VARCHAR` |
+| `DECIMAL` | `NUMERIC` |
+
+`pg_catalog` qualification is treated as the built-in type. Other
+schema-qualified names, such as `public.short_code`, remain custom types.
+
 ## Database target and safeguards
 
 `saz migrate up --direct-dsn "$MIGRATION_DSN"` uses the supplied PostgreSQL connection for all four migration streams. This is intended for deployments where the application's normal DSN targets a read replica or a connection pooler that should not run schema changes. The flag is PostgreSQL-only. Before PostgreSQL writes, the runner checks that the target is not in recovery and is not transaction-read-only; PostgreSQL application migrations are serialized with an advisory lock. These checks do not replace selecting the intended primary database and verifying the target. `saz migrate up` and `saz migrate to` also accept `--lock-wait`, `--ddl-lock-timeout`, and `--statement-timeout`.

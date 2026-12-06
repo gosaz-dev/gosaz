@@ -11,6 +11,12 @@ the change.
 
 ## Unreleased
 
+- Added: `schema.TypedField[T]` supports generated, ORM-backed custom database
+  column types, optional pointer values, and SQLite storage overrides.
+- Fixed: migration SQL type parsing handles schema-qualified, quoted, modified,
+  array, and time-zone spellings and canonicalizes PostgreSQL aliases.
+- Changed: `makemigrations` requires a handwritten `USING` cast for custom
+  column type changes, and migration lint rejects custom targets without one.
 - Changed: `makemigrations` stops on probable column renames until you pass
   `--rename table.old:new` or `--no-rename`.
 

@@ -364,6 +364,7 @@ func TestSupportedDSLMigrationSQLMatchesSchema(t *testing.T) {
 			`"birth_date" DATE,`,
 			`"created_at" TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL`,
 			`"updated_at" TIMESTAMP WITH TIME ZONE DEFAULT now()`,
+			`"credit_limit" NUMERIC(20,4)`,
 		},
 		"blog_posts": {
 			`"id" BIGINT PRIMARY KEY GENERATED ALWAYS AS IDENTITY`,

@@ -53,7 +53,8 @@ The `release-gate` job runs every package serially against PostgreSQL with
 | `int64` auto-increment primary key named `id` | Supported | Primary keys are restricted to int64; `Manager.Create` rejects non-integer keys and `Manager.Get` accepts int64. The generated REST API also requires this `id` shape. | `TestValidateAPIModels_AcceptsOnlyInt64IDPrimaryKey`, `TestManager_WithTx_Commit` |
 | UUID, string or composite primary keys | Not implemented | `Manager.Create` returns `NotImplemented` for non-integer keys; `Manager.Get` takes an `int64`. | [`orm/manager.go`](https://github.com/gosaz-dev/gosaz/blob/master/orm/manager.go) |
 | Schema DSL and `saz generate` | Partially tested | Generation reads your `Fields()`, `Meta()` and relation definitions from source without running them, so it understands only a subset of Go expressions and reports the ones it cannot evaluate. The [models guide](/docs/models/) lists that subset. Fixtures pin the supported subset: generation is byte-identical across runs, strict mode reports unsupported expressions with file and line, the generated fixture compiles, and its migration SQL matches the schema. | `codegen` (`TestSupportedDSL*`), `unit-tests` |
-| Custom field types (`schema.RegisterFieldType`) | Experimental | Registration works at runtime; generation and migrations do not know about custom types. | [`schema/registry.go`](https://github.com/gosaz-dev/gosaz/blob/master/schema/registry.go) |
+| Typed custom fields (`schema.TypedField`) | Supported | The Go type must implement `driver.Valuer` and its pointer must implement `sql.Scanner`. PostgreSQL custom/domain types, schema-qualified spellings, optional `*T` values, SQLite storage overrides, generated code, migration replay, and explicit-cast type changes are covered. | `TestPostgresTypedFieldDomainLifecycle`, `TestManagerTypedFieldSQLiteRoundTrip`, `codegen/typed_field_test.go` |
+| Legacy custom field registry (`schema.RegisterFieldType`) | Experimental | Deprecated; registration remains runtime-only. Use `schema.TypedField` for generated models and migrations. | [`schema/registry.go`](https://github.com/gosaz-dev/gosaz/blob/master/schema/registry.go) |
 | Projects created by `saz new` | Supported | Both templates compile and vet against the current checkout. | `TestNewProjectCompiles` |
 
 ## ORM operations
@@ -104,7 +105,7 @@ The `release-gate` job runs every package serially against PostgreSQL with
 | Admin actions and per-object permission hooks | Partially tested | `admin` tests |
 | Admin change-history store (`core.HistoryManager`) | Partially tested | Gosaz ships `stores/adminstore.History` (database); tests can supply their own `core.HistoryManager`. |
 | Admin UI component overrides (`UIOverrides`) | Experimental | None |
-| Custom field types, `orm.RegisterAnnotation`, `orm.RegisterQueryExpr` | Experimental | None end to end |
+| `orm.RegisterAnnotation`, `orm.RegisterQueryExpr` | Experimental | None end to end |
 | Admin and API plugins (`registry.RegisterPlugin`) | Not implemented | `registry/plugin_unsupported_test.go` |
 
 ## Not in this release

@@ -2,6 +2,7 @@ package parse
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -21,7 +22,7 @@ const (
 	StmtDropTable
 	StmtDropIndex
 	StmtDropColumn
-	StmtNonDDL // SELECT, INSERT, UPDATE, DELETE, etc.
+	StmtNonDDL // Statements that do not change the reconstructed table state.
 )
 
 // Classifier classifies SQL statements by type
@@ -63,6 +64,10 @@ func (c *Classifier) Classify(stmt string) StatementKind {
 		return StmtDropTable
 	case strings.HasPrefix(upper, "DROP INDEX"):
 		return StmtDropIndex
+	case isTypeSetupStatement(stmt):
+		// Custom types and extensions must precede tables that use them, but
+		// they do not have a representation in the reconstructed table state.
+		return StmtNonDDL
 	}
 
 	// Check for non-DDL statements (skip these)
@@ -114,4 +119,58 @@ func (k StatementKind) String() string {
 	default:
 		return "UNKNOWN"
 	}
+}
+
+// typeSetupObjects are the objects whose DDL defines types rather than
+// tables: custom types, domains and the extensions that provide types.
+var typeSetupObjects = []string{"TYPE", "DOMAIN", "EXTENSION"}
+
+// isTypeSetupStatement reports whether stmt creates, alters, drops or
+// comments on a type, domain or extension. It reads tokens, so any
+// whitespace or comment may separate the keywords.
+func isTypeSetupStatement(stmt string) bool {
+	words := leadingSQLTokens(stmt, 4)
+	var objectAt int
+	switch {
+	case startsWithWords(words, "CREATE", "OR", "REPLACE"):
+		objectAt = 3
+	case startsWithWords(words, "CREATE"), startsWithWords(words, "ALTER"), startsWithWords(words, "DROP"):
+		objectAt = 1
+	case startsWithWords(words, "COMMENT", "ON"):
+		objectAt = 2
+	default:
+		return false
+	}
+	if objectAt >= len(words) {
+		return false
+	}
+	object := words[objectAt]
+	return slices.ContainsFunc(typeSetupObjects, object.isWord)
+}
+
+// leadingSQLTokens returns up to limit tokens from the start of stmt.
+func leadingSQLTokens(stmt string, limit int) []sqlToken {
+	var tokens []sqlToken
+	for pos := 0; len(tokens) < limit; {
+		token, next, ok := nextSQLToken(stmt, pos)
+		if !ok || next == pos {
+			break
+		}
+		tokens = append(tokens, token)
+		pos = next
+	}
+	return tokens
+}
+
+// startsWithWords reports whether tokens begin with the given keywords.
+func startsWithWords(tokens []sqlToken, words ...string) bool {
+	if len(tokens) < len(words) {
+		return false
+	}
+	for i, word := range words {
+		if !tokens[i].isWord(word) {
+			return false
+		}
+	}
+	return true
 }

@@ -31,7 +31,9 @@ func (qs *BaseQuerySet[T]) scanRows(rows *sql.Rows) ([]*T, error) {
 
 		// Post-process related fields
 		if postScan != nil {
-			postScan()
+			if err := postScan(); err != nil {
+				return nil, fmt.Errorf("failed to populate scanned row: %w", err)
+			}
 		}
 
 		results = append(results, instance)
@@ -105,7 +107,7 @@ func (qs *BaseQuerySet[T]) buildFieldMap(columns []string) map[string]scanField 
 }
 
 // prepareScanArgs prepares scan arguments using schema
-func (qs *BaseQuerySet[T]) prepareScanArgs(instance *T, columns []string, fieldMap map[string]scanField) ([]interface{}, func()) {
+func (qs *BaseQuerySet[T]) prepareScanArgs(instance *T, columns []string, fieldMap map[string]scanField) ([]interface{}, func() error) {
 	scanArgs := make([]interface{}, len(columns))
 	instanceValue := reflect.ValueOf(instance).Elem()
 
@@ -147,6 +149,10 @@ func (qs *BaseQuerySet[T]) prepareScanArgs(instance *T, columns []string, fieldM
 				}
 			}
 			if field.IsValid() && field.CanSet() {
+				if scanner := customScannerTarget(info.fieldInfo, field); scanner != nil {
+					scanArgs[i] = scanner
+					continue
+				}
 				// For optional fields, scan into a holder to tolerate NULLs
 				if !info.fieldInfo.Required && field.Kind() != reflect.Ptr {
 					holder := new(interface{})
@@ -162,7 +168,7 @@ func (qs *BaseQuerySet[T]) prepareScanArgs(instance *T, columns []string, fieldM
 		}
 	}
 
-	postScan := func() {
+	postScan := func() error {
 		// Populate optional local fields from holders
 		for _, lh := range localHolders {
 			if lh.holder == nil || *lh.holder == nil {
@@ -228,7 +234,7 @@ func (qs *BaseQuerySet[T]) prepareScanArgs(instance *T, columns []string, fieldM
 
 				// Populate fields
 				for fName, holder := range fields {
-					if holder == nil || *holder == nil {
+					if holder == nil {
 						continue
 					}
 
@@ -246,14 +252,72 @@ func (qs *BaseQuerySet[T]) prepareScanArgs(instance *T, columns []string, fieldM
 					}
 
 					if structField.IsValid() && structField.CanSet() {
-						setFieldValue(structField, *holder)
+						// The joined row exists, so a custom column scans NULL
+						// exactly like a direct load does.
+						if scanner := customScannerTarget(fInfo, structField); scanner != nil {
+							if err := scanner.Scan(*holder); err != nil {
+								return fmt.Errorf("scan related field %s.%s: %w", relName, fName, err)
+							}
+							continue
+						}
+						if *holder != nil {
+							setFieldValue(structField, *holder)
+						}
 					}
 				}
 			}
 		}
+		return nil
 	}
 
 	return scanArgs, postScan
+}
+
+// customScannerTarget returns the scan destination of a custom
+// (schema.TypedField) column. Other fields keep the ordinary conversion path
+// even when their type implements sql.Scanner.
+func customScannerTarget(info *FieldInfo, field reflect.Value) sql.Scanner {
+	if info == nil || !info.Custom {
+		return nil
+	}
+	return scannerTarget(field)
+}
+
+// scannerTarget returns a database/sql scan destination that preserves the
+// struct field's Scanner implementation. Pointer fields need a small adapter
+// so a non-NULL value can allocate T before calling (*T).Scan.
+func scannerTarget(field reflect.Value) sql.Scanner {
+	if field.CanAddr() {
+		if scanner, ok := field.Addr().Interface().(sql.Scanner); ok {
+			return scanner
+		}
+	}
+	if field.Kind() != reflect.Ptr || !field.CanSet() {
+		return nil
+	}
+	targetType := field.Type().Elem()
+	if !reflect.PointerTo(targetType).Implements(reflect.TypeOf((*sql.Scanner)(nil)).Elem()) {
+		return nil
+	}
+	return &nullableScannerTarget{field: field}
+}
+
+type nullableScannerTarget struct {
+	field reflect.Value
+}
+
+func (target *nullableScannerTarget) Scan(src interface{}) error {
+	if src == nil {
+		target.field.Set(reflect.Zero(target.field.Type()))
+		return nil
+	}
+	value := reflect.New(target.field.Type().Elem())
+	scanner := value.Interface().(sql.Scanner)
+	if err := scanner.Scan(src); err != nil {
+		return err
+	}
+	target.field.Set(value)
+	return nil
 }
 
 // Helper to set field value with type conversion

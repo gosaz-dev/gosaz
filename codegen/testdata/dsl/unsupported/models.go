@@ -15,6 +15,11 @@ type Article struct {
 
 var translated bool
 
+const customSQLType = "money"
+
+type Money string
+type Box[T any] struct{}
+
 func titleField() schema.Field { return schema.StringField("title") }
 
 func lengthOption() schema.FieldOpt { return schema.MaxLength(200) }
@@ -29,6 +34,11 @@ func (Article) Fields() []schema.Field {
 		titleField(), // want: helper call titleField
 		schema.StringField("slug", lengthOption()),                                              // want: helper call lengthOption
 		schema.StringField("status", schema.ChoicesOpts(schema.NewChoice("draft", "Dra"+"ft"))), // want: helper call ChoicesOpts
+		schema.TypedField[Money]("computed", customSQLType),                                     // want: TypedField SQL type must be a string literal
+		schema.TypedField[citext.Text]("unimported", "citext"),                                  // want: TypedField type argument citext.Text cannot be resolved
+		schema.TypedField[*Money]("pointer", "money"),                                           // want: TypedField type argument *Money cannot be resolved
+		schema.TypedField[Box[other.Money]]("generic", "box"),                                   // want: TypedField type argument Box[other.Money] cannot be resolved
+		schema.TypedField[Money]("missing"),                                                     // want: TypedField SQL type argument is required
 	}
 	for _, locale := range []string{"en", "fr"} { // want: loops cannot be evaluated
 		fields = append(fields, schema.StringField("title_"+locale))

@@ -14,6 +14,7 @@ import (
 	"github.com/go-viper/mapstructure/v2"
 	apicore "github.com/gosaz-dev/gosaz/api/core"
 	"github.com/gosaz-dev/gosaz/db"
+	"github.com/gosaz-dev/gosaz/internal/customfields"
 	"github.com/gosaz-dev/gosaz/orm"
 	"github.com/gosaz-dev/gosaz/schema"
 	validation "github.com/gosaz-dev/gosaz/validate"
@@ -125,8 +126,12 @@ func (a *Admin[T]) createObject(ctx context.Context, tx *db.Tx, data map[string]
 		}
 	}
 
-	// Map data to instance fields
-	if err := a.decodeData(filtered, &instance); err != nil {
+	// Custom fields go through their codec; the rest is decoded generically.
+	generic, err := customfields.DecodeInto(&instance, filtered)
+	if err != nil {
+		return nil, fmt.Errorf("failed to decode data: %w", err)
+	}
+	if err := a.decodeData(generic, &instance); err != nil {
 		return nil, fmt.Errorf("failed to decode data: %w", err)
 	}
 
@@ -209,7 +214,11 @@ func (a *Admin[T]) updateObject(ctx context.Context, tx *db.Tx, id interface{}, 
 	if len(updates) == 0 {
 		return instance, nil
 	}
-	if err := a.manager.UpdateFields(ctx, intID, updates); err != nil {
+	decoded, err := customfields.GoValues(instance, updates)
+	if err != nil {
+		return nil, err
+	}
+	if err := a.manager.UpdateFields(ctx, intID, decoded); err != nil {
 		return nil, err
 	}
 

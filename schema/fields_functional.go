@@ -147,6 +147,11 @@ func DBType(t string) FieldOpt {
 	return func(f *Field) { f.DBType = t }
 }
 
+// SQLiteType sets the column type used by SQLite instead of DBType.
+func SQLiteType(t string) FieldOpt {
+	return func(f *Field) { f.SQLiteType = t }
+}
+
 func DBCollation(c string) FieldOpt {
 	return func(f *Field) { f.DBCollation = c }
 }

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 
+	"github.com/gosaz-dev/gosaz/internal/customfields"
 	"github.com/gosaz-dev/gosaz/orm"
 	"github.com/gosaz-dev/gosaz/schema"
 	validation "github.com/gosaz-dev/gosaz/validate"
@@ -14,6 +15,7 @@ type TypedSerializer[T any] struct {
 	fields    TypedFields[T]
 	schema    schema.Schema
 	data      map[string]interface{}
+	converted map[string]reflect.Value // set by Validate, stored by populateInstance
 	errors    map[string][]string
 	valid     bool
 	instance  *T
@@ -184,6 +186,7 @@ func (ts *TypedSerializer[T]) Deserialize(data map[string]interface{}, instance 
 // Validate validates the serializer data
 func (ts *TypedSerializer[T]) Validate() error {
 	ts.errors = make(map[string][]string)
+	ts.converted = make(map[string]reflect.Value)
 	ts.valid = true
 	if ts.configErr != nil {
 		ts.valid = false
@@ -217,7 +220,7 @@ func (ts *TypedSerializer[T]) Validate() error {
 			ts.addError(name, err.Error())
 			continue
 		}
-		converted, err := valueForField(value, destination.Type())
+		converted, err := valueForSchemaField(value, destination.Type(), field.schemaField)
 		if err != nil {
 			ts.addError(name, err.Error())
 			continue
@@ -241,6 +244,7 @@ func (ts *TypedSerializer[T]) Validate() error {
 				ts.addError(name, err.Error())
 			}
 		}
+		ts.converted[name] = converted
 	}
 
 	if len(ts.errors) > 0 {
@@ -282,34 +286,29 @@ func (ts *TypedSerializer[T]) Serialize(instance *T) (map[string]interface{}, er
 		if err != nil {
 			return nil, fmt.Errorf("field %s: %w", name, err)
 		}
+		if field.schemaField != nil && field.schemaField.Type == schema.TypeCustom {
+			customValue, err := customfields.JSONValue(fieldValue)
+			if err != nil {
+				return nil, fmt.Errorf("field %s: %w", name, err)
+			}
+			result[name] = customValue
+			continue
+		}
 		result[name] = fieldValue.Interface()
 	}
 
 	return result, nil
 }
 
-// populateInstance populates the model instance from validated data
+// populateInstance stores the values Validate converted, so each request
+// value is decoded once and the stored value is the one that was validated.
 func (ts *TypedSerializer[T]) populateInstance() error {
 	if ts.instance == nil {
 		return fmt.Errorf("instance is nil")
 	}
 
-	for name, field := range ts.fields {
-		if field.readOnly {
-			continue
-		}
-
-		value, exists := ts.data[name]
-		if !exists {
-			continue
-		}
-
-		fieldValue, err := resolveTypedField(ts.instance, field)
-		if err != nil {
-			ts.valid = false
-			return fmt.Errorf("field %s: %w", name, err)
-		}
-		converted, err := valueForField(value, fieldValue.Type())
+	for name, converted := range ts.converted {
+		fieldValue, err := resolveTypedField(ts.instance, ts.fields[name])
 		if err != nil {
 			ts.valid = false
 			return fmt.Errorf("field %s: %w", name, err)

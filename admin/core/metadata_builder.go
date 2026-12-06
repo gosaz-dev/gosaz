@@ -551,6 +551,8 @@ func inferWidget(field schema.Field) string {
 			return "textarea"
 		}
 		return "text"
+	case schema.TypeCustom:
+		return "text"
 	case schema.TypeText:
 		return "rich_text"
 	case schema.TypeEmail:
@@ -580,7 +582,7 @@ func inferWidget(field schema.Field) string {
 // inferFilterType infers the filter type from field type
 func inferFilterType(field schema.Field) string {
 	switch field.Type {
-	case schema.TypeString, schema.TypeText, schema.TypeEmail:
+	case schema.TypeString, schema.TypeText, schema.TypeEmail, schema.TypeCustom:
 		return "text"
 	case schema.TypeInt64, schema.TypeInt32, schema.TypeFloat64:
 		return "number"

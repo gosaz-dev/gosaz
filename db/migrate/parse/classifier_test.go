@@ -23,3 +23,37 @@ func TestClassifyDropColumnByStructure(t *testing.T) {
 		}
 	}
 }
+
+func TestClassifyCustomTypeSetupAsStateNeutral(t *testing.T) {
+	c := NewClassifier()
+	for _, statement := range []string{
+		`CREATE DOMAIN short_code AS varchar(16);`,
+		`CREATE TYPE order_status AS ENUM ('open', 'closed');`,
+		`CREATE EXTENSION IF NOT EXISTS citext;`,
+		"CREATE TYPE\nmood AS ENUM ('sad', 'ok');",
+		"CREATE\tDOMAIN short_code AS text;",
+		`ALTER TYPE order_status ADD VALUE 'archived';`,
+		`ALTER DOMAIN short_code SET NOT NULL;`,
+		`ALTER EXTENSION citext UPDATE;`,
+		`DROP TYPE IF EXISTS order_status;`,
+		`DROP DOMAIN short_code;`,
+		`DROP EXTENSION citext;`,
+		`COMMENT ON TYPE order_status IS 'state';`,
+		`COMMENT ON DOMAIN short_code IS 'code';`,
+		"-- setup\nCREATE TYPE mood AS ENUM ('sad');",
+	} {
+		if got := c.Classify(statement); got != StmtNonDDL {
+			t.Errorf("Classify(%q) = %v, want state-neutral %v", statement, got, StmtNonDDL)
+		}
+	}
+}
+
+func TestClassifyTableStatementsAreNotTypeSetup(t *testing.T) {
+	c := NewClassifier()
+	if got := c.Classify(`ALTER TABLE posts ALTER COLUMN body TYPE citext;`); got != StmtAlterTable {
+		t.Errorf("ALTER TABLE .. TYPE classified as %v, want %v", got, StmtAlterTable)
+	}
+	if got := c.Classify(`DROP TABLE types;`); got != StmtDropTable {
+		t.Errorf("DROP TABLE classified as %v, want %v", got, StmtDropTable)
+	}
+}

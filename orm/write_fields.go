@@ -48,6 +48,12 @@ func insertOmitsZeroValue(field schema.Field, value interface{}, fkColumns map[s
 	if !rv.IsValid() {
 		return true
 	}
+	if field.Type == schema.TypeCustom {
+		// Only an unset optional field (a nil pointer) is left to the column
+		// default. Every other value is written and converted once, by
+		// database/sql: a value whose Value() is nil stores NULL, as Update does.
+		return rv.Kind() == reflect.Ptr && rv.IsNil()
+	}
 	if !rv.IsZero() {
 		return false
 	}

@@ -1,5 +1,7 @@
 package schema
 
+import "reflect"
+
 // FieldType represents the type of a field
 type FieldType int
 
@@ -23,6 +25,7 @@ const (
 	TypeForeignKey
 	TypeManyToMany
 	TypeOneToOne
+	TypeCustom
 )
 
 func (t FieldType) String() string {
@@ -65,6 +68,8 @@ func (t FieldType) String() string {
 		return "ManyToMany"
 	case TypeOneToOne:
 		return "OneToOne"
+	case TypeCustom:
+		return "Custom"
 	default:
 		return "Unknown"
 	}
@@ -78,13 +83,16 @@ type Field struct {
 	CustomField CustomField
 	Name        string
 	Type        FieldType
-	Default     interface{}
-	PrimaryKey  bool
+	// GoType is the concrete Go value type backing a custom database column.
+	GoType     reflect.Type
+	Default    interface{}
+	PrimaryKey bool
 
 	// Database configuration (organized in FieldOptions.DBConfig)
 	DBDefault     string // Database-level default (SQL expression)
 	DBColumn      string // Custom database column name
 	DBType        string // Explicit database column type override
+	SQLiteType    string // SQLite column type override for a custom database type
 	DBCollation   string // Character set collation (PostgreSQL, MySQL)
 	DBComment     string // Column comment/description
 	DBTablespace  string // Tablespace for field storage (PostgreSQL)

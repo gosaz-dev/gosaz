@@ -7,6 +7,7 @@ package schema
 type DBConfig struct {
 	Column        string // Custom database column name
 	Type          string // Explicit database column type override
+	SQLiteType    string // SQLite column type override for custom database types
 	Collation     string // Character set collation (PostgreSQL, MySQL)
 	Comment       string // Column comment/description
 	Tablespace    string // Tablespace for field storage (PostgreSQL)
@@ -58,6 +59,7 @@ func (o *FieldOptions) ApplyToField(f *Field) {
 	// DB config
 	f.DBColumn = o.DB.Column
 	f.DBType = o.DB.Type
+	f.SQLiteType = o.DB.SQLiteType
 	f.DBCollation = o.DB.Collation
 	f.DBComment = o.DB.Comment
 	f.DBTablespace = o.DB.Tablespace

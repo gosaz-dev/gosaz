@@ -16,6 +16,8 @@ var (
 // RegisterFieldType registers a custom field type that can be used by third-party packages
 // or users to extend the schema system.
 //
+// Deprecated: use TypedField for custom column types.
+//
 // Example:
 //
 //	RegisterFieldType("custom_type", func(name string) Field {
@@ -42,6 +44,8 @@ func RegisterFieldType(typeName string, factory FieldFactory) error {
 }
 
 // UnregisterFieldType removes a registered field type.
+//
+// Deprecated: use TypedField for custom column types.
 func UnregisterFieldType(typeName string) {
 	registryMutex.Lock()
 	defer registryMutex.Unlock()
@@ -49,6 +53,8 @@ func UnregisterFieldType(typeName string) {
 }
 
 // GetFieldFactory retrieves the factory function for a registered field type.
+//
+// Deprecated: use TypedField for custom column types.
 func GetFieldFactory(typeName string) (FieldFactory, error) {
 	registryMutex.RLock()
 	defer registryMutex.RUnlock()

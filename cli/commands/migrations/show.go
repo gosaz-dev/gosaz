@@ -88,8 +88,9 @@ func (c *ShowCommand) Execute(ctx *core.Context, args []string) error {
 	// Convert state to model definitions
 	previousDefs := state.ToModelDefinitions()
 
-	// Detect changes
-	changes, err := migrate.DetectChanges(currentDefs, previousDefs)
+	// Detect changes as makemigrations would for the configured driver.
+	driver := ctx.Config.GetDriver()
+	changes, err := migrate.DetectChangesForDriver(driver, currentDefs, previousDefs)
 	if err != nil {
 		return fmt.Errorf("failed to detect changes: %w", err)
 	}
@@ -100,7 +101,6 @@ func (c *ShowCommand) Execute(ctx *core.Context, args []string) error {
 	}
 
 	// Generate SQL preview
-	driver := ctx.Config.GetDriver()
 	sqlGen, err := migrate.NewSQLGenerator(driver)
 	if err != nil {
 		return fmt.Errorf("failed to create SQL generator: %w", err)

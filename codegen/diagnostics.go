@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/token"
 	"sort"
+	"strings"
 )
 
 // Diagnostic reports a model expression that code generation cannot evaluate.
@@ -364,10 +365,16 @@ func (p *ASTParser) reportNestedConstructorHelpers(call *ast.CallExpr, assigned 
 		method, isSchemaPkg := p.chainMethod(callExpr)
 		start := 0
 		if isSchemaPkg && p.isFieldBuilder(method) {
+			if method == typedFieldType {
+				p.reportTypedFieldDiagnostics(callExpr, model, methodName)
+			}
 			if len(callExpr.Args) > 0 {
 				p.reportConstructorArg(callExpr.Args[0], assigned, model, methodName, seenCalls, true)
 			}
 			start = 1
+			if method == typedFieldType {
+				start = 2
+			}
 		}
 		for i := start; i < len(callExpr.Args); i++ {
 			p.reportConstructorArg(callExpr.Args[i], assigned, model, methodName, seenCalls, false)
@@ -425,6 +432,9 @@ func (p *ASTParser) reportConstructorArg(arg ast.Expr, assigned map[string]ast.E
 }
 
 func (p *ASTParser) chainMethod(call *ast.CallExpr) (string, bool) {
+	if method, ok := p.indexedFieldBuilderName(call.Fun); ok {
+		return method, true
+	}
 	if sel, ok := call.Fun.(*ast.SelectorExpr); ok {
 		if ident, ok := sel.X.(*ast.Ident); ok && p.isSchemaQualifier(ident.Name) {
 			return sel.Sel.Name, true
@@ -435,6 +445,28 @@ func (p *ASTParser) chainMethod(call *ast.CallExpr) (string, bool) {
 		return ident.Name, false
 	}
 	return "", false
+}
+
+func (p *ASTParser) reportTypedFieldDiagnostics(call *ast.CallExpr, model, methodName string) {
+	if len(call.Args) < 2 {
+		p.reportDiagnostic(call.Pos(), model, methodName, "TypedField SQL type argument is required")
+	} else if sqlType, ok := unquoteStringLit(call.Args[1]); !ok {
+		p.reportDiagnostic(call.Args[1].Pos(), model, methodName, "TypedField SQL type must be a string literal")
+	} else if strings.TrimSpace(sqlType) == "" {
+		p.reportDiagnostic(call.Args[1].Pos(), model, methodName, "TypedField SQL type cannot be empty")
+	}
+
+	typeArg, ok := typedFieldTypeArgument(call)
+	if !ok {
+		p.reportDiagnostic(call.Pos(), model, methodName, "TypedField type argument expression cannot be resolved; use a named type from an imported package")
+		return
+	}
+	if _, _, resolved := p.resolveTypedFieldType(call); !resolved {
+		p.reportDiagnostic(typeArg.Pos(), model, methodName, fmt.Sprintf(
+			"TypedField type argument %s cannot be resolved; use a named type from an imported package",
+			p.expressionString(typeArg),
+		))
+	}
 }
 
 func (p *ASTParser) isSupportedOptionCall(methodName string, call *ast.CallExpr) bool {

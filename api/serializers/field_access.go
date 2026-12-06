@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 
+	"github.com/gosaz-dev/gosaz/internal/customfields"
 	"github.com/gosaz-dev/gosaz/schema"
 )
 
@@ -55,6 +56,17 @@ func valueForField(value interface{}, target reflect.Type) (reflect.Value, error
 		return v.Convert(target), nil
 	}
 	return reflect.Value{}, fmt.Errorf("expected %s, got %s", target, v.Type())
+}
+
+func valueForSchemaField(value interface{}, target reflect.Type, field *schema.Field) (reflect.Value, error) {
+	if field == nil || field.Type != schema.TypeCustom {
+		return valueForField(value, target)
+	}
+	converted := reflect.New(target).Elem()
+	if err := customfields.SetJSONValue(converted, value); err != nil {
+		return reflect.Value{}, err
+	}
+	return converted, nil
 }
 
 func numericConversionFits(v reflect.Value, target reflect.Type) bool {
