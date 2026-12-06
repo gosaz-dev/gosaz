@@ -2,10 +2,13 @@
 package {{.Package}}
 
 import (
-{{- if .NeedsTime}}
-	"time"
+{{- if .StdlibImports}}
+{{- range .StdlibImports}}
+	{{.}}
 {{- end}}
-{{- range .GoImports}}
+
+{{end -}}
+{{- range .ThirdPartyImports}}
 	{{.}}
 {{- end}}
 	"github.com/gosaz-dev/gosaz/orm"

@@ -16,7 +16,7 @@ Gosaz (`github.com/gosaz-dev/gosaz`) is a schema-first, batteries-included Go we
 
 - **Framework root (`github.com/gosaz-dev/gosaz`)**:
   - `schema/`: Model schema DSL (`schema.Int64Field`, `ForeignKeyField`, `Meta`, `ModelHooks`)
-  - `codegen/`: AST-based code generation (`gen.go`, `api_gen.go`)
+  - `codegen/`: AST-based code generation (`gen.go`, editable `api.go`)
   - `orm/`: Generic `Manager[T]`, immutable `QuerySet[T]`, typed expressions, `SelectRelated`/`PrefetchRelated`
   - `filter/`: Shared filter AST, parser, security whitelist, optimizer
   - `db/`: PostgreSQL/SQLite connections, pooling, `WithTx`, savepoints, `db/migrate/`

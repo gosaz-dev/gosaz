@@ -119,7 +119,7 @@ func (User) Hooks() *schema.ModelHooks {
 
 `
 
-	if err := os.WriteFile(filepath.Clean(filepath.Join(appPath, "models.go")), []byte(userModel), 0600); err != nil {
+	if err := writeFormattedGoFile(filepath.Join(appPath, "models.go"), []byte(userModel), 0600); err != nil {
 		_ = os.RemoveAll(appPath)
 		return fmt.Errorf("failed to create models.go: %w", err)
 	}
@@ -144,7 +144,7 @@ func init() {
 }
 `
 
-	if err := os.WriteFile(filepath.Clean(filepath.Join(appPath, "admin.go")), []byte(adminCode), 0600); err != nil {
+	if err := writeFormattedGoFile(filepath.Join(appPath, "admin.go"), []byte(adminCode), 0600); err != nil {
 		_ = os.RemoveAll(appPath)
 		return fmt.Errorf("failed to create admin.go: %w", err)
 	}
@@ -483,7 +483,7 @@ func writeJSON(w http.ResponseWriter, status int, payload any) {
 }
 `
 
-	if err := os.WriteFile(filepath.Clean(filepath.Join(appPath, "api.go")), []byte(apiCode), 0600); err != nil {
+	if err := writeFormattedGoFile(filepath.Join(appPath, "api.go"), []byte(apiCode), 0600); err != nil {
 		_ = os.RemoveAll(appPath)
 		return fmt.Errorf("failed to create api.go: %w", err)
 	}
@@ -568,7 +568,7 @@ func wireAuthAPI(projectRoot string) error {
 			stdlog.Fatal(err)
 		}`
 	content = strings.Replace(content, adminRoutes, authRoutes, 1)
-	if err := os.WriteFile(filepath.Clean(mainPath), []byte(content), 0600); err != nil {
+	if err := writeFormattedGoFile(mainPath, []byte(content), 0600); err != nil {
 		return fmt.Errorf("failed to update cmd/server/main.go: %w", err)
 	}
 	return nil

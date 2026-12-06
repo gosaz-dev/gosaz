@@ -282,10 +282,10 @@ func runOpenAPIDiff(t *testing.T, ctx context.Context, oldCLIBin, projectDir str
 				}
 			}
 		}
-		// Also inspect api_gen.go for registered endpoints if present
+		// Also inspect api.go (or legacy api_gen.go) for registered endpoints if present
 		var registeredPaths []string
 		_ = filepath.Walk(dir, func(p string, info os.FileInfo, err error) error {
-			if err == nil && !info.IsDir() && info.Name() == "api_gen.go" {
+			if err == nil && !info.IsDir() && (info.Name() == "api.go" || info.Name() == "api_gen.go") {
 				if content, rErr := os.ReadFile(p); rErr == nil {
 					for _, line := range strings.Split(string(content), "\n") {
 						if strings.Contains(line, "apiRouter.Register(") {

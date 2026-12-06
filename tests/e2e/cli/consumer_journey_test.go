@@ -118,7 +118,7 @@ func serverBinaryName() string {
 func hashConsumerGeneratedFiles(t *testing.T, projectDir string) map[string][32]byte {
 	t.Helper()
 	hashes := make(map[string][32]byte)
-	for _, name := range []string{"gen.go", "api_gen.go"} {
+	for _, name := range []string{"gen.go", "api.go"} {
 		path := filepath.Join(projectDir, "app", "work", name)
 		content, err := os.ReadFile(path)
 		require.NoError(t, err, "generated file %s", name)

@@ -96,34 +96,26 @@ func (c *AddHandlerCommand) Execute(ctx *core.Context, args []string) error {
 	appPath := filepath.Join(projectRoot, "app", appName)
 	handlersPath := filepath.Join(appPath, "handlers.go")
 
-	// Check if handlers.go exists
-	if _, err := os.Stat(handlersPath); os.IsNotExist(err) {
-		// Create new handlers.go file
-		packageDecl := fmt.Sprintf("package %s\n\n", appName)
-		if err := os.WriteFile(filepath.Clean(handlersPath), []byte(packageDecl), 0600); err != nil {
-			return fmt.Errorf("failed to create handlers.go: %w", err)
-		}
-	}
-
 	// Render handler code
 	handlerCode, err := renderHandlerTemplate(templateData)
 	if err != nil {
 		return fmt.Errorf("failed to render handler template: %w", err)
 	}
 
-	// Append to handlers.go
-	file, err := os.OpenFile(filepath.Clean(handlersPath), os.O_APPEND|os.O_WRONLY, 0600)
+	// Create handlers.go or append handler functions to existing file.
+	existing, err := os.ReadFile(filepath.Clean(handlersPath))
+	var combined []byte
 	if err != nil {
-		return fmt.Errorf("failed to open handlers.go: %w", err)
+		if !os.IsNotExist(err) {
+			return fmt.Errorf("failed to read handlers.go: %w", err)
+		}
+		combined = handlerCode
+	} else {
+		combined = append(existing, append([]byte("\n"), stripHandlerPreamble(handlerCode)...)...)
 	}
-	defer file.Close()
 
-	if _, err := file.WriteString("\n" + string(handlerCode)); err != nil {
+	if err := writeFormattedGoFile(handlersPath, combined, 0600); err != nil {
 		return fmt.Errorf("failed to write handler: %w", err)
-	}
-
-	if err := file.Close(); err != nil {
-		return fmt.Errorf("failed to close handlers.go: %w", err)
 	}
 
 	fmt.Printf("✓ Added handler %s to app %s\n", handlerName, appName)
@@ -156,4 +148,34 @@ func renderHandlerTemplate(data templates.TemplateData) ([]byte, error) {
 		return nil, err
 	}
 	return out.Bytes(), nil
+}
+
+// stripHandlerPreamble strips leading package and import blocks from a rendered
+// handler template when appending to an existing handlers.go file.
+func stripHandlerPreamble(src []byte) []byte {
+	lines := bytes.Split(src, []byte("\n"))
+	i := 0
+	for i < len(lines) {
+		trimmed := bytes.TrimSpace(lines[i])
+		if len(trimmed) == 0 || bytes.HasPrefix(trimmed, []byte("package ")) {
+			i++
+			continue
+		}
+		if bytes.HasPrefix(trimmed, []byte("import (")) {
+			i++
+			for i < len(lines) && !bytes.HasPrefix(bytes.TrimSpace(lines[i]), []byte(")")) {
+				i++
+			}
+			if i < len(lines) {
+				i++
+			}
+			continue
+		}
+		if bytes.HasPrefix(trimmed, []byte("import ")) {
+			i++
+			continue
+		}
+		break
+	}
+	return bytes.Join(lines[i:], []byte("\n"))
 }

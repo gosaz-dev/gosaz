@@ -2,6 +2,7 @@ package generator
 
 import (
 	"errors"
+	"go/format"
 	"go/parser"
 	"go/token"
 	"os"
@@ -175,14 +176,12 @@ func TestWriteTemplate_UpdatesSymlinkTargetWithoutReplacingLink(t *testing.T) {
 	assert.NotZero(t, info.Mode()&os.ModeSymlink)
 }
 
-func TestWriteCombinedAndAPI_SecondRenameFailureRestoresBothDestinations(t *testing.T) {
+func TestWriteCombinedAndAPI_SecondRenameFailureRestoresGen(t *testing.T) {
 	tmpDir := t.TempDir()
 	genPath := filepath.Join(tmpDir, "gen.go")
-	apiPath := filepath.Join(tmpDir, "api_gen.go")
+	apiPath := filepath.Join(tmpDir, "api.go")
 	oldGen := []byte(generatedHeader + "\nold generated models\n")
-	oldAPI := []byte(generatedHeader + "\nold generated API\n")
 	require.NoError(t, os.WriteFile(genPath, oldGen, 0640))
-	require.NoError(t, os.WriteFile(apiPath, oldAPI, 0600))
 
 	writer := NewWriter()
 	writer.rename = func(oldPath, newPath string) error {
@@ -207,25 +206,43 @@ func TestWriteCombinedAndAPI_SecondRenameFailureRestoresBothDestinations(t *test
 	require.ErrorContains(t, err, "injected second rename failure")
 	genContents, readErr := os.ReadFile(genPath)
 	require.NoError(t, readErr)
-	apiContents, readErr := os.ReadFile(apiPath)
-	require.NoError(t, readErr)
 	assert.Equal(t, oldGen, genContents)
-	assert.Equal(t, oldAPI, apiContents)
+	assert.NoFileExists(t, apiPath)
 	genInfo, statErr := os.Stat(genPath)
 	require.NoError(t, statErr)
-	apiInfo, statErr := os.Stat(apiPath)
-	require.NoError(t, statErr)
 	assert.Equal(t, os.FileMode(0640), genInfo.Mode().Perm())
-	assert.Equal(t, os.FileMode(0600), apiInfo.Mode().Perm())
 	matches, globErr := filepath.Glob(filepath.Join(tmpDir, ".*.*-*"))
 	require.NoError(t, globErr)
 	assert.Empty(t, matches)
 }
 
+func TestWriteCombinedAndAPI_SkipsExistingAPIFile(t *testing.T) {
+	tmpDir := t.TempDir()
+	genPath := filepath.Join(tmpDir, "gen.go")
+	apiPath := filepath.Join(tmpDir, "api.go")
+	customAPI := []byte("package models\n\n// custom user-edited API\n")
+	require.NoError(t, os.WriteFile(genPath, []byte(generatedHeader+"\nold gen\n"), 0644))
+	require.NoError(t, os.WriteFile(apiPath, customAPI, 0600))
+	definitions := []*ModelDefinition{{
+		Package: "models",
+		Name:    "Product",
+		Fields: []FieldDefinition{{
+			Name: "id", Type: "Int64", GoType: "int64", PrimaryKey: true, AutoIncrement: true,
+		}},
+	}}
+
+	require.NoError(t, NewWriter().WriteCombinedAndAPI(definitions, tmpDir))
+	gotAPI, err := os.ReadFile(apiPath)
+	require.NoError(t, err)
+	assert.Equal(t, customAPI, gotAPI)
+	gotGen, err := os.ReadFile(genPath)
+	require.NoError(t, err)
+	assert.Contains(t, string(gotGen), "type ProductGenerated struct")
+}
+
 func TestWriteCombinedAndAPI_SuccessRemovesDestinationBackups(t *testing.T) {
 	tmpDir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(tmpDir, "gen.go"), []byte(generatedHeader+"\nold gen\n"), 0644))
-	require.NoError(t, os.WriteFile(filepath.Join(tmpDir, "api_gen.go"), []byte(generatedHeader+"\nold api\n"), 0644))
 	definitions := []*ModelDefinition{{
 		Package: "models",
 		Name:    "Product",
@@ -238,6 +255,78 @@ func TestWriteCombinedAndAPI_SuccessRemovesDestinationBackups(t *testing.T) {
 	backups, err := filepath.Glob(filepath.Join(tmpDir, ".*.bak-*"))
 	require.NoError(t, err)
 	assert.Empty(t, backups)
+}
+
+func TestRenderCombinedAndAPI_AreGofmtClean(t *testing.T) {
+	defs := []*ModelDefinition{{
+		Package: "blog",
+		Name:    "Article",
+		Meta:    MetaDefinition{TableName: "articles"},
+		Fields: []FieldDefinition{
+			{Name: "id", Type: "Int64Field", GoType: "int64", PrimaryKey: true, AutoIncrement: true},
+			{Name: "title", Type: "StringField", GoType: "string", Required: true},
+			{Name: "published_at", Type: "TimeField", GoType: "*time.Time"},
+		},
+	}}
+
+	w := NewWriter()
+	genSrc, err := w.renderCombined(defs)
+	require.NoError(t, err)
+	formattedGen, err := format.Source(genSrc)
+	require.NoError(t, err)
+	assert.Equal(t, string(formattedGen), string(genSrc), "gen.go output must be gofmt-clean")
+	assert.Contains(t, string(genSrc), generatedHeader)
+
+	apiSrc, err := w.renderAPI("blog", allAPIModels(defs), true)
+	require.NoError(t, err)
+	formattedAPI, err := format.Source(apiSrc)
+	require.NoError(t, err)
+	assert.Equal(t, string(formattedAPI), string(apiSrc), "api.go output must be gofmt-clean")
+	assert.NotContains(t, string(apiSrc), "DO NOT EDIT")
+}
+
+func TestWriteCombinedAndAPI_SkipsSymlinkAPIFile(t *testing.T) {
+	defs := []*ModelDefinition{{
+		Package: "models",
+		Name:    "Product",
+		Fields: []FieldDefinition{{
+			Name: "id", Type: "Int64", GoType: "int64", PrimaryKey: true, AutoIncrement: true,
+		}},
+	}}
+
+	t.Run("valid symlink", func(t *testing.T) {
+		tmpDir := t.TempDir()
+		target := filepath.Join(tmpDir, "real_api.go")
+		customAPI := []byte("package models\n\n// symlinked custom api\n")
+		require.NoError(t, os.WriteFile(target, customAPI, 0600))
+		require.NoError(t, os.Symlink(target, filepath.Join(tmpDir, "api.go")))
+
+		require.NoError(t, NewWriter().WriteCombinedAndAPI(defs, tmpDir))
+		gotTarget, err := os.ReadFile(target)
+		require.NoError(t, err)
+		assert.Equal(t, customAPI, gotTarget)
+		assert.FileExists(t, filepath.Join(tmpDir, "gen.go"))
+	})
+
+	t.Run("dangling symlink", func(t *testing.T) {
+		tmpDir := t.TempDir()
+		target := filepath.Join(tmpDir, "missing_api.go")
+		require.NoError(t, os.Symlink(target, filepath.Join(tmpDir, "api.go")))
+
+		require.NoError(t, NewWriter().WriteCombinedAndAPI(defs, tmpDir))
+		assert.NoFileExists(t, target)
+		assert.FileExists(t, filepath.Join(tmpDir, "gen.go"))
+	})
+
+	t.Run("symlink to directory returns error", func(t *testing.T) {
+		tmpDir := t.TempDir()
+		dirTarget := filepath.Join(tmpDir, "apidir")
+		require.NoError(t, os.Mkdir(dirTarget, 0750))
+		require.NoError(t, os.Symlink(dirTarget, filepath.Join(tmpDir, "api.go")))
+
+		err := NewWriter().WriteCombinedAndAPI(defs, tmpDir)
+		require.ErrorContains(t, err, "is a directory")
+	})
 }
 
 func TestRenderCombined_ImportsTimeOnlyWhenUsed(t *testing.T) {

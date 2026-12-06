@@ -1,6 +1,8 @@
 package project
 
 import (
+	"bytes"
+	"go/format"
 	"io"
 	"os"
 	"path/filepath"
@@ -76,10 +78,13 @@ func readScaffold(t *testing.T, path string) string {
 
 func TestAddAppCreatesSourceFiles(t *testing.T) {
 	root := scaffoldApp(t)
-	for _, name := range []string{"models.go", "admin.go", "api.go"} {
+	for _, name := range []string{"models.go", "admin.go"} {
 		if _, err := os.Stat(filepath.Join(root, "app", "blog", name)); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if _, err := os.Stat(filepath.Join(root, "app", "blog", "api.go")); !os.IsNotExist(err) {
+		t.Fatalf("expected add app not to create stub api.go, got err=%v", err)
 	}
 }
 
@@ -89,7 +94,7 @@ func TestAddAppCreatesSourceFilesWithPrivatePermissions(t *testing.T) {
 	}
 
 	root := scaffoldApp(t)
-	for _, name := range []string{"models.go", "admin.go", "api.go"} {
+	for _, name := range []string{"models.go", "admin.go"} {
 		info, err := os.Stat(filepath.Join(root, "app", "blog", name))
 		if err != nil {
 			t.Fatal(err)
@@ -151,10 +156,12 @@ func TestAddAPISelectsResourcePath(t *testing.T) {
 func TestAddAPIDryRunPreviewsWithoutWriting(t *testing.T) {
 	root := scaffoldApp(t)
 	path := filepath.Join(root, "app", "blog", "api.go")
-	before := readScaffold(t, path)
 	out := scaffoldRun(t, NewAddAPICommand(), []string{"--app", "blog", "--model", "Post", "--dry-run"}, "posts")
-	if !strings.Contains(out, "would create API posts") || readScaffold(t, path) != before {
-		t.Fatal("dry-run changed API or omitted preview")
+	if !strings.Contains(out, "would create API posts") {
+		t.Fatal("dry-run omitted preview")
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("dry-run should not create api.go, got err=%v", err)
 	}
 }
 
@@ -278,5 +285,30 @@ func TestAddModelDryRunPreviewsWithoutWriting(t *testing.T) {
 	out := scaffoldRun(t, NewAddModelCommand(), []string{"--app", "blog", "--dry-run"}, "Post")
 	if !strings.Contains(out, "would create model") || readScaffold(t, path) != before {
 		t.Fatal("preview missing or model written")
+	}
+}
+
+func TestScaffoldedGoFilesAreGofmtClean(t *testing.T) {
+	root := scaffoldProject(t)
+	scaffoldRun(t, NewAddAppCommand(), []string{"--example"}, "blog")
+	scaffoldRun(t, NewAddAPICommand(), []string{"--app", "blog", "--model", "Post"}, "posts")
+	scaffoldRun(t, NewAddAPICommand(), []string{"--app", "blog", "--model", "Comment"}, "comments")
+	scaffoldRun(t, NewAddHandlerCommand(), []string{"--app", "blog", "--path", "/posts"}, "ListPosts")
+	scaffoldRun(t, NewAddHandlerCommand(), []string{"--app", "blog", "--path", "/posts/{id}"}, "GetPost")
+	scaffoldRun(t, NewAddServiceCommand(), []string{"--app", "blog"}, "PostService")
+
+	for _, name := range []string{"models.go", "admin.go", "api.go", "handlers.go", "services.go"} {
+		path := filepath.Join(root, "app", "blog", name)
+		got, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		want, err := format.Source(got)
+		if err != nil {
+			t.Fatalf("format %s: %v\n%s", name, err, got)
+		}
+		if !bytes.Equal(got, want) {
+			t.Errorf("%s is not gofmt-formatted:\ngot:\n%s\nwant:\n%s", name, got, want)
+		}
 	}
 }

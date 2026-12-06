@@ -23,7 +23,7 @@ saz version
 
 ### 2. Regenerate Model & API Code
 
-Hand edits to `gen.go` and `api_gen.go` are not preserved. Re-run `saz generate` for every app package:
+Hand edits to `gen.go` are not preserved (`api.go` is user-editable and skipped if it already exists). Re-run `saz generate` for every app package:
 
 ```bash
 `saz generate --models ./app/blog --output ./app/blog

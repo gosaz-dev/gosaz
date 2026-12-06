@@ -18,8 +18,8 @@ saz generate
 # Recommended for `saz new` apps: pass both --models and --output
 `saz generate --models ./app/blog --output ./app/blog
 
-# Generate REST ViewSets, serializers, and routes (api_gen.go) too
-`saz generate --models ./app/blog --output ./app/blog --api
+# Generate editable REST ViewSets, serializers, and routes (api.go) if missing
+saz generate --models ./app/blog --output ./app/blog --api
 
 # Fail immediately on unsupported schema expressions
 `saz generate --models ./app/blog --output ./app/blog --strict
@@ -33,12 +33,12 @@ saz generate
 - **`<Model>Objects`**: Package-level `*orm.Manager[Model]` bound to `Meta().TableName` (or snake_case plural of the model name). Bind its database at startup with `<Model>Objects.SetDB(database)`.
 - **`<Model>Fields` & `<Model>FieldsInstance`**: Typed `orm.Field[T]` accessors for compile-time-checked queries.
 
-### `api_gen.go` (with `--api`)
-- Generated REST serializers, `ViewSet` wiring (with `RejectUnknownRequestFields: true`), and route registration helpers.
+### `api.go` (with `--api`)
+- Generated editable REST serializers, `ViewSet` wiring (with `RejectUnknownRequestFields: true`), and route registration helpers. Created only when `api.go` does not already exist; existing `api.go` files are never overwritten so you can edit them directly.
 
 ## Rules & Caveats
 
 - **Same-file requirement**: The AST parser inspects each `.go` file independently. `Fields()`, `Meta()`, `Relations()`, and `Hooks()` must live in the same file as the model struct.
 - **`--api` primary key requirement**: `saz generate --api` refuses any model whose primary key is not a single auto-increment `int64` named `id`, plus a writable `int64` ID (declared `ID`/`Id`, embedded `<Model>Generated`, or `GetID`/`SetID` on the model itself).
-- **Never hand-edit generated files**: Changes to `gen.go` or `api_gen.go` are overwritten on the next `saz generate` run. Always regenerate after model edits or Gosaz upgrades.
-- **`saz auth` + `--api`**: Running `saz generate --api` on an `app/auth` package that already defines user serializers can duplicate symbols; inspect `api_gen.go` if customizing `app/auth`.
+- **Never hand-edit `gen.go`**: Changes to `gen.go` are overwritten on the next `saz generate` run. Always regenerate after model edits or Gosaz upgrades. `api.go` is user-editable and is skipped once created.
+- **`saz auth` + `--api`**: `saz auth` scaffolds `app/auth/api.go`; subsequent `saz generate --api` runs preserve existing `api.go` files untouched.

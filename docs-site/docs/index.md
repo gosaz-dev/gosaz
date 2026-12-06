@@ -22,7 +22,7 @@ Use this page to find the guide or reference for a Gosaz task. Capability tiers,
 ### Database and models
 
 - [Models](/docs/models): schema fields, relations, defaults, and validation
-- [Code generation](/docs/codegen): AST parsing, `gen.go`, and `api_gen.go`
+- [Code generation](/docs/codegen): AST parsing, `gen.go`, and `api.go`
 - [ORM](/docs/orm): queries, relations, aggregates, and transactions
 - [Migrations](/docs/migrations): generate, inspect, apply, and recover migrations
 - [Testing](/docs/testing): unit, API, and PostgreSQL integration tests

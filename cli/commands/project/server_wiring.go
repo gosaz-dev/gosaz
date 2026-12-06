@@ -70,7 +70,7 @@ func wireApp(projectRoot, appName string) (bool, error) {
 		return mainExists, err
 	}
 	content = strings.Replace(content, gosazServerImport, fmt.Sprintf("_ %q\n\t%s", modulePath+"/app/"+appName, gosazServerImport), 1)
-	if err := os.WriteFile(filepath.Clean(mainPath), []byte(content), 0600); err != nil {
+	if err := writeFormattedGoFile(mainPath, []byte(content), 0600); err != nil {
 		return false, fmt.Errorf("failed to update cmd/server/main.go: %w", err)
 	}
 	return true, nil

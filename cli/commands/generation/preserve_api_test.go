@@ -30,12 +30,12 @@ func TestGenerateWithoutAPIFlagRetainsEarlierAPIFile(t *testing.T) {
 		}
 	}
 	run(true)
-	before, err := os.ReadFile(filepath.Join(dir, "api_gen.go"))
+	before, err := os.ReadFile(filepath.Join(dir, "api.go"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	run(false)
-	after, err := os.ReadFile(filepath.Join(dir, "api_gen.go"))
+	after, err := os.ReadFile(filepath.Join(dir, "api.go"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -18,13 +18,13 @@ metadata:
 |---|---|---|
 | `saz version` | Print CLI version | — |
 | `saz new <name>` | Scaffold a new project | `--database` (`postgres`/`sqlite`), `--template` (`simple`/`advanced`), `--docker=false` |
-| `saz add app <name>` | Create `app/<name>/` (`models.go`, `admin.go`, `api.go`) | `--example` |
+| `saz add app <name>` | Create `app/<name>/` (`models.go`, `admin.go`) | `--example` |
 | `saz add model <name>` | Add a model to an app | `--app <name>` |
 | `saz add api <name>` | Add an API file to an app | `--app <name>` |
 | `saz add handler <name>` | Add an HTTP handler | `--app <name>` |
 | `saz add service <name>` | Add a service | `--app <name>` |
 | `saz auth` | Scaffold `app/auth` and wire auth routes in root `main.go` (silently skipped if root `main.go` is absent) | — |
-| `saz generate` | AST-parse models and emit `gen.go` (and `api_gen.go` with `--api`) | `--models`, `--output`, `--api`, `--strict` |
+| `saz generate` | AST-parse models and emit `gen.go` (and editable `api.go` with `--api` if absent) | `--models`, `--output`, `--api`, `--strict` |
 | `saz makemigrations <name>` | Diff models vs migration history and write a single `<version>_<name>.sql` file | `--auto`, `--models`, `--path`, `--with-down`, `--empty` |
 | `saz migrate up` | Apply framework, enabled identity, audit, then app migrations | `--path`, `--schema`, `--dry-run`, `--allow-destructive`, `--allow-out-of-order`, `--direct-dsn`, `--lock-wait`, `--ddl-lock-timeout`, `--statement-timeout` |
 | `saz migrate to <version>` | Apply migrations through a target version | Same flags as `migrate up` |

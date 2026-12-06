@@ -19,7 +19,7 @@ saz version
 | Command | Description | Key Flags |
 |---|---|---|
 | `saz new <name>` | Scaffold a new Gosaz project | `--database` (`postgres`/`sqlite`), `--template` (`simple`/`advanced`), `--docker` |
-| `saz add app <name>` | Add `app/<name>/` (`models.go`, `admin.go`, `api.go`) | `--example` |
+| `saz add app <name>` | Add `app/<name>/` (`models.go`, `admin.go`) | `--example` |
 | `saz add model <name>` | Add a model to an app | `--app <name>` |
 | `saz add api <name>` | Add an API ViewSet/serializer file | `--app <name>` |
 | `saz add handler <name>` | Add an HTTP handler | `--app <name>` |
@@ -36,8 +36,8 @@ saz version
 | Flag | Default | Description |
 |---|---|---|
 | `--models` | `./app` (if exists) else `./models` | Directory containing model `.go` files |
-| `--output` | Same as `--models` | Output directory for `gen.go` and `api_gen.go` |
-| `--api` | `false` | Generate REST serializers, ViewSets, and route registration (`api_gen.go`) |
+| `--output` | Same as `--models` | Output directory for `gen.go` and `api.go` |
+| `--api` | `false` | Generate editable REST serializers, ViewSets, and route registration (`api.go`, skipped if it already exists) |
 | `--strict` | `false` | Fail on any schema expression the AST parser cannot evaluate |
 
 See [Code Generation](/docs/codegen/) for full details and caveats.

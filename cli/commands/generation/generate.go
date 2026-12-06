@@ -122,6 +122,22 @@ func (c *GenerateCommand) Execute(ctx *core.Context, args []string) error {
 			}
 			if generateAPI {
 				for _, app := range pending {
+					apiPath := filepath.Join(app.targetOutput, "api.go")
+					info, statErr := os.Lstat(apiPath)
+					if statErr == nil {
+						if info.IsDir() {
+							return fmt.Errorf("generation failed for %s: destination %s is a directory", app.name, apiPath)
+						}
+						if info.Mode()&os.ModeSymlink != 0 {
+							if target, targetErr := os.Stat(apiPath); targetErr == nil && target.IsDir() {
+								return fmt.Errorf("generation failed for %s: destination %s is a directory", app.name, apiPath)
+							}
+						}
+						continue
+					}
+					if !os.IsNotExist(statErr) {
+						return fmt.Errorf("generation failed for %s: failed to inspect %s: %w", app.name, apiPath, statErr)
+					}
 					parser := codegen.NewASTParser()
 					definitions, parseErr := parser.ParseDirectory(app.appPath)
 					if parseErr != nil {

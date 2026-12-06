@@ -78,10 +78,10 @@ func TestAuthScaffoldGenerateProducesCompilablePackage(t *testing.T) {
 
 	require.Equal(t, 1, countUserObjectsDecls(t, appPath),
 		"expected exactly one UserObjects declaration after generation")
-	apiSource, err := os.ReadFile(filepath.Join(appPath, "api_gen.go"))
+	require.NoFileExists(t, filepath.Join(appPath, "api_gen.go"))
+	apiSource, err := os.ReadFile(filepath.Join(appPath, "api.go"))
 	require.NoError(t, err)
-	require.Contains(t, string(apiSource), "func RegisterUserRoutes(")
-	require.Contains(t, string(apiSource), `apiRouter.Register("users", NewUserViewSet())`)
+	require.Contains(t, string(apiSource), "func RegisterAuthAPI(")
 
 	cmd := exec.Command("go", "build", "-mod=mod", "./...")
 	cmd.Dir = projectPath
