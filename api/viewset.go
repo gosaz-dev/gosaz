@@ -577,7 +577,7 @@ func (vs *BaseViewSet) List(w http.ResponseWriter, r *http.Request) {
 	if needsObjectScan {
 		rows, err := qs.All(ctx)
 		if err != nil {
-			vs.listConfigurationError(w, r, err)
+			vs.listError(w, r, err)
 			return
 		}
 		visible := make([]interface{}, 0, len(rows))

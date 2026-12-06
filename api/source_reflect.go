@@ -21,13 +21,13 @@ type reflectQuerySource struct {
 
 func newReflectQuerySource(queryset any) (querySource, bool) {
 	value := reflect.ValueOf(queryset)
-	if !value.IsValid() {
+	if !value.IsValid() || isNilReflectValue(value) {
 		return nil, false
 	}
 	return reflectQuerySource{qs: paginatableQueryset(value)}, true
 }
 
-// call runs the chain method name with args and returns the source for its
+// chain runs the chain method name with args and returns the source for its
 // first result. A missing method or a nil result leaves the source as is.
 func (s reflectQuerySource) chain(name string, args ...reflect.Value) (querySource, error) {
 	if err := checkListCall(s.qs.Type(), name); err != nil {
@@ -161,6 +161,9 @@ type reflectObjectStore struct {
 // manager: it has a Create method, or a Get method when readOnly.
 func newReflectObjectStore(queryset any, readOnly bool) (objectStore, bool) {
 	value := reflect.ValueOf(queryset)
+	if !value.IsValid() || isNilReflectValue(value) {
+		return nil, false
+	}
 	required := "Create"
 	if readOnly {
 		required = "Get"

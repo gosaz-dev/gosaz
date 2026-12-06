@@ -87,16 +87,25 @@ func AsErasedQuerySet(v any) (ErasedQuerySet, bool) {
 
 // EraseQuerySet hides the model type of qs.
 func EraseQuerySet[T any](qs QuerySet[T]) ErasedQuerySet {
+	if qs == nil {
+		return nil
+	}
 	return erasedQuerySet[T]{qs: qs}
 }
 
 // Erase hides the model type of the queryset.
 func (qs *BaseQuerySet[T]) Erase() ErasedQuerySet {
+	if qs == nil {
+		return nil
+	}
 	return EraseQuerySet[T](qs)
 }
 
 // Erase hides the model type of the manager.
 func (m *Manager[T]) Erase() ErasedManager {
+	if m == nil {
+		return nil
+	}
 	return erasedManager[T]{m: m}
 }
 
@@ -148,7 +157,7 @@ func (e erasedQuerySet[T]) All(ctx context.Context) ([]any, error) {
 
 func (e erasedQuerySet[T]) Get(ctx context.Context) (any, error) {
 	row, err := e.qs.Get(ctx)
-	if err != nil {
+	if err != nil || row == nil {
 		return nil, err
 	}
 	return row, nil
@@ -166,7 +175,7 @@ func (e erasedManager[T]) QuerySet() ErasedQuerySet {
 
 func (e erasedManager[T]) Get(ctx context.Context, id int64) (any, error) {
 	row, err := e.m.Get(ctx, id)
-	if err != nil {
+	if err != nil || row == nil {
 		return nil, err
 	}
 	return row, nil

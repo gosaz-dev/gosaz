@@ -129,6 +129,9 @@ func TestAsErasedAcceptsOnlyTheORMTypesThemselves(t *testing.T) {
 	assert.False(t, ok, "a type embedding *Manager[T] keeps its overrides")
 	_, ok = AsErasedManager(&scopedErasedManager{manager})
 	assert.False(t, ok, "a pointer to an embedding type keeps its overrides")
+	_, ok = AsErasedManager((*Manager[ExistsTestItem])(nil))
+	assert.False(t, ok, "a typed nil *Manager[T] does not erase")
+	assert.Nil(t, (*Manager[ExistsTestItem])(nil).Erase())
 	_, ok = AsErasedManager("not a manager")
 	assert.False(t, ok)
 
@@ -138,6 +141,22 @@ func TestAsErasedAcceptsOnlyTheORMTypesThemselves(t *testing.T) {
 	assert.True(t, ok, "*BaseQuerySet[T] erases")
 	_, ok = AsErasedQuerySet(scopedErasedQuerySet{qs.(*BaseQuerySet[ExistsTestItem])})
 	assert.False(t, ok, "a type embedding *BaseQuerySet[T] keeps its overrides")
+	_, ok = AsErasedQuerySet((*BaseQuerySet[ExistsTestItem])(nil))
+	assert.False(t, ok, "a typed nil *BaseQuerySet[T] does not erase")
+	assert.Nil(t, (*BaseQuerySet[ExistsTestItem])(nil).Erase())
+	assert.Nil(t, EraseQuerySet[ExistsTestItem](nil))
 	_, ok = AsErasedQuerySet(manager)
 	assert.False(t, ok)
+}
+
+type nilGetQuerySet struct {
+	QuerySet[ExistsTestItem]
+}
+
+func (nilGetQuerySet) Get(context.Context) (*ExistsTestItem, error) { return nil, nil }
+
+func TestErasedQuerySetGetNormalizesTypedNil(t *testing.T) {
+	row, err := EraseQuerySet[ExistsTestItem](nilGetQuerySet{}).Get(context.Background())
+	require.NoError(t, err)
+	assert.True(t, row == nil, "nil *T must be returned as untyped nil, not %T", row)
 }

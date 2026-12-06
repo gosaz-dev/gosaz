@@ -62,3 +62,21 @@ func TestObjectStoreForRequiresAManager(t *testing.T) {
 	require.ErrorAs(t, err, &missing)
 	assert.Equal(t, "Update method not found", missing.msg)
 }
+
+func TestSourcesRejectTypedNilPointers(t *testing.T) {
+	var nilManager *orm.Manager[sampleProduct]
+	var nilQS *orm.BaseQuerySet[sampleProduct]
+	var nilCustom *getOnlyStore
+
+	_, ok := listSource(nilManager)
+	assert.False(t, ok, "typed nil *orm.Manager must be rejected")
+	_, ok = listSource(nilQS)
+	assert.False(t, ok, "typed nil *orm.BaseQuerySet must be rejected")
+	_, ok = listSource(nilCustom)
+	assert.False(t, ok, "typed nil custom store must be rejected")
+
+	_, ok = objectStoreFor(nilManager, false)
+	assert.False(t, ok, "typed nil *orm.Manager must be rejected")
+	_, ok = objectStoreFor(nilCustom, true)
+	assert.False(t, ok, "typed nil custom store must be rejected")
+}
