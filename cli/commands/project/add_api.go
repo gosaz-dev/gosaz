@@ -218,8 +218,13 @@ func detectServerImportAlias(src []byte) string {
 		if err != nil || importPath != "github.com/gosaz-dev/gosaz/server" {
 			continue
 		}
-		if spec.Name != nil && spec.Name.Name != "" && spec.Name.Name != "_" && spec.Name.Name != "." {
-			return spec.Name.Name
+		if spec.Name != nil {
+			if spec.Name.Name == "_" || spec.Name.Name == "." {
+				continue
+			}
+			if spec.Name.Name != "" {
+				return spec.Name.Name
+			}
 		}
 		return "server"
 	}

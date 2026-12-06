@@ -184,11 +184,11 @@ func TestWriteCombinedAndAPI_SecondRenameFailureRestoresGen(t *testing.T) {
 	require.NoError(t, os.WriteFile(genPath, oldGen, 0640))
 
 	writer := NewWriter()
-	writer.rename = func(oldPath, newPath string) error {
+	writer.link = func(oldPath, newPath string) error {
 		if newPath == apiPath {
 			return errors.New("injected second rename failure")
 		}
-		return os.Rename(oldPath, newPath)
+		return os.Link(oldPath, newPath)
 	}
 	definitions := []*ModelDefinition{{
 		Package: "models",
@@ -327,6 +327,43 @@ func TestWriteCombinedAndAPI_SkipsSymlinkAPIFile(t *testing.T) {
 		err := NewWriter().WriteCombinedAndAPI(defs, tmpDir)
 		require.ErrorContains(t, err, "is a directory")
 	})
+}
+
+func TestWriteCombinedAndAPI_ConcurrentAPICreationPreservesUserFile(t *testing.T) {
+	tmpDir := t.TempDir()
+	genPath := filepath.Join(tmpDir, "gen.go")
+	apiPath := filepath.Join(tmpDir, "api.go")
+	userAPI := []byte("package models\n\n// created concurrently by user\n")
+	require.NoError(t, os.WriteFile(genPath, []byte(generatedHeader+"\nold gen\n"), 0644))
+
+	writer := NewWriter()
+	writer.link = func(oldPath, newPath string) error {
+		if newPath == apiPath {
+			// Simulate user/editor creating api.go between apiFileExists and publication.
+			if err := os.WriteFile(apiPath, userAPI, 0600); err != nil {
+				return err
+			}
+		}
+		return os.Link(oldPath, newPath)
+	}
+	defs := []*ModelDefinition{{
+		Package: "models",
+		Name:    "Product",
+		Fields: []FieldDefinition{{
+			Name: "id", Type: "Int64", GoType: "int64", PrimaryKey: true, AutoIncrement: true,
+		}},
+	}}
+
+	require.NoError(t, writer.WriteCombinedAndAPI(defs, tmpDir))
+	gotAPI, err := os.ReadFile(apiPath)
+	require.NoError(t, err)
+	assert.Equal(t, userAPI, gotAPI, "concurrently created api.go must never be overwritten")
+	gotGen, err := os.ReadFile(genPath)
+	require.NoError(t, err)
+	assert.Contains(t, string(gotGen), "type ProductGenerated struct")
+	matches, err := filepath.Glob(filepath.Join(tmpDir, ".*.*-*"))
+	require.NoError(t, err)
+	assert.Empty(t, matches)
 }
 
 func TestRenderCombined_ImportsTimeOnlyWhenUsed(t *testing.T) {

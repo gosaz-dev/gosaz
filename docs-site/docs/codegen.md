@@ -39,6 +39,6 @@ saz generate --models ./app/blog --output ./app/blog --api
 ## Rules & Caveats
 
 - **Same-file requirement**: The AST parser inspects each `.go` file independently. `Fields()`, `Meta()`, `Relations()`, and `Hooks()` must live in the same file as the model struct.
-- **`--api` primary key requirement**: `saz generate --api` refuses any model whose primary key is not a single auto-increment `int64` named `id`, plus a writable `int64` ID (declared `ID`/`Id`, embedded `<Model>Generated`, or `GetID`/`SetID` on the model itself).
+- **`--api` primary key requirement**: When creating `api.go`, `saz generate --api` refuses any model whose primary key is not a single auto-increment `int64` named `id`, plus a writable `int64` ID (declared `ID`/`Id`, embedded `<Model>Generated`, or `GetID`/`SetID` on the model itself). Once `api.go` exists, `--api` skips it and leaves it untouched.
 - **Never hand-edit `gen.go`**: Changes to `gen.go` are overwritten on the next `saz generate` run. Always regenerate after model edits or Gosaz upgrades. `api.go` is user-editable and is skipped once created.
 - **`saz auth` + `--api`**: `saz auth` scaffolds `app/auth/api.go`; subsequent `saz generate --api` runs preserve existing `api.go` files untouched.

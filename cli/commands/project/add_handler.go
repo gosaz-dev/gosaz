@@ -109,7 +109,11 @@ func (c *AddHandlerCommand) Execute(ctx *core.Context, args []string) error {
 		if !os.IsNotExist(err) {
 			return fmt.Errorf("failed to read handlers.go: %w", err)
 		}
-		combined = handlerCode
+		if hasPackageDecl(handlerCode) {
+			combined = handlerCode
+		} else {
+			combined = append([]byte(fmt.Sprintf("package %s\n\n", appName)), handlerCode...)
+		}
 	} else {
 		combined = append(existing, append([]byte("\n"), stripHandlerPreamble(handlerCode)...)...)
 	}
@@ -150,6 +154,19 @@ func renderHandlerTemplate(data templates.TemplateData) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
+// hasPackageDecl reports whether src begins with a package clause (ignoring
+// leading blank lines and line comments).
+func hasPackageDecl(src []byte) bool {
+	for _, line := range bytes.Split(src, []byte("\n")) {
+		trimmed := bytes.TrimSpace(line)
+		if len(trimmed) == 0 || bytes.HasPrefix(trimmed, []byte("//")) {
+			continue
+		}
+		return bytes.HasPrefix(trimmed, []byte("package "))
+	}
+	return false
+}
+
 // stripHandlerPreamble strips leading package and import blocks from a rendered
 // handler template when appending to an existing handlers.go file.
 func stripHandlerPreamble(src []byte) []byte {
@@ -162,6 +179,10 @@ func stripHandlerPreamble(src []byte) []byte {
 			continue
 		}
 		if bytes.HasPrefix(trimmed, []byte("import (")) {
+			if bytes.Contains(trimmed, []byte(")")) {
+				i++
+				continue
+			}
 			i++
 			for i < len(lines) && !bytes.HasPrefix(bytes.TrimSpace(lines[i]), []byte(")")) {
 				i++
