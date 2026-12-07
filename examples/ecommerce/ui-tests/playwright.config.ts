@@ -21,7 +21,7 @@ export default defineConfig({
     video: 'off',
   },
   webServer: {
-    command: 'go run -tags embed .',
+    command: 'go run .',
     cwd: rootDir,
     url: `${serverBaseUrl}/admin/`,
     timeout: 180_000,

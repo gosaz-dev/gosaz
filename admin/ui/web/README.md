@@ -1,9 +1,10 @@
 # Gosaz Admin UI
 
 React + TypeScript + Vite admin interface for Gosaz models. The build
-writes to `admin/ui/dist`, which the Go package `admin/ui` embeds when
-the binary is built with `-tags embed`. Without that tag, Go serves a
-placeholder page from `admin/ui/stub`.
+writes to `admin/ui/dist`, which is committed to the repository and
+embedded into Go binaries by default via `admin/ui`. Building with
+`-tags noadminui` opts out of embedding the bundle and serves a
+placeholder page from `admin/ui/stub` instead.
 
 ## Develop
 

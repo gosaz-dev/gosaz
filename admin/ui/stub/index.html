@@ -9,11 +9,12 @@
     <main style="font-family: sans-serif; padding: 2rem;">
       <h1>Gosaz Admin UI</h1>
       <p>
-        The embedded admin UI assets are not available in this build.
+        The embedded admin UI assets were omitted from this binary (built with
+        <code>-tags noadminui</code>).
       </p>
       <p>
-        To embed the full UI, build the frontend and compile with
-        <code>-tags embed</code>.
+        To include the full admin UI, rebuild without
+        <code>-tags noadminui</code> or configure an external/static UI source.
       </p>
     </main>
   </body>

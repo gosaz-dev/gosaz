@@ -128,13 +128,7 @@ func TestGeneratedConsumerUseCases(t *testing.T) {
 }
 
 func buildConsumerServer(app *journeyApp) {
-	args := []string{"build"}
-	// Browser acceptance needs the separately built admin bundle. Backend CI
-	// deliberately works from a clean checkout without generated frontend assets.
-	if os.Getenv("GOSAZ_CONSUMER_BROWSER") == "1" {
-		args = append(args, "-tags", "embed")
-	}
-	app.goCmd(append(args, "-o", "bin/server", "./cmd/server")...)
+	app.goCmd("build", "-o", "bin/server", "./cmd/server")
 }
 
 func writeConsumerTemplate(t *testing.T, path, source string, data any) {

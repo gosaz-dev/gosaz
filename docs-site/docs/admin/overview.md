@@ -58,4 +58,26 @@ HasAddPermission: func(ctx context.Context, modelAdmin *admin.Admin[models.Produ
 },
 ```
 
+## Embedded UI and build tags
+
+Gosaz ships the compiled React admin bundle in `admin/ui/dist` and embeds it into your Go binary by default, so downstream module users get the full admin UI without a Node.js toolchain or extra build flags.
+
+To omit the embedded frontend for smaller binaries (for example, API-only deployments or servers using an external/static UI source), compile with `-tags noadminui`:
+
+```bash
+go build -tags noadminui ./cmd/server
+```
+
+When built with `-tags noadminui`, `/admin/` serves a minimal placeholder page instead of the React bundle.
+
+### Rebuilding the UI bundle (contributors)
+
+When modifying files under `admin/ui/web/`, rebuild the committed bundle and include the updated `admin/ui/dist/` directory in your commit:
+
+```bash
+cd admin/ui/web && npm ci && npm run build
+```
+
+CI verifies that `admin/ui/dist/` matches a fresh frontend build.
+
 See [model configuration](/docs/admin/config/), [actions](/docs/admin/actions/), [filters](/docs/admin/filters/), and [plugin pages](/docs/admin/ui/).

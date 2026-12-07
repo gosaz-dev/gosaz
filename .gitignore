@@ -73,6 +73,7 @@ logs/
 
 # Build artifacts
 dist/
+!/admin/ui/dist/
 build/
 out/
 *.min.js
