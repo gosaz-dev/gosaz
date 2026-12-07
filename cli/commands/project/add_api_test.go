@@ -1,8 +1,10 @@
 package project
 
 import (
+	"bytes"
 	"go/parser"
 	"go/token"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -83,4 +85,37 @@ func TestAddAPIRejectsDuplicateDeclarations(t *testing.T) {
 	second, err := os.ReadFile(apiPath)
 	require.NoError(t, err)
 	require.Equal(t, first, second)
+}
+
+func TestAddAPIPrintsTrailingSlashResourcePath(t *testing.T) {
+	dir := t.TempDir()
+	previous, err := os.Getwd()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.Chdir(previous) })
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/app\n\ngo 1.26\n"), 0600))
+	appDir := filepath.Join(dir, "app", "blog")
+	require.NoError(t, os.MkdirAll(appDir, 0755))
+	require.NoError(t, os.WriteFile(filepath.Join(appDir, "api.go"), []byte("package blog\n"), 0600))
+	require.NoError(t, os.Chdir(dir))
+
+	origStdout := os.Stdout
+	r, w, err := os.Pipe()
+	require.NoError(t, err)
+	os.Stdout = w
+	t.Cleanup(func() { os.Stdout = origStdout })
+
+	cmd := NewAddAPICommand().Definition()
+	require.NoError(t, cmd.Flags().Set("app", "blog"))
+	require.NoError(t, cmd.Flags().Set("model", "Post"))
+	execErr := NewAddAPICommand().Execute(&core.Context{Cmd: cmd}, []string{"posts"})
+
+	require.NoError(t, w.Close())
+	os.Stdout = origStdout
+	var buf bytes.Buffer
+	_, copyErr := io.Copy(&buf, r)
+	require.NoError(t, r.Close())
+	require.NoError(t, copyErr)
+	require.NoError(t, execErr)
+
+	assert.Contains(t, buf.String(), "Resource: /api/v1/posts/")
 }

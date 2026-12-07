@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"go/format"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"text/template"
@@ -214,8 +216,29 @@ func schemaFieldExpression(field FieldDefinition) string {
 	if optionBool(field.Options, "write_only") {
 		options = append(options, "schema.WriteOnly()")
 	}
+	if serialize, ok := field.Options["serialize"].(bool); ok {
+		options = append(options, fmt.Sprintf("schema.Serialize(%t)", serialize))
+	}
 	if editable, ok := field.Options["editable"].(bool); ok && !editable {
 		options = append(options, "schema.Editable(false)")
+	}
+	if optionBool(field.Options, "operation_only") {
+		options = append(options, "schema.OperationOnly()")
+	}
+	if uniqueForDate, ok := field.Options["unique_for_date"].(string); ok && uniqueForDate != "" {
+		options = append(options, "schema.UniqueForDate("+strconv.Quote(uniqueForDate)+")")
+	}
+	if uniqueForMonth, ok := field.Options["unique_for_month"].(string); ok && uniqueForMonth != "" {
+		options = append(options, "schema.UniqueForMonth("+strconv.Quote(uniqueForMonth)+")")
+	}
+	if uniqueForYear, ok := field.Options["unique_for_year"].(string); ok && uniqueForYear != "" {
+		options = append(options, "schema.UniqueForYear("+strconv.Quote(uniqueForYear)+")")
+	}
+	if validationTag, ok := field.Options["validation_tag"].(string); ok && validationTag != "" {
+		options = append(options, "schema.ValidationTag("+strconv.Quote(validationTag)+")")
+	}
+	if errorMessages, ok := field.Options["error_messages"].(map[string]string); ok {
+		options = append(options, "schema.ErrorMessages("+formatStringMapLiteral(errorMessages)+")")
 	}
 	if optionBool(field.Options, "generated") {
 		if expr, ok := field.Options["generated_expr"].(string); ok && expr != "" {
@@ -253,6 +276,17 @@ func optionBool(options map[string]interface{}, key string) bool {
 	}
 	v, _ := options[key].(bool)
 	return v
+}
+
+func formatStringMapLiteral(values map[string]string) string {
+	if len(values) == 0 {
+		return "map[string]string{}"
+	}
+	parts := make([]string, 0, len(values))
+	for _, k := range slices.Sorted(maps.Keys(values)) {
+		parts = append(parts, strconv.Quote(k)+": "+strconv.Quote(values[k]))
+	}
+	return "map[string]string{" + strings.Join(parts, ", ") + "}"
 }
 
 func optionFloat(options map[string]interface{}, key string) (float64, bool) {
