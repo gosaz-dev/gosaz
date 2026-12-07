@@ -70,6 +70,10 @@ const (
 	UISourceExternal UISource = "external" // Use UI from an external URL (e.g. dev server)
 )
 
+const adminContentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+	"img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; " +
+	"base-uri 'self'; frame-ancestors 'self'; form-action 'self'"
+
 // UIConfig configures the Admin UI
 type UIConfig struct {
 	Source    UISource
@@ -321,31 +325,32 @@ func (s *Site) Handler() http.Handler {
 	s.mountExtensions(r, prefix)
 
 	// 3. Serve Static UI Assets
-
-	// Determine the route pattern
-	// Since we might be mounted, we should use a wildcard that matches everything passed to this handler
-	// If prefix is set, StaticFS will handle stripping it from the path
-	routePattern := "/*"
-
 	transformOpt := server.WithIndexTransform(adminIndexTransform(prefix))
-
+	var handler http.Handler
 	if s.uiConfig.Source == UISourceStatic && s.uiConfig.StaticDir != "" {
-		// Serve from local directory
-		handler := server.StaticFiles("", s.uiConfig.StaticDir, server.WithPrefix(prefix), server.WithIndexFiles("index.html"), server.WithFallback("index.html"), server.WithDisableCache(true), transformOpt)
-		r.Handle(routePattern, handler)
-		if prefix == "" {
-			r.Handle("/", handler)
-		}
+		handler = server.StaticFiles("", s.uiConfig.StaticDir, server.WithPrefix(prefix), server.WithIndexFiles("index.html"), server.WithFallback("index.html"), server.WithDisableCache(true), transformOpt)
 	} else if s.uiConfig.Source == UISourceEmbedded && s.uiConfig.EmbedFS != nil {
-		// Serve from embedded FS
-		handler := server.StaticFS("", s.uiConfig.EmbedFS, server.WithPrefix(prefix), server.WithIndexFiles("index.html"), server.WithFallback("index.html"), server.WithDisableCache(true), transformOpt)
-		r.Handle(routePattern, handler)
+		handler = server.StaticFS("", s.uiConfig.EmbedFS, server.WithPrefix(prefix), server.WithIndexFiles("index.html"), server.WithFallback("index.html"), server.WithDisableCache(true), transformOpt)
+	}
+	if handler != nil {
+		handler = withAdminCSP(handler)
+		r.Handle("/*", handler)
 		if prefix == "" {
 			r.Handle("/", handler)
 		}
 	}
 
 	return r
+}
+
+func withAdminCSP(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		const header = "Content-Security-Policy"
+		if _, present := w.Header()[header]; !present {
+			w.Header().Set(header, adminContentSecurityPolicy)
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func normalizeAdminPrefix(prefix string) string {

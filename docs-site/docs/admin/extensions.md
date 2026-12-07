@@ -208,8 +208,14 @@ The extension architecture operates under the following security model:
 
 - **Same-origin execution:** Extensions execute within the admin user's active browser session under the same origin. Consequently, extension code is trusted and equivalent to code shipped by the application owner.
 - **Embedded Go assets:** Extension assets are served exclusively from Go `fs.FS` filesystems embedded into or configured on the server. Remote URLs and external script CDNs are not supported.
-- **Strict Content Security Policy:** Because all extension scripts originate from `<admin-prefix>/ext/<name>/`, the admin console maintains a strict `script-src 'self'` Content Security Policy.
 - **REST permission checks unchanged:** Extensions only introduce client-side UI. All data fetching, mutations, and actions continue to flow through standard Gosaz REST API endpoints. Every backend authentication, authorization, role, and permission invariant is enforced on the server and cannot be bypassed by client extension code.
+
+The admin handler sends this `Content-Security-Policy` header on SPA HTML, UI
+assets, and extension assets. An existing application header takes precedence.
+
+```http
+Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'
+```
 
 ---
 

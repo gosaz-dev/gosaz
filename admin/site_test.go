@@ -2,9 +2,13 @@ package admin
 
 import (
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
+	"os"
 	"reflect"
+	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 func TestSiteIndexDoesNotExposeWidgetRegistration(t *testing.T) {
@@ -188,6 +192,58 @@ func TestSite_Handler(t *testing.T) {
 	handler := site.Handler()
 	if handler == nil {
 		t.Error("Handler() returned nil")
+	}
+}
+
+func TestSiteContentSecurityPolicy(t *testing.T) {
+	const policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'"
+	const appPolicy = "default-src 'none'"
+	files := fstest.MapFS{
+		"index.html":    {Data: []byte("<!doctype html><head></head><body>Admin UI</body>")},
+		"assets/app.js": {Data: []byte("export {};")},
+	}
+	for _, source := range []UISource{UISourceEmbedded, UISourceStatic} {
+		t.Run(string(source), func(t *testing.T) {
+			cfg := UIConfig{Source: source, EmbedFS: files}
+			if source == UISourceStatic {
+				cfg.StaticDir = t.TempDir()
+				if err := os.CopyFS(cfg.StaticDir, files); err != nil {
+					t.Fatal(err)
+				}
+			}
+			site := NewSite("test").WithUIConfig(cfg)
+			if err := site.RegisterExtension(Extension{
+				Name: "demo", Version: ExtensionAPIVersion,
+				Assets: fstest.MapFS{"index.js": files["assets/app.js"]},
+			}); err != nil {
+				t.Fatal(err)
+			}
+			handler := site.Handler()
+			for _, tc := range []struct {
+				path, body, existingPolicy, wantPolicy string
+			}{
+				{"/", "Admin UI", "", policy},
+				{"/models/items", "Admin UI", "", policy},
+				{"/assets/app.js", "export {};", "", policy},
+				{"/ext/demo/index.js", "export {};", "", policy},
+				{"/", "Admin UI", appPolicy, appPolicy},
+				{"/ext/demo/index.js", "export {};", appPolicy, appPolicy},
+			} {
+				rec := httptest.NewRecorder()
+				if tc.existingPolicy != "" {
+					rec.Header().Set("Content-Security-Policy", tc.existingPolicy)
+				}
+				handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tc.path, nil))
+				resp := rec.Result()
+				resp.Body.Close()
+				if resp.StatusCode != http.StatusOK || !strings.Contains(rec.Body.String(), tc.body) {
+					t.Errorf("GET %s = %d, %q, want 200 with %q", tc.path, resp.StatusCode, rec.Body.String(), tc.body)
+				}
+				if got := resp.Header.Values("Content-Security-Policy"); len(got) != 1 || got[0] != tc.wantPolicy {
+					t.Errorf("GET %s CSP = %q, want one header with %q", tc.path, got, tc.wantPolicy)
+				}
+			}
+		})
 	}
 }
 
