@@ -144,30 +144,11 @@ func (d *Detector) detectChanges(current, previous []*generator.ModelDefinition,
 			}
 
 			// Add foreign keys for new table
-			for _, rel := range currentDef.Relations {
-				if isForeignKeyRelation(rel.Type) {
-					// Check if the relation column exists in fields
-					hasColumn := false
-					for _, field := range currentDef.Fields {
-						if field.Name == rel.Name {
-							hasColumn = true
-							break
-						}
-					}
-					if !hasColumn {
-						continue
-					}
-
-					targetTable := findTargetTable(rel.To, current)
-					if targetTable != "" {
-						changes = append(changes, &core.AddForeignKey{
-							Table:       tableName,
-							Relation:    rel,
-							TargetTable: targetTable,
-						})
-					}
-				}
+			fkChanges, err := d.detectForeignKeyChanges(tableName, currentDef, nil, current)
+			if err != nil {
+				return nil, err
 			}
+			changes = append(changes, fkChanges...)
 
 			// Add table constraints for new table
 			for _, constr := range currentDef.Meta.Constraints {
@@ -263,7 +244,7 @@ func (d *Detector) detectTableChanges(current, previous *generator.ModelDefiniti
 	changes = append(changes, constraintChanges...)
 
 	// Detect foreign key changes
-	fkChanges, err := d.detectForeignKeyChanges(tableName, current.Relations, previous.Relations, current, previous, allDefs)
+	fkChanges, err := d.detectForeignKeyChanges(tableName, current, previous, allDefs)
 	if err != nil {
 		return nil, err
 	}
@@ -346,7 +327,14 @@ func (d *Detector) detectColumnChangesWithRenames(tableName string, current, pre
 		if renamedNew[name] {
 			continue
 		}
-		changes = append(changes, &core.AddColumn{Table: tableName, Column: currentMap[name]})
+		field := currentMap[name]
+		if unique, _ := field.Options["unique"].(bool); d.driver.IsSQLite() && unique {
+			// Keep the backing index name when the generator applies this
+			// change directly to its cached state.
+			field.Options = maps.Clone(field.Options)
+			field.Options[core.SQLiteFieldUniqueIndexOption] = sql.SQLiteFieldUniqueIndexName(tableName, field)
+		}
+		changes = append(changes, &core.AddColumn{Table: tableName, Column: field})
 	}
 	for _, name := range droppedNames {
 		if renamedOld[name] {
@@ -631,41 +619,35 @@ func canonicalColumn(driver core.Driver, field generator.FieldDefinition) genera
 }
 
 // detectForeignKeyChanges detects foreign key changes
-func (d *Detector) detectForeignKeyChanges(tableName string, current, previous []generator.RelationDefinition, currentDef, previousDef *generator.ModelDefinition, allDefs []*generator.ModelDefinition) ([]core.Change, error) {
+func (d *Detector) detectForeignKeyChanges(tableName string, current, previous *generator.ModelDefinition, allDefs []*generator.ModelDefinition) ([]core.Change, error) {
 	var changes []core.Change
 
 	currentMap := make(map[string]generator.RelationDefinition)
 	previousMap := make(map[string]generator.RelationDefinition)
 
-	for _, rel := range current {
+	for _, rel := range current.Relations {
 		if isForeignKeyRelation(rel.Type) {
 			currentMap[rel.Name] = rel
 		}
 	}
 
-	for _, rel := range previous {
-		if isForeignKeyRelation(rel.Type) {
-			previousMap[rel.Name] = rel
-		}
-	}
-
-	// Find target table names using all model definitions
-	targetTableMap := make(map[string]string)
-	for _, rel := range current {
-		if isForeignKeyRelation(rel.Type) {
-			targetTable := findTargetTable(rel.To, allDefs)
-			if targetTable != "" {
-				targetTableMap[rel.Name] = targetTable
+	if previous != nil {
+		for _, rel := range previous.Relations {
+			if isForeignKeyRelation(rel.Type) {
+				previousMap[rel.Name] = rel
 			}
 		}
 	}
 
-	// Detect new foreign keys
 	for _, name := range sortedKeys(currentMap) {
 		rel := currentMap[name]
+		targetTable := findTargetTable(rel.To, allDefs)
+		if targetTable == "" {
+			return nil, fmt.Errorf("foreign key %s.%s references unresolved model %q", tableName, rel.Name, rel.To)
+		}
 		// Validate that the relation column exists in the table's fields
 		hasColumn := false
-		for _, field := range currentDef.Fields {
+		for _, field := range current.Fields {
 			if field.Name == rel.Name {
 				hasColumn = true
 				break
@@ -676,34 +658,24 @@ func (d *Detector) detectForeignKeyChanges(tableName string, current, previous [
 			continue
 		}
 
-		if _, exists := previousMap[name]; !exists {
-			targetTable := targetTableMap[name]
-			if targetTable == "" {
-				// Skip if target table not found
-				continue
-			}
+		prevRel, exists := previousMap[name]
+		if !exists {
 			changes = append(changes, &core.AddForeignKey{
 				Table:       tableName,
 				Relation:    rel,
 				TargetTable: targetTable,
 			})
-		} else {
-			// Check if foreign key changed
-			prevRel := previousMap[name]
-			if d.relationChanged(rel, prevRel, targetTableMap[name], resolveTargetTable(prevRel.To, allDefs)) {
-				targetTable := targetTableMap[name]
-				if targetTable == "" {
-					// Skip if target table not found
-					continue
-				}
-				changes = append(changes, &core.ModifyForeignKey{
-					Table:          tableName,
-					OldFK:          prevRel,
-					NewFK:          rel,
-					TargetTable:    targetTable,
-					OldTargetTable: resolveTargetTable(prevRel.To, allDefs),
-				})
-			}
+			continue
+		}
+		oldTargetTable := resolveTargetTable(prevRel.To, allDefs)
+		if d.relationChanged(rel, prevRel, targetTable, oldTargetTable) {
+			changes = append(changes, &core.ModifyForeignKey{
+				Table:          tableName,
+				OldFK:          prevRel,
+				NewFK:          rel,
+				TargetTable:    targetTable,
+				OldTargetTable: oldTargetTable,
+			})
 		}
 	}
 
@@ -839,14 +811,25 @@ func getTableName(def *generator.ModelDefinition) string {
 	return fmt.Sprintf("%ss", toSnakeCase(def.Name))
 }
 
-// findTargetTable finds the target table name for a relation
+// identityModelTables maps the model types in identity/models to tables
+// owned by the separate identity/migrations stream.
+var identityModelTables = map[string]string{
+	"user":                   "users",
+	"group":                  "groups",
+	"permission":             "permissions",
+	"usersession":            "user_sessions",
+	"emailverificationtoken": "email_verification_tokens",
+	"passwordresettoken":     "password_reset_tokens",
+}
+
+// findTargetTable resolves application models before built-in identity models.
 func findTargetTable(targetModel string, allDefs []*generator.ModelDefinition) string {
 	for _, def := range allDefs {
 		if strings.EqualFold(def.Name, targetModel) {
 			return getTableName(def)
 		}
 	}
-	return ""
+	return identityModelTables[strings.TrimPrefix(strings.ToLower(targetModel), "identity.")]
 }
 
 // toSnakeCase converts CamelCase to snake_case

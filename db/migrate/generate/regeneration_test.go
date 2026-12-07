@@ -1,6 +1,7 @@
 package generate_test
 
 import (
+	"database/sql"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -487,6 +488,155 @@ func withBookColumns(t *testing.T, columns ...string) string {
 		added += "\t\t" + column + ",\n"
 	}
 	return mustReplace(t, functionalModels, isbn, added)
+}
+
+func TestSQLiteAddedUniqueColumnAppliesAndRegenerates(t *testing.T) {
+	modelsDir, migrationsDir := t.TempDir(), t.TempDir()
+	path := filepath.Join(modelsDir, "models.go")
+	write := func(source string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(source), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(functionalModels)
+	generateMigration(t, modelsDir, migrationsDir, core.DriverSQLite, "initial")
+	write(withBookColumns(t, `schema.StringField("barcode", schema.Unique())`))
+	gen, err := generate.NewMigrationGeneratorForDriver(modelsDir, migrationsDir, core.DriverSQLite)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := generate.GenerateOptions{WithDown: true}
+	if err := gen.GenerateMigrationsWithOptions("add_barcode", opts); err != nil {
+		t.Fatal(err)
+	}
+	initial := readMigration(t, migrationsDir, "000001_initial.sql")
+	add := readMigration(t, migrationsDir, "000002_add_barcode.sql")
+
+	db, err := sql.Open("sqlite3", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	conn, err := db.Conn(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	exec := func(statement string) {
+		t.Helper()
+		if _, err := conn.ExecContext(t.Context(), statement); err != nil {
+			t.Fatalf("execute %s: %v", statement, err)
+		}
+	}
+	exec(initial.UpSQL)
+	exec(`INSERT INTO books (author_id) VALUES (1), (1)`)
+	exec(add.UpSQL)
+	assertContainsAll(t, "up", add.UpSQL, `ALTER TABLE books ADD COLUMN "barcode" TEXT;`, "CREATE UNIQUE INDEX")
+	assertContainsAll(t, "down", add.DownSQL, "DROP INDEX", "ALTER TABLE books DROP COLUMN")
+	exec(`UPDATE books SET barcode = 'x' WHERE id = 1`)
+	if _, err := conn.ExecContext(t.Context(), `UPDATE books SET barcode = 'x' WHERE id = 2`); err == nil {
+		t.Fatal("SQLite accepted a duplicate barcode")
+	}
+	generateMigration(t, modelsDir, migrationsDir, core.DriverSQLite, "again")
+	if got := migrationFiles(t, migrationsDir); len(got) != 2 {
+		t.Fatalf("regenerating after ADD COLUMN wrote %v", got)
+	}
+	exec(add.DownSQL)
+	exec(add.UpSQL)
+
+	write(functionalModels)
+	if err := gen.GenerateMigrationsWithOptions("drop_barcode", opts); err != nil {
+		t.Fatal(err)
+	}
+	drop := readMigration(t, migrationsDir, "000003_drop_barcode.sql")
+	exec(drop.UpSQL)
+	generateMigration(t, modelsDir, migrationsDir, core.DriverSQLite, "after_drop")
+	if got := migrationFiles(t, migrationsDir); len(got) != 3 {
+		t.Fatalf("regenerating after DROP COLUMN wrote %v", got)
+	}
+	exec(drop.DownSQL)
+	exec(drop.UpSQL)
+}
+
+func TestAddedGeneratedColumnIsReadBack(t *testing.T) {
+	for _, tt := range []struct {
+		driver  core.Driver
+		storage string
+	}{
+		{core.DriverPostgreSQL, "STORED"},
+		{core.DriverSQLite, "VIRTUAL"},
+	} {
+		t.Run(string(tt.driver), func(t *testing.T) {
+			source := withBookColumns(t, `schema.Int32Field("page_count",
+				schema.GeneratedColumn("CASE WHEN pages IS NOT NULL THEN abs(pages) ELSE 0 END", false))`)
+			up, _ := regenerateWith(t, tt.driver, source, "add_page_count")
+			assertContainsAll(t, "up", up, `GENERATED ALWAYS AS (CASE WHEN pages IS NOT NULL THEN abs(pages) ELSE 0 END) `+tt.storage+";")
+		})
+	}
+}
+
+func TestFrameworkForeignKeyIsGenerated(t *testing.T) {
+	source := mustReplace(t, functionalModels, `"author_id", "Author"`, `"author_id", "User"`)
+	for _, driver := range []core.Driver{core.DriverPostgreSQL, core.DriverSQLite} {
+		t.Run(string(driver), func(t *testing.T) {
+			modelsDir, migrationsDir := t.TempDir(), t.TempDir()
+			if err := os.WriteFile(filepath.Join(modelsDir, "models.go"), []byte(source), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			generateMigration(t, modelsDir, migrationsDir, driver, "initial")
+			up := readMigration(t, migrationsDir, "000001_initial.sql").UpSQL
+			assertContainsAll(t, "up", up, "REFERENCES users (id) ON DELETE CASCADE")
+			if strings.Contains(up, "CREATE TABLE users") || strings.Contains(up, "CREATE TABLE IF NOT EXISTS users") {
+				t.Errorf("application migration creates the identity users table:\n%s", up)
+			}
+			generateMigration(t, modelsDir, migrationsDir, driver, "again")
+			if got := migrationFiles(t, migrationsDir); len(got) != 1 {
+				t.Fatalf("regenerating after the identity FK wrote %v", got)
+			}
+		})
+	}
+}
+
+func TestUnresolvedForeignKeyFailsGeneration(t *testing.T) {
+	const relation = `schema.ForeignKeyField("author_id", "Author", schema.OnDelete(schema.CascadeCASCADE)),`
+	for _, tt := range []struct {
+		name    string
+		initial string
+	}{
+		{name: "new_table"},
+		{name: "new_relation", initial: strings.Replace(functionalModels, relation, "", 1)},
+		{name: "retargeted_relation", initial: functionalModels},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			modelsDir, migrationsDir := t.TempDir(), t.TempDir()
+			path := filepath.Join(modelsDir, "models.go")
+			write := func(source string) {
+				t.Helper()
+				if err := os.WriteFile(path, []byte(source), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tt.initial != "" {
+				write(tt.initial)
+				generateMigration(t, modelsDir, migrationsDir, core.DriverPostgreSQL, "initial")
+			}
+			before := len(migrationFiles(t, migrationsDir))
+			write(mustReplace(t, functionalModels, `"author_id", "Author"`, `"author_id", "MissingModel"`))
+			gen, err := generate.NewMigrationGeneratorForDriver(modelsDir, migrationsDir, core.DriverPostgreSQL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = gen.GenerateMigrations("unresolved")
+			if err == nil {
+				t.Fatal("generation accepted an unresolved foreign key")
+			}
+			assertContainsAll(t, "error", err.Error(), "books.author_id", "MissingModel")
+			if got := migrationFiles(t, migrationsDir); len(got) != before {
+				t.Fatalf("failed generation wrote migrations: %v", got)
+			}
+		})
+	}
 }
 
 // TestCastAndOperatorDBDefaultsAreReadBack covers DB defaults with a cast or

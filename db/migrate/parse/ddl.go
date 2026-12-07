@@ -1,6 +1,7 @@
 package parse
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
 
@@ -121,13 +122,10 @@ func (p *DDLParser) parseAlterTable(sql string) ([]core.Change, error) {
 		return []core.Change{change}, nil
 	}
 
-	// ALTER TABLE ADD COLUMN
-	// Check for "ADD COLUMN" specifically to avoid matching "ADD CONSTRAINT"
-	if strings.Contains(upper, "ADD COLUMN") {
-		change := p.parseAddColumn(sql)
-		if change != nil {
-			changes = append(changes, change)
-		}
+	if change, err := p.parseAddColumn(sql); err != nil {
+		return nil, err
+	} else if change != nil {
+		return []core.Change{change}, nil
 	}
 
 	// ALTER TABLE ADD CONSTRAINT FOREIGN KEY
@@ -224,48 +222,23 @@ func parseRename(sql string) core.Change {
 	return nil
 }
 
-// parseAddColumn parses ALTER TABLE ADD COLUMN statements
-func (p *DDLParser) parseAddColumn(sql string) *core.AddColumn {
-	// Pattern: ALTER TABLE table_name ADD [COLUMN] column_name type [constraints]
-	re := regexp.MustCompile(`(?i)ALTER\s+TABLE\s+["']?(\w+)["']?\s+ADD\s+(?:COLUMN\s+)?["']?(\w+)["']?`)
-	matches := re.FindStringSubmatchIndex(sql)
+var addColumnRegex = regexp.MustCompile(`(?i)^ALTER\s+TABLE\s+["']?(\w+)["']?\s+ADD\s+COLUMN\s+`)
+
+// parseAddColumn parses ALTER TABLE ADD COLUMN statements.
+func (p *DDLParser) parseAddColumn(sql string) (*core.AddColumn, error) {
+	sql = strings.TrimSpace(sql)
+	matches := addColumnRegex.FindStringSubmatchIndex(sql)
 	if matches == nil {
-		return nil
+		return nil, nil
 	}
-	typeStr, consumed, ok := matchSQLTypeExpression(sql[matches[1]:])
-	if !ok {
-		return nil
+	field, err := p.tableParser.parseColumnDefinition(sql[matches[1]:])
+	if err != nil {
+		return nil, fmt.Errorf("parse added column: %w", err)
 	}
-
-	tableName := sql[matches[2]:matches[3]]
-	columnName := sql[matches[4]:matches[5]]
-	// Parse basic constraints from remaining SQL, matching keywords outside
-	// quoted literals and the default expression
-	remaining := sql[matches[1]+consumed:]
-	masked, defaultExpr, hasDefault := maskedClauses(remaining)
-	required := strings.Contains(strings.ToUpper(masked), "NOT NULL")
-
-	field := generator.FieldDefinition{
-		Name:     columnName,
-		Type:     mapSQLTypeToFieldType(typeStr),
-		GoType:   mapSQLTypeToGoType(typeStr),
-		Required: required,
-		Options:  map[string]interface{}{SQLTypeOption: NormalizeSQLType(typeStr)},
-	}
-
-	// Check for UNIQUE
-	if strings.Contains(strings.ToUpper(masked), "UNIQUE") {
-		field.Options["unique"] = true
-	}
-
-	if hasDefault {
-		setDefault(&field, defaultExpr)
-	}
-
 	return &core.AddColumn{
-		Table:  tableName,
+		Table:  sql[matches[2]:matches[3]],
 		Column: field,
-	}
+	}, nil
 }
 
 // parseAddForeignKey parses ALTER TABLE ADD CONSTRAINT FOREIGN KEY statements

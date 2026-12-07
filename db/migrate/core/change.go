@@ -9,6 +9,13 @@ import (
 // ChangeType represents the type of a migration change
 type ChangeType string
 
+// SQLiteFieldUniqueIndexPrefix marks indexes that implement a field's Unique()
+// option when SQLite adds a column to an existing table.
+const SQLiteFieldUniqueIndexPrefix = "gosaz_field_uniq_"
+
+// SQLiteFieldUniqueIndexOption records the backing index name on a replayed field.
+const SQLiteFieldUniqueIndexOption = "sqlite_field_unique_index"
+
 const (
 	ChangeTypeCreateTable      ChangeType = "CreateTable"
 	ChangeTypeDropTable        ChangeType = "DropTable"

@@ -296,6 +296,8 @@ func (Order) Relations() []schema.Relation {
 }
 ```
 
+A relation target can be one of your app models or a framework model such as the identity `User` (table `users`); `makemigrations` resolves both. If a target cannot be resolved, `makemigrations` fails with a diagnostic naming the field and the target instead of silently omitting the constraint.
+
 ### Supported Cascade Actions
 - `schema.CascadeCASCADE`: Automatically delete child rows when the referenced parent is deleted.
 - `schema.CascadePROTECT`: Prevent deletion of the parent if any child row references it (raises integrity error).
