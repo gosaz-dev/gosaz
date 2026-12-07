@@ -128,17 +128,8 @@ func (pqs *ProjectionQuerySet[T, P]) All(ctx context.Context) ([]*P, error) {
 		orderClause = " ORDER BY " + joinStrings(orderParts, ", ")
 	}
 
-	// Build LIMIT/OFFSET
-	limitClause := ""
-	if baseQS.limitVal != nil {
-		limitClause = fmt.Sprintf(" LIMIT %d", *baseQS.limitVal)
-	}
-	if baseQS.offsetVal != nil {
-		limitClause += fmt.Sprintf(" OFFSET %d", *baseQS.offsetVal)
-	}
-
 	// Execute query
-	query := selectClause + whereClause + orderClause + limitClause
+	query := joinStrings(baseQS.appendPagination([]string{selectClause + whereClause + orderClause}, sqlBuilder), " ")
 	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to execute projection query: %w", err)

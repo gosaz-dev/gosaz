@@ -340,3 +340,192 @@ func TestLedgerFormatVersionAndSharedSchemaMigrations(t *testing.T) {
 		t.Fatalf("expected newer format_version error, got %v", err)
 	}
 }
+
+func sqliteFKDB(t *testing.T, name string) *sql.DB {
+	t.Helper()
+	db := sqliteDB(t, filepath.Join(t.TempDir(), name)+"?_foreign_keys=1")
+	db.SetMaxOpenConns(1)
+	if got := count(t, db, "PRAGMA foreign_keys"); got != 1 {
+		t.Fatalf("PRAGMA foreign_keys = %d, want 1", got)
+	}
+	return db
+}
+
+func TestSQLiteMigrationRollbackParentChildWithRows(t *testing.T) {
+	ctx := t.Context()
+	db := sqliteFKDB(t, "rollback_fk.db")
+
+	m1 := Migration{
+		Version: 1,
+		Name:    "parent_child",
+		UpSQL: `
+			CREATE TABLE parents (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				name TEXT NOT NULL
+			);
+			CREATE TABLE children (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				parent_id INTEGER NOT NULL REFERENCES parents(id) ON DELETE RESTRICT
+			);
+		`,
+		// Intentionally drops parent before child to verify PRAGMA foreign_keys=OFF
+		// before BEGIN IMMEDIATE allows rolling back populated parent+child tables.
+		DownSQL: `
+			DROP TABLE parents;
+			DROP TABLE children;
+		`,
+		HasDown: true,
+	}
+
+	r := newRunner(t, db, Config{Driver: DriverSQLite}, SliceSource([]Migration{m1}))
+	must(t, r.Apply(ctx))
+
+	execSQL(t, db, "INSERT INTO parents (id, name) VALUES (1, 'p1')")
+	execSQL(t, db, "INSERT INTO children (id, parent_id) VALUES (10, 1)")
+
+	must(t, r.Rollback(ctx, 1))
+
+	if got := count(t, db, "SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('parents', 'children')"); got != 0 {
+		t.Fatalf("remaining parent/child tables = %d, want 0", got)
+	}
+	if got := count(t, db, "SELECT count(*) FROM gosaz_migrations"); got != 0 {
+		t.Fatalf("ledger rows = %d, want 0", got)
+	}
+	if got := count(t, db, "PRAGMA foreign_keys"); got != 1 {
+		t.Fatalf("PRAGMA foreign_keys after rollback = %d, want 1", got)
+	}
+}
+
+func TestSQLiteMigrationRebuildParentPreservesCascadeChildren(t *testing.T) {
+	ctx := t.Context()
+	db := sqliteFKDB(t, "rebuild_cascade.db")
+
+	m1 := Migration{
+		Version: 1,
+		Name:    "init",
+		UpSQL: `
+			CREATE TABLE parents (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				name TEXT NOT NULL
+			);
+			CREATE TABLE children (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				parent_id INTEGER NOT NULL REFERENCES parents(id) ON DELETE CASCADE,
+				label TEXT NOT NULL
+			);
+		`,
+	}
+	m2 := Migration{
+		Version: 2,
+		Name:    "rebuild_parents",
+		UpSQL: `
+			CREATE TABLE parents_new (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				name TEXT NOT NULL CHECK (length(name) > 0)
+			);
+			INSERT INTO parents_new (id, name) SELECT id, name FROM parents;
+			DROP TABLE parents;
+			ALTER TABLE parents_new RENAME TO parents;
+		`,
+	}
+
+	cfg := Config{Driver: DriverSQLite, AllowDestructive: true}
+	must(t, newRunner(t, db, cfg, SliceSource([]Migration{m1})).Apply(ctx))
+
+	execSQL(t, db, "INSERT INTO parents (id, name) VALUES (1, 'ann'), (2, 'bob')")
+	execSQL(t, db, "INSERT INTO children (parent_id, label) VALUES (1, 'c1'), (1, 'c2'), (2, 'c3')")
+
+	must(t, newRunner(t, db, cfg, SliceSource([]Migration{m1, m2})).Apply(ctx))
+
+	if got := count(t, db, "SELECT count(*) FROM children"); got != 3 {
+		t.Fatalf("child rows after parent rebuild = %d, want 3 (must not cascade-delete)", got)
+	}
+	if got := count(t, db, "PRAGMA foreign_keys"); got != 1 {
+		t.Fatalf("PRAGMA foreign_keys after rebuild = %d, want 1", got)
+	}
+	// Verify the rebuilt constraint and restored FK enforcement both work.
+	if _, err := db.ExecContext(ctx, "INSERT INTO parents (name) VALUES ('')"); err == nil {
+		t.Fatal("expected CHECK constraint error on empty parent name")
+	}
+	if _, err := db.ExecContext(ctx, "INSERT INTO children (parent_id, label) VALUES (999, 'orphan')"); err == nil {
+		t.Fatal("expected foreign key error on orphan insert after migration")
+	}
+	execSQL(t, db, "DELETE FROM parents WHERE id = 1")
+	if got := count(t, db, "SELECT count(*) FROM children"); got != 1 {
+		t.Fatalf("child rows after normal parent delete = %d, want 1", got)
+	}
+}
+
+func TestSQLiteMigrationDanglingForeignKeyFailsCheck(t *testing.T) {
+	cases := []struct {
+		name      string
+		upSQL     string
+		wantCount int
+	}{
+		{
+			name:      "dangling child insert",
+			upSQL:     "INSERT INTO children (parent_id) VALUES (999);",
+			wantCount: 1,
+		},
+		{
+			name:      "parent deleted leaving orphan child",
+			upSQL:     "DELETE FROM parents WHERE id = 1;",
+			wantCount: 1,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := t.Context()
+			db := sqliteFKDB(t, "dangling_fk.db")
+
+			m1 := Migration{
+				Version: 1,
+				Name:    "init",
+				UpSQL: `
+					CREATE TABLE parents (
+						id INTEGER PRIMARY KEY AUTOINCREMENT,
+						name TEXT NOT NULL
+					);
+					CREATE TABLE children (
+						id INTEGER PRIMARY KEY AUTOINCREMENT,
+						parent_id INTEGER NOT NULL REFERENCES parents(id)
+					);
+				`,
+			}
+			m2 := Migration{
+				Version: 2,
+				Name:    "break_fk",
+				UpSQL:   tc.upSQL,
+			}
+
+			cfg := Config{Driver: DriverSQLite, AllowDestructive: true}
+			must(t, newRunner(t, db, cfg, SliceSource([]Migration{m1})).Apply(ctx))
+			execSQL(t, db, "INSERT INTO parents (id, name) VALUES (1, 'p1')")
+			execSQL(t, db, "INSERT INTO children (id, parent_id) VALUES (10, 1)")
+
+			err := newRunner(t, db, cfg, SliceSource([]Migration{m1, m2})).Apply(ctx)
+			wantError(t, err, ErrForeignKeyViolation)
+			for _, wantSubstr := range []string{"foreign_key_check", "children", "parents"} {
+				if !strings.Contains(err.Error(), wantSubstr) {
+					t.Fatalf("error %q missing %q", err.Error(), wantSubstr)
+				}
+			}
+
+			// Migration must have been rolled back completely.
+			if got := count(t, db, "SELECT count(*) FROM parents"); got != 1 {
+				t.Fatalf("parents count after failed migration = %d, want 1", got)
+			}
+			if got := count(t, db, "SELECT count(*) FROM children"); got != tc.wantCount {
+				t.Fatalf("children count after failed migration = %d, want %d", got, tc.wantCount)
+			}
+			if got := count(t, db, "SELECT count(*) FROM gosaz_migrations"); got != 1 {
+				t.Fatalf("ledger rows after failed migration = %d, want 1", got)
+			}
+			// PRAGMA foreign_keys must be restored to ON even on error paths.
+			if got := count(t, db, "PRAGMA foreign_keys"); got != 1 {
+				t.Fatalf("PRAGMA foreign_keys after failed migration = %d, want 1", got)
+			}
+		})
+	}
+}

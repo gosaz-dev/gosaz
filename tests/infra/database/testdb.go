@@ -67,15 +67,16 @@ func setupPostgresDB(t *testing.T) (*sql.DB, error) {
 
 // setupSQLiteDB creates an in-memory SQLite test database
 func setupSQLiteDB(t *testing.T) (*sql.DB, error) {
-	// Use in-memory database for fast tests
-	db, err := sql.Open("sqlite3", ":memory:")
+	// Use in-memory database with _foreign_keys=1 in the DSN so every pooled
+	// connection enforces foreign keys.
+	db, err := sql.Open("sqlite3", ":memory:?_foreign_keys=1")
 	if err != nil {
 		return nil, fmt.Errorf("failed to open SQLite: %w", err)
 	}
 
-	// Enable foreign keys
-	if _, err := db.Exec("PRAGMA foreign_keys = ON"); err != nil {
-		return nil, fmt.Errorf("failed to enable foreign keys: %w", err)
+	if err := db.Ping(); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("failed to ping SQLite: %w", err)
 	}
 
 	return db, nil

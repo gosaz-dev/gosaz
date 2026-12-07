@@ -67,6 +67,8 @@ func RegisterProductAPI(router *server.Router) {
 - `PATCH /api/v1/products/{id}`: update supplied fields
 - `DELETE /api/v1/products/{id}`: delete a record
 
+Collection routes require the trailing slash (`/api/v1/products` returns `404`), and detail routes omit it (`/api/v1/products/{id}/` returns `404`).
+
 `Register` and `RegisterRoutes` panic when the viewset's data access cannot serve these routes; see [ViewSet Data Access](/docs/api/data-access/).
 
 ## Content negotiation and versioning

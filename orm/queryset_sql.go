@@ -2,6 +2,7 @@ package orm
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -42,10 +43,8 @@ func (qs *BaseQuerySet[T]) buildSQL() (string, []interface{}, error) {
 	hasJoins := hasPathJoins || len(qs.joins) > 0 || len(qs.selectRelated) > 0
 
 	// Build SELECT clause first so annotation arguments are added in text order
-	var annotationJoins []string
-	annotationSeen := make(map[string]bool)
-	var annotationMulti bool
-	builder.SetJoinResolver(qs.createJoinResolver(&annotationJoins, annotationSeen, &annotationMulti))
+	var selectJoins []string
+	builder.SetJoinResolver(qs.createJoinResolver(&selectJoins, nil, nil))
 
 	if qs.err != nil {
 		return "", nil, qs.err
@@ -73,28 +72,25 @@ func (qs *BaseQuerySet[T]) buildSQL() (string, []interface{}, error) {
 	var orderMulti bool
 	builder.SetJoinResolver(qs.createJoinResolver(&orderJoins, orderSeen, &orderMulti))
 
-	orderByClause, orderErr := qs.buildOrderByClause(builder, hasJoins)
+	orderByClause, orderErr := qs.buildOrderByClause(builder, hasJoins || len(selectJoins) > 0)
 	if orderErr != nil {
 		return "", nil, orderErr
 	}
 
 	fromClause := fmt.Sprintf("FROM %s", EscapeIdentifier(qs.table))
-	limitClause := qs.buildLimitClause()
-	offsetClause := qs.buildOffsetClause()
-
 	var parts []string
 	if whereMulti {
 		parts = []string{selectClause, fromClause}
 		if len(qs.joins) > 0 {
 			parts = append(parts, strings.Join(qs.joins, " "))
 		}
-		outerJoins := mergeJoins(annotationJoins, orderJoins)
+		outerJoins := mergeJoins(selectJoins, orderJoins)
 		if len(outerJoins) > 0 {
 			parts = append(parts, strings.Join(outerJoins, " "))
 		}
 		parts = append(parts, qs.pkSubquery(whereJoins, whereClause))
 	} else {
-		pathJoins := mergeJoins(annotationJoins, whereJoins, orderJoins)
+		pathJoins := mergeJoins(selectJoins, whereJoins, orderJoins)
 		parts = []string{selectClause, fromClause}
 		if len(qs.joins) > 0 {
 			parts = append(parts, strings.Join(qs.joins, " "))
@@ -110,12 +106,7 @@ func (qs *BaseQuerySet[T]) buildSQL() (string, []interface{}, error) {
 	if orderByClause != "" {
 		parts = append(parts, orderByClause)
 	}
-	if limitClause != "" {
-		parts = append(parts, limitClause)
-	}
-	if offsetClause != "" {
-		parts = append(parts, offsetClause)
-	}
+	parts = qs.appendPagination(parts, builder)
 
 	sql := strings.Join(parts, " ")
 	args := builder.Args()
@@ -195,15 +186,55 @@ func (qs *BaseQuerySet[T]) resolveDeferredColumns() (map[string]bool, error) {
 	return deferred, nil
 }
 
+func (qs *BaseQuerySet[T]) buildAnnotationSQL(builder *SQLBuilder, ann AnnotationExpr) (string, error) {
+	expr := ann.Expression
+	if expr == nil {
+		expr = newQueryExprAdapter(ann.Expr)
+	}
+	if err := expr.Resolve(qs.schema); err != nil {
+		return "", fmt.Errorf("resolve annotation %q: %w", ann.Name, err)
+	}
+	sql, _, err := expr.ToSQL(builder)
+	if err != nil {
+		return "", fmt.Errorf("build annotation %q: %w", ann.Name, err)
+	}
+	return sql + " AS " + EscapeIdentifier(ann.Name), nil
+}
+
+func (qs *BaseQuerySet[T]) buildValuesFieldSQL(builder *SQLBuilder, name string) (string, error) {
+	if ann := qs.findAnnotation(name); ann != nil {
+		return qs.buildAnnotationSQL(builder, *ann)
+	}
+	column, err := qs.resolveModelColumn(name)
+	if err == nil {
+		return EscapeIdentifier(qs.table) + "." + EscapeIdentifier(column), nil
+	}
+	if !strings.Contains(name, "__") {
+		return "", fmt.Errorf("invalid values field %q: %w", name, err)
+	}
+	sql, err := builder.resolveColumn(name)
+	if err != nil {
+		return "", fmt.Errorf("invalid values field %q: %w", name, err)
+	}
+	return sql + " AS " + EscapeIdentifier(name), nil
+}
+
 // buildSelectClauseWithErr builds the SELECT clause and returns any resolution error
 // without mutating the queryset.
 func (qs *BaseQuerySet[T]) buildSelectClauseWithErr(builder *SQLBuilder, hasPathJoins bool) (string, error) {
 	var fields []string
-	var selectErr error
 	qualifyBase := hasPathJoins || len(qs.joins) > 0 || len(qs.selectRelated) > 0
 
 	if len(qs.selectFields) > 0 {
 		for _, field := range qs.selectFields {
+			if qs.selectValues {
+				sql, err := qs.buildValuesFieldSQL(builder, field)
+				if err != nil {
+					return "", err
+				}
+				fields = append(fields, sql)
+				continue
+			}
 			if qualifyBase && !strings.Contains(field, ".") {
 				fields = append(fields, EscapeIdentifier(qs.table)+"."+EscapeIdentifier(field))
 			} else {
@@ -263,26 +294,16 @@ func (qs *BaseQuerySet[T]) buildSelectClauseWithErr(builder *SQLBuilder, hasPath
 		}
 	}
 
-	// Add annotations to SELECT
-	if len(qs.annotations) > 0 {
-		for _, ann := range qs.annotations {
-			expr := ann.Expression
-			if expr == nil {
-				expr = newQueryExprAdapter(ann.Expr)
-			}
-			if err := expr.Resolve(qs.schema); err != nil {
-				if selectErr == nil {
-					selectErr = err
-				}
-				continue
-			}
-			annSQL, _, err := expr.ToSQL(builder)
-			if err != nil && selectErr == nil {
-				selectErr = err
-			}
-			alias := EscapeIdentifier(ann.Name)
-			fields = append(fields, fmt.Sprintf("%s AS %s", annSQL, alias))
+	// Append annotations that were not already selected by name.
+	for _, ann := range qs.annotations {
+		if qs.selectValues && slices.Contains(qs.selectFields, ann.Name) {
+			continue
 		}
+		sql, err := qs.buildAnnotationSQL(builder, ann)
+		if err != nil {
+			return "", err
+		}
+		fields = append(fields, sql)
 	}
 
 	selectClause := "SELECT "
@@ -315,7 +336,7 @@ func (qs *BaseQuerySet[T]) buildSelectClauseWithErr(builder *SQLBuilder, hasPath
 		}
 	}
 
-	return selectClause, selectErr
+	return selectClause, nil
 }
 
 // buildWhereClause builds the WHERE clause.
@@ -351,13 +372,13 @@ func (qs *BaseQuerySet[T]) buildWhereClause(builder *SQLBuilder) (string, []inte
 	return "WHERE " + strings.Join(parts, " AND "), allArgs, nil
 }
 
-func (qs *BaseQuerySet[T]) hasAnnotation(name string) bool {
-	for _, ann := range qs.annotations {
-		if ann.Name == name {
-			return true
+func (qs *BaseQuerySet[T]) findAnnotation(name string) *AnnotationExpr {
+	for i := range qs.annotations {
+		if qs.annotations[i].Name == name {
+			return &qs.annotations[i]
 		}
 	}
-	return false
+	return nil
 }
 
 // buildOrderByClause builds the ORDER BY clause
@@ -381,7 +402,7 @@ func (qs *BaseQuerySet[T]) buildOrderByClause(builder *SQLBuilder, qualifyLocal 
 		} else {
 			colName := field.Field
 			isLocalCol := false
-			if !strings.Contains(colName, "__") && qs.schema != nil && !qs.hasAnnotation(colName) {
+			if !strings.Contains(colName, "__") && qs.schema != nil && qs.findAnnotation(colName) == nil {
 				if fi := qs.schema.GetField(colName); fi != nil {
 					isLocalCol = true
 					if fi.DBColumn != "" {
@@ -404,20 +425,17 @@ func (qs *BaseQuerySet[T]) buildOrderByClause(builder *SQLBuilder, qualifyLocal 
 	return "ORDER BY " + strings.Join(parts, ", "), nil
 }
 
-// buildLimitClause builds the LIMIT clause
-func (qs *BaseQuerySet[T]) buildLimitClause() string {
-	if qs.limitVal == nil {
-		return ""
+func (qs *BaseQuerySet[T]) appendPagination(parts []string, builder *SQLBuilder) []string {
+	if qs.limitVal != nil {
+		parts = append(parts, fmt.Sprintf("LIMIT %d", *qs.limitVal))
+	} else if qs.offsetVal != nil && builder.isSQLite() {
+		// SQLite requires LIMIT before OFFSET and treats a negative limit as unbounded.
+		parts = append(parts, "LIMIT -1")
 	}
-	return fmt.Sprintf("LIMIT %d", *qs.limitVal)
-}
-
-// buildOffsetClause builds the OFFSET clause
-func (qs *BaseQuerySet[T]) buildOffsetClause() string {
-	if qs.offsetVal == nil {
-		return ""
+	if qs.offsetVal != nil {
+		parts = append(parts, fmt.Sprintf("OFFSET %d", *qs.offsetVal))
 	}
-	return fmt.Sprintf("OFFSET %d", *qs.offsetVal)
+	return parts
 }
 
 // buildCountOrExistsSQL builds SQL for Count or Exists queries reusing the WHERE and JOIN builder.

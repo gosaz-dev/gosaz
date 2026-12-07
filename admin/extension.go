@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 
@@ -108,33 +109,47 @@ func (s *Site) GetExtensions() []Extension {
 
 // mountExtensions mounts extension asset handlers onto the router.
 func (s *Site) mountExtensions(r chi.Router, prefix string) {
-	s.extensionsMu.RLock()
-	exts := make([]Extension, len(s.extensions))
-	copy(exts, s.extensions)
-	s.extensionsMu.RUnlock()
-
+	exts := s.GetExtensions()
 	if len(exts) == 0 {
 		return
 	}
 
-	extBase := prefix + "/ext"
-	r.Route(extBase, func(extR chi.Router) {
-		for _, ext := range exts {
-			mountPrefix := extBase + "/" + ext.Name
-			handler := extensionAssetHandler(mountPrefix, ext)
-			extR.Handle("/"+ext.Name, handler)
-			extR.Handle("/"+ext.Name+"/*", handler)
-		}
-		extR.NotFound(func(w http.ResponseWriter, req *http.Request) {
-			w.Header().Set("X-Content-Type-Options", "nosniff")
-			http.NotFound(w, req)
+	extR := chi.NewRouter()
+	extR.Use(withAdminCSP)
+	notFound := func(w http.ResponseWriter, req *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		http.NotFound(w, req)
+	}
+	extR.NotFound(notFound)
+	base := prefix + "/ext"
+	if prefix != "" {
+		extR.Use(func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+				if req.URL.Path != base && !strings.HasPrefix(req.URL.Path, base+"/") {
+					notFound(w, req)
+					return
+				}
+				next.ServeHTTP(w, req)
+			})
 		})
-	})
+	}
+	for _, ext := range exts {
+		handler := extensionAssetHandler(ext)
+		extR.Handle("/"+ext.Name, handler)
+		extR.Handle("/"+ext.Name+"/*", handler)
+	}
+
+	// Chi matches routes relative to the parent mount. With a configured
+	// prefix, also serve callers that use the site handler directly.
+	r.Mount("/ext", extR)
+	if prefix != "" {
+		r.Mount(base, extR)
+	}
 }
 
 // extensionAssetHandler serves extension files.
-func extensionAssetHandler(mountPrefix string, ext Extension) http.Handler {
-	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+func extensionAssetHandler(ext Extension) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -142,26 +157,27 @@ func extensionAssetHandler(mountPrefix string, ext Extension) http.Handler {
 			return
 		}
 
-		p := r.URL.Path
-		if p == "" || strings.HasSuffix(p, "/") {
+		filePath := chi.URLParam(r, "*")
+		if r.URL.RawPath != "" {
+			// Chi matches RawPath when present, so decode the file parameter.
+			var err error
+			filePath, err = url.PathUnescape(filePath)
+			if err != nil {
+				http.NotFound(w, r)
+				return
+			}
+		}
+		if !fs.ValidPath(filePath) {
 			http.NotFound(w, r)
 			return
 		}
 
-		cleanPath := strings.TrimPrefix(p, "/")
-		if !fs.ValidPath(cleanPath) {
-			http.NotFound(w, r)
-			return
-		}
-
-		stat, err := fs.Stat(ext.Assets, cleanPath)
+		stat, err := fs.Stat(ext.Assets, filePath)
 		if err != nil || stat.IsDir() {
 			http.NotFound(w, r)
 			return
 		}
 
-		http.ServeFileFS(w, r, ext.Assets, cleanPath)
-	})
-
-	return http.StripPrefix(mountPrefix, handler)
+		http.ServeFileFS(w, r, ext.Assets, filePath)
+	}
 }

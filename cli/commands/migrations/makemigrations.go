@@ -91,9 +91,13 @@ func (c *MakeMigrationsCommand) Execute(ctx *core.Context, args []string) error 
 		}
 		gen, err := generate.NewMigrationGeneratorForDriver(models, dir, migratecore.Driver(ctx.Config.GetDriver()))
 		if err != nil {
-			return err
+			return fmt.Errorf("failed to create migration generator: %w", err)
 		}
-		if err := gen.GenerateMigrationsWithOptions(name, generate.GenerateOptions{WithDown: withDown, Renames: renames, NoRename: noRename}); err != nil {
+		if err := gen.GenerateMigrationsWithOptions(name, generate.GenerateOptions{
+			WithDown: withDown,
+			Renames:  renames,
+			NoRename: noRename,
+		}); err != nil {
 			return fmt.Errorf("failed to generate migrations: %w", err)
 		}
 		return printGeneratedMigrations(ctx, dir, before)

@@ -29,15 +29,16 @@ const (
 )
 
 var (
-	ErrChecksumMismatch   = errors.New("migration up checksum mismatch")
-	ErrMigrationMissing   = errors.New("migration missing from source")
-	ErrOutOfOrder         = errors.New("out-of-order migration")
-	ErrDestructiveBlocked = errors.New("destructive migration blocked")
-	ErrLegacyLedger       = errors.New("legacy migration ledger")
-	ErrReadOnlyDatabase   = errors.New("database is read-only")
-	ErrDirtyState         = errors.New("migration ledger requires explicit recovery")
-	ErrForwardOnly        = errors.New("migration is forward-only")
-	ErrNotMigrated        = errors.New("database is not migrated")
+	ErrChecksumMismatch    = errors.New("migration up checksum mismatch")
+	ErrMigrationMissing    = errors.New("migration missing from source")
+	ErrOutOfOrder          = errors.New("out-of-order migration")
+	ErrDestructiveBlocked  = errors.New("destructive migration blocked")
+	ErrLegacyLedger        = errors.New("legacy migration ledger")
+	ErrReadOnlyDatabase    = errors.New("database is read-only")
+	ErrDirtyState          = errors.New("migration ledger requires explicit recovery")
+	ErrForwardOnly         = errors.New("migration is forward-only")
+	ErrNotMigrated         = errors.New("database is not migrated")
+	ErrForeignKeyViolation = errors.New("foreign key violation")
 )
 
 // DBTX is the active transaction or pinned connection supplied to a Go migration.

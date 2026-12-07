@@ -266,7 +266,7 @@ func (r *Runner) prepareApply(ctx context.Context, conn *sql.Conn, l ledger, cat
 }
 
 func (r *Runner) applySQLite(ctx context.Context, conn *sql.Conn, l ledger, catalog []Migration, required map[uint64]bool, step migrationStep) error {
-	return r.transaction(ctx, conn, func(q DBTX) error {
+	return r.sqliteMigrationTransaction(ctx, conn, func(q DBTX) error {
 		records, err := l.records(ctx, q)
 		if err != nil {
 			return err
@@ -390,7 +390,7 @@ func (r *Runner) rollback(ctx context.Context, selectRecords func([]AppliedRecor
 }
 
 func (r *Runner) rollbackSQLite(ctx context.Context, conn *sql.Conn, l ledger, expected []AppliedRecord, step migrationStep) error {
-	return r.transaction(ctx, conn, func(q DBTX) error {
+	return r.sqliteMigrationTransaction(ctx, conn, func(q DBTX) error {
 		records, err := l.records(ctx, q)
 		if err != nil {
 			return err

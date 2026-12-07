@@ -4,6 +4,10 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -433,4 +437,152 @@ func TestNormalizeFieldType(t *testing.T) {
 			assert.Equal(t, tc.want, NormalizeFieldType(tc.input))
 		})
 	}
+}
+
+func TestFunctionalFieldOptions_SerializeOperationOnlyUniqueForValidationAndErrors(t *testing.T) {
+	src := `package models
+
+import "github.com/gosaz-dev/gosaz/schema"
+
+type Article struct {
+	schema.BaseSchema
+}
+
+func (Article) Fields() []schema.Field {
+	return []schema.Field{
+		schema.StringField("secret", schema.Serialize(false)),
+		schema.StringField("public_note", schema.Serialize(true)),
+		schema.StringField("status", schema.OperationOnly()),
+		schema.StringField("daily_slug", schema.UniqueForDate("published_at")),
+		schema.StringField("monthly_slug", schema.UniqueForMonth("published_at")),
+		schema.StringField("yearly_slug", schema.UniqueForYear("published_at")),
+		schema.StringField("code", schema.ValidationTag("required,alphanum")),
+		schema.StringField("title", schema.ErrorMessages(map[string]string{
+			"required": "title is required",
+			"max":      "title is too long",
+		})),
+	}
+}
+`
+	filename := filepath.Join(t.TempDir(), "models.go")
+	require.NoError(t, os.WriteFile(filename, []byte(src), 0o600))
+
+	p := NewASTParser()
+	models, err := p.ParseFile(filename)
+	require.NoError(t, err)
+	require.Empty(t, p.Diagnostics(), "supported schema FieldOpt calls must not produce diagnostics")
+	require.Len(t, models, 1)
+	require.Len(t, models[0].Fields, 8)
+
+	assert.Equal(t, false, models[0].Fields[0].Options["serialize"])
+	assert.Equal(t, true, models[0].Fields[1].Options["serialize"])
+	assert.Equal(t, true, models[0].Fields[2].Options["operation_only"])
+	assert.Equal(t, "published_at", models[0].Fields[3].Options["unique_for_date"])
+	assert.Equal(t, "published_at", models[0].Fields[4].Options["unique_for_month"])
+	assert.Equal(t, "published_at", models[0].Fields[5].Options["unique_for_year"])
+	assert.Equal(t, "required,alphanum", models[0].Fields[6].Options["validation_tag"])
+	assert.Equal(t, "required,alphanum", models[0].Fields[6].ValidationTag)
+	assert.Equal(t, map[string]string{
+		"required": "title is required",
+		"max":      "title is too long",
+	}, models[0].Fields[7].Options["error_messages"])
+}
+
+func TestFieldOptions_UnsupportedStaticAndDynamicDiagnostics(t *testing.T) {
+	tests := []struct {
+		name        string
+		fieldExpr   string
+		wantSubstr  string
+		wantNoMatch string
+	}{
+		{
+			name:        "Validators produces precise static diagnostic",
+			fieldExpr:   `schema.StringField("name", schema.Validators(customValidator{}))`,
+			wantSubstr:  "schema.Validators",
+			wantNoMatch: "helper call Validators",
+		},
+		{
+			name:       "ErrorMessages with dynamic map value produces diagnostic",
+			fieldExpr:  `schema.StringField("name", schema.ErrorMessages(map[string]string{"required": loadMsg()}))`,
+			wantSubstr: "ErrorMessages",
+		},
+		{
+			name:       "ErrorMessages with variable produces diagnostic",
+			fieldExpr:  `schema.StringField("name", schema.ErrorMessages(customMsgs))`,
+			wantSubstr: "customMsgs",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			src := "package models\nimport \"github.com/gosaz-dev/gosaz/schema\"\ntype Item struct { schema.BaseSchema }\nfunc (Item) Fields() []schema.Field {\n\treturn []schema.Field{" + tc.fieldExpr + "}\n}\n"
+			filename := filepath.Join(t.TempDir(), "models.go")
+			require.NoError(t, os.WriteFile(filename, []byte(src), 0o600))
+
+			p := NewASTParser()
+			_, err := p.ParseFile(filename)
+			require.NoError(t, err)
+			diags := p.Diagnostics()
+			require.NotEmpty(t, diags, "expected diagnostic for %s", tc.name)
+			assert.True(t, strings.Contains(diags[0].Message, tc.wantSubstr), "got %q, want substring %q", diags[0].Message, tc.wantSubstr)
+			if tc.wantNoMatch != "" {
+				assert.False(t, strings.Contains(diags[0].Message, tc.wantNoMatch), "got %q, should not contain %q", diags[0].Message, tc.wantNoMatch)
+			}
+		})
+	}
+}
+
+func TestAllSchemaFieldOptsCoveredByCodegen(t *testing.T) {
+	schemaDir := filepath.Join("..", "schema")
+	fset := token.NewFileSet()
+	paths, err := filepath.Glob(filepath.Join(schemaDir, "*.go"))
+	require.NoError(t, err)
+	var files []*ast.File
+	for _, path := range paths {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(fset, path, nil, 0)
+		require.NoError(t, err)
+		if file.Name.Name == "schema" {
+			files = append(files, file)
+		}
+	}
+	require.NotEmpty(t, files, "schema package not found in %s", schemaDir)
+
+	var exportedOpts []string
+	for _, file := range files {
+		for _, decl := range file.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || fn.Recv != nil || !fn.Name.IsExported() {
+				continue
+			}
+			if fn.Type.Results == nil || len(fn.Type.Results.List) != 1 {
+				continue
+			}
+			resIdent, ok := fn.Type.Results.List[0].Type.(*ast.Ident)
+			if !ok || resIdent.Name != "FieldOpt" {
+				continue
+			}
+			exportedOpts = append(exportedOpts, fn.Name.Name)
+		}
+	}
+	sort.Strings(exportedOpts)
+	require.NotEmpty(t, exportedOpts, "expected exported FieldOpt constructors in schema package")
+
+	var missing []string
+	var duplicate []string
+	for _, name := range exportedOpts {
+		_, hasParser := fieldOptionParsers[name]
+		_, isUnsupported := unsupportedStaticFieldOptions[name]
+		if !hasParser && !isUnsupported {
+			missing = append(missing, name)
+		}
+		if hasParser && isUnsupported {
+			duplicate = append(duplicate, name)
+		}
+	}
+
+	assert.Empty(t, missing, "exported schema.FieldOpt constructors missing from codegen fieldOptionParsers (or unsupportedStaticFieldOptions): %v", missing)
+	assert.Empty(t, duplicate, "schema.FieldOpt constructors listed in both fieldOptionParsers and unsupportedStaticFieldOptions: %v", duplicate)
 }

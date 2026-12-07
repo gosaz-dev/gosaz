@@ -118,7 +118,7 @@ func TestUpdatePut_ReadonlyFieldsSpellingIsNotRequired(t *testing.T) {
 // exact key stripReadOnlyInput removes.
 func TestCreate_ReadonlyFieldsSpellingIgnoresAliases(t *testing.T) {
 	mgr, handler := newPutRequiredHandler(t, &putOptionalSlugModel{ID: 1, Title: "old", Slug: "fixed"}, false)
-	rec := performSchemaInputRequest(t, handler, http.MethodPost, "/api/items", `{"title":"new","Slug":"forced"}`)
+	rec := performSchemaInputRequest(t, handler, http.MethodPost, "/api/items/", `{"title":"new","Slug":"forced"}`)
 	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
 	assert.Empty(t, mgr.items[2].(*putOptionalSlugModel).Slug)
 }

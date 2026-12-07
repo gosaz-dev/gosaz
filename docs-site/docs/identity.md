@@ -104,10 +104,13 @@ also verify that the schema is up to date with `identity.CheckMigrated(ctx, data
 and once `gosaz_identity_migrations` exists, `saz migrate status` includes
 the identity migration version in its output.
 
-> **Note:** `saz migrate up` does not apply built-in identity migrations
-> automatically. Projects scaffolded with `saz auth` define and migrate their
-> own generated `users` model and table instead; only run `saz migrate identity`
-> (or `identity.Migrate`) when using `identity.SetupIdentitySystem`.
+> **Note:** `saz migrate up` applies built-in identity migrations when
+> `identity.enabled` is `true` in configuration; pass `--identity` or
+> `--identity=false` to override that setting for a single run. Run
+> `saz migrate identity` (or `identity.Migrate`) to apply them standalone.
+> Projects scaffolded with `saz auth` define and migrate their own generated
+> `users` model and table instead, so leave `identity.enabled` off unless you
+> are using `identity.SetupIdentitySystem`.
 
 ## Setup example
 

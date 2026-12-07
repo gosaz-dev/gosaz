@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/gosaz-dev/gosaz/schema"
 )
@@ -355,19 +356,19 @@ func getGoType(field schema.Field) reflect.Type {
 		return reflect.TypeOf(int64(0))
 	case schema.TypeInt32:
 		return reflect.TypeOf(int32(0))
-	case schema.TypeString:
+	case schema.TypeString, schema.TypeText, schema.TypeEmail, schema.TypeURL, schema.TypeUUID:
 		return reflect.TypeOf("")
 	case schema.TypeBool:
 		return reflect.TypeOf(false)
 	case schema.TypeTime, schema.TypeDate, schema.TypeDateTime:
-		return reflect.TypeOf((*interface{})(nil)).Elem() // time.Time - would need import
+		return reflect.TypeFor[time.Time]()
 	case schema.TypeFloat32:
 		return reflect.TypeOf(float32(0))
 	case schema.TypeFloat64:
 		return reflect.TypeOf(float64(0))
 	case schema.TypeDecimal:
 		return reflect.TypeOf(float64(0))
-	case schema.TypeBytes:
+	case schema.TypeBytes, schema.TypeJSON:
 		return reflect.TypeOf([]byte(nil))
 	default:
 		return reflect.TypeOf((*interface{})(nil)).Elem()

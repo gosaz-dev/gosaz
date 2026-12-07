@@ -53,9 +53,12 @@ reports handled audit write failures.
 With a configured ORM database, each mutation and its history write run in one
 transaction. Fail-closed history errors roll back the model change. The built-in
 database history store and custom managers implementing
-`core.TransactionalHistoryManager` join that transaction. Legacy custom history
-managers still compile and are called inside the model transaction, but their
-separate writes cannot be rolled back if the database transaction later fails.
+`core.TransactionalHistoryManager` join that transaction. With `audit.FailOpen`,
+the history write runs inside a savepoint. If the write fails, rolling back to
+the savepoint lets the model change commit. A savepoint error is returned to the
+caller. Legacy custom history managers still compile and are called inside the
+model transaction, but their separate writes cannot be rolled back if the
+database transaction later fails.
 
 ## Change Diff Format
 
