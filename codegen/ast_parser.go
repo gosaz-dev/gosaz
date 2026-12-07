@@ -169,6 +169,9 @@ func (p *ASTParser) ParseDirectory(dir string) ([]*ModelDefinition, error) {
 		key := definition.Package + "." + definition.Name
 		definition.hasWritableIntegerID = definition.hasWritableIntegerID || (hasIDMethod(key, "GetID") && hasIDMethod(key, "SetID"))
 	}
+	if err := ValidateRelationColumns(definitions); err != nil {
+		return nil, err
+	}
 	return definitions, nil
 }
 

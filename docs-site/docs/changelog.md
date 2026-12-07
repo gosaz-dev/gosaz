@@ -22,6 +22,10 @@ the change.
 
 - `saz add model` scaffolds a schema import, embeds the generated model fields,
   and uses snake_case plural table names by default ([#600](https://github.com/gosaz-dev/gosaz/issues/600)).
+- `saz generate` and `saz makemigrations --auto` now report an error
+  when a `ForeignKeyField` or `OneToOneField` has no matching column in
+  `Fields()`. They also validate column types against known integer and UUID
+  primary keys. [#603](https://github.com/gosaz-dev/gosaz/issues/603)
 - Code generation and automatic migrations evaluate package constants and
   constant expressions in field options. A runtime `Default` now stops
   generation with a source-positioned error (#602).

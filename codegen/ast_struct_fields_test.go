@@ -60,7 +60,6 @@ type Post struct {
 	ID       int64    ` + "`db:\"id\"`" + `
 	Title    string   ` + "`db:\"display_title\"`" + `
 	AuthorID int64    ` + "`db:\"author_id\"`" + `
-	Author   *Author  ` + "`db:\"author\"`" + `
 	Tags     []Tag
 	Cached   string   ` + "`db:\"-\"`" + `
 	internal string
@@ -74,7 +73,7 @@ func (Post) Fields() []schema.Field {
 }
 func (Post) Relations() []schema.Relation {
 	return []schema.Relation{
-		schema.ForeignKeyField("Author", "Author"),
+		schema.ForeignKeyField("author_id", "Author"),
 		schema.ManyToManyField("Tags", "Tag", schema.Through("post_tags")),
 	}
 }

@@ -55,7 +55,7 @@ func (Book) Fields() []schema.Field {
 	return []schema.Field{
 		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
 		schema.Int64Field("author_id", schema.Required()),
-		schema.Int64Field("editor_id"),
+		schema.Int64Field("editor_id", schema.Optional()),
 		schema.Int64Field("reviewer_id"),
 		schema.Int32Field("pages", schema.Default(1)),
 		schema.StringField("isbn"),
