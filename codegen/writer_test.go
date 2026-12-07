@@ -6,7 +6,9 @@ import (
 	"go/parser"
 	"go/token"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"text/template"
 
@@ -400,4 +402,134 @@ func TestRenderCombined_ImportsTimeOnlyWhenUsed(t *testing.T) {
 			assert.Equal(t, tc.wantTime, hasTime)
 		})
 	}
+}
+
+func TestRenderCombined_FieldOptionsRoundTripAndCompiles(t *testing.T) {
+	const modelSrc = `package models
+
+import "github.com/gosaz-dev/gosaz/schema"
+
+type Article struct {
+	ArticleGenerated
+}
+
+func (Article) Fields() []schema.Field {
+	return []schema.Field{
+		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
+		schema.StringField("secret", schema.Serialize(false)),
+		schema.StringField("public_note", schema.Serialize(true)),
+		schema.StringField("status", schema.OperationOnly()),
+		schema.StringField("daily_slug", schema.UniqueForDate("published_at")),
+		schema.StringField("monthly_slug", schema.UniqueForMonth("published_at")),
+		schema.StringField("yearly_slug", schema.UniqueForYear("published_at")),
+		schema.StringField("code", schema.ValidationTag("required,alphanum")),
+		schema.StringField("title", schema.ErrorMessages(map[string]string{
+			"required": "title is required",
+			"max":      "title is too long",
+		})),
+		schema.StringField("empty_errs", schema.ErrorMessages(map[string]string{})),
+	}
+}
+`
+	tmpDir := t.TempDir()
+	modelPath := filepath.Join(tmpDir, "models.go")
+	require.NoError(t, os.WriteFile(modelPath, []byte(modelSrc), 0o600))
+
+	p := NewASTParser()
+	defs, err := p.ParseFile(modelPath)
+	require.NoError(t, err)
+	require.Empty(t, p.Diagnostics())
+	require.Len(t, defs, 1)
+
+	got, err := NewWriter().renderCombined(defs)
+	require.NoError(t, err)
+	gotStr := string(got)
+
+	wantExprs := []string{
+		`schema.StringField("secret", schema.Optional(), schema.Serialize(false))`,
+		`schema.StringField("public_note", schema.Optional(), schema.Serialize(true))`,
+		`schema.StringField("status", schema.Optional(), schema.OperationOnly())`,
+		`schema.StringField("daily_slug", schema.Optional(), schema.UniqueForDate("published_at"))`,
+		`schema.StringField("monthly_slug", schema.Optional(), schema.UniqueForMonth("published_at"))`,
+		`schema.StringField("yearly_slug", schema.Optional(), schema.UniqueForYear("published_at"))`,
+		`schema.StringField("code", schema.Optional(), schema.ValidationTag("required,alphanum"))`,
+		`schema.StringField("title", schema.Optional(), schema.ErrorMessages(map[string]string{"max": "title is too long", "required": "title is required"}))`,
+		`schema.StringField("empty_errs", schema.Optional(), schema.ErrorMessages(map[string]string{}))`,
+	}
+	for _, want := range wantExprs {
+		assert.Contains(t, gotStr, want)
+		// Verify each emitted expression is gofmt-clean.
+		formattedExpr, fmtErr := format.Source([]byte("package p\nvar _ = " + want + "\n"))
+		require.NoError(t, fmtErr, "expression must be valid Go: %s", want)
+		assert.Equal(t, "package p\n\nvar _ = "+want+"\n", string(formattedExpr), "expression must be gofmt-clean")
+	}
+
+	// Verify the entire generated file parses and passes go/format.
+	_, err = parser.ParseFile(token.NewFileSet(), "gen.go", got, parser.AllErrors)
+	require.NoError(t, err)
+	formatted, err := format.Source(got)
+	require.NoError(t, err)
+	assert.True(t, strings.Contains(string(formatted), "func (ArticleGenerated) Fields() []schema.Field"))
+
+	if testing.Short() {
+		return
+	}
+
+	// Verify the generated gen.go compiles against the real schema package
+	// and preserves all option values at runtime.
+	repoRoot, err := filepath.Abs("..")
+	require.NoError(t, err)
+	goMod := "module example.com/fieldopts\n\ngo 1.26\n\nrequire github.com/gosaz-dev/gosaz v0.0.0\n\nreplace github.com/gosaz-dev/gosaz => " + repoRoot + "\n"
+	require.NoError(t, os.WriteFile(filepath.Join(tmpDir, "go.mod"), []byte(goMod), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(tmpDir, "gen.go"), got, 0o600))
+
+	checkTest := `package models
+
+import (
+	"testing"
+
+	"github.com/gosaz-dev/gosaz/schema"
+)
+
+func TestGeneratedFieldsPreserveOptions(t *testing.T) {
+	fields := (ArticleGenerated{}).Fields()
+	byName := make(map[string]schema.Field, len(fields))
+	for _, f := range fields {
+		byName[f.Name] = f
+	}
+	if byName["secret"].Serialize != false {
+		t.Fatalf("secret.Serialize = %v, want false", byName["secret"].Serialize)
+	}
+	if byName["public_note"].Serialize != true {
+		t.Fatalf("public_note.Serialize = %v, want true", byName["public_note"].Serialize)
+	}
+	if !byName["status"].OperationOnly {
+		t.Fatalf("status.OperationOnly = false, want true")
+	}
+	if byName["daily_slug"].UniqueForDate != "published_at" {
+		t.Fatalf("daily_slug.UniqueForDate = %q", byName["daily_slug"].UniqueForDate)
+	}
+	if byName["monthly_slug"].UniqueForMonth != "published_at" {
+		t.Fatalf("monthly_slug.UniqueForMonth = %q", byName["monthly_slug"].UniqueForMonth)
+	}
+	if byName["yearly_slug"].UniqueForYear != "published_at" {
+		t.Fatalf("yearly_slug.UniqueForYear = %q", byName["yearly_slug"].UniqueForYear)
+	}
+	if byName["code"].ValidationTag != "required,alphanum" {
+		t.Fatalf("code.ValidationTag = %q", byName["code"].ValidationTag)
+	}
+	if byName["title"].ErrorMessages["required"] != "title is required" || byName["title"].ErrorMessages["max"] != "title is too long" {
+		t.Fatalf("title.ErrorMessages = %#v", byName["title"].ErrorMessages)
+	}
+	if byName["empty_errs"].ErrorMessages == nil || len(byName["empty_errs"].ErrorMessages) != 0 {
+		t.Fatalf("empty_errs.ErrorMessages = %#v", byName["empty_errs"].ErrorMessages)
+	}
+}
+`
+	require.NoError(t, os.WriteFile(filepath.Join(tmpDir, "roundtrip_test.go"), []byte(checkTest), 0o600))
+
+	cmd := exec.Command("go", "test", "-mod=mod", "./...")
+	cmd.Dir = tmpDir
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, "generated gen.go failed to compile/test:\n%s", out)
 }

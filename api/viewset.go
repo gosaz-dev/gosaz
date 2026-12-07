@@ -1284,37 +1284,30 @@ func (r *Router) Handle(method, path string, handler http.HandlerFunc) {
 }
 
 func (r *Router) registerResourceRoutes(router *gosazhttp.Router, resource string, vs ViewSet) {
-	path := r.prefix + "/" + resource
-	router.Route(path, func(sub *gosazhttp.Router) {
-		for _, desc := range r.resourceDescriptors(resource) {
-			subPath := "/"
-			if desc.Detail {
-				subPath = "/{id}"
+	for _, desc := range r.resourceDescriptors(resource) {
+		var handler http.HandlerFunc
+		switch desc.Action {
+		case "list":
+			handler = withResource(resource, vs.List)
+		case "create":
+			handler = withResource(resource, vs.Create)
+		case "retrieve":
+			handler = withResource(resource, vs.Retrieve)
+		case "update":
+			handler = withResource(resource, vs.Update)
+		case "partial_update":
+			handler = withResource(resource, vs.PartialUpdate)
+		case "destroy":
+			handler = withResource(resource, vs.Destroy)
+		case "metadata":
+			handler = func(w http.ResponseWriter, r *http.Request) {
+				docs.OptionsHandler(w, r, vs, nil)
 			}
-			var handler http.HandlerFunc
-			switch desc.Action {
-			case "list":
-				handler = withResource(resource, vs.List)
-			case "create":
-				handler = withResource(resource, vs.Create)
-			case "retrieve":
-				handler = withResource(resource, vs.Retrieve)
-			case "update":
-				handler = withResource(resource, vs.Update)
-			case "partial_update":
-				handler = withResource(resource, vs.PartialUpdate)
-			case "destroy":
-				handler = withResource(resource, vs.Destroy)
-			case "metadata":
-				handler = func(w http.ResponseWriter, r *http.Request) {
-					docs.OptionsHandler(w, r, vs, nil)
-				}
-			default:
-				continue
-			}
-			sub.Method(desc.Method, subPath, handler)
+		default:
+			continue
 		}
-	})
+		router.Method(desc.Method, desc.Path, handler)
+	}
 }
 
 func (r *Router) registerActions(router *gosazhttp.Router) {

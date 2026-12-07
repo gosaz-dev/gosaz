@@ -415,6 +415,13 @@ func (p *ASTParser) reportConstructorArg(arg ast.Expr, assigned map[string]ast.E
 		}
 		return
 	}
+	if msg, ok := p.unsupportedStaticFieldOptionMessage(call); ok {
+		if !seenCalls[call] {
+			seenCalls[call] = true
+			p.reportDiagnostic(call.Pos(), model, methodName, msg)
+		}
+		return
+	}
 	if p.isSupportedOptionCall(methodName, call) {
 		// A recognized schema option: recurse into its own arguments so
 		// helpers such as schema.Default(loadDefault()) are reported.
@@ -469,6 +476,19 @@ func (p *ASTParser) reportTypedFieldDiagnostics(call *ast.CallExpr, model, metho
 	}
 }
 
+func (p *ASTParser) unsupportedStaticFieldOptionMessage(call *ast.CallExpr) (string, bool) {
+	sel, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok {
+		return "", false
+	}
+	pkg, ok := sel.X.(*ast.Ident)
+	if !ok || !p.isSchemaQualifier(pkg.Name) {
+		return "", false
+	}
+	msg, ok := unsupportedStaticFieldOptions[sel.Sel.Name]
+	return msg, ok
+}
+
 func (p *ASTParser) isSupportedOptionCall(methodName string, call *ast.CallExpr) bool {
 	sel, ok := call.Fun.(*ast.SelectorExpr)
 	if !ok {
@@ -492,6 +512,15 @@ func (p *ASTParser) isSupportedOptionCall(methodName string, call *ast.CallExpr)
 			if _, ok := p.extractChoiceExprValue(arg); !ok {
 				return false
 			}
+		}
+	}
+	if name == "ErrorMessages" {
+		if len(call.Args) != 1 {
+			return false
+		}
+		if comp, ok := call.Args[0].(*ast.CompositeLit); ok {
+			_, valid := extractStringMapLit(comp)
+			return valid
 		}
 	}
 	if name == "NewChoice" {

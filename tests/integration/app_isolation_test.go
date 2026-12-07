@@ -335,20 +335,20 @@ func TestAppIsolation(t *testing.T) {
 	serverB := newTestServerInstance(t, "instance-b", false)
 
 	t.Run("1_RegistrationsIndependent", func(t *testing.T) {
-		statusA, bodyA := serverA.get(t, "/api/v1/exclusive")
+		statusA, bodyA := serverA.get(t, "/api/v1/exclusive/")
 		assert.Equal(t, http.StatusOK, statusA)
 		assert.Contains(t, bodyA, "exclusive")
 
-		statusB, bodyB := serverB.get(t, "/api/v1/exclusive")
+		statusB, bodyB := serverB.get(t, "/api/v1/exclusive/")
 		assert.Equal(t, http.StatusNotFound, statusB, "exclusive route registered on A must return 404 on B")
 		assert.NotContains(t, bodyB, "exclusive")
 
 		// Both servers serve their own "products" endpoint
-		statusProdA, bodyProdA := serverA.get(t, "/api/v1/products")
+		statusProdA, bodyProdA := serverA.get(t, "/api/v1/products/")
 		assert.Equal(t, http.StatusOK, statusProdA)
 		assert.Contains(t, bodyProdA, "instance-a")
 
-		statusProdB, bodyProdB := serverB.get(t, "/api/v1/products")
+		statusProdB, bodyProdB := serverB.get(t, "/api/v1/products/")
 		assert.Equal(t, http.StatusOK, statusProdB)
 		assert.Contains(t, bodyProdB, "instance-b")
 	})
@@ -441,13 +441,13 @@ func TestAppIsolation(t *testing.T) {
 		serverA.shutdown(t)
 
 		// Server A should now reject requests
-		req, err := http.NewRequest(http.MethodGet, serverA.baseURL+"/api/v1/products", nil)
+		req, err := http.NewRequest(http.MethodGet, serverA.baseURL+"/api/v1/products/", nil)
 		require.NoError(t, err)
 		_, err = serverA.client.Do(req)
 		assert.Error(t, err, "requests to stopped server A should fail")
 
 		// Server B continues serving requests successfully
-		statusB, bodyB := serverB.get(t, "/api/v1/products")
+		statusB, bodyB := serverB.get(t, "/api/v1/products/")
 		assert.Equal(t, http.StatusOK, statusB, "server B must continue serving after A shut down")
 		assert.Contains(t, bodyB, "instance-b")
 	})

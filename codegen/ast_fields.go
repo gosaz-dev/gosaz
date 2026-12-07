@@ -422,7 +422,14 @@ var fieldOptionParsers = map[string]func(p *ASTParser, call *ast.CallExpr, optio
 	"AutoNow":              trueOption("auto_now"),
 	"AutoNowAdd":           trueOption("auto_now_add"),
 	"WriteOnly":            trueOption("write_only"),
+	"Serialize":            boolOption("serialize"),
 	"Editable":             boolOption("editable"),
+	"OperationOnly":        trueOption("operation_only"),
+	"UniqueForDate":        stringOption("unique_for_date"),
+	"UniqueForMonth":       stringOption("unique_for_month"),
+	"UniqueForYear":        stringOption("unique_for_year"),
+	"ValidationTag":        stringOption("validation_tag"),
+	"ErrorMessages":        parseErrorMessagesOption,
 	"Choices":              parseChoicesOption,
 	"ChoicesOpts":          parseChoicesOptsOption,
 	"ChoicesFromPairsOpts": parseChoicePairsOption,
@@ -435,6 +442,13 @@ var fieldOptionParsers = map[string]func(p *ASTParser, call *ast.CallExpr, optio
 	"DBTablespace":         stringOption("db_tablespace"),
 	"DBType":               stringOption(optionDBType),
 	"SQLiteType":           stringOption(optionSQLiteType),
+}
+
+// unsupportedStaticFieldOptions lists exported schema.FieldOpt constructors
+// that accept runtime Go values and cannot be evaluated during static AST
+// parsing, mapped to the precise diagnostic message reported when used.
+var unsupportedStaticFieldOptions = map[string]string{
+	"Validators": "schema.Validators(...) accepts runtime Validator values and cannot be evaluated during static generation",
 }
 
 func trueOption(key string) func(*ASTParser, *ast.CallExpr, map[string]interface{}) {
@@ -660,6 +674,42 @@ func parseGeneratedColumnOption(p *ASTParser, call *ast.CallExpr, options map[st
 	}
 }
 
+func extractStringMapLit(comp *ast.CompositeLit) (map[string]string, bool) {
+	if comp == nil {
+		return nil, false
+	}
+	msgs := make(map[string]string, len(comp.Elts))
+	for _, elt := range comp.Elts {
+		kv, ok := elt.(*ast.KeyValueExpr)
+		if !ok {
+			return nil, false
+		}
+		key, ok := unquoteStringLit(kv.Key)
+		if !ok {
+			return nil, false
+		}
+		val, ok := unquoteStringLit(kv.Value)
+		if !ok {
+			return nil, false
+		}
+		msgs[key] = val
+	}
+	return msgs, true
+}
+
+func parseErrorMessagesOption(_ *ASTParser, call *ast.CallExpr, options map[string]interface{}) {
+	if len(call.Args) != 1 {
+		return
+	}
+	comp, ok := call.Args[0].(*ast.CompositeLit)
+	if !ok {
+		return
+	}
+	if msgs, ok := extractStringMapLit(comp); ok {
+		options["error_messages"] = msgs
+	}
+}
+
 // extractOptionFromMethod extracts option value from a method call
 func (p *ASTParser) extractOptionFromMethod(methodName string, call *ast.CallExpr, options map[string]interface{}) {
 	if parser, ok := fieldOptionParsers[methodName]; ok {
@@ -710,6 +760,9 @@ func (p *ASTParser) buildValidationTag(fieldType string, options map[string]inte
 	normalizedType := NormalizeFieldType(fieldType)
 	if normalizedType == "TypedField" {
 		return ""
+	}
+	if customTag, ok := options["validation_tag"].(string); ok && customTag != "" {
+		return customTag
 	}
 	required, _ := options["required"].(bool)
 	blank, _ := options["blank"].(bool)

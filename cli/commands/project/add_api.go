@@ -139,7 +139,7 @@ import (
 	}
 
 	fmt.Printf("✓ Added API %s to app %s\n", resourceName, appName)
-	fmt.Printf("  Model: %s, Resource: /api/v1/%s\n", modelName, resourcePath)
+	fmt.Printf("  Model: %s, Resource: /api/v1/%s/\n", modelName, strings.Trim(resourcePath, "/"))
 	if graphql {
 		fmt.Printf("  GraphQL: resolver placeholder added (implementation required)\n")
 	}
