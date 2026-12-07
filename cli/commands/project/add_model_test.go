@@ -35,11 +35,52 @@ func TestGenerateFieldCodeUsesFunctionalConstructors(t *testing.T) {
 
 func TestGenerateModelCodeParses(t *testing.T) {
 	code := "package blog\n\nimport \"github.com/gosaz-dev/gosaz/schema\"\n" +
-		generateModelCode("blog", "Post", "posts", []FieldDefinition{{Name: "title", Type: "String", Required: true}})
+		generateModelCode("Post", "posts", []FieldDefinition{{Name: "title", Type: "String", Required: true}})
 	_, err := parser.ParseFile(token.NewFileSet(), "models.go", code, 0)
 	require.NoError(t, err)
 	require.Contains(t, code, `schema.Int64Field("id", schema.Primary(), schema.AutoIncrement())`)
 	require.NotContains(t, code, ".Build()")
+}
+
+func TestAddModelScaffoldsCompilableSchema(t *testing.T) {
+	root := scaffoldProject(t)
+	scaffoldRun(t, NewAddAppCommand(), nil, "tasks")
+	path := filepath.Join(root, "app", "tasks", "models.go")
+	start := readScaffold(t, path)
+	for _, tc := range []struct {
+		name, source, model, table, qualifier string
+	}{
+		{"app stub", start, "Task", "tasks", "schema"},
+		{"fresh file", "", "OrderItem", "order_items", "schema"},
+		{"existing imports", "package tasks\n\nimport \"time\"\n\nvar _ time.Time\n", "Task", "tasks", "schema"},
+		{"existing schema alias", "package tasks\n\nimport fields \"github.com/gosaz-dev/gosaz/schema\"\n\nvar _ fields.Meta\n", "Task", "tasks", "fields"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.source == "" {
+				require.NoError(t, os.Remove(path))
+			} else {
+				require.NoError(t, os.WriteFile(path, []byte(tc.source), 0600))
+			}
+			scaffoldRun(t, NewAddModelCommand(), []string{"--app", "tasks", "--field", "title:string:required", "--field", "due_on:time"}, tc.model)
+			source := readScaffold(t, path)
+			file, err := parser.ParseFile(token.NewFileSet(), path, source, 0)
+			require.NoError(t, err)
+			require.Equal(t, "tasks", file.Name.Name)
+			var imports []string
+			for _, spec := range file.Imports {
+				imports = append(imports, spec.Path.Value)
+			}
+			wantImports := []string{`"github.com/gosaz-dev/gosaz/schema"`}
+			if tc.name == "existing imports" {
+				wantImports = append(wantImports, `"time"`)
+			}
+			require.ElementsMatch(t, wantImports, imports)
+			require.Contains(t, source, "\n\t"+tc.model+"Generated\n")
+			require.Regexp(t, `TableName:\s+"`+tc.table+`"`, source)
+			require.Contains(t, source, tc.qualifier+`.StringField("title", `+tc.qualifier+`.Required())`)
+			require.Contains(t, source, tc.qualifier+`.TimeField("due_on")`)
+		})
+	}
 }
 
 func TestParseFieldSpecs(t *testing.T) {
@@ -293,7 +334,7 @@ func TestFormatFieldDefaultPreventsCodeInjection(t *testing.T) {
 			require.Equal(t, `"\"x\"); os.Exit(1); (\""`, fields[0].Default)
 
 			code := "package blog\n\nimport \"github.com/gosaz-dev/gosaz/schema\"\n" +
-				generateModelCode("blog", "Post", "posts", fields)
+				generateModelCode("Post", "posts", fields)
 			file, err := parser.ParseFile(token.NewFileSet(), "models.go", code, 0)
 			require.NoError(t, err, "generated code must be valid Go:\n%s", code)
 

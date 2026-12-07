@@ -1,7 +1,12 @@
 package project
 
 import (
+	"bytes"
 	"fmt"
+	"go/ast"
+	"go/format"
+	"go/parser"
+	"go/token"
 	"math"
 	"os"
 	"path/filepath"
@@ -10,6 +15,7 @@ import (
 
 	"github.com/AlecAivazis/survey/v2"
 	"github.com/gosaz-dev/gosaz/cli/core"
+	"github.com/gosaz-dev/gosaz/utils"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 )
@@ -83,7 +89,8 @@ func (c *AddModelCommand) Execute(ctx *core.Context, args []string) error {
 	// Get table name
 	tableName, _ := ctx.Cmd.Flags().GetString("table")
 	if tableName == "" {
-		tableName = pluralizeModelName(modelName)
+		// Match the fallback in codegen's combined template.
+		tableName = utils.ToSnake(modelName) + "s"
 	}
 
 	// Check dry-run
@@ -110,11 +117,11 @@ func (c *AddModelCommand) Execute(ctx *core.Context, args []string) error {
 	}
 
 	// Generate model code
-	modelCode := generateModelCode(appName, modelName, tableName, fields)
+	modelCode := generateModelCode(modelName, tableName, fields)
 
 	// Append to models.go
 	modelsPath := filepath.Join(appPath, "models.go")
-	if err := appendToModelsFile(modelsPath, modelCode); err != nil {
+	if err := appendToModelsFile(modelsPath, appName, modelCode); err != nil {
 		return fmt.Errorf("failed to add model to models.go: %w", err)
 	}
 
@@ -432,12 +439,12 @@ func promptForFields() ([]FieldDefinition, error) {
 }
 
 // generateModelCode generates the model code
-func generateModelCode(appName, modelName, tableName string, fields []FieldDefinition) string {
+func generateModelCode(modelName, tableName string, fields []FieldDefinition) string {
 	var sb strings.Builder
 
 	sb.WriteString(fmt.Sprintf("\n// %s represents a %s model\n", modelName, modelName))
 	sb.WriteString(fmt.Sprintf("type %s struct {\n", modelName))
-	sb.WriteString("\tschema.BaseSchema\n")
+	fmt.Fprintf(&sb, "\t%sGenerated\n", modelName)
 	sb.WriteString("}\n\n")
 
 	sb.WriteString(fmt.Sprintf("// Fields returns all field definitions for %s\n", modelName))
@@ -456,7 +463,7 @@ func generateModelCode(appName, modelName, tableName string, fields []FieldDefin
 	sb.WriteString("// Meta returns model metadata\n")
 	sb.WriteString(fmt.Sprintf("func (%s) Meta() schema.Meta {\n", modelName))
 	sb.WriteString("\treturn schema.Meta{\n")
-	sb.WriteString(fmt.Sprintf("\t\tTableName:        \"%s\",\n", tableName))
+	sb.WriteString(fmt.Sprintf("\t\tTableName: %q,\n", tableName))
 	sb.WriteString(fmt.Sprintf("\t\tVerboseName:      \"%s\",\n", modelName))
 	sb.WriteString(fmt.Sprintf("\t\tVerboseNamePlural: \"%s\",\n", pluralizeModelName(modelName)))
 	sb.WriteString("\t}\n")
@@ -513,13 +520,58 @@ func generateFieldCode(field FieldDefinition) string {
 }
 
 // appendToModelsFile appends model code to models.go and formats the file.
-func appendToModelsFile(filePath string, modelCode string) error {
+func appendToModelsFile(filePath, appName, modelCode string) error {
 	existing, err := os.ReadFile(filepath.Clean(filePath))
+	if os.IsNotExist(err) {
+		existing = fmt.Appendf(nil, "package %s\n", appName)
+	} else if err != nil {
+		return err
+	}
+	modelOffset := len(existing)
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, filePath, append(existing, modelCode...), parser.ParseComments|parser.SkipObjectResolution)
 	if err != nil {
 		return err
 	}
-	combined := append(existing, []byte(modelCode)...)
-	return writeFormattedGoFile(filePath, combined, 0600)
+	schemaName := ensureModelSchemaImport(fset, file)
+	if schemaName != "schema" {
+		// Use the existing alias in the new declarations and leave existing references alone.
+		modelStart := fset.File(file.Package).Pos(modelOffset)
+		for node := range ast.Preorder(file) {
+			if sel, ok := node.(*ast.SelectorExpr); ok && sel.Pos() >= modelStart {
+				if ident, ok := sel.X.(*ast.Ident); ok && ident.Name == "schema" {
+					ident.Name = schemaName
+				}
+			}
+		}
+	}
+	var formatted bytes.Buffer
+	if err := format.Node(&formatted, fset, file); err != nil {
+		return err
+	}
+	return writeFormattedGoFile(filePath, formatted.Bytes(), 0600)
+}
+
+func ensureModelSchemaImport(fset *token.FileSet, file *ast.File) string {
+	const schemaPath = "github.com/gosaz-dev/gosaz/schema"
+	for _, spec := range file.Imports {
+		path, _ := strconv.Unquote(spec.Path.Value)
+		if path == schemaPath {
+			if spec.Name == nil {
+				return "schema"
+			}
+			if spec.Name.Name != "_" && spec.Name.Name != "." {
+				return spec.Name.Name
+			}
+		}
+	}
+
+	// Place the new declaration after the package line, before existing imports.
+	pos := fset.File(file.Package).LineStart(fset.PositionFor(file.Name.End(), false).Line + 1)
+	spec := &ast.ImportSpec{Path: &ast.BasicLit{ValuePos: pos, Kind: token.STRING, Value: strconv.Quote(schemaPath)}}
+	decl := &ast.GenDecl{TokPos: pos, Tok: token.IMPORT, Specs: []ast.Spec{spec}}
+	file.Decls = append([]ast.Decl{decl}, file.Decls...)
+	return "schema"
 }
 
 // registerModelInAdmin registers the model in admin.go
