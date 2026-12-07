@@ -140,6 +140,7 @@ type BaseQuerySet[T any] struct {
 	offsetVal       *int
 	distinctFields  []string
 	selectFields    []string
+	selectValues    bool
 	onlyFields      []string
 	deferFields     []string
 	selectRelated   []string
@@ -230,6 +231,7 @@ func (qs *BaseQuerySet[T]) clone() *BaseQuerySet[T] {
 		offsetVal:       qs.offsetVal,
 		distinctFields:  append([]string{}, qs.distinctFields...),
 		selectFields:    append([]string{}, qs.selectFields...),
+		selectValues:    qs.selectValues,
 		onlyFields:      append([]string{}, qs.onlyFields...),
 		deferFields:     append([]string{}, qs.deferFields...),
 		selectRelated:   append([]string{}, qs.selectRelated...),
@@ -448,12 +450,17 @@ func (qs *BaseQuerySet[T]) Distinct(fields ...any) QuerySet[T] {
 
 // Select sets fields to select - accepts both string and FieldExpression[T]
 func (qs *BaseQuerySet[T]) Select(fields ...any) QuerySet[T] {
+	return qs.withSelectedFields(fields, false)
+}
+
+func (qs *BaseQuerySet[T]) withSelectedFields(fields []any, selectValues bool) *BaseQuerySet[T] {
 	clone := qs.clone()
 	paths := make([]string, len(fields))
 	for i, field := range fields {
 		paths[i] = ExtractPathFromAny(field)
 	}
 	clone.selectFields = paths
+	clone.selectValues = selectValues
 	return clone
 }
 
@@ -526,26 +533,14 @@ func (qs *BaseQuerySet[T]) Annotate(anns ...AnnotationExpr) QuerySet[T] {
 	return clone
 }
 
-// Values returns a ValuesQuerySet - accepts both string and FieldExpression[T]
+// Values returns projected rows as maps. Select fields by path or annotations by name.
 func (qs *BaseQuerySet[T]) Values(fields ...any) ValuesQuerySet[T] {
-	clone := qs.clone()
-	paths := make([]string, len(fields))
-	for i, field := range fields {
-		paths[i] = ExtractPathFromAny(field)
-	}
-	clone.selectFields = paths
-	return &BaseValuesQuerySet[T]{base: clone}
+	return &BaseValuesQuerySet[T]{base: qs.withSelectedFields(fields, true)}
 }
 
-// ValuesList returns a ValuesListQuerySet - accepts both string and FieldExpression[T]
+// ValuesList returns projected rows as tuples. Select fields by path or annotations by name.
 func (qs *BaseQuerySet[T]) ValuesList(fields ...any) ValuesListQuerySet[T] {
-	clone := qs.clone()
-	paths := make([]string, len(fields))
-	for i, field := range fields {
-		paths[i] = ExtractPathFromAny(field)
-	}
-	clone.selectFields = paths
-	return &BaseValuesListQuerySet[T]{base: clone}
+	return &BaseValuesListQuerySet[T]{base: qs.withSelectedFields(fields, true)}
 }
 
 // Project is implemented via the Project function in projection.go

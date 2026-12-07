@@ -38,7 +38,7 @@ qs = qs.OrderBy("-created_at", "title")
 Sets the maximum number of records to return (`LIMIT n`).
 
 ### `Offset(n int) QuerySet[T]`
-Sets the number of rows to skip (`OFFSET n`).
+Sets the number of rows to skip. When no limit is set, SQLite uses `LIMIT -1 OFFSET n` and PostgreSQL uses `OFFSET n`.
 
 ### `Distinct(fields ...any) QuerySet[T]`
 Appends SQL `DISTINCT` (or `DISTINCT ON` in PostgreSQL).
@@ -72,10 +72,10 @@ Restricts the SQL `SELECT` list to only the specified columns, reducing payload 
 Excludes large columns (like long text or binary blobs) from the initial `SELECT` query. Deferred fields remain at their Go zero values on returned structs. The primary key is never deferred (even if passed to `Defer`), and unknown field names return an error at execution time. If `Only` or `Select` is also set on the queryset, it takes precedence over `Defer`.
 
 ### `Values(fields ...any) ValuesQuerySet[T]`
-Returns query results as a slice of `map[string]any` dictionaries instead of model structs.
+Returns query results as a slice of `map[string]any` dictionaries instead of model structs. Select model fields, related fields such as `"category__name"`, or annotation aliases. An unknown name returns an error before SQL execution.
 
 ### `ValuesList(fields ...any) ValuesListQuerySet[T]`
-Returns query results as flat slices of tuples / interface values.
+Returns each row as a tuple. It accepts the same names as `Values` and returns the explicitly selected fields and annotations in the order requested, followed by any annotations on the queryset that were not named.
 
 ---
 
