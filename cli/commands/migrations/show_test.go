@@ -51,6 +51,69 @@ func runMakeMigrationsAuto(t *testing.T, driver, modelsDir, migrationsDir, name 
 	return out.String(), err
 }
 
+func TestMigrationRelationColumns(t *testing.T) {
+	const source = `package models
+import "github.com/gosaz-dev/gosaz/schema"
+type List struct { schema.BaseSchema }
+func (List) Fields() []schema.Field { return []schema.Field{TARGET} }
+func (List) Meta() schema.Meta { return schema.Meta{TableName: "lists"} }
+type Task struct { schema.BaseSchema }
+func (Task) Fields() []schema.Field {
+	return []schema.Field{schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()), COLUMN}
+}
+func (Task) Relations() []schema.Relation {
+	return []schema.Relation{schema.RELATION("list_id", "List")}
+}
+`
+	for _, tc := range []struct {
+		name, relation, field, target, wantError string
+	}{
+		{"missing foreign key", "ForeignKeyField", "", "Int64Field", `Task.list_id: ForeignKeyField "list_id" has no column; add schema.Int64Field("list_id") to Fields()`},
+		{"missing one-to-one", "OneToOneField", "", "Int64Field", `Task.list_id: OneToOneField "list_id" has no column; add schema.Int64Field("list_id") to Fields()`},
+		{"missing UUID foreign key", "ForeignKeyField", "", "UUIDField", `add schema.UUIDField("list_id") to Fields()`},
+		{"wrong type for integer", "ForeignKeyField", "UUIDField", "Int64Field", `Task.list_id: ForeignKeyField "list_id" uses schema.UUIDField`},
+		{"wrong type for UUID", "OneToOneField", "Int64Field", "UUIDField", `Task.list_id: OneToOneField "list_id" uses schema.Int64Field`},
+		{"valid foreign key", "ForeignKeyField", "Int64Field", "Int64Field", ""},
+		{"valid one-to-one with UUID", "OneToOneField", "UUIDField", "UUIDField", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			modelsDir := filepath.Join(root, "models")
+			migrationsDir := filepath.Join(root, "migrations")
+			require.NoError(t, os.Mkdir(modelsDir, 0700))
+			var column string
+			if tc.field != "" {
+				column = "schema." + tc.field + `("list_id"),`
+			}
+			models := strings.NewReplacer(
+				"COLUMN", column,
+				"TARGET", "schema."+tc.target+`("id", schema.Primary())`,
+				"RELATION", tc.relation,
+			).Replace(source)
+			require.NoError(t, os.WriteFile(filepath.Join(modelsDir, "models.go"), []byte(models), 0600))
+
+			gen, err := generate.NewMigrationGeneratorForDriver(modelsDir, migrationsDir, migratecore.Driver("postgres"))
+			require.NoError(t, err)
+			plan, planErr := gen.Plan(generate.GenerateOptions{})
+			_, makeErr := runMakeMigrationsAuto(t, "postgres", modelsDir, migrationsDir, "initial")
+			if tc.wantError != "" {
+				require.ErrorContains(t, planErr, tc.wantError)
+				require.ErrorContains(t, makeErr, tc.wantError)
+				_, err := runShowCommand(t, "postgres", modelsDir, migrationsDir)
+				require.ErrorContains(t, err, tc.wantError)
+				require.NoFileExists(t, filepath.Join(migrationsDir, "000001_initial.sql"))
+				return
+			}
+			require.NoError(t, planErr)
+			require.True(t, plan.HasChanges())
+			require.NoError(t, makeErr)
+			sql, err := os.ReadFile(filepath.Join(migrationsDir, "000001_initial.sql"))
+			require.NoError(t, err)
+			require.Contains(t, string(sql), `FOREIGN KEY ("list_id") REFERENCES lists (id)`)
+		})
+	}
+}
+
 func TestMigrateShowInSyncMatchesMakeMigrations(t *testing.T) {
 	const modelSource = `package models
 

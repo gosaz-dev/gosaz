@@ -35,6 +35,7 @@ Portable repo map (relative paths only):
 - **Primary Keys**: Only `int64` auto-increment primary keys named `id` are supported by `orm.Manager` and `saz generate --api`.
 - **Schema DSL**: Use functional builders (`schema.StringField("name", schema.Required())`), not fluent `.Build()` chains. Embed `<Model>Generated` in model structs.
 - **Hook Order**: `BeforeCreate`/`BeforeUpdate` -> `BeforeSave` -> `Clean` -> SQL -> `AfterCreate`/`AfterSave` (`orm/hook_order_contract_test.go`).
+- **Fail loudly, never guess**: When code (generator, migrator, CLI, ORM, runtime) meets input it cannot resolve unambiguously — a relation without its column, a default it cannot evaluate, an unsupported type, missing configuration — return an explicit error. Never silently skip it, drop it, stringify it, or invent a fallback. The error names the exact location (model, field, file:line where known) and tells the user the concrete fix (e.g. `Task.list_id: ForeignKeyField "list_id" has no column; add schema.Int64Field("list_id") to Fields()`). Add a test that asserts the error. Silent "best effort" handling of this kind is a bug (see #602, #603).
 - **Verification**:
   - Root Go tests: `go test -race ./...`
   - Doc links: `go run ./internal/tools/doclinks -root .`

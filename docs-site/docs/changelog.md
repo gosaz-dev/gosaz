@@ -11,6 +11,11 @@ the change.
 
 ## Unreleased
 
+- `saz generate` and `saz makemigrations --auto` now report an error
+  when a `ForeignKeyField` or `OneToOneField` has no matching column in
+  `Fields()`. They also validate column types against known integer and UUID
+  primary keys. [#603](https://github.com/gosaz-dev/gosaz/issues/603)
+
 ## v0.5.0 (2026-12-07)
 
 v0.5.0 fixes a set of migration, ORM, admin and CLI defects, ships the built

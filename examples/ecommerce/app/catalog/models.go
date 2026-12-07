@@ -431,7 +431,7 @@ func (ProductImage) Relations() []schema.Relation {
 		schema.ForeignKeyField("product_id", "Product",
 			schema.OnDelete(schema.CascadeCASCADE),
 			schema.RelatedName("images")),
-		schema.ForeignKeyField("product_image_id", "ProductImage",
+		schema.ForeignKeyField("variant_id", "ProductVariant",
 			schema.OnDelete(schema.CascadeSET_NULL),
 			schema.RelatedName("images")),
 	}

@@ -560,6 +560,7 @@ func (WebshopProduct) Fields() []schema.Field {
 	return []schema.Field{
 		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
 		schema.Int64Field("product_id", schema.Required(), schema.DBIndex(), schema.DBColumn("product_id")),
+		schema.Int64Field("primary_product", schema.Optional(), schema.Unique()),
 		schema.StringField("sku", schema.Required(), schema.MaxLength(64), schema.Unique()),
 		schema.DecimalField("price", schema.Optional(), schema.MaxDigits(10), schema.DecimalPlaces(2), schema.Default(0.0)),
 	}
