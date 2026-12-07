@@ -11,6 +11,9 @@ the change.
 
 ## Unreleased
 
+- `saz add model` scaffolds a schema import, embeds the generated model fields,
+  and uses snake_case plural table names by default ([#600](https://github.com/gosaz-dev/gosaz/issues/600)).
+
 ## v0.5.0 (2026-12-07)
 
 v0.5.0 fixes a set of migration, ORM, admin and CLI defects, ships the built
