@@ -11,6 +11,8 @@ the change.
 
 ## Unreleased
 
+- `saz add model` scaffolds a schema import, embeds the generated model fields,
+  and uses snake_case plural table names by default ([#600](https://github.com/gosaz-dev/gosaz/issues/600)).
 - Server startup sets a process-wide ORM default database for unbound model
   managers and admin sites. Manager and default bindings are race-safe.
   Use `Manager.WithDB` to bind a copy for tests, replicas, or multi-tenant
