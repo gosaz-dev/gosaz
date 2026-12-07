@@ -7,6 +7,13 @@ Relations are defined in `Relations() []schema.Relation` using functional builde
 ### ForeignKey (Many-to-One)
 
 ```go
+func (Post) Fields() []schema.Field {
+	return []schema.Field{
+		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
+		schema.Int64Field("author_id", schema.Required()),
+	}
+}
+
 func (Post) Relations() []schema.Relation {
 	return []schema.Relation{
 		schema.ForeignKeyField("author_id", "User",
@@ -21,6 +28,13 @@ func (Post) Relations() []schema.Relation {
 ### OneToOne
 
 ```go
+func (UserProfile) Fields() []schema.Field {
+	return []schema.Field{
+		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
+		schema.Int64Field("user_id", schema.Required(), schema.Unique()),
+	}
+}
+
 func (UserProfile) Relations() []schema.Relation {
 	return []schema.Relation{
 		schema.OneToOneField("user_id", "User",

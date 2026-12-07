@@ -281,9 +281,26 @@ columns you name.
 
 ## Relationships & Cascade Behaviors
 
-Gosaz generates foreign-key constraints for `ForeignKeyField` and `OneToOneField`, and `makemigrations` automatically synthesizes join tables for `ManyToManyField` (using `schema.Through(...)` when specified, or `<source_table>_<rel_name>` otherwise, unless an explicit `Through` model already exists):
+Declare each `ForeignKeyField` and `OneToOneField` column in `Fields()` with
+the same name and the target primary key's type. For example, use
+`schema.Int64Field("customer_id")` for an `int64` key or
+`schema.UUIDField("customer_id")` for a UUID key. `saz generate` and
+`saz makemigrations --auto` both report missing columns.
+
+`ManyToManyField` needs no column in the source model. `makemigrations`
+synthesizes its join table using `schema.Through(...)` when specified, or
+`<source_table>_<rel_name>` otherwise. Declare a model for that table to
+manage it explicitly.
 
 ```go
+func (Order) Fields() []schema.Field {
+    return []schema.Field{
+        schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
+        schema.Int64Field("customer_id", schema.Required()),
+        schema.Int64Field("profile_id", schema.Unique()),
+    }
+}
+
 func (Order) Relations() []schema.Relation {
     return []schema.Relation{
         // Many-to-One: Foreign Key with cascade protection

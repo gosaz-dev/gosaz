@@ -472,6 +472,45 @@ func TestGenerateRejectsUnreadableAppModels(t *testing.T) {
 	require.ErrorContains(t, err, broken)
 }
 
+func TestGenerateRelationColumns(t *testing.T) {
+	const source = `package models
+import "github.com/gosaz-dev/gosaz/schema"
+type List struct { schema.BaseSchema; ListGenerated }
+func (List) Fields() []schema.Field {
+	return []schema.Field{schema.Int64Field("id", schema.Primary(), schema.AutoIncrement())}
+}
+type Task struct { schema.BaseSchema; TaskGenerated }
+func (Task) Fields() []schema.Field {
+	return []schema.Field{COLUMN}
+}
+func (Task) Relations() []schema.Relation {
+	return []schema.Relation{schema.RELATION("list_id", "List")}
+}
+`
+	for _, relation := range []string{"ForeignKeyField", "OneToOneField", "ManyToManyField"} {
+		t.Run(relation, func(t *testing.T) {
+			dir := t.TempDir()
+			path := filepath.Join(dir, "models.go")
+			models := strings.ReplaceAll(source, "RELATION", relation)
+			require.NoError(t, os.WriteFile(path, []byte(strings.ReplaceAll(models, "COLUMN", "")), 0600))
+			_, err := executeGenerate(t, dir, false)
+			if relation == "ManyToManyField" {
+				require.NoError(t, err)
+				return
+			}
+			require.ErrorContains(t, err, `Task.list_id: `+relation+` "list_id" has no column; add schema.Int64Field("list_id") to Fields()`)
+			require.NoFileExists(t, filepath.Join(dir, "gen.go"))
+
+			require.NoError(t, os.WriteFile(path, []byte(strings.ReplaceAll(models, "COLUMN", `schema.Int64Field("list_id")`)), 0600))
+			_, err = executeGenerate(t, dir, false)
+			require.NoError(t, err)
+			generated, err := os.ReadFile(filepath.Join(dir, "gen.go"))
+			require.NoError(t, err)
+			require.Regexp(t, `ListId\s+int64`, string(generated))
+		})
+	}
+}
+
 func executeGenerate(t *testing.T, modelsDir string, strict bool) (string, error) {
 	t.Helper()
 	command := NewGenerateCommand().Definition()
