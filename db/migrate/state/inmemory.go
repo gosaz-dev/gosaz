@@ -2,6 +2,7 @@ package state
 
 import (
 	"fmt"
+	"maps"
 	"strings"
 
 	"github.com/gosaz-dev/gosaz/db/migrate/core"
@@ -102,6 +103,14 @@ func (s *InMemoryState) Apply(changes []core.Change) error {
 			if table, exists := s.state.Tables[c.Table]; exists {
 				delete(table.Constraints, c.ConstraintName)
 			}
+		case *core.SetTableComment:
+			if err := s.applySetTableComment(c); err != nil {
+				return err
+			}
+		case *core.SetColumnComment:
+			if err := s.applySetColumnComment(c); err != nil {
+				return err
+			}
 		default:
 			return fmt.Errorf("cannot apply unsupported migration change %T", change)
 		}
@@ -126,6 +135,8 @@ func (s *InMemoryState) applyCreateTable(c *core.CreateTable) error {
 
 	// Add columns
 	for _, field := range c.Table.Fields {
+		options := maps.Clone(field.Options)
+		delete(options, core.DBCommentOption)
 		colState := &ColumnState{
 			Name:          field.Name,
 			Type:          field.Type,
@@ -135,7 +146,7 @@ func (s *InMemoryState) applyCreateTable(c *core.CreateTable) error {
 			AutoIncrement: field.AutoIncrement,
 			Unique:        false,
 			Default:       field.Default,
-			Options:       field.Options,
+			Options:       options,
 		}
 		if unique, ok := field.Options["unique"].(bool); ok && unique {
 			colState.Unique = unique
@@ -177,6 +188,8 @@ func (s *InMemoryState) applyAddColumn(c *core.AddColumn) error {
 		return fmt.Errorf("table %s does not exist", c.Table)
 	}
 
+	options := maps.Clone(c.Column.Options)
+	delete(options, core.DBCommentOption)
 	colState := &ColumnState{
 		Name:          c.Column.Name,
 		Type:          c.Column.Type,
@@ -186,7 +199,7 @@ func (s *InMemoryState) applyAddColumn(c *core.AddColumn) error {
 		AutoIncrement: c.Column.AutoIncrement,
 		Unique:        false,
 		Default:       c.Column.Default,
-		Options:       c.Column.Options,
+		Options:       options,
 	}
 	if unique, ok := c.Column.Options["unique"].(bool); ok && unique {
 		colState.Unique = unique
@@ -201,9 +214,24 @@ func (s *InMemoryState) applyModifyColumn(c *core.ModifyColumn) error {
 		return fmt.Errorf("table %s does not exist", c.Table)
 	}
 
+	var existingComment string
+	if existing, ok := table.Columns[c.OldColumn.Name]; ok {
+		existingComment = existing.Comment
+	}
+
 	// Delete old column if name changed
 	if c.OldColumn.Name != c.NewColumn.Name {
 		delete(table.Columns, c.OldColumn.Name)
+	}
+
+	options := maps.Clone(c.NewColumn.Options)
+	if existingComment == "" {
+		delete(options, core.DBCommentOption)
+	} else {
+		if options == nil {
+			options = make(map[string]interface{})
+		}
+		options[core.DBCommentOption] = existingComment
 	}
 
 	colState := &ColumnState{
@@ -215,7 +243,8 @@ func (s *InMemoryState) applyModifyColumn(c *core.ModifyColumn) error {
 		AutoIncrement: c.NewColumn.AutoIncrement,
 		Unique:        false,
 		Default:       c.NewColumn.Default,
-		Options:       c.NewColumn.Options,
+		Comment:       existingComment,
+		Options:       options,
 	}
 	if unique, ok := c.NewColumn.Options["unique"].(bool); ok && unique {
 		colState.Unique = unique
@@ -352,6 +381,58 @@ func (s *InMemoryState) applyAddConstraint(c *core.AddConstraint) error {
 		Fields:    c.Constraint.Fields,
 	}
 	table.Constraints[c.Constraint.Name] = constrState
+	return nil
+}
+
+func (s *InMemoryState) applySetTableComment(c *core.SetTableComment) error {
+	table, exists := s.state.Tables[c.Table]
+	if !exists {
+		return fmt.Errorf("table %s does not exist", c.Table)
+	}
+	if c.Comment == nil {
+		table.Comment = ""
+	} else {
+		table.Comment = *c.Comment
+	}
+	return nil
+}
+
+func (s *InMemoryState) applySetColumnComment(c *core.SetColumnComment) error {
+	table, exists := s.state.Tables[c.Table]
+	if !exists {
+		return fmt.Errorf("table %s does not exist", c.Table)
+	}
+	col := findColumnByPhysicalName(table, c.Column)
+	if col == nil {
+		return fmt.Errorf("column %s.%s does not exist", c.Table, c.Column)
+	}
+	comment := ""
+	if c.Comment != nil {
+		comment = *c.Comment
+	}
+	col.Comment = comment
+	options := maps.Clone(col.Options)
+	if comment == "" {
+		delete(options, core.DBCommentOption)
+	} else {
+		if options == nil {
+			options = make(map[string]interface{})
+		}
+		options[core.DBCommentOption] = comment
+	}
+	col.Options = options
+	return nil
+}
+
+func findColumnByPhysicalName(table *TableState, columnName string) *ColumnState {
+	if col, exists := table.Columns[columnName]; exists {
+		return col
+	}
+	for _, col := range table.Columns {
+		if dbCol, ok := col.Options["db_column"].(string); ok && dbCol == columnName {
+			return col
+		}
+	}
 	return nil
 }
 

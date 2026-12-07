@@ -70,6 +70,8 @@ func (p *DDLParser) ParseStatement(stmt *Statement) ([]core.Change, error) {
 		return p.parseDropIndex(stmt.Text)
 	case StmtDropColumn:
 		return p.parseDropColumn(stmt.Text)
+	case StmtComment:
+		return p.parseComment(stmt.Text)
 	case StmtUnknown:
 		// Unknown statement - might be DDL we don't recognize
 		// Fail softly: return as UnknownChange
@@ -389,6 +391,15 @@ func (p *DDLParser) parseDropColumn(sql string) ([]core.Change, error) {
 		Table:      tableName,
 		ColumnName: columnName,
 	}}, nil
+}
+
+// parseComment parses COMMENT ON TABLE and COMMENT ON COLUMN statements.
+func (p *DDLParser) parseComment(sql string) ([]core.Change, error) {
+	change := parseCommentStatement(sql)
+	if change == nil {
+		return []core.Change{&core.UnknownChange{SQL: sql}}, nil
+	}
+	return []core.Change{change}, nil
 }
 
 // extractIndexFieldsFromString extracts field names from index definition string

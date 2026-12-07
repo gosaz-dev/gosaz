@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/gosaz-dev/gosaz/db/dialect"
 	"github.com/gosaz-dev/gosaz/db/migrate/core"
 	"github.com/gosaz-dev/gosaz/db/migrate/parse"
 )
@@ -104,6 +105,10 @@ func (b *PostgreSQLBuilder) buildChangeUpSQL(change core.Change) (string, error)
 		return b.BuildAddConstraint(c)
 	case *core.DropConstraint:
 		return fmt.Sprintf("ALTER TABLE %s DROP CONSTRAINT IF EXISTS %s;", c.Table, c.ConstraintName), nil
+	case *core.SetTableComment:
+		return b.BuildSetTableComment(c)
+	case *core.SetColumnComment:
+		return b.BuildSetColumnComment(c)
 	case *core.RunSQL:
 		// For RunSQL, return the SQL directly
 		return c.SQL, nil
@@ -215,6 +220,19 @@ func (b *PostgreSQLBuilder) buildChangeDownSQL(change core.Change) (string, erro
 			"cannot generate down SQL for DropConstraint without constraint definition",
 			nil,
 		)
+	case *core.SetTableComment:
+		return b.BuildSetTableComment(&core.SetTableComment{
+			Table:      c.Table,
+			Comment:    c.OldComment,
+			OldComment: c.Comment,
+		})
+	case *core.SetColumnComment:
+		return b.BuildSetColumnComment(&core.SetColumnComment{
+			Table:      c.Table,
+			Column:     c.Column,
+			Comment:    c.OldComment,
+			OldComment: c.Comment,
+		})
 	case *core.RunSQL:
 		// For RunSQL, return the reverse SQL if provided
 		if c.ReverseSQL != "" {
@@ -334,4 +352,47 @@ func (b *PostgreSQLBuilder) BuildModifyForeignKey(c *core.ModifyForeignKey) (str
 // BuildAddConstraint delegates to baseBuilder
 func (b *PostgreSQLBuilder) BuildAddConstraint(c *core.AddConstraint) (string, error) {
 	return b.baseBuilder.BuildAddConstraint(c)
+}
+
+// BuildSetTableComment generates COMMENT ON TABLE SQL for PostgreSQL.
+func (b *PostgreSQLBuilder) BuildSetTableComment(c *core.SetTableComment) (string, error) {
+	if c.Table == "" {
+		return "", core.NewMigrationError(core.ErrInvalidChange, "SetTableComment has empty table name", nil)
+	}
+	if strings.IndexByte(c.Table, 0) >= 0 {
+		return "", core.NewMigrationError(core.ErrInvalidChange, "table name cannot contain NUL byte", nil)
+	}
+	d := dialect.NewPostgreSQLDialect()
+	target := d.QuoteIdentifier(c.Table)
+	if c.Comment == nil {
+		return fmt.Sprintf("COMMENT ON TABLE %s IS NULL;", target), nil
+	}
+	literal, err := quoteSQLLiteral(*c.Comment)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("COMMENT ON TABLE %s IS %s;", target, literal), nil
+}
+
+// BuildSetColumnComment generates COMMENT ON COLUMN SQL for PostgreSQL.
+func (b *PostgreSQLBuilder) BuildSetColumnComment(c *core.SetColumnComment) (string, error) {
+	if c.Table == "" {
+		return "", core.NewMigrationError(core.ErrInvalidChange, "SetColumnComment has empty table name", nil)
+	}
+	if c.Column == "" {
+		return "", core.NewMigrationError(core.ErrInvalidChange, "SetColumnComment has empty column name", nil)
+	}
+	if strings.IndexByte(c.Table, 0) >= 0 || strings.IndexByte(c.Column, 0) >= 0 {
+		return "", core.NewMigrationError(core.ErrInvalidChange, "identifier cannot contain NUL byte", nil)
+	}
+	d := dialect.NewPostgreSQLDialect()
+	target := d.QuoteIdentifier(c.Table) + "." + d.QuoteIdentifier(c.Column)
+	if c.Comment == nil {
+		return fmt.Sprintf("COMMENT ON COLUMN %s IS NULL;", target), nil
+	}
+	literal, err := quoteSQLLiteral(*c.Comment)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("COMMENT ON COLUMN %s IS %s;", target, literal), nil
 }

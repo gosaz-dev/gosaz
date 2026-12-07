@@ -94,6 +94,8 @@ func (Product) Meta() schema.Meta {
 `saz makemigrations` reads the literal `Constraint` above. The `schema.Check`
 helper builds equivalent runtime metadata but is not yet supported by source
 generation. `GINIndex` is PostgreSQL-specific; use B-tree indexes on SQLite.
+`TableComment` emits PostgreSQL `COMMENT ON TABLE` statements (and `IS NULL`
+when removed), and is ignored on SQLite.
 
 ---
 

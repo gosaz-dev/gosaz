@@ -294,3 +294,35 @@ func (Item) Fields() []schema.Field {
 		t.Errorf("a literal default keeps required, got %q", got)
 	}
 }
+
+func TestParseFile_ExtractsTableAndColumnComments(t *testing.T) {
+	src := "package models\n" +
+		"import \"github.com/gosaz-dev/gosaz/schema\"\n\n" +
+		"type Article struct { schema.BaseSchema }\n\n" +
+		"func (Article) Fields() []schema.Field {\n" +
+		"\treturn []schema.Field{\n" +
+		"\t\tschema.Int64Field(\"id\", schema.Primary()),\n" +
+		"\t\tschema.StringField(\"title\", schema.DBComment(\"O'Reilly's \\\"notes\\\"; DROP TABLE x\")),\n" +
+		"\t\tschema.TextField(\"body\", schema.DBComment(`Raw \"quoted\" 'body'`)),\n" +
+		"\t}\n" +
+		"}\n\n" +
+		"func (Article) Meta() schema.Meta {\n" +
+		"\treturn schema.Meta{\n" +
+		"\t\tTableName:    \"articles\",\n" +
+		"\t\tTableComment: \"O'Reilly's \\\"notes\\\"; DROP TABLE x\",\n" +
+		"\t}\n" +
+		"}\n"
+
+	def := parseSingleModelDefinition(t, src)
+	wantQuoteComment := `O'Reilly's "notes"; DROP TABLE x`
+	if def.Meta.TableComment != wantQuoteComment {
+		t.Errorf("TableComment = %q, want %q", def.Meta.TableComment, wantQuoteComment)
+	}
+	if got, _ := def.Fields[1].Options["db_comment"].(string); got != wantQuoteComment {
+		t.Errorf("title db_comment = %q, want %q", got, wantQuoteComment)
+	}
+	wantRawComment := `Raw "quoted" 'body'`
+	if got, _ := def.Fields[2].Options["db_comment"].(string); got != wantRawComment {
+		t.Errorf("body db_comment = %q, want %q", got, wantRawComment)
+	}
+}

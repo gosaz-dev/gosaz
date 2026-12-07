@@ -143,6 +143,25 @@ func (d *Detector) detectChanges(current, previous []*generator.ModelDefinition,
 		// New table - create table and add all indexes/foreign keys
 		changes = append(changes, &core.CreateTable{Table: currentDef})
 
+		// Add table and column comments for new table on drivers that support them.
+		if d.supportsComments() {
+			if comment := commentPtr(currentDef.Meta.TableComment); comment != nil {
+				changes = append(changes, &core.SetTableComment{
+					Table:   tableName,
+					Comment: comment,
+				})
+			}
+			for _, field := range currentDef.Fields {
+				if comment := commentPtr(fieldComment(field)); comment != nil {
+					changes = append(changes, &core.SetColumnComment{
+						Table:   tableName,
+						Column:  fieldPhysicalColumnName(field),
+						Comment: comment,
+					})
+				}
+			}
+		}
+
 		// Add indexes for new table
 		for _, idx := range effectiveIndexes(tableName, currentDef) {
 			changes = append(changes, &core.AddIndex{
@@ -240,6 +259,15 @@ func (d *Detector) detectTableChanges(current, previous *generator.ModelDefiniti
 	}
 	changes = append(changes, columnChanges...)
 
+	// Detect table comment changes on drivers that support comments.
+	if d.supportsComments() && current.Meta.TableComment != previous.Meta.TableComment {
+		changes = append(changes, &core.SetTableComment{
+			Table:      tableName,
+			Comment:    commentPtr(current.Meta.TableComment),
+			OldComment: commentPtr(previous.Meta.TableComment),
+		})
+	}
+
 	// Detect index changes
 	indexChanges, err := d.detectIndexChanges(
 		tableName,
@@ -316,6 +344,18 @@ func (d *Detector) detectColumnChangesWithRenames(tableName string, current, pre
 		renamedNew[rename.newName] = true
 		rename.used = true
 		changes = append(changes, &core.RenameColumn{Table: tableName, OldName: rename.oldName, NewName: rename.newName})
+		if d.supportsComments() {
+			oldComment := fieldComment(oldField)
+			newComment := fieldComment(newField)
+			if newComment != oldComment {
+				changes = append(changes, &core.SetColumnComment{
+					Table:      tableName,
+					Column:     fieldPhysicalColumnName(newField),
+					Comment:    commentPtr(newComment),
+					OldComment: commentPtr(oldComment),
+				})
+			}
+		}
 	}
 
 	candidateNew := make(map[string]bool)
@@ -350,6 +390,15 @@ func (d *Detector) detectColumnChangesWithRenames(tableName string, current, pre
 			field.Options[core.SQLiteFieldUniqueIndexOption] = sql.SQLiteFieldUniqueIndexName(tableName, field)
 		}
 		changes = append(changes, &core.AddColumn{Table: tableName, Column: field})
+		if d.supportsComments() {
+			if comment := commentPtr(fieldComment(field)); comment != nil {
+				changes = append(changes, &core.SetColumnComment{
+					Table:   tableName,
+					Column:  fieldPhysicalColumnName(field),
+					Comment: comment,
+				})
+			}
+		}
 	}
 	for _, name := range droppedNames {
 		if renamedOld[name] {
@@ -369,6 +418,18 @@ func (d *Detector) detectColumnChangesWithRenames(tableName string, current, pre
 					OldColumn: previousField,
 					NewColumn: currentField,
 				})
+			}
+			if d.supportsComments() {
+				oldComment := fieldComment(previousField)
+				newComment := fieldComment(currentField)
+				if newComment != oldComment {
+					changes = append(changes, &core.SetColumnComment{
+						Table:      tableName,
+						Column:     fieldPhysicalColumnName(currentField),
+						Comment:    commentPtr(newComment),
+						OldComment: commentPtr(oldComment),
+					})
+				}
 			}
 		}
 	}
@@ -401,6 +462,32 @@ func parseRenameSpecs(values []string) ([]*renameSpec, error) {
 func containsString[T any](values map[string]T, name string) bool {
 	_, ok := values[name]
 	return ok
+}
+
+// supportsComments reports whether the target driver stores table and column
+// comments. SQLite has no COMMENT ON syntax, so comment changes are omitted.
+func (d *Detector) supportsComments() bool {
+	return !d.driver.IsSQLite()
+}
+
+func commentPtr(comment string) *string {
+	if comment == "" {
+		return nil
+	}
+	v := comment
+	return &v
+}
+
+func fieldComment(field generator.FieldDefinition) string {
+	comment, _ := field.Options[core.DBCommentOption].(string)
+	return comment
+}
+
+func fieldPhysicalColumnName(field generator.FieldDefinition) string {
+	if dbCol, ok := field.Options["db_column"].(string); ok && dbCol != "" {
+		return dbCol
+	}
+	return field.Name
 }
 
 // fieldChanged checks if a field has changed

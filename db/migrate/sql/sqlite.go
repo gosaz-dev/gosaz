@@ -181,6 +181,8 @@ func (b *SQLiteBuilder) buildChangeUpSQL(change core.Change) (string, error) {
 		return b.BuildAddConstraint(c)
 	case *core.DropConstraint:
 		return "", unsupportedSQLiteError("drop constraint")
+	case *core.SetTableComment, *core.SetColumnComment:
+		return "", nil
 	case *core.RunSQL:
 		// For RunSQL, return the SQL directly
 		return c.SQL, nil
@@ -279,6 +281,8 @@ func (b *SQLiteBuilder) buildChangeDownSQL(change core.Change) (string, error) {
 		return "", unsupportedSQLiteError("add constraint")
 	case *core.DropConstraint:
 		return "", unsupportedSQLiteError("drop constraint")
+	case *core.SetTableComment, *core.SetColumnComment:
+		return "", nil
 	case *core.RunSQL:
 		// For RunSQL, return the reverse SQL if provided
 		if c.ReverseSQL != "" {

@@ -11,6 +11,10 @@ the change.
 
 ## Unreleased
 
+- Added: `saz makemigrations` now emits PostgreSQL `COMMENT ON TABLE` and
+  `COMMENT ON COLUMN` statements for `schema.Meta.TableComment` and
+  `schema.DBComment` (including changes, removals via `IS NULL`, down SQL, and
+  migration-state round-tripping). Comments are ignored on SQLite.
 - Fixed: `saz migrate show` and `saz makemigrations --auto` now plan changes
   through the same generator, so `show` no longer reports changes (PostgreSQL)
   or fails (SQLite) when `makemigrations` finds none.

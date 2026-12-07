@@ -48,6 +48,8 @@ func (p *ASTParser) extractMeta(method *ast.FuncDecl) (MetaDefinition, error) {
 									if val := p.extractStringFromExpr(kv.Value); val != "" {
 										meta.AppLabel = val
 									}
+								case "TableComment":
+									meta.TableComment = p.extractStringFromExpr(kv.Value)
 								case "Proxy":
 									if val := p.extractBoolFromExpr(kv.Value); val != nil {
 										meta.Proxy = *val

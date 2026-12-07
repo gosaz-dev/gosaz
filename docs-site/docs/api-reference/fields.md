@@ -51,7 +51,7 @@ Fields use functional constructors. Pass option functions after the name, for ex
 - `DBType(sqlType)`: Explicit SQL column type override.
 - `DBIndex()`: Creates a database index (`idx_<table>_<column>`) during migration generation.
 - `DBCollation(name)`: Specifies character collation.
-- `DBComment(text)`: Adds a database comment to the column.
+- `DBComment(text)`: Adds a database comment to the column. `saz makemigrations` emits `COMMENT ON COLUMN` on PostgreSQL (and `IS NULL` when removed); ignored on SQLite.
 
 ### Generated Columns
 - `GeneratedColumn(expression, isStored)`: Defines a computed database column.

@@ -264,6 +264,7 @@ type MetaDefinition struct {
 	Constraints       []ConstraintDefinition
 	UniqueTogether    [][]string
 	AppLabel          string
+	TableComment      string
 	Proxy             bool
 	Abstract          bool
 	Managed           bool

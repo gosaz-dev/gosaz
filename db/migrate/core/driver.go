@@ -14,6 +14,9 @@ const DBTypeOption = "db_type"
 // column on SQLite.
 const SQLiteTypeOption = "sqlite_type"
 
+// DBCommentOption is the field option that stores a column's database comment.
+const DBCommentOption = "db_comment"
+
 // Driver represents a database driver name
 type Driver string
 

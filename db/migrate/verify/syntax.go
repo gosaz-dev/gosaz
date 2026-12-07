@@ -90,6 +90,11 @@ func (v *Validator) validateChange(change core.Change, index int) error {
 			return fmt.Errorf("DropColumn has empty column name")
 		}
 
+	case *core.SetColumnComment:
+		if c.Column == "" {
+			return fmt.Errorf("SetColumnComment has empty column name")
+		}
+
 	case *core.AddIndex:
 		if len(c.Index.Fields) == 0 {
 			return fmt.Errorf("AddIndex has no fields")
