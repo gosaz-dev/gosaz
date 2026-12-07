@@ -8,6 +8,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/gosaz-dev/gosaz/admin/core"
 	"github.com/gosaz-dev/gosaz/identity/models"
 	"github.com/gosaz-dev/gosaz/identity/repository"
@@ -356,6 +357,40 @@ func TestExtension_CustomPrefixAssetServing(t *testing.T) {
 	assert.Contains(t, rec.Header().Get("Content-Type"), "javascript")
 	assert.Equal(t, "nosniff", rec.Header().Get("X-Content-Type-Options"))
 	assert.Equal(t, "console.log('custom prefix');", rec.Body.String())
+
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/ext/orders/index.js", nil))
+	assert.Equal(t, http.StatusNotFound, rec.Code)
+}
+
+func TestExtension_MountedAssetServing(t *testing.T) {
+	const script = "export default function register() {}"
+	for _, prefix := range []string{"/admin", ""} {
+		t.Run("configured prefix "+prefix, func(t *testing.T) {
+			site := NewSite("test")
+			cfg := site.GetUIConfig()
+			cfg.Prefix = prefix
+			site.WithUIConfig(cfg)
+			require.NoError(t, site.RegisterExtension(Extension{
+				Name: "demo", Version: ExtensionAPIVersion,
+				Assets: fstest.MapFS{
+					"index.js":          {Data: []byte(script)},
+					"chunks/my file.js": {Data: []byte(script)},
+				},
+			}))
+
+			router := chi.NewRouter()
+			router.Mount("/admin", site.Handler())
+			for _, path := range []string{"index.js", "chunks/%6Dy%20file.js"} {
+				rec := httptest.NewRecorder()
+				router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/admin/ext/demo/"+path, nil))
+				assert.Equal(t, http.StatusOK, rec.Code, path)
+				assert.Contains(t, rec.Header().Get("Content-Type"), "javascript", path)
+				assert.Equal(t, "nosniff", rec.Header().Get("X-Content-Type-Options"), path)
+				assert.Equal(t, script, rec.Body.String(), path)
+			}
+		})
+	}
 }
 
 func TestExtension_MetadataDiscovery(t *testing.T) {

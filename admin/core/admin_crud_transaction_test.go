@@ -7,6 +7,9 @@ import (
 	"testing"
 
 	"github.com/gosaz-dev/gosaz/audit"
+	"github.com/gosaz-dev/gosaz/db"
+	"github.com/gosaz-dev/gosaz/orm"
+	"github.com/gosaz-dev/gosaz/stores/storestest"
 	"github.com/stretchr/testify/require"
 )
 
@@ -79,4 +82,67 @@ func TestAdminCRUDFailOpenCommitsAfterHistoryFailure(t *testing.T) {
 	require.Equal(t, "committed", stored.Name)
 	require.EqualValues(t, 1, counter.Count())
 	require.Contains(t, output.String(), "audit write failed")
+}
+
+type partiallyFailingHistoryManager struct{ failedHistoryManager }
+
+func (partiallyFailingHistoryManager) LogActionWithTx(ctx context.Context, tx *db.Tx, _ LogEntry) error {
+	if _, err := tx.ExecContext(ctx, "INSERT INTO test_history (id) VALUES (1)"); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, "INSERT INTO test_history (id) VALUES (1)")
+	return err
+}
+
+func TestAdminCRUDTransactionalHistoryFailure(t *testing.T) {
+	ctx := context.Background()
+	for _, backend := range storestest.Backends() {
+		t.Run(backend.Name, func(t *testing.T) {
+			database := storestest.Open(t, backend.Driver, backend.NewDSN(t))
+			idColumn := "INTEGER PRIMARY KEY"
+			if backend.Driver == "postgres" {
+				idColumn = "BIGSERIAL PRIMARY KEY"
+			}
+			_, err := database.Exec(`CREATE TABLE write_fields_test_items (
+				id ` + idColumn + `, name TEXT NOT NULL, email TEXT, notes TEXT, created_at TIMESTAMP
+			)`)
+			require.NoError(t, err)
+			_, err = database.Exec("CREATE TABLE test_history (id INTEGER PRIMARY KEY)")
+			require.NoError(t, err)
+			manager, err := orm.NewManagerWithDB[writeFieldsTestItem]("write_fields_test_items", database)
+			require.NoError(t, err)
+
+			for _, tc := range []struct {
+				name   string
+				policy audit.Policy
+			}{
+				{"fail closed", audit.FailClosed},
+				{"fail open", audit.FailOpen},
+			} {
+				t.Run(tc.name, func(t *testing.T) {
+					counter := &audit.Counter{}
+					admin, err := NewAdmin(writeFieldsTestItem{}, manager, &Config[writeFieldsTestItem]{
+						HistoryManager: partiallyFailingHistoryManager{}, AuditPolicy: tc.policy, AuditFailures: counter,
+					})
+					require.NoError(t, err)
+					_, err = admin.CreateObject(ctx, map[string]interface{}{"name": tc.name})
+					items, readErr := manager.All(ctx)
+					require.NoError(t, readErr)
+					if tc.policy == audit.FailOpen {
+						require.NoError(t, err)
+						require.Len(t, items, 1)
+						require.Equal(t, tc.name, items[0].Name)
+						require.EqualValues(t, 1, counter.Count())
+					} else {
+						require.Error(t, err)
+						require.Empty(t, items)
+						require.Zero(t, counter.Count())
+					}
+					var historyCount int
+					require.NoError(t, database.QueryRow("SELECT COUNT(*) FROM test_history").Scan(&historyCount))
+					require.Zero(t, historyCount)
+				})
+			}
+		})
+	}
 }

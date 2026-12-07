@@ -3,14 +3,17 @@ package core
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"reflect"
+	"time"
+
 	"github.com/google/uuid"
+
 	apierrors "github.com/gosaz-dev/gosaz/api/errors"
 	"github.com/gosaz-dev/gosaz/audit"
 	"github.com/gosaz-dev/gosaz/db"
 	"github.com/gosaz-dev/gosaz/schema"
-	"reflect"
-	"time"
 )
 
 // History methods
@@ -59,11 +62,15 @@ func (a *Admin[T]) writeHistoryWithTx(ctx context.Context, tx *db.Tx, user inter
 	entry := LogEntry{Timestamp: time.Now(), ModelName: a.name, ObjectID: objectID, ObjectRepr: repr,
 		Action: action, ChangeStats: a.visibleHistoryChanges(changes), UserID: fmt.Sprintf("%v", a.resolveUserID(user)), UserName: a.resolveUserName(user)}
 	var err error
-	if tx != nil {
-		if manager, ok := a.config.HistoryManager.(TransactionalHistoryManager); ok {
-			err = manager.LogActionWithTx(ctx, tx, entry)
+	if manager, ok := a.config.HistoryManager.(TransactionalHistoryManager); ok && tx != nil {
+		if a.config.AuditPolicy == audit.FailOpen {
+			var savepointErr error
+			err, savepointErr = writeHistoryInSavepoint(ctx, tx, manager, entry)
+			if savepointErr != nil {
+				return errors.Join(err, savepointErr)
+			}
 		} else {
-			err = a.config.HistoryManager.LogAction(ctx, entry)
+			err = manager.LogActionWithTx(ctx, tx, entry)
 		}
 	} else {
 		err = a.config.HistoryManager.LogAction(ctx, entry)
@@ -73,6 +80,24 @@ func (a *Admin[T]) writeHistoryWithTx(ctx context.Context, tx *db.Tx, user inter
 		correlationID = "admin-" + uuid.NewString()
 	}
 	return audit.HandleError(ctx, err, correlationID, a.config.AuditPolicy, audit.Options{Logger: a.config.AuditLogger, Counter: a.config.AuditFailures})
+}
+
+func writeHistoryInSavepoint(ctx context.Context, tx *db.Tx, manager TransactionalHistoryManager, entry LogEntry) (writeErr, savepointErr error) {
+	sp, err := tx.CreateSavepoint("gosaz_admin_history")
+	if err != nil {
+		return nil, fmt.Errorf("create admin history savepoint: %w", err)
+	}
+	writeErr = manager.LogActionWithTx(ctx, tx, entry)
+	if writeErr != nil {
+		// PostgreSQL rejects subsequent commands until the failed statement is rolled back.
+		if err := sp.RollbackToSavepoint(); err != nil {
+			return writeErr, fmt.Errorf("roll back admin history savepoint: %w", err)
+		}
+	}
+	if err := sp.ReleaseSavepoint(); err != nil {
+		return writeErr, fmt.Errorf("release admin history savepoint: %w", err)
+	}
+	return writeErr, nil
 }
 
 func (a *Admin[T]) resolveUserName(user interface{}) string {
