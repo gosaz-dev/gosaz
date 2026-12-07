@@ -177,6 +177,29 @@ func NewBaseViewSet(serializer func() Serializer, queryset, model interface{}) *
 	}
 }
 
+// objectStore returns the store behind the Queryset. When the Queryset is not
+// a manager it answers 500 "Manager not found" and reports false.
+func (vs *BaseViewSet) objectStore(w http.ResponseWriter) (objectStore, bool) {
+	store, ok := objectStoreFor(vs.Queryset, vs.ReadOnly)
+	if !ok {
+		// nolint:errcheck // HTTP response errors can't be handled meaningfully
+		_ = gosazhttp.SendError(w, http.StatusInternalServerError, "Manager not found")
+	}
+	return store, ok
+}
+
+// handleStoreError answers err from a store call. A Queryset missing the
+// method is a 500 naming it; any other error goes through classify.
+func (vs *BaseViewSet) handleStoreError(w http.ResponseWriter, r *http.Request, err error, classify func(error) error) {
+	var missing *storeMethodError
+	if errors.As(err, &missing) {
+		// nolint:errcheck // HTTP response errors can't be handled meaningfully
+		_ = gosazhttp.SendError(w, http.StatusInternalServerError, missing.msg)
+		return
+	}
+	vs.handleException(w, r, classify(err))
+}
+
 // getManager gets the manager for operations
 func (vs *BaseViewSet) getManager() reflect.Value {
 	// If Queryset is set and looks like a manager (has Create method, or Get
@@ -510,19 +533,17 @@ func (vs *BaseViewSet) List(w http.ResponseWriter, r *http.Request) {
 	}
 	page, pageSize, _ := ParsePaginationParams(r, defaultPageSize)
 
-	// Get queryset using reflection. A bare manager that cannot paginate is
-	// converted to a queryset via its QuerySet constructor when available, so
-	// Offset/Limit are applied through the queryset instead of loading all rows.
-	querysetValue := reflect.ValueOf(vs.Queryset)
-	if !querysetValue.IsValid() {
+	// A bare manager that cannot paginate lists through its QuerySet, so
+	// Offset/Limit run in the store instead of loading all rows.
+	qs, ok := listSource(vs.Queryset)
+	if !ok {
 		// nolint:errcheck // HTTP response errors can't be handled meaningfully
 		_ = gosazhttp.SendError(w, http.StatusInternalServerError, "Queryset not set")
 		return
 	}
-	querysetValue = paginatableQueryset(querysetValue)
 
 	// Apply filtering from query params
-	qs, err := applyFilters(querysetValue, r, vs, vs.Model, vs.Filterable)
+	qs, err := applyFilters(qs, r, vs, vs.Model, vs.Filterable)
 	if err != nil {
 		if _, ok := err.(*exceptions.ValidationError); ok {
 			vs.handleException(w, r, err)
@@ -554,9 +575,9 @@ func (vs *BaseViewSet) List(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if needsObjectScan {
-		rows, err := allListRows(qs, ctx)
+		rows, err := qs.All(ctx)
 		if err != nil {
-			vs.listConfigurationError(w, r, err)
+			vs.listError(w, r, err)
 			return
 		}
 		visible := make([]interface{}, 0, len(rows))
@@ -578,126 +599,35 @@ func (vs *BaseViewSet) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Get total count using cached method lookup. Registration checks every
-	// statically typed chain result; a value whose type is only known now is
-	// checked here so a mismatch is a logged 500, not a reflect panic.
-	qsType := qs.Type()
-	if err := checkListCall(qsType, "Count"); err != nil {
-		vs.listConfigurationError(w, r, err)
+	totalCount, err := qs.Count(ctx)
+	if err != nil {
+		vs.listError(w, r, err)
 		return
 	}
-	countMethod, _ := globalCache.GetMethod(qsType, "Count")
-
-	var totalCount int64
-	results := countMethod.Func.Call([]reflect.Value{qs, reflect.ValueOf(ctx)})
-	if len(results) >= 2 {
-		if !results[1].IsNil() {
-			if err, ok := results[1].Interface().(error); ok {
-				vs.handleException(w, r, err)
-				return
-			}
-		}
-		if results[0].CanInterface() {
-			if count, ok := results[0].Interface().(int64); ok {
-				totalCount = count
-			}
-		}
-	}
-
-	// Apply pagination using cached method lookup
-	offset := (page - 1) * pageSize
-
-	if err := checkListCall(qsType, "Offset"); err != nil {
-		vs.listConfigurationError(w, r, err)
+	if qs, err = qs.Offset((page - 1) * pageSize); err != nil {
+		vs.listError(w, r, err)
 		return
 	}
-	offsetMethod, ok := globalCache.GetMethod(qsType, "Offset")
-	if ok {
-		offsetResults := offsetMethod.Func.Call([]reflect.Value{qs, reflect.ValueOf(offset)})
-		if len(offsetResults) > 0 {
-			if newQS := offsetResults[0].Interface(); newQS != nil {
-				qs = reflect.ValueOf(newQS)
-				qsType = qs.Type()
-			}
-		}
-	}
-
-	if err := checkListCall(qsType, "Limit"); err != nil {
-		vs.listConfigurationError(w, r, err)
+	if qs, err = qs.Limit(pageSize); err != nil {
+		vs.listError(w, r, err)
 		return
 	}
-	limitMethod, ok := globalCache.GetMethod(qsType, "Limit")
-	if ok {
-		limitResults := limitMethod.Func.Call([]reflect.Value{qs, reflect.ValueOf(pageSize)})
-		if len(limitResults) > 0 {
-			if newQS := limitResults[0].Interface(); newQS != nil {
-				qs = reflect.ValueOf(newQS)
-				qsType = qs.Type()
-			}
-		}
-	}
-
-	// Execute query using cached method lookup
-	if err := checkListCall(qsType, "All"); err != nil {
-		vs.listConfigurationError(w, r, err)
+	rows, err := qs.All(ctx)
+	if err != nil {
+		vs.listError(w, r, err)
 		return
 	}
-	allMethod, _ := globalCache.GetMethod(qsType, "All")
-
-	var resultList []interface{}
-	allResults := allMethod.Func.Call([]reflect.Value{qs, reflect.ValueOf(ctx)})
-	if len(allResults) >= 2 {
-		// Check for error first
-		if errVal := allResults[1]; !errVal.IsNil() {
-			if err, ok := errVal.Interface().(error); ok {
-				vs.handleException(w, r, err)
-				return
-			}
-		}
-		if allResults[0].CanInterface() {
-			if objects, ok := allResults[0].Interface().([]interface{}); ok {
-				resultList = objects
-			} else if allResults[0].Kind() == reflect.Slice {
-				// Try to convert slice of pointers
-				sliceValue := allResults[0]
-				for i := 0; i < sliceValue.Len(); i++ {
-					resultList = append(resultList, sliceValue.Index(i).Interface())
-				}
-			}
-		}
-	}
-
-	// Serialize results
-	serialized := vs.serializeResponses(resultList)
-
-	// Send paginated response
-	vs.renderResponse(w, r, http.StatusOK, BuildPaginatedResponse(r, serialized, int(totalCount), page, pageSize))
+	vs.renderResponse(w, r, http.StatusOK, BuildPaginatedResponse(r, vs.serializeResponses(rows), int(totalCount), page, pageSize))
 }
 
-func allListRows(qs reflect.Value, ctx context.Context) ([]interface{}, error) {
-	if err := checkListCall(qs.Type(), "All"); err != nil {
-		return nil, err
+// listError answers err from the list chain: a chain value List cannot call
+// is a configuration error; anything else is the store's own error.
+func (vs *BaseViewSet) listError(w http.ResponseWriter, r *http.Request, err error) {
+	if isListCallError(err) {
+		vs.listConfigurationError(w, r, err)
+		return
 	}
-	method, _ := globalCache.GetMethod(qs.Type(), "All")
-	results := method.Func.Call([]reflect.Value{qs, reflect.ValueOf(ctx)})
-	if !results[1].IsNil() {
-		return nil, results[1].Interface().(error)
-	}
-	items := results[0]
-	if items.Kind() == reflect.Interface {
-		if items.IsNil() {
-			return []interface{}{}, nil
-		}
-		items = items.Elem()
-	}
-	if items.Kind() != reflect.Slice && items.Kind() != reflect.Array {
-		return nil, fmt.Errorf("all returned %s instead of a slice", items.Kind())
-	}
-	rows := make([]interface{}, 0, items.Len())
-	for i := 0; i < items.Len(); i++ {
-		rows = append(rows, items.Index(i).Interface())
-	}
-	return rows, nil
+	vs.handleException(w, r, err)
 }
 
 type contentTypeReader struct {
@@ -892,37 +822,18 @@ func (vs *BaseViewSet) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Get manager and call Create
-	manager := vs.getManager()
-	if !manager.IsValid() {
-		// nolint:errcheck // HTTP response errors can't be handled meaningfully
-		_ = gosazhttp.SendError(w, http.StatusInternalServerError, "Manager not found")
-		return
-	}
-
-	managerType := manager.Type()
-	createMethod, ok := globalCache.GetMethod(managerType, "Create")
+	store, ok := vs.objectStore(w)
 	if !ok {
-		// nolint:errcheck // HTTP response errors can't be handled meaningfully
-		_ = gosazhttp.SendError(w, http.StatusInternalServerError, "Create method not found")
 		return
 	}
-
-	results := createMethod.Func.Call([]reflect.Value{
-		manager,
-		reflect.ValueOf(orm.WithModelValidationCompleted(ctx)),
-		reflect.ValueOf(instance),
-	})
-
-	if len(results) > 0 && !results[0].IsNil() {
-		if err, ok := results[0].Interface().(error); ok && err != nil {
-			vs.handleException(w, r, persistenceException(err))
-			return
-		}
+	if err := store.Create(orm.WithModelValidationCompleted(ctx), instance); err != nil {
+		vs.handleStoreError(w, r, err, persistenceException)
+		return
 	}
 
 	pkGoName, pkDBName, pkJSONName := vs.getSchemaPrimaryKeyField()
 	if id, ok := primaryKeyInt64(instance, pkGoName, pkDBName, pkJSONName); ok && id != 0 {
-		refetched, err := getManagerInstance(manager, managerType, ctx, id)
+		refetched, err := refetchInstance(ctx, store, id)
 		if err != nil {
 			logRefetchFailure(r, "create", id, err)
 		} else {
@@ -963,41 +874,15 @@ func (vs *BaseViewSet) Retrieve(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Get manager and call Get
-	manager := vs.getManager()
-	if !manager.IsValid() {
-		// nolint:errcheck // HTTP response errors can't be handled meaningfully
-		_ = gosazhttp.SendError(w, http.StatusInternalServerError, "Manager not found")
-		return
-	}
-
-	managerType := manager.Type()
-	getMethod, ok := globalCache.GetMethod(managerType, "Get")
+	store, ok := vs.objectStore(w)
 	if !ok {
-		// nolint:errcheck // HTTP response errors can't be handled meaningfully
-		_ = gosazhttp.SendError(w, http.StatusInternalServerError, "Get method not found")
 		return
 	}
-
-	results := getMethod.Func.Call([]reflect.Value{
-		manager,
-		reflect.ValueOf(ctx),
-		reflect.ValueOf(id),
-	})
-
-	if len(results) < 2 {
-		// nolint:errcheck // HTTP response errors can't be handled meaningfully
-		_ = gosazhttp.SendError(w, http.StatusInternalServerError, "Invalid Get method")
+	instance, err := store.Get(ctx, id)
+	if err != nil {
+		vs.handleStoreError(w, r, err, lookupException)
 		return
 	}
-
-	if !results[1].IsNil() {
-		if err, ok := results[1].Interface().(error); ok && err != nil {
-			vs.handleException(w, r, lookupException(err))
-			return
-		}
-	}
-
-	instance := results[0].Interface()
 	if !vs.allowObject(w, r, instance) {
 		return
 	}
@@ -1107,36 +992,15 @@ func (vs *BaseViewSet) update(w http.ResponseWriter, r *http.Request, action str
 		return
 	}
 
-	// Get existing instance
-	manager := vs.getManager()
-	if !manager.IsValid() {
-		// nolint:errcheck // HTTP response errors can't be handled meaningfully
-		_ = gosazhttp.SendError(w, http.StatusInternalServerError, "Manager not found")
-		return
-	}
-
-	managerType := manager.Type()
-	getMethod, ok := globalCache.GetMethod(managerType, "Get")
+	store, ok := vs.objectStore(w)
 	if !ok {
-		// nolint:errcheck // HTTP response errors can't be handled meaningfully
-		_ = gosazhttp.SendError(w, http.StatusInternalServerError, "Get method not found")
 		return
 	}
-
-	getResults := getMethod.Func.Call([]reflect.Value{
-		manager,
-		reflect.ValueOf(ctx),
-		reflect.ValueOf(id),
-	})
-
-	if len(getResults) < 2 || !getResults[1].IsNil() {
-		if err, ok := getResults[1].Interface().(error); ok && err != nil {
-			vs.handleException(w, r, lookupException(err))
-			return
-		}
+	instance, err := store.Get(ctx, id)
+	if err != nil {
+		vs.handleStoreError(w, r, err, lookupException)
+		return
 	}
-
-	instance := getResults[0].Interface()
 	if !vs.allowObject(w, r, instance) {
 		return
 	}
@@ -1191,28 +1055,12 @@ func (vs *BaseViewSet) update(w http.ResponseWriter, r *http.Request, action str
 		return
 	}
 
-	// Update
-	updateMethod, ok := globalCache.GetMethod(managerType, "Update")
-	if !ok {
-		// nolint:errcheck // HTTP response errors can't be handled meaningfully
-		_ = gosazhttp.SendError(w, http.StatusInternalServerError, "Update method not found")
+	if err := store.Update(orm.WithModelValidationCompleted(ctx), instance); err != nil {
+		vs.handleStoreError(w, r, err, persistenceException)
 		return
 	}
 
-	updateResults := updateMethod.Func.Call([]reflect.Value{
-		manager,
-		reflect.ValueOf(orm.WithModelValidationCompleted(ctx)),
-		reflect.ValueOf(instance),
-	})
-
-	if len(updateResults) > 0 && !updateResults[0].IsNil() {
-		if err, ok := updateResults[0].Interface().(error); ok && err != nil {
-			vs.handleException(w, r, persistenceException(err))
-			return
-		}
-	}
-
-	refetched, err := getManagerInstance(manager, managerType, ctx, id)
+	refetched, err := refetchInstance(ctx, store, id)
 	if err != nil {
 		logRefetchFailure(r, action, id, err)
 	} else {
@@ -1268,59 +1116,22 @@ func (vs *BaseViewSet) Destroy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Get instance first
-	manager := vs.getManager()
-	if !manager.IsValid() {
-		// nolint:errcheck // HTTP response errors can't be handled meaningfully
-		_ = gosazhttp.SendError(w, http.StatusInternalServerError, "Manager not found")
-		return
-	}
-
-	managerType := manager.Type()
-	getMethod, ok := globalCache.GetMethod(managerType, "Get")
+	store, ok := vs.objectStore(w)
 	if !ok {
-		// nolint:errcheck // HTTP response errors can't be handled meaningfully
-		_ = gosazhttp.SendError(w, http.StatusInternalServerError, "Get method not found")
 		return
 	}
-
-	getResults := getMethod.Func.Call([]reflect.Value{
-		manager,
-		reflect.ValueOf(ctx),
-		reflect.ValueOf(id),
-	})
-
-	if len(getResults) < 2 || !getResults[1].IsNil() {
-		if err, ok := getResults[1].Interface().(error); ok && err != nil {
-			vs.handleException(w, r, lookupException(err))
-			return
-		}
+	instance, err := store.Get(ctx, id)
+	if err != nil {
+		vs.handleStoreError(w, r, err, lookupException)
+		return
 	}
-
-	instance := getResults[0].Interface()
 	if !vs.allowObject(w, r, instance) {
 		return
 	}
 
-	// Delete
-	deleteMethod, ok := globalCache.GetMethod(managerType, "Delete")
-	if !ok {
-		// nolint:errcheck // HTTP response errors can't be handled meaningfully
-		_ = gosazhttp.SendError(w, http.StatusInternalServerError, "Delete method not found")
+	if err := store.Delete(ctx, instance); err != nil {
+		vs.handleStoreError(w, r, err, deleteException)
 		return
-	}
-
-	deleteResults := deleteMethod.Func.Call([]reflect.Value{
-		manager,
-		reflect.ValueOf(ctx),
-		reflect.ValueOf(instance),
-	})
-
-	if len(deleteResults) > 0 && !deleteResults[0].IsNil() {
-		if err, ok := deleteResults[0].Interface().(error); ok && err != nil {
-			vs.handleException(w, r, deleteException(err))
-			return
-		}
 	}
 
 	w.WriteHeader(http.StatusNoContent)
@@ -1544,64 +1355,11 @@ func (r *Router) RegisterRoutes(router *gosazhttp.Router) {
 
 // Helper functions for viewset operations
 
-// paginatableQueryset returns a queryset capable of Offset/Limit. If qs already
-// supports Offset and Limit it is returned unchanged. Otherwise, when it exposes
-// a zero-argument QuerySet constructor (like orm managers and the generated
-// API managers), that constructor is invoked and its result is used, so
-// pagination is applied through the queryset instead of loading all rows.
-func paginatableQueryset(qs reflect.Value) reflect.Value {
-	if !qs.IsValid() {
-		return qs
-	}
-	qsType := qs.Type()
-	if _, ok := globalCache.GetMethod(qsType, "Offset"); !ok {
-		return maybeConvertToQueryset(qs)
-	}
-	if _, ok := globalCache.GetMethod(qsType, "Limit"); !ok {
-		return maybeConvertToQueryset(qs)
-	}
-	return qs
-}
-
-func maybeConvertToQueryset(qs reflect.Value) reflect.Value {
-	qsType := qs.Type()
-	qsMethod, ok := globalCache.GetMethod(qsType, "QuerySet")
-	if !ok {
-		return qs
-	}
-	if !qsMethod.Func.IsValid() || qsMethod.Func.Type().NumIn() != 1 {
-		return qs
-	}
-	results := qsMethod.Func.Call([]reflect.Value{qs})
-	if len(results) == 0 {
-		return qs
-	}
-	if len(results) >= 2 {
-		if errVal := results[1]; errVal.IsValid() && errVal.CanInterface() {
-			if err, ok := errVal.Interface().(error); ok && err != nil {
-				return qs
-			}
-		}
-	}
-	first := results[0]
-	if !first.IsValid() || (first.Kind() == reflect.Ptr && first.IsNil()) {
-		return qs
-	}
-	if !first.CanInterface() || first.Interface() == nil {
-		return qs
-	}
-	if first.Kind() == reflect.Interface && !first.IsNil() {
-		first = first.Elem()
-	}
-	return first
-}
-
 // applyFilters applies only declared, serializable model-field filters. It
 // returns a validation error for unknown fields or lookup names.
-func applyFilters(qs reflect.Value, r *http.Request, vs *BaseViewSet, model interface{}, filterable []string) (reflect.Value, error) {
+func applyFilters(qs querySource, r *http.Request, vs *BaseViewSet, model interface{}, filterable []string) (querySource, error) {
 	// Get filter parameters from query string
 	query := r.URL.Query()
-	qsType := qs.Type()
 
 	conditionCount := 0
 	for key, values := range query {
@@ -1641,29 +1399,16 @@ func applyFilters(qs reflect.Value, r *http.Request, vs *BaseViewSet, model inte
 		})
 	}
 
-	if err := checkListCall(qsType, "Filter"); err != nil {
-		return qs, err
-	}
-	filterMethod, hasFilter := globalCache.GetMethod(qsType, "Filter")
-
 	for _, filter := range filters {
-		if hasFilter {
-			expr := buildFilterExpr(filter.expression, filter.value)
-			if expr != nil {
-				results := filterMethod.Func.Call([]reflect.Value{qs, reflect.ValueOf(expr)})
-				if len(results) > 0 {
-					if newQS := results[0].Interface(); newQS != nil {
-						qs = reflect.ValueOf(newQS)
-						qsType = qs.Type()
-						if err := checkListCall(qsType, "Filter"); err != nil {
-							return qs, err
-						}
-						// Update cached method for new queryset type
-						filterMethod, hasFilter = globalCache.GetMethod(qsType, "Filter")
-					}
-				}
-			}
+		expr := buildFilterExpr(filter.expression, filter.value)
+		if expr == nil {
+			continue
 		}
+		next, err := qs.Filter(expr)
+		if err != nil {
+			return qs, err
+		}
+		qs = next
 	}
 
 	return qs, nil
@@ -1752,7 +1497,7 @@ func parseFilterValue(raw string) interface{} {
 }
 
 // applyOrdering applies request ordering or the supplied model defaults.
-func applyOrdering(qs reflect.Value, r *http.Request, model interface{}, defaults ...string) (reflect.Value, error) {
+func applyOrdering(qs querySource, r *http.Request, model interface{}, defaults ...string) (querySource, error) {
 	ordering := r.URL.Query().Get("ordering")
 	if ordering == "" {
 		ordering = strings.Join(defaults, ",")
@@ -1761,18 +1506,8 @@ func applyOrdering(qs reflect.Value, r *http.Request, model interface{}, default
 		}
 	}
 
-	qsType := qs.Type()
-	if err := checkListCall(qsType, "OrderBy"); err != nil {
-		return qs, err
-	}
-	orderByMethod, ok := globalCache.GetMethod(qsType, "OrderBy")
-	if !ok {
-		return qs, nil
-	}
-
 	rawFields := strings.Split(ordering, ",")
-	args := make([]reflect.Value, 0, len(rawFields)+2)
-	args = append(args, qs) // Add receiver
+	args := make([]string, 0, len(rawFields)+1)
 	hasPK := false
 	pkName := primaryKeyOrdering(model)
 	for _, field := range rawFields {
@@ -1802,24 +1537,17 @@ func applyOrdering(qs reflect.Value, r *http.Request, model interface{}, default
 				field = "-" + field
 			}
 		}
-		args = append(args, reflect.ValueOf(field))
+		args = append(args, field)
 	}
-	if len(args) <= 1 { // No fields survived visibility filtering.
+	if len(args) == 0 { // No fields survived visibility filtering.
 		// Internal pagination order may use a hidden key, but never the
 		// direction requested for a hidden field. This does not serialize it.
-		args = append(args, reflect.ValueOf(pkName))
+		args = append(args, pkName)
 	} else if r.URL.Query().Get("ordering") != "" && !hasPK && pkName != "" {
 		// Deterministic ordering: when the requested ordering does not include the primary key, append the primary key as a tiebreak.
-		args = append(args, reflect.ValueOf(pkName))
+		args = append(args, pkName)
 	}
-	results := orderByMethod.Func.Call(args)
-	if len(results) > 0 {
-		if newQS := results[0].Interface(); newQS != nil {
-			return reflect.ValueOf(newQS), nil
-		}
-	}
-
-	return qs, nil
+	return qs.OrderBy(args...)
 }
 
 func defaultOrdering(model interface{}) []string {
@@ -2242,25 +1970,17 @@ func primaryKeyInt64(instance interface{}, pkGoName, pkDBName, pkJSONName string
 	}
 }
 
-func getManagerInstance(manager reflect.Value, managerType reflect.Type, ctx context.Context, id int64) (interface{}, error) {
-	getMethod, ok := globalCache.GetMethod(managerType, "Get")
-	if !ok {
-		return nil, errors.New("Get method not found")
+// refetchInstance reads the row with primary key id back from store after a
+// write, so the response shows database defaults and triggers.
+func refetchInstance(ctx context.Context, store objectStore, id int64) (any, error) {
+	instance, err := store.Get(ctx, id)
+	if err != nil {
+		return nil, err
 	}
-	results := getMethod.Func.Call([]reflect.Value{manager, reflect.ValueOf(ctx), reflect.ValueOf(id)})
-	if len(results) < 2 {
-		return nil, errors.New("invalid Get method")
-	}
-	if !results[1].IsNil() {
-		if err, ok := results[1].Interface().(error); ok {
-			return nil, err
-		}
-		return nil, errors.New("Get returned a non-error failure value")
-	}
-	if isNilReflectValue(results[0]) {
+	if instance == nil {
 		return nil, errors.New("Get returned a nil instance")
 	}
-	return results[0].Interface(), nil
+	return instance, nil
 }
 
 func isNilReflectValue(value reflect.Value) bool {
