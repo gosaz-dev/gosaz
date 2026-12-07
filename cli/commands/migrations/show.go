@@ -6,9 +6,9 @@ import (
 	"strings"
 
 	"github.com/gosaz-dev/gosaz/cli/core"
-	"github.com/gosaz-dev/gosaz/codegen"
 	"github.com/gosaz-dev/gosaz/db"
-	"github.com/gosaz-dev/gosaz/db/migrate"
+	migratecore "github.com/gosaz-dev/gosaz/db/migrate/core"
+	"github.com/gosaz-dev/gosaz/db/migrate/generate"
 	"github.com/gosaz-dev/gosaz/db/migrate/runner"
 	dbstate "github.com/gosaz-dev/gosaz/db/migrate/state"
 	"github.com/spf13/cobra"
@@ -60,71 +60,44 @@ func (c *ShowCommand) Execute(ctx *core.Context, args []string) error {
 		return showVersion(ctx, migrationsPath, args[0], showSQL)
 	}
 
-	// Otherwise, show what migration would be generated
-	// Parse current models
-	parser := generator.NewASTParser()
-	currentDefs, err := parser.ParseDirectory(modelsDir)
+	// Otherwise, show what migration would be generated using the shared
+	// MigrationGenerator planning pipeline.
+	verbose, _ := ctx.Cmd.Flags().GetBool("verbose")
+	gen, err := generate.NewMigrationGeneratorForDriverWithOptions(
+		modelsDir,
+		migrationsPath,
+		migratecore.Driver(ctx.Config.GetDriver()),
+		dbstate.LoaderOptions{Verbose: verbose},
+	)
 	if err != nil {
-		return fmt.Errorf("failed to parse models: %w", err)
+		return err
 	}
-
-	if len(currentDefs) == 0 {
+	plan, err := gen.Plan(generate.GenerateOptions{WithDown: showSQL})
+	if verbose && plan != nil {
+		printParseErrorDiagnostics(ctx.Cmd, plan.Diagnostics)
+	}
+	if err != nil {
+		return err
+	}
+	if plan.NoModels {
 		fmt.Fprintln(out, "No model definitions found")
 		return nil
 	}
-
-	// Get verbose flag
-	verbose, _ := ctx.Cmd.Flags().GetBool("verbose")
-
-	loader := dbstate.NewFileStateLoaderWithOptions(migrationsPath, dbstate.LoaderOptions{Verbose: verbose})
-	state, err := loader.Load()
-	if verbose {
-		printParseDiagnostics(ctx.Cmd, loader)
-	}
-	if err != nil {
-		return fmt.Errorf("failed to load state: %w", err)
-	}
-
-	// Convert state to model definitions
-	previousDefs := state.ToModelDefinitions()
-
-	// Detect changes as makemigrations would for the configured driver.
-	driver := ctx.Config.GetDriver()
-	changes, err := migrate.DetectChangesForDriver(driver, currentDefs, previousDefs)
-	if err != nil {
-		return fmt.Errorf("failed to detect changes: %w", err)
-	}
-
-	if len(changes) == 0 {
+	if !plan.HasChanges() {
 		fmt.Fprintln(out, "No changes detected - no migration would be generated")
 		return nil
 	}
 
-	// Generate SQL preview
-	sqlGen, err := migrate.NewSQLGenerator(driver)
-	if err != nil {
-		return fmt.Errorf("failed to create SQL generator: %w", err)
-	}
-
-	upSQL, err := sqlGen.GenerateUpSQL(changes)
-	if err != nil {
-		return fmt.Errorf("failed to generate SQL: %w", err)
-	}
-
 	if showSQL {
-		downSQL, err := sqlGen.GenerateDownSQL(changes)
-		if err != nil {
-			return fmt.Errorf("failed to generate down SQL: %w", err)
-		}
 		fmt.Fprintln(out, "=== Up Migration SQL ===")
-		fmt.Fprintln(out, upSQL)
+		fmt.Fprintln(out, plan.UpSQL)
 		fmt.Fprintln(out, "\n=== Down Migration SQL ===")
-		fmt.Fprintln(out, downSQL)
+		fmt.Fprintln(out, plan.DownSQL)
 	} else {
 		fmt.Fprintln(out, "Migration Plan Preview:")
-		fmt.Fprintf(out, "  Changes detected: %d\n", len(changes))
+		fmt.Fprintf(out, "  Changes detected: %d\n", len(plan.Changes))
 		fmt.Fprintln(out, "\n  Up Migration SQL:")
-		fmt.Fprintln(out, "  "+strings.ReplaceAll(upSQL, "\n", "\n  "))
+		fmt.Fprintln(out, "  "+strings.ReplaceAll(plan.UpSQL, "\n", "\n  "))
 		fmt.Fprintln(out, "\n  (Use --sql flag to see full SQL including down migration)")
 	}
 

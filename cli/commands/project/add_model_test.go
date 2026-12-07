@@ -1,10 +1,15 @@
 package project
 
 import (
+	"bytes"
+	"go/ast"
 	"go/parser"
 	"go/token"
+	"os"
+	"path/filepath"
 	"testing"
 
+	"github.com/gosaz-dev/gosaz/cli/core"
 	"github.com/stretchr/testify/require"
 )
 
@@ -35,4 +40,291 @@ func TestGenerateModelCodeParses(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, code, `schema.Int64Field("id", schema.Primary(), schema.AutoIncrement())`)
 	require.NotContains(t, code, ".Build()")
+}
+
+func TestParseFieldSpecs(t *testing.T) {
+	tests := []struct {
+		name    string
+		specs   []string
+		want    []FieldDefinition
+		wantErr string
+	}{
+		{
+			name:  "basic string field",
+			specs: []string{"title:string"},
+			want: []FieldDefinition{
+				{Name: "title", Type: "String"},
+			},
+		},
+		{
+			name:  "multiple fields with options",
+			specs: []string{"title:String:required,max_length=200", "slug:string:required,unique,max_length=120", "views:int64:default=0", "published:bool:default=false", "price:float64:default=9.99", "published_at:time:required"},
+			want: []FieldDefinition{
+				{Name: "title", Type: "String", Required: true, MaxLength: 200},
+				{Name: "slug", Type: "String", Required: true, Unique: true, MaxLength: 120},
+				{Name: "views", Type: "Int64", Default: "0"},
+				{Name: "published", Type: "Bool", Default: "false"},
+				{Name: "price", Type: "Float64", Default: "9.99"},
+				{Name: "published_at", Type: "Time", Required: true},
+			},
+		},
+		{
+			name:  "type aliases and string default quoting",
+			specs: []string{"count:int:required", "ratio:float:default=0.5", "status:string:default=draft"},
+			want: []FieldDefinition{
+				{Name: "count", Type: "Int64", Required: true},
+				{Name: "ratio", Type: "Float64", Default: "0.5"},
+				{Name: "status", Type: "String", Default: `"draft"`},
+			},
+		},
+		{
+			name:    "missing type",
+			specs:   []string{"title"},
+			wantErr: "name:type",
+		},
+		{
+			name:    "empty name",
+			specs:   []string{":string"},
+			wantErr: "field name",
+		},
+		{
+			name:    "invalid field name",
+			specs:   []string{"123bad:string"},
+			wantErr: "invalid field name",
+		},
+		{
+			name:    "uppercase field name rejected",
+			specs:   []string{"Title:string"},
+			wantErr: "invalid field name",
+		},
+		{
+			name:    "leading underscore field name rejected",
+			specs:   []string{"_secret:string"},
+			wantErr: "invalid field name",
+		},
+		{
+			name:    "hyphen in field name rejected",
+			specs:   []string{"first-name:string"},
+			wantErr: "invalid field name",
+		},
+		{
+			name:    "non-ascii field name rejected",
+			specs:   []string{"café:string"},
+			wantErr: "invalid field name",
+		},
+		{
+			name:    "reserved id field name rejected",
+			specs:   []string{"id:int64"},
+			wantErr: "reserved",
+		},
+		{
+			name:    "non-finite float NaN rejected",
+			specs:   []string{"score:float64:default=NaN"},
+			wantErr: "finite",
+		},
+		{
+			name:    "non-finite float Inf rejected",
+			specs:   []string{"score:float64:default=Inf"},
+			wantErr: "finite",
+		},
+		{
+			name:    "non-finite float +Inf rejected",
+			specs:   []string{"score:float64:default=+Inf"},
+			wantErr: "finite",
+		},
+		{
+			name:    "non-finite float -Inf rejected",
+			specs:   []string{"score:float64:default=-Inf"},
+			wantErr: "finite",
+		},
+		{
+			name:  "canonical int float bool and quoted string defaults",
+			specs: []string{"n:int64:default=+007", "r:float64:default=01.50", "ok:bool:default=1", `s:string:default="draft"`},
+			want: []FieldDefinition{
+				{Name: "n", Type: "Int64", Default: "7"},
+				{Name: "r", Type: "Float64", Default: "1.5"},
+				{Name: "ok", Type: "Bool", Default: "true"},
+				{Name: "s", Type: "String", Default: `"draft"`},
+			},
+		},
+		{
+			name:    "unsupported type",
+			specs:   []string{"title:blob"},
+			wantErr: "unsupported field type",
+		},
+		{
+			name:    "empty option segment",
+			specs:   []string{"title:string:"},
+			wantErr: "empty field option",
+		},
+		{
+			name:    "unknown option",
+			specs:   []string{"title:string:bogus"},
+			wantErr: "unknown field option",
+		},
+		{
+			name:    "invalid max_length",
+			specs:   []string{"title:string:max_length=abc"},
+			wantErr: "max_length",
+		},
+		{
+			name:    "non-positive max_length",
+			specs:   []string{"title:string:max_length=0"},
+			wantErr: "max_length",
+		},
+		{
+			name:    "max_length on non-string",
+			specs:   []string{"views:int64:max_length=10"},
+			wantErr: "max_length",
+		},
+		{
+			name:    "invalid int64 default",
+			specs:   []string{"views:int64:default=abc"},
+			wantErr: "invalid int64 default",
+		},
+		{
+			name:    "invalid bool default",
+			specs:   []string{"active:bool:default=maybe"},
+			wantErr: "invalid bool default",
+		},
+		{
+			name:    "duplicate field name",
+			specs:   []string{"title:string", "title:int64"},
+			wantErr: "duplicate field",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := parseFieldSpecs(tc.specs)
+			if tc.wantErr != "" {
+				require.Error(t, err)
+				require.Contains(t, err.Error(), tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tc.want, got)
+		})
+	}
+}
+
+func setupTestAppForAddModel(t *testing.T, appName string) string {
+	t.Helper()
+	root := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example.com/shop\n\ngo 1.26.11\n"), 0600))
+	appDir := filepath.Join(root, "app", appName)
+	require.NoError(t, os.MkdirAll(appDir, 0700))
+	modelsSrc := "package " + appName + "\n\nimport \"github.com/gosaz-dev/gosaz/schema\"\n"
+	require.NoError(t, os.WriteFile(filepath.Join(appDir, "models.go"), []byte(modelsSrc), 0600))
+	adminSrc := "package " + appName + "\n\nfunc init() {\n}\n"
+	require.NoError(t, os.WriteFile(filepath.Join(appDir, "admin.go"), []byte(adminSrc), 0600))
+	return root
+}
+
+func TestAddModelNonInteractiveWithFieldFlags(t *testing.T) {
+	root := setupTestAppForAddModel(t, "blog")
+	origWD, err := os.Getwd()
+	require.NoError(t, err)
+	require.NoError(t, os.Chdir(root))
+	t.Cleanup(func() { _ = os.Chdir(origWD) })
+
+	origIsTTY := isStdinTerminal
+	isStdinTerminal = func() bool { return false }
+	t.Cleanup(func() { isStdinTerminal = origIsTTY })
+
+	cmd := NewAddModelCommand().Definition()
+	var out bytes.Buffer
+	cmd.SetOut(&out)
+	require.NoError(t, cmd.ParseFlags([]string{
+		"--app", "blog",
+		"--field", "title:string:required,max_length=200",
+		"--field", "published:bool:default=false",
+	}))
+
+	err = NewAddModelCommand().Execute(&core.Context{Cmd: cmd}, []string{"Post"})
+	require.NoError(t, err)
+
+	content, err := os.ReadFile(filepath.Join(root, "app", "blog", "models.go"))
+	require.NoError(t, err)
+	src := string(content)
+	_, err = parser.ParseFile(token.NewFileSet(), "models.go", src, 0)
+	require.NoError(t, err)
+	require.Contains(t, src, `type Post struct`)
+	require.Contains(t, src, `schema.StringField("title", schema.MaxLength(200), schema.Required())`)
+	require.Contains(t, src, `schema.BoolField("published", schema.Default(false))`)
+}
+
+func TestAddModelNonTTYWithoutFieldsReturnsClearError(t *testing.T) {
+	root := setupTestAppForAddModel(t, "blog")
+	origWD, err := os.Getwd()
+	require.NoError(t, err)
+	require.NoError(t, os.Chdir(root))
+	t.Cleanup(func() { _ = os.Chdir(origWD) })
+
+	origIsTTY := isStdinTerminal
+	isStdinTerminal = func() bool { return false }
+	t.Cleanup(func() { isStdinTerminal = origIsTTY })
+
+	cmd := NewAddModelCommand().Definition()
+	require.NoError(t, cmd.ParseFlags([]string{"--app", "blog"}))
+
+	err = NewAddModelCommand().Execute(&core.Context{Cmd: cmd}, []string{"Post"})
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "--field")
+	require.NotContains(t, err.Error(), "EOF")
+}
+
+func TestFormatFieldDefaultPreventsCodeInjection(t *testing.T) {
+	payload := `"x"); os.Exit(1); ("`
+	tests := []struct {
+		name      string
+		fieldType string
+		spec      string
+	}{
+		{name: "string injection payload", fieldType: "String", spec: "title:string:default=" + payload},
+		{name: "time injection payload", fieldType: "Time", spec: "created_at:time:default=" + payload},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			fields, err := parseFieldSpecs([]string{tc.spec})
+			require.NoError(t, err)
+			require.Len(t, fields, 1)
+			require.Equal(t, `"\"x\"); os.Exit(1); (\""`, fields[0].Default)
+
+			code := "package blog\n\nimport \"github.com/gosaz-dev/gosaz/schema\"\n" +
+				generateModelCode("blog", "Post", "posts", fields)
+			file, err := parser.ParseFile(token.NewFileSet(), "models.go", code, 0)
+			require.NoError(t, err, "generated code must be valid Go:\n%s", code)
+
+			// Verify no os.Exit call was injected and schema.Default receives a single string literal.
+			var sawDefaultCall bool
+			ast.Inspect(file, func(n ast.Node) bool {
+				call, ok := n.(*ast.CallExpr)
+				if !ok {
+					return true
+				}
+				sel, ok := call.Fun.(*ast.SelectorExpr)
+				if !ok {
+					return true
+				}
+				ident, ok := sel.X.(*ast.Ident)
+				if !ok {
+					return true
+				}
+				if ident.Name == "os" && sel.Sel.Name == "Exit" {
+					t.Fatalf("injected os.Exit call found in generated AST:\n%s", code)
+				}
+				if ident.Name == "schema" && sel.Sel.Name == "Default" {
+					sawDefaultCall = true
+					require.Len(t, call.Args, 1)
+					lit, ok := call.Args[0].(*ast.BasicLit)
+					require.True(t, ok, "schema.Default argument must be a basic literal, got %T", call.Args[0])
+					require.Equal(t, token.STRING, lit.Kind)
+				}
+				return true
+			})
+			require.True(t, sawDefaultCall, "expected schema.Default call in generated AST")
+		})
+	}
 }

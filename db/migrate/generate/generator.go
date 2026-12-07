@@ -65,16 +65,21 @@ func NewMigrationGeneratorWithDefaults(modelsDir, migrationsDir string) (*Migrat
 
 // NewMigrationGeneratorForDriver creates a new migration generator with default dependencies for the given driver
 func NewMigrationGeneratorForDriver(modelsDir, migrationsDir string, driver core.Driver) (*MigrationGenerator, error) {
-	// Create dependencies
+	return NewMigrationGeneratorForDriverWithOptions(modelsDir, migrationsDir, driver, state.LoaderOptions{})
+}
+
+// NewMigrationGeneratorForDriverWithOptions creates a migration generator for the given driver and state loader options.
+func NewMigrationGeneratorForDriverWithOptions(
+	modelsDir, migrationsDir string,
+	driver core.Driver,
+	loaderOpts state.LoaderOptions,
+) (*MigrationGenerator, error) {
 	detector := NewDetectorForDriver(driver)
 	sqlBuilder, err := sql.NewSQLBuilder(driver)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create SQL builder: %w", err)
 	}
-	// Use FileStateLoader to load state from existing migration files
-	// This ensures incremental migrations work correctly
-	stateManager := state.NewFileStateLoader(migrationsDir)
-
+	stateManager := state.NewFileStateLoaderWithOptions(migrationsDir, loaderOpts)
 	return NewMigrationGeneratorWithDriver(modelsDir, migrationsDir, driver, detector, sqlBuilder, stateManager)
 }
 
@@ -85,21 +90,28 @@ type GenerateOptions struct {
 	NoRename bool
 }
 
-// GenerateMigrations generates a forward-only migration from model definitions.
-func (g *MigrationGenerator) GenerateMigrations(name string) error {
-	return g.GenerateMigrationsWithOptions(name, GenerateOptions{})
+// MigrationPlan holds the result of planning a migration without writing files.
+type MigrationPlan struct {
+	NoModels    bool
+	Changes     []core.Change
+	UpSQL       string
+	DownSQL     string
+	TxMode      sqlfile.TxMode
+	Diagnostics []*state.ParseErrorInfo
 }
 
-// GenerateMigrationsWithOptions generates a migration from model definitions.
-func (g *MigrationGenerator) GenerateMigrationsWithOptions(name string, opts GenerateOptions) error {
-	if name == "" || strings.ContainsAny(name, "/\\<>:\"|?*\x00") || strings.HasSuffix(name, ".up") || strings.HasSuffix(name, ".down") {
-		return fmt.Errorf("invalid migration name %q", name)
-	}
-	// Parse current models
+// HasChanges reports whether the plan contains executable schema changes.
+func (p *MigrationPlan) HasChanges() bool {
+	return p != nil && len(p.Changes) > 0 && strings.TrimSpace(p.UpSQL) != ""
+}
+
+// Plan computes the migration changes, SQL, transaction mode, and state-loader
+// diagnostics for the configured models and migrations directories without writing files.
+func (g *MigrationGenerator) Plan(opts GenerateOptions) (*MigrationPlan, error) {
 	parser := codegen.NewASTParser()
 	currentDefs, err := parser.ParseDirectory(g.modelsDir)
 	if err != nil {
-		return core.NewMigrationError(
+		return nil, core.NewMigrationError(
 			core.ErrParseFailed,
 			"failed to parse models",
 			err,
@@ -109,38 +121,33 @@ func (g *MigrationGenerator) GenerateMigrationsWithOptions(name string, opts Gen
 	// A partial AST model must never become an authoritative schema diff.
 	// Unsupported table/field expressions could otherwise generate DROP SQL.
 	if diagnostics := parser.Diagnostics(); len(diagnostics) > 0 {
-		return core.NewMigrationError(core.ErrParseFailed,
+		return nil, core.NewMigrationError(core.ErrParseFailed,
 			fmt.Sprintf("cannot safely generate migrations from unsupported model expressions: %s", diagnostics[0]), nil)
 	}
 
 	if len(currentDefs) == 0 {
-		return core.NewMigrationError(
-			core.ErrInvalidChange,
-			fmt.Sprintf("no model definitions found in %s", g.modelsDir),
-			nil,
-		)
+		return &MigrationPlan{NoModels: true}, nil
 	}
 
-	// Load previous state from state manager
-	// If stateManager is a FileStateLoader, it will load from migration files
-	// Otherwise, it will use in-memory state
 	schemaState, err := g.stateManager.Load()
+	var diagnostics []*state.ParseErrorInfo
+	if fileLoader, ok := g.stateManager.(*state.FileStateLoader); ok {
+		diagnostics = fileLoader.GetParseErrors()
+	}
 	if err != nil {
-		return core.NewMigrationError(
+		return &MigrationPlan{Diagnostics: diagnostics}, core.NewMigrationError(
 			core.ErrStateMismatch,
 			"failed to load state",
 			err,
 		)
 	}
 
-	// If state is nil or empty, create a new one
 	if schemaState == nil {
 		schemaState = &state.SchemaState{
 			Tables: make(map[string]*state.TableState),
 		}
 	}
 
-	// Convert state to model definitions for comparison
 	previousDefs := schemaState.ToModelDefinitions()
 
 	// Detect changes. The default detector understands the rename options; keep
@@ -155,31 +162,28 @@ func (g *MigrationGenerator) GenerateMigrationsWithOptions(name string, opts Gen
 		changes, err = g.detector.DetectChanges(currentDefs, previousDefs)
 	}
 	if err != nil {
-		return core.NewMigrationError(
+		return &MigrationPlan{Diagnostics: diagnostics}, core.NewMigrationError(
 			core.ErrInvalidChange,
 			"failed to detect changes",
 			err,
 		)
 	}
 
-	// If no changes, return early (this is not an error, just no migration needed)
 	if len(changes) == 0 {
-		return nil // Return nil to indicate no migration needed
+		return &MigrationPlan{Diagnostics: diagnostics}, nil
 	}
 
-	// Validate changes before generating SQL
 	if err := validateChanges(changes, currentDefs); err != nil {
-		return core.NewMigrationError(
+		return &MigrationPlan{Diagnostics: diagnostics}, core.NewMigrationError(
 			core.ErrValidationFailed,
 			"validation failed",
 			err,
 		)
 	}
 
-	// Generate SQL
 	upSQL, err := g.sqlBuilder.BuildUpSQL(changes)
 	if err != nil {
-		return core.NewMigrationError(
+		return &MigrationPlan{Diagnostics: diagnostics}, core.NewMigrationError(
 			core.ErrInvalidChange,
 			"failed to generate up SQL",
 			err,
@@ -187,23 +191,68 @@ func (g *MigrationGenerator) GenerateMigrationsWithOptions(name string, opts Gen
 	}
 
 	if strings.TrimSpace(upSQL) == "" {
-		return nil
+		return &MigrationPlan{Diagnostics: diagnostics}, nil
 	}
 
 	var downSQL string
 	if opts.WithDown {
 		downSQL, err = g.sqlBuilder.BuildDownSQL(changes)
 		if err != nil {
-			return core.NewMigrationError(core.ErrInvalidChange, "failed to generate down SQL", err)
-		}
-		if strings.TrimSpace(downSQL) == "" {
-			downSQL = "-- Add rollback SQL here to make this migration reversible."
+			return &MigrationPlan{Diagnostics: diagnostics}, core.NewMigrationError(
+				core.ErrInvalidChange,
+				"failed to generate down SQL",
+				err,
+			)
 		}
 	}
 
 	txMode, err := migrationTxMode(upSQL, downSQL)
 	if err != nil {
-		return core.NewMigrationError(core.ErrInvalidChange, "failed to inspect generated SQL", err)
+		return &MigrationPlan{Diagnostics: diagnostics}, core.NewMigrationError(
+			core.ErrInvalidChange,
+			"failed to inspect generated SQL",
+			err,
+		)
+	}
+
+	return &MigrationPlan{
+		Changes:     changes,
+		UpSQL:       upSQL,
+		DownSQL:     downSQL,
+		TxMode:      txMode,
+		Diagnostics: diagnostics,
+	}, nil
+}
+
+// GenerateMigrations generates a forward-only migration from model definitions.
+func (g *MigrationGenerator) GenerateMigrations(name string) error {
+	return g.GenerateMigrationsWithOptions(name, GenerateOptions{})
+}
+
+// GenerateMigrationsWithOptions generates a migration from model definitions.
+func (g *MigrationGenerator) GenerateMigrationsWithOptions(name string, opts GenerateOptions) error {
+	if name == "" || strings.ContainsAny(name, "/\\<>:\"|?*\x00") || strings.HasSuffix(name, ".up") || strings.HasSuffix(name, ".down") {
+		return fmt.Errorf("invalid migration name %q", name)
+	}
+
+	plan, err := g.Plan(opts)
+	if err != nil {
+		return err
+	}
+	if plan.NoModels {
+		return core.NewMigrationError(
+			core.ErrInvalidChange,
+			fmt.Sprintf("no model definitions found in %s", g.modelsDir),
+			nil,
+		)
+	}
+	if !plan.HasChanges() {
+		return nil
+	}
+
+	downSQL := plan.DownSQL
+	if opts.WithDown && strings.TrimSpace(downSQL) == "" {
+		downSQL = "-- Add rollback SQL here to make this migration reversible."
 	}
 
 	// Get next version
@@ -220,13 +269,13 @@ func (g *MigrationGenerator) GenerateMigrationsWithOptions(name string, opts Gen
 	if err := os.MkdirAll(g.migrationsDir, 0750); err != nil {
 		return core.NewMigrationError(core.ErrInvalidChange, "failed to create migrations directory", err)
 	}
-	content := sqlfile.RenderFile(upSQL+"\n", downSQL, txMode)
+	content := sqlfile.RenderFile(plan.UpSQL+"\n", downSQL, plan.TxMode)
 	if err := writeMigrationFile(path, []byte(content)); err != nil {
 		return core.NewMigrationError(core.ErrInvalidChange, "failed to write migration file", err)
 	}
 
 	// Update state
-	if err := g.stateManager.Apply(changes); err != nil {
+	if err := g.stateManager.Apply(plan.Changes); err != nil {
 		return core.NewMigrationError(
 			core.ErrStateMismatch,
 			"failed to update state",
