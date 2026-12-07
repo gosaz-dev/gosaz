@@ -310,7 +310,7 @@ func (TestModel) Fields() []schema.Field {
 			require.Greater(t, len(calls), tc.index, "call index %d for method %s out of range", tc.index, tc.methodName)
 
 			options := make(map[string]interface{})
-			p.extractOptionFromMethod(tc.methodName, calls[tc.index], options)
+			require.NoError(t, p.extractOptionFromMethod(tc.methodName, calls[tc.index], options))
 			assert.Equal(t, tc.expected, options)
 		})
 	}
@@ -573,7 +573,7 @@ func TestAllSchemaFieldOptsCoveredByCodegen(t *testing.T) {
 	var missing []string
 	var duplicate []string
 	for _, name := range exportedOpts {
-		_, hasParser := fieldOptionParsers[name]
+		hasParser := isStaticFieldOption(name)
 		_, isUnsupported := unsupportedStaticFieldOptions[name]
 		if !hasParser && !isUnsupported {
 			missing = append(missing, name)

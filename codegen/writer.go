@@ -343,9 +343,15 @@ func goLiteral(value interface{}) (string, bool) {
 	case int:
 		return strconv.Itoa(value), true
 	case int64:
-		return strconv.FormatInt(value, 10), true
+		return "int64(" + strconv.FormatInt(value, 10) + ")", true
+	case uint64:
+		return "uint64(" + strconv.FormatUint(value, 10) + ")", true
 	case float64:
-		return strconv.FormatFloat(value, 'g', -1, 64), true
+		literal := strconv.FormatFloat(value, 'g', -1, 64)
+		if !strings.ContainsAny(literal, ".eE") {
+			literal += ".0"
+		}
+		return literal, true
 	default:
 		return "", false
 	}

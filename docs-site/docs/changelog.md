@@ -11,6 +11,19 @@ the change.
 
 ## Unreleased
 
+### Breaking
+
+- Explicitly optional `DateField`, `TimeField`, and `DateTimeField` columns
+  now generate `*time.Time` fields and typed ORM accessors. Regenerate models
+  and update callers to handle nil for SQL NULL. The API emits JSON null for
+  these values (#601).
+
+### Fixed
+
+- Code generation and automatic migrations evaluate package constants and
+  constant expressions in field options. A runtime `Default` now stops
+  generation with a source-positioned error (#602).
+
 ## v0.5.0 (2026-12-07)
 
 v0.5.0 fixes a set of migration, ORM, admin and CLI defects, ships the built

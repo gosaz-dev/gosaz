@@ -3,6 +3,7 @@ package generator
 import (
 	"fmt"
 	"go/ast"
+	"go/constant"
 	"go/token"
 	"sort"
 	"strings"
@@ -389,9 +390,14 @@ func (p *ASTParser) reportNestedConstructorHelpers(call *ast.CallExpr, assigned 
 }
 
 func (p *ASTParser) reportConstructorArg(arg ast.Expr, assigned map[string]ast.Expr, model, methodName string, seenCalls map[*ast.CallExpr]bool, isFieldName bool) {
+	if p.constantValue(arg).Kind() != constant.Unknown {
+		return
+	}
+	if _, ok := p.schemaConstantString(arg); ok {
+		return
+	}
 	resolved := p.resolveAssignedExpr(arg, assigned)
-	if lit, ok := resolved.(*ast.BasicLit); ok {
-		_ = lit
+	if _, ok := resolved.(*ast.BasicLit); ok {
 		return
 	}
 	if ident, ok := resolved.(*ast.Ident); ok && isBuiltinIdent(ident.Name) {
@@ -457,7 +463,7 @@ func (p *ASTParser) chainMethod(call *ast.CallExpr) (string, bool) {
 func (p *ASTParser) reportTypedFieldDiagnostics(call *ast.CallExpr, model, methodName string) {
 	if len(call.Args) < 2 {
 		p.reportDiagnostic(call.Pos(), model, methodName, "TypedField SQL type argument is required")
-	} else if sqlType, ok := unquoteStringLit(call.Args[1]); !ok {
+	} else if sqlType, ok := literalString(call.Args[1]); !ok {
 		p.reportDiagnostic(call.Args[1].Pos(), model, methodName, "TypedField SQL type must be a string literal")
 	} else if strings.TrimSpace(sqlType) == "" {
 		p.reportDiagnostic(call.Args[1].Pos(), model, methodName, "TypedField SQL type cannot be empty")
@@ -501,8 +507,7 @@ func (p *ASTParser) isSupportedOptionCall(methodName string, call *ast.CallExpr)
 	name := sel.Sel.Name
 	if name == "ChoicesFromPairsOpts" {
 		for _, arg := range call.Args {
-			literal, ok := arg.(*ast.BasicLit)
-			if !ok || literal.Kind != token.STRING {
+			if _, ok := p.stringConstant(arg); !ok {
 				return false
 			}
 		}
@@ -519,7 +524,7 @@ func (p *ASTParser) isSupportedOptionCall(methodName string, call *ast.CallExpr)
 			return false
 		}
 		if comp, ok := call.Args[0].(*ast.CompositeLit); ok {
-			_, valid := extractStringMapLit(comp)
+			_, valid := p.extractStringMapLit(comp)
 			return valid
 		}
 	}
@@ -530,7 +535,7 @@ func (p *ASTParser) isSupportedOptionCall(methodName string, call *ast.CallExpr)
 	if p.isFieldBuilder(name) {
 		return true
 	}
-	if _, ok := fieldOptionParsers[name]; ok {
+	if isStaticFieldOption(name) {
 		return true
 	}
 	switch name {
@@ -627,7 +632,8 @@ func isAppend(call *ast.CallExpr) bool {
 func (p *ASTParser) isSchemaConstructor(methodName string, call *ast.CallExpr) bool {
 	switch methodName {
 	case "Fields":
-		return p.extractFieldFromCall(call) != nil
+		builder, _, name := p.findFieldBuilderInChain(call)
+		return builder != nil && name != ""
 	case "Relations":
 		return p.extractRelationFromExpr(call) != nil
 	}

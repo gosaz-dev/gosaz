@@ -143,6 +143,7 @@ func TestRenderCombinedTypedFieldsGolden(t *testing.T) {
 				},
 			},
 			{Name: "created_at", Type: "TimeField", GoType: "time.Time", Required: true},
+			{Name: "due_on", Type: "DateField", GoType: "*time.Time"},
 		},
 	}}
 

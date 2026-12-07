@@ -6,6 +6,7 @@ import (
 	"go/build"
 	"go/parser"
 	"go/token"
+	"go/types"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -30,6 +31,7 @@ type ASTParser struct {
 	diagnostics   []Diagnostic
 	schemaAliases map[string]bool
 	sourceImports map[string]goImport
+	values        map[ast.Expr]types.TypeAndValue
 }
 
 // NewASTParser creates a new AST parser
@@ -43,6 +45,13 @@ func NewASTParser() *ASTParser {
 func (p *ASTParser) ParseDirectory(dir string) ([]*ModelDefinition, error) {
 	p.diagnostics = nil
 	var definitions []*ModelDefinition
+	type sourceFile struct {
+		path string
+		node *ast.File
+	}
+	var files []sourceFile
+	type packageKey struct{ dir, name string }
+	packages := make(map[packageKey][]*ast.File)
 	// declaredIDMethods records, per type, whether each declared GetID/SetID
 	// has the signature orm.ModelWithID requires.
 	declaredIDMethods := make(map[string]map[string]bool)
@@ -70,10 +79,13 @@ func (p *ASTParser) ParseDirectory(dir string) ([]*ModelDefinition, error) {
 		if strings.HasSuffix(path, ".gen.go") || strings.HasSuffix(path, "gen.go") {
 			return nil
 		}
-		node, parseErr := parser.ParseFile(p.fset, path, nil, 0)
+		node, parseErr := parser.ParseFile(p.fset, path, nil, parser.ParseComments)
 		if parseErr != nil {
 			return parseErr
 		}
+		files = append(files, sourceFile{path, node})
+		key := packageKey{filepath.Dir(path), node.Name.Name}
+		packages[key] = append(packages[key], node)
 		for _, decl := range node.Decls {
 			if types, ok := decl.(*ast.GenDecl); ok && types.Tok == token.TYPE {
 				for _, spec := range types.Specs {
@@ -130,26 +142,34 @@ func (p *ASTParser) ParseDirectory(dir string) ([]*ModelDefinition, error) {
 			declaredIDMethods[key][method.Name.Name] = valid
 		}
 
-		defs, err := p.ParseFile(path)
-		if err != nil {
-			return fmt.Errorf("failed to parse %s: %w", path, err)
-		}
-
-		definitions = append(definitions, defs...)
 		return nil
 	})
-
-	if err == nil {
-		hasIDMethod := func(key, name string) bool {
-			_, usable, found := resolveIDMethod(key, name, declaredIDMethods, embeddedTypesByModel, make(map[string]bool))
-			return found && usable
-		}
-		for _, definition := range definitions {
-			key := definition.Package + "." + definition.Name
-			definition.hasWritableIntegerID = definition.hasWritableIntegerID || (hasIDMethod(key, "GetID") && hasIDMethod(key, "SetID"))
-		}
+	if err != nil {
+		return nil, err
 	}
-	return definitions, err
+
+	p.values = make(map[ast.Expr]types.TypeAndValue)
+	defer func() { p.values = nil }()
+	for key, nodes := range packages {
+		recordConstantValues(p.fset, key.name, nodes, p.values)
+	}
+	for _, file := range files {
+		defs, err := p.parseSourceFile(file.node)
+		if err != nil {
+			return nil, fmt.Errorf("failed to parse %s: %w", file.path, err)
+		}
+		definitions = append(definitions, defs...)
+	}
+
+	hasIDMethod := func(key, name string) bool {
+		_, usable, found := resolveIDMethod(key, name, declaredIDMethods, embeddedTypesByModel, make(map[string]bool))
+		return found && usable
+	}
+	for _, definition := range definitions {
+		key := definition.Package + "." + definition.Name
+		definition.hasWritableIntegerID = definition.hasWritableIntegerID || (hasIDMethod(key, "GetID") && hasIDMethod(key, "SetID"))
+	}
+	return definitions, nil
 }
 
 // embeddedType is an anonymous struct field that can promote methods.
@@ -229,6 +249,13 @@ func (p *ASTParser) ParseFile(filename string) ([]*ModelDefinition, error) {
 	if err != nil {
 		return nil, err
 	}
+	p.values = make(map[ast.Expr]types.TypeAndValue)
+	defer func() { p.values = nil }()
+	recordConstantValues(p.fset, node.Name.Name, []*ast.File{node}, p.values)
+	return p.parseSourceFile(node)
+}
+
+func (p *ASTParser) parseSourceFile(node *ast.File) ([]*ModelDefinition, error) {
 	p.schemaAliases = make(map[string]bool)
 	p.sourceImports = make(map[string]goImport)
 	for _, imported := range node.Imports {
@@ -253,41 +280,24 @@ func (p *ASTParser) ParseFile(filename string) ([]*ModelDefinition, error) {
 	var definitions []*ModelDefinition
 	packageName := node.Name.Name
 
-	// Find all structs that embed schema.Schema
-	ast.Inspect(node, func(n ast.Node) bool {
-		// nolint:gocritic // singleCaseSwitch: switch is idiomatic for type assertions, allows easy extension
-		switch x := n.(type) {
-		case *ast.GenDecl:
-			if x.Tok == token.TYPE {
-				for _, spec := range x.Specs {
-					ts, ok := spec.(*ast.TypeSpec)
-					if !ok {
-						continue
-					}
-
-					st, ok := ts.Type.(*ast.StructType)
-					if !ok {
-						continue
-					}
-
-					// Check if struct embeds schema.Schema
-					if p.embedsSchema(st) {
-						def, err := p.extractModelDefinition(packageName, ts, st, node)
-						if err != nil {
-							// Log error but continue
-							fmt.Printf("Warning: failed to extract model definition for %s: %v\n", ts.Name.Name, err)
-							return true
-						}
-
-						if def != nil {
-							definitions = append(definitions, def)
-						}
-					}
-				}
-			}
+	for _, decl := range node.Decls {
+		gen, ok := decl.(*ast.GenDecl)
+		if !ok || gen.Tok != token.TYPE {
+			continue
 		}
-		return true
-	})
+		for _, spec := range gen.Specs {
+			ts := spec.(*ast.TypeSpec)
+			st, ok := ts.Type.(*ast.StructType)
+			if !ok || !p.embedsSchema(st) {
+				continue
+			}
+			def, err := p.extractModelDefinition(packageName, ts, st, node)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", ts.Name.Name, err)
+			}
+			definitions = append(definitions, def)
+		}
+	}
 
 	return definitions, nil
 }

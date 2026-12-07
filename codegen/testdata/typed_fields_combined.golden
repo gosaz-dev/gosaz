@@ -17,6 +17,7 @@ type DocumentGenerated struct {
 	Label     citext.Text `json:"label" db:"label"`
 	Embedding *pgv.Vector `json:"embedding" db:"embedding"`
 	CreatedAt time.Time   `json:"created_at" db:"created_at" validate:""`
+	DueOn     *time.Time  `json:"due_on" db:"due_on" validate:""`
 }
 
 // Fields returns the canonical schema fields for Document.
@@ -25,6 +26,7 @@ func (DocumentGenerated) Fields() []schema.Field {
 		schema.TypedField[citext.Text]("label", "citext", schema.Required()),
 		schema.TypedField[pgv.Vector]("embedding", "vector(3)", schema.Optional(), schema.SQLiteType("TEXT")),
 		schema.TimeField("created_at", schema.Required()),
+		schema.DateField("due_on", schema.Optional()),
 	}
 }
 
@@ -53,10 +55,12 @@ type DocumentFields struct {
 	Label     orm.Field[citext.Text]
 	Embedding orm.Field[*pgv.Vector]
 	CreatedAt orm.Field[time.Time]
+	DueOn     orm.Field[*time.Time]
 }
 
 var DocumentFieldsInstance = DocumentFields{
 	Label:     orm.NewField[citext.Text]("label", "documents"),
 	Embedding: orm.NewField[*pgv.Vector]("embedding", "documents"),
 	CreatedAt: orm.NewField[time.Time]("created_at", "documents"),
+	DueOn:     orm.NewField[*time.Time]("due_on", "documents"),
 }
