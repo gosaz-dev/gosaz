@@ -14,6 +14,14 @@ the change.
 - Changed: the compiled React admin UI (`admin/ui/dist`) is now shipped in the
   Go module and embedded by default without build tags; pass `-tags noadminui`
   to opt out and serve the placeholder stub for smaller binaries (#572).
+- Fixed: `saz migrate show` and `saz makemigrations --auto` now plan changes
+  through the same generator, so `show` no longer reports changes (PostgreSQL)
+  or fails (SQLite) when `makemigrations` finds none.
+- Added: `saz add model --field name:type[:opt,...]` (repeatable; options
+  `required`, `unique`, `max_length=N`, `default=V`) for non-interactive use.
+  Without a terminal and without `--field`/`--app`, the command now fails with
+  a clear error instead of `EOF`. Field names must be snake_case; `id` is
+  reserved.
 - Changed (breaking): generated REST collection routes are served only at the
   trailing-slash path (for example `/api/v1/posts/`); the slashless form now
   returns `404`. Update clients that call collection URLs without the slash.
