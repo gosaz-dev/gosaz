@@ -1,5 +1,4 @@
-//go:build !embed
-// +build !embed
+//go:build noadminui
 
 package ui
 
@@ -8,7 +7,7 @@ import (
 	"io/fs"
 )
 
-// stub contains a minimal placeholder UI for non-embedded builds.
+// stub contains a minimal placeholder UI for builds with -tags noadminui.
 //
 //go:embed stub/*
 var stub embed.FS

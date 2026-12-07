@@ -173,10 +173,7 @@ jobs:
             fi
             sleep 0.2
           done
-          # /admin/ only checks that the admin is mounted and routed: the
-          # server is built without -tags embed, so it serves a stub page,
-          # not the React admin UI.
-          for path in /health/live /health/ready /health /admin/; do
+          for path in /health/live /health/ready /health; do
             code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 "http://127.0.0.1:8000${path}")
             echo "${path} -> ${code}"
             if [ "$code" != 200 ]; then
@@ -185,6 +182,22 @@ jobs:
               exit 1
             fi
           done
+
+          # /admin/ serves the embedded React admin UI by default (not the noadminui stub).
+          admin_body=$(mktemp)
+          code=$(curl -sS -o "$admin_body" -w '%{http_code}' --max-time 5 "http://127.0.0.1:8000/admin/")
+          echo "/admin/ -> ${code}"
+          if [ "$code" != 200 ]; then
+            cat server.log
+            echo "::error::/admin/ returned ${code}"
+            exit 1
+          fi
+          if ! grep -q '<div id="root"></div>' "$admin_body" || grep -q 'noadminui' "$admin_body"; then
+            cat "$admin_body"
+            echo "::error::/admin/ did not return the embedded React admin UI index"
+            exit 1
+          fi
+          rm -f "$admin_body"
 
           kill -TERM "$pid"
           status=0

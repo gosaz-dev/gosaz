@@ -11,6 +11,9 @@ the change.
 
 ## Unreleased
 
+- Changed: the compiled React admin UI (`admin/ui/dist`) is now shipped in the
+  Go module and embedded by default without build tags; pass `-tags noadminui`
+  to opt out and serve the placeholder stub for smaller binaries (#572).
 - Changed (breaking): generated REST collection routes are served only at the
   trailing-slash path (for example `/api/v1/posts/`); the slashless form now
   returns `404`. Update clients that call collection URLs without the slash.

@@ -15,7 +15,7 @@ WORKDIR /src/examples/ecommerce
 RUN go mod download
 COPY . /src/
 COPY --from=admin /src/admin/ui/dist /src/admin/ui/dist
-RUN CGO_ENABLED=1 go build -tags embed -o /out/ecommerce .
+RUN CGO_ENABLED=1 go build -o /out/ecommerce .
 
 FROM alpine:latest
 RUN apk add --no-cache ca-certificates && \

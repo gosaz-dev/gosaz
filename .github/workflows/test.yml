@@ -214,6 +214,14 @@ jobs:
         working-directory: admin/ui/web
         run: npm run build
 
+      - name: Check committed admin/ui/dist is fresh
+        run: |
+          if [ -n "$(git status --porcelain admin/ui/dist)" ]; then
+            echo "::error::admin/ui/dist is out of date with admin/ui/web. Run 'cd admin/ui/web && npm ci && npm run build' and commit admin/ui/dist."
+            git status --short admin/ui/dist
+            exit 1
+          fi
+
       - name: Lint
         working-directory: admin/ui/web
         run: npm run lint

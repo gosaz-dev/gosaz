@@ -181,7 +181,7 @@ func buildEcommerceRouter(ctx context.Context, cfg *config.Config, database *db.
 	uiConfig := adminSite.GetUIConfig()
 	uiConfig.Prefix = adminPath
 
-	// Configure Admin UI source. If static directory exists, prefer it so users don't need `-tags embed`
+	// Configure Admin UI source. If a local static directory exists, prefer it; otherwise fall back to the embedded UI.
 	adminStaticDir := cfg.GetString("admin.static_dir", "")
 	if adminStaticDir != "" {
 		if st, err := os.Stat(filepath.Join(adminStaticDir, "index.html")); err != nil || st.IsDir() {
