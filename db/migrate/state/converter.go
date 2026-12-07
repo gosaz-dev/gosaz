@@ -34,9 +34,10 @@ func (s *SchemaState) ToModelDefinitions() []*generator.ModelDefinition {
 			Fields:    []generator.FieldDefinition{},
 			Relations: []generator.RelationDefinition{},
 			Meta: generator.MetaDefinition{
-				TableName:   tableState.Name,
-				Indexes:     []generator.IndexDefinition{},
-				Constraints: []generator.ConstraintDefinition{},
+				TableName:    tableState.Name,
+				TableComment: tableState.Comment,
+				Indexes:      []generator.IndexDefinition{},
+				Constraints:  []generator.ConstraintDefinition{},
 			},
 		}
 
@@ -52,13 +53,18 @@ func (s *SchemaState) ToModelDefinitions() []*generator.ModelDefinition {
 				PrimaryKey:    colState.PrimaryKey,
 				AutoIncrement: colState.AutoIncrement,
 				Default:       colState.Default,
-				Options:       colState.Options,
+				Options:       maps.Clone(colState.Options),
 			}
 			if field.Options == nil {
 				field.Options = make(map[string]interface{})
 			}
 			if colState.Unique {
 				field.Options["unique"] = true
+			}
+			if colState.Comment != "" {
+				field.Options[core.DBCommentOption] = colState.Comment
+			} else {
+				delete(field.Options, core.DBCommentOption)
 			}
 			fields[colName] = len(def.Fields)
 			def.Fields = append(def.Fields, field)

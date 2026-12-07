@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"go/ast"
 	"go/token"
+	"strconv"
 	"strings"
 )
 
@@ -14,6 +15,9 @@ func (p *ASTParser) extractStringArg(call *ast.CallExpr) string {
 	}
 
 	if lit, ok := call.Args[0].(*ast.BasicLit); ok && lit.Kind == token.STRING {
+		if unquoted, err := strconv.Unquote(lit.Value); err == nil {
+			return unquoted
+		}
 		return strings.Trim(lit.Value, `"`)
 	}
 
@@ -82,6 +86,9 @@ func (p *ASTParser) extractStringFromExpr(expr ast.Expr) string {
 		return value
 	}
 	if lit, ok := expr.(*ast.BasicLit); ok && lit.Kind == token.STRING {
+		if unquoted, err := strconv.Unquote(lit.Value); err == nil {
+			return unquoted
+		}
 		// Remove quotes
 		if len(lit.Value) >= 2 {
 			return lit.Value[1 : len(lit.Value)-1]

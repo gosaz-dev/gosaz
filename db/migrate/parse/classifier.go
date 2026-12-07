@@ -22,6 +22,7 @@ const (
 	StmtDropTable
 	StmtDropIndex
 	StmtDropColumn
+	StmtComment
 	StmtNonDDL // Statements that do not change the reconstructed table state.
 )
 
@@ -64,6 +65,8 @@ func (c *Classifier) Classify(stmt string) StatementKind {
 		return StmtDropTable
 	case strings.HasPrefix(upper, "DROP INDEX"):
 		return StmtDropIndex
+	case isTableOrColumnCommentStatement(stmt):
+		return StmtComment
 	case isTypeSetupStatement(stmt):
 		// Custom types and extensions must precede tables that use them, but
 		// they do not have a representation in the reconstructed table state.
@@ -92,7 +95,7 @@ func (c *Classifier) Classify(stmt string) StatementKind {
 func (k StatementKind) IsDDL() bool {
 	switch k {
 	case StmtCreateTable, StmtAlterTable, StmtCreateIndex,
-		StmtDropTable, StmtDropIndex, StmtDropColumn:
+		StmtDropTable, StmtDropIndex, StmtDropColumn, StmtComment:
 		return true
 	default:
 		return false
@@ -114,6 +117,8 @@ func (k StatementKind) String() string {
 		return "DROP INDEX"
 	case StmtDropColumn:
 		return "DROP COLUMN"
+	case StmtComment:
+		return "COMMENT"
 	case StmtNonDDL:
 		return "NON-DDL"
 	default:
@@ -124,6 +129,16 @@ func (k StatementKind) String() string {
 // typeSetupObjects are the objects whose DDL defines types rather than
 // tables: custom types, domains and the extensions that provide types.
 var typeSetupObjects = []string{"TYPE", "DOMAIN", "EXTENSION"}
+
+// isTableOrColumnCommentStatement reports whether stmt is a PostgreSQL
+// COMMENT ON TABLE or COMMENT ON COLUMN statement.
+func isTableOrColumnCommentStatement(stmt string) bool {
+	words := leadingSQLTokens(stmt, 3)
+	if !startsWithWords(words, "COMMENT", "ON") || len(words) < 3 {
+		return false
+	}
+	return words[2].isWord("TABLE") || words[2].isWord("COLUMN")
+}
 
 // isTypeSetupStatement reports whether stmt creates, alters, drops or
 // comments on a type, domain or extension. It reads tokens, so any

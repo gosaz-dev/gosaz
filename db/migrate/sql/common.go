@@ -2,11 +2,12 @@ package sql
 
 import (
 	"fmt"
-	"github.com/gosaz-dev/gosaz/schema"
 	"strings"
 
 	"github.com/gosaz-dev/gosaz/codegen"
+	"github.com/gosaz-dev/gosaz/db/dialect"
 	"github.com/gosaz-dev/gosaz/db/migrate/core"
+	"github.com/gosaz-dev/gosaz/schema"
 )
 
 // orderChanges orders changes by dependency
@@ -38,14 +39,22 @@ func orderChanges(changes []core.Change) []core.Change {
 		}
 	}
 
-	// Third pass: AddForeignKey, ModifyForeignKey
+	// Third pass: SetTableComment, SetColumnComment (immediately after table/column creation or alteration)
+	for _, change := range changes {
+		ct := change.Type()
+		if ct == core.ChangeTypeSetTableComment || ct == core.ChangeTypeSetColumnComment {
+			ordered = append(ordered, change)
+		}
+	}
+
+	// Fourth pass: AddForeignKey, ModifyForeignKey
 	for _, change := range changes {
 		if change.Type() == core.ChangeTypeAddForeignKey || change.Type() == core.ChangeTypeModifyForeignKey {
 			ordered = append(ordered, change)
 		}
 	}
 
-	// Fourth pass: AddIndex, ModifyIndex, AddConstraint
+	// Fifth pass: AddIndex, ModifyIndex, AddConstraint
 	for _, change := range changes {
 		ct := change.Type()
 		if ct == core.ChangeTypeAddIndex || ct == core.ChangeTypeModifyIndex || ct == core.ChangeTypeAddConstraint {
@@ -53,11 +62,12 @@ func orderChanges(changes []core.Change) []core.Change {
 		}
 	}
 
-	// Fifth pass: Everything else
+	// Sixth pass: Everything else
 	for _, change := range changes {
 		ct := change.Type()
 		if ct != core.ChangeTypeCreateTable && ct != core.ChangeTypeAddColumn && ct != core.ChangeTypeRenameColumn &&
-			ct != core.ChangeTypeModifyColumn && ct != core.ChangeTypeAddForeignKey && ct != core.ChangeTypeModifyForeignKey &&
+			ct != core.ChangeTypeModifyColumn && ct != core.ChangeTypeSetTableComment && ct != core.ChangeTypeSetColumnComment &&
+			ct != core.ChangeTypeAddForeignKey && ct != core.ChangeTypeModifyForeignKey &&
 			ct != core.ChangeTypeAddIndex && ct != core.ChangeTypeModifyIndex && ct != core.ChangeTypeAddConstraint &&
 			!isConstraintDrop(change) {
 			ordered = append(ordered, change)
@@ -70,6 +80,19 @@ func orderChanges(changes []core.Change) []core.Change {
 func isConstraintDrop(change core.Change) bool {
 	ct := change.Type()
 	return ct == core.ChangeTypeDropForeignKey || ct == core.ChangeTypeDropConstraint
+}
+
+// quoteSQLLiteral formats s as a single-quoted SQL string literal with single
+// quotes doubled, rejecting NUL bytes that PostgreSQL cannot store in text.
+func quoteSQLLiteral(s string) (string, error) {
+	if strings.IndexByte(s, 0) >= 0 {
+		return "", core.NewMigrationError(
+			core.ErrInvalidChange,
+			"SQL string literal cannot contain NUL byte",
+			nil,
+		)
+	}
+	return dialect.NewPostgreSQLDialect().QuoteString(s), nil
 }
 
 // CascadeAction returns the SQL referential action for a model or SQL cascade name.

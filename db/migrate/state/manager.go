@@ -12,6 +12,7 @@ type SchemaState struct {
 // TableState represents the state of a single table
 type TableState struct {
 	Name        string
+	Comment     string
 	Columns     map[string]*ColumnState
 	Indexes     map[string]*IndexState
 	ForeignKeys map[string]*ForeignKeyState
@@ -28,6 +29,7 @@ type ColumnState struct {
 	AutoIncrement bool
 	Unique        bool
 	Default       interface{}
+	Comment       string
 	Options       map[string]interface{}
 }
 

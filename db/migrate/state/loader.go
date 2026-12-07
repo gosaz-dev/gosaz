@@ -204,6 +204,8 @@ func changeContext(change core.Change) string {
 		return "CREATE TABLE"
 	case core.ChangeTypeAddIndex, core.ChangeTypeAddForeignKey, core.ChangeTypeAddConstraint, core.ChangeTypeAddColumn:
 		return "constraint/index"
+	case core.ChangeTypeSetTableComment, core.ChangeTypeSetColumnComment:
+		return "comment"
 	default:
 		return "change"
 	}

@@ -34,6 +34,8 @@ const (
 	ChangeTypeModifyForeignKey ChangeType = "ModifyForeignKey"
 	ChangeTypeAddConstraint    ChangeType = "AddConstraint"
 	ChangeTypeDropConstraint   ChangeType = "DropConstraint"
+	ChangeTypeSetTableComment  ChangeType = "SetTableComment"
+	ChangeTypeSetColumnComment ChangeType = "SetColumnComment"
 	ChangeTypeRunSQL           ChangeType = "RunSQL"
 	ChangeTypeRunGo            ChangeType = "RunGo"
 	ChangeTypeUnknown          ChangeType = "Unknown"
@@ -259,6 +261,33 @@ type DropConstraint struct {
 func (c *DropConstraint) Type() ChangeType  { return ChangeTypeDropConstraint }
 func (c *DropConstraint) TableName() string { return c.Table }
 func (c *DropConstraint) Reversible() bool  { return true }
+
+// SetTableComment sets or removes a table's database comment.
+// A nil Comment removes the comment (IS NULL). OldComment records the previous
+// comment so down migrations can restore it.
+type SetTableComment struct {
+	Table      string
+	Comment    *string
+	OldComment *string
+}
+
+func (c *SetTableComment) Type() ChangeType  { return ChangeTypeSetTableComment }
+func (c *SetTableComment) TableName() string { return c.Table }
+func (c *SetTableComment) Reversible() bool  { return true }
+
+// SetColumnComment sets or removes a column's database comment.
+// A nil Comment removes the comment (IS NULL). OldComment records the previous
+// comment so down migrations can restore it.
+type SetColumnComment struct {
+	Table      string
+	Column     string
+	Comment    *string
+	OldComment *string
+}
+
+func (c *SetColumnComment) Type() ChangeType  { return ChangeTypeSetColumnComment }
+func (c *SetColumnComment) TableName() string { return c.Table }
+func (c *SetColumnComment) Reversible() bool  { return true }
 
 // RunSQL represents a raw SQL data migration operation
 type RunSQL struct {

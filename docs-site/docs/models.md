@@ -199,10 +199,12 @@ schema.StringField("title",
     schema.DBColumn("article_title"),      // Custom column name
     schema.DBDefault("'Untitled'"),        // Database-level SQL default expression
     schema.DBCollation("en_US.utf8"),       // Collation for collation-sensitive sorting
-    schema.DBComment("Public headline"),   // Table column comment
+    schema.DBComment("Public headline"),   // Column comment (PostgreSQL COMMENT ON COLUMN; ignored on SQLite)
     schema.DBIndex(),                      // Creates idx_<table>_<column> in migrations
 )
 ```
+
+`DBComment` and `schema.Meta.TableComment` emit PostgreSQL `COMMENT ON COLUMN` and `COMMENT ON TABLE` statements during `saz makemigrations` (and `IS NULL` when removed), and are ignored on SQLite.
 
 ### Choices & Enums
 
@@ -378,7 +380,7 @@ Supported forms:
 - **Relations:** `ForeignKeyField` and `OneToOneField` with `OnDelete(schema.Cascade...)`
   and `RelatedName`. Also declare the key column (for example `author_id`) in `Fields()`,
   or no foreign key is created.
-- **Meta:** literal `TableName`, `VerboseName`, `VerboseNamePlural`, `OrderBy`, `Indexes`
+- **Meta:** literal `TableName`, `TableComment` (PostgreSQL `COMMENT ON TABLE`; ignored on SQLite), `VerboseName`, `VerboseNamePlural`, `OrderBy`, `Indexes`
   as `schema.Index{...}` literals or `schema.IndexOn` / `schema.UniqueIndexOn` with
   literal name/field arguments, and `Constraints` as `schema.Constraint{...}` literals,
   either `CHECK` with a `Condition` or `UNIQUE` with `Fields`.

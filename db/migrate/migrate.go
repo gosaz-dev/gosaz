@@ -38,6 +38,8 @@ type (
 	ModifyForeignKey = core.ModifyForeignKey
 	AddConstraint    = core.AddConstraint
 	DropConstraint   = core.DropConstraint
+	SetTableComment  = core.SetTableComment
+	SetColumnComment = core.SetColumnComment
 	RunSQL           = core.RunSQL
 	RunGo            = core.RunGo
 	UnknownChange    = core.UnknownChange
@@ -60,6 +62,8 @@ const (
 	ChangeTypeModifyForeignKey = core.ChangeTypeModifyForeignKey
 	ChangeTypeAddConstraint    = core.ChangeTypeAddConstraint
 	ChangeTypeDropConstraint   = core.ChangeTypeDropConstraint
+	ChangeTypeSetTableComment  = core.ChangeTypeSetTableComment
+	ChangeTypeSetColumnComment = core.ChangeTypeSetColumnComment
 	ChangeTypeRunSQL           = core.ChangeTypeRunSQL
 	ChangeTypeRunGo            = core.ChangeTypeRunGo
 	ChangeTypeUnknown          = core.ChangeTypeUnknown
