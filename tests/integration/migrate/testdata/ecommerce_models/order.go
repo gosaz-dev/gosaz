@@ -35,6 +35,7 @@ func (Order) Fields() []schema.Field {
 		schema.String("currency").MaxLength(3).Default("USD").VerboseName("Currency").Build(),
 		schema.Int64("billing_address_id").Required().VerboseName("Billing Address ID").Build(),
 		schema.Int64("shipping_address_id").Required().VerboseName("Shipping Address ID").Build(),
+		schema.Int64Field("shipping", schema.Optional(), schema.Unique()),
 		schema.String("payment_status").MaxLength(50).Choices(
 			schema.Choice{Value: "pending", Label: "Pending"},
 			schema.Choice{Value: "paid", Label: "Paid"},

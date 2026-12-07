@@ -15,16 +15,33 @@ Gosaz supports three relational cardinality patterns:
 
 ### 1. `schema.ForeignKeyField` (Many-to-One)
 
-Establishes a foreign key column on the model pointing to a target model's primary key:
+Declares a foreign key from an existing column to the target model's primary key.
+Declare the column with the same name in `Fields()` and use the target key's
+type. Both `saz generate` and `saz makemigrations --auto` report an error
+when the column is missing.
 
 ```go
-schema.ForeignKeyField("author_id", "User", schema.OnDelete(schema.CascadeCASCADE),
-    schema.RelatedName("posts"), schema.RelatedQueryName("post"))
+func (Post) Fields() []schema.Field {
+    return []schema.Field{
+        schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
+        schema.Int64Field("author_id", schema.Required()),
+    }
+}
+
+func (Post) Relations() []schema.Relation {
+    return []schema.Relation{
+        schema.ForeignKeyField("author_id", "User", schema.OnDelete(schema.CascadeCASCADE),
+            schema.RelatedName("posts"), schema.RelatedQueryName("post")),
+    }
+}
 ```
 
 ### 2. `schema.OneToOneField` (One-to-One)
 
-Declares a one-to-one relation in model metadata. Migrations currently create its foreign key but do not add a `UNIQUE` constraint automatically. Mark the corresponding field `schema.Unique()` or declare a unique constraint in `Meta()` to enforce 1:1 cardinality in the database:
+Declares a one-to-one relation in model metadata. Declare the column in
+`Fields()`, for example with `schema.Int64Field("profile_id", schema.Unique())`
+for an integer key. Use `schema.Unique()` or a unique constraint in `Meta()`
+to enforce 1:1 cardinality in the database.
 
 ```go
 schema.OneToOneField("profile_id", "UserProfile", schema.OnDelete(schema.CascadeCASCADE),
@@ -40,6 +57,7 @@ schema.ManyToManyField("tags", "Tag", schema.Through("post_tags"),
     schema.RelatedName("posts"))
 ```
 
+`ManyToManyField` needs no column in the source model's `Fields()`.
 `makemigrations` synthesizes the `post_tags` join table automatically (with
 foreign keys and composite unique index) unless you define an explicit `post_tags`
 model.

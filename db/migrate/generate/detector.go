@@ -109,6 +109,9 @@ func rejectCustomTypeChanges(changes []core.Change, driver core.Driver) error {
 }
 
 func (d *Detector) detectChanges(current, previous []*generator.ModelDefinition, noRename bool, renames []*renameSpec) ([]core.Change, error) {
+	if err := generator.ValidateRelationColumns(current); err != nil {
+		return nil, err
+	}
 	var changes []core.Change
 	var probableRenames []probableRename
 
@@ -747,19 +750,6 @@ func (d *Detector) detectForeignKeyChanges(tableName string, current, previous *
 		if targetTable == "" {
 			return nil, fmt.Errorf("foreign key %s.%s references unresolved model %q", tableName, rel.Name, rel.To)
 		}
-		// Validate that the relation column exists in the table's fields
-		hasColumn := false
-		for _, field := range current.Fields {
-			if field.Name == rel.Name {
-				hasColumn = true
-				break
-			}
-		}
-		if !hasColumn {
-			// Skip FK if column doesn't exist - this prevents broken foreign keys
-			continue
-		}
-
 		prevRel, exists := previousMap[name]
 		if !exists {
 			changes = append(changes, &core.AddForeignKey{
