@@ -10,16 +10,16 @@
 
 Embedded PostgreSQL and SQLite migrations are tracked in `gosaz_identity_migrations` (separate from `gosaz_migrations` and `gosaz_framework_migrations`):
 
-- **CLI**: `saz migrate identity` (and `saz migrate status` reports identity version once `gosaz_identity_migrations` exists).
+- **CLI**: `saz migrate up` applies built-in identity migrations when `identity.enabled` is `true` (override with `--identity` or `--identity=false`). Run `saz migrate identity` to apply them standalone; `saz migrate status` reports the identity version once `gosaz_identity_migrations` exists.
 - **Go API**: `identity.Migrate(ctx, database)`, `identity.Version(ctx, database)`, `identity.LatestVersion(driver)`, and `identity.CheckMigrated(ctx, database)`.
-- **`saz auth` projects**: Use their own generated `users` model and migrations instead; `saz migrate up` does not apply built-in identity migrations.
+- **`saz auth` projects**: Use their own generated `users` model and migrations instead and leave `identity.enabled` off.
 
 ## Components Created by `identity.SetupIdentitySystem(database, cfg)`
 
 - **Repositories (`identity/repository/`)**: `UserRepo`, `SessionRepo`, `TokenRepo`, `PermissionRepo`, `GroupRepo`
-- **Services (`identity/service/`)**: `UserService`, `AuthService`, `PasswordService`, `PermissionService`
+- **Services (`identity/service/`)**: `UserService`, `AuthService`, `PasswordService` (password reset is a service API via `RequestPasswordReset`, requiring a `service.PasswordResetNotifier` from `service.NewPasswordServiceWithNotifier`), `PermissionService`
 - **Backends (`identity/backends/`)**: `PasswordBackend`, `TokenBackend` registered on `BackendRegistry`
-- **HTTP Handlers & Middleware (`identity/handlers/`, `identity/middleware/`)**: Login/logout, token auth, password reset (hashed-token flow + notifier), and `RequirePermission`
+- **HTTP Handlers & Middleware (`identity/handlers/`, `identity/middleware/`)**: Auth routes (`/api/auth/register`, `/login`, `/logout`, `/me`), user CRUD routes (`/api/users`), authentication middleware, and `RequirePermission` (there is no built-in HTTP password-reset handler)
 
 ## Integration with Admin & API
 
