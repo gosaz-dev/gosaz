@@ -24,7 +24,11 @@ func newReflectQuerySource(queryset any) (querySource, bool) {
 	if !value.IsValid() || isNilReflectValue(value) {
 		return nil, false
 	}
-	return reflectQuerySource{qs: paginatableQueryset(value)}, true
+	value = paginatableQueryset(value)
+	if qs, ok := orm.AsErasedQuerySet(value.Interface()); ok {
+		return ormQuerySource{qs: qs}, true
+	}
+	return reflectQuerySource{qs: value}, true
 }
 
 // chain runs the chain method name with args and returns the source for its
@@ -41,11 +45,11 @@ func (s reflectQuerySource) chain(name string, args ...reflect.Value) (querySour
 	if len(results) == 0 {
 		return s, nil
 	}
-	next := results[0].Interface()
-	if next == nil {
+	next := unwrapInterface(results[0])
+	if !next.IsValid() || isNilReflectValue(next) {
 		return s, nil
 	}
-	return reflectQuerySource{qs: reflect.ValueOf(next)}, nil
+	return reflectQuerySource{qs: next}, nil
 }
 
 func (s reflectQuerySource) Filter(expr orm.Expression) (querySource, error) {
@@ -143,14 +147,18 @@ func maybeConvertToQueryset(qs reflect.Value) reflect.Value {
 	if len(results) >= 2 && errorResult(results[1]) != nil {
 		return qs
 	}
-	first := results[0]
+	first := unwrapInterface(results[0])
 	if !first.IsValid() || isNilReflectValue(first) || !first.CanInterface() {
 		return qs
 	}
-	if first.Kind() == reflect.Interface {
-		first = first.Elem()
-	}
 	return first
+}
+
+func unwrapInterface(value reflect.Value) reflect.Value {
+	if value.Kind() == reflect.Interface {
+		return value.Elem()
+	}
+	return value
 }
 
 type reflectObjectStore struct {
@@ -186,10 +194,11 @@ func (s reflectObjectStore) Get(ctx context.Context, id int64) (any, error) {
 	if err := errorResult(results[1]); err != nil {
 		return nil, err
 	}
-	if isNilReflectValue(results[0]) {
+	row := unwrapInterface(results[0])
+	if !row.IsValid() || isNilReflectValue(row) {
 		return nil, nil
 	}
-	return results[0].Interface(), nil
+	return row.Interface(), nil
 }
 
 func (s reflectObjectStore) Create(ctx context.Context, instance any) error {

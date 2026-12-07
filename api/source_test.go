@@ -38,7 +38,7 @@ func TestListSourceKeepsOverridesOfTypesEmbeddingAManager(t *testing.T) {
 
 	source, ok := listSource(scoped)
 	require.True(t, ok)
-	assert.IsType(t, reflectQuerySource{}, source, "the embedding type's QuerySet override must run")
+	assert.IsType(t, ormQuerySource{}, source, "the override returns an ORM queryset")
 
 	store, ok := objectStoreFor(scoped, false)
 	require.True(t, ok)
@@ -79,4 +79,67 @@ func TestSourcesRejectTypedNilPointers(t *testing.T) {
 	assert.False(t, ok, "typed nil *orm.Manager must be rejected")
 	_, ok = objectStoreFor(nilCustom, true)
 	assert.False(t, ok, "typed nil custom store must be rejected")
+}
+
+type concreteQuerySetManager struct {
+	*orm.Manager[sampleProduct]
+	qs *orm.BaseQuerySet[sampleProduct]
+}
+
+func (m concreteQuerySetManager) QuerySet() *orm.BaseQuerySet[sampleProduct] { return m.qs }
+
+func TestListSourceUsesConcreteQuerySetOverride(t *testing.T) {
+	manager := newSourceTestManager(t)
+	override := manager.QuerySet().Filter(orm.F("archived").Eq(false)).(*orm.BaseQuerySet[sampleProduct])
+	source, ok := listSource(concreteQuerySetManager{Manager: manager, qs: override})
+	require.True(t, ok)
+	typed, ok := source.(ormQuerySource)
+	require.True(t, ok, "source is %T, want ormQuerySource", source)
+	want, ok := orm.AsErasedQuerySet(override)
+	require.True(t, ok)
+	assert.True(t, typed.qs == want, "typed source must use the exact queryset returned by the override")
+}
+
+type nilResultStore struct{}
+
+func (*nilResultStore) Limit(int) *nilResultStore { return nil }
+func (*nilResultStore) Offset(int) any            { return (*nilResultStore)(nil) }
+func (*nilResultStore) Get(context.Context, int64) (any, error) {
+	return (*sampleProduct)(nil), nil
+}
+
+func TestReflectChainKeepsSourceOnTypedNil(t *testing.T) {
+	source, ok := listSource(&nilResultStore{})
+	require.True(t, ok)
+	next, err := source.Limit(1)
+	require.NoError(t, err)
+	assert.True(t, source == next, "nil chain result must preserve the source")
+	next, err = source.Offset(1)
+	require.NoError(t, err)
+	assert.True(t, source == next, "nil chain result must preserve the source")
+}
+
+type nilQuerySetManager struct{}
+
+func (*nilQuerySetManager) QuerySet() orm.QuerySet[sampleProduct] {
+	return (*orm.BaseQuerySet[sampleProduct])(nil)
+}
+
+func (*nilQuerySetManager) Count(context.Context) (int64, error) { return 7, nil }
+
+func TestListSourceKeepsManagerOnTypedNilQuerySet(t *testing.T) {
+	source, ok := listSource(&nilQuerySetManager{})
+	require.True(t, ok)
+	require.IsType(t, &nilQuerySetManager{}, source.(reflectQuerySource).qs.Interface())
+	count, err := source.Count(context.Background())
+	require.NoError(t, err)
+	assert.EqualValues(t, 7, count)
+}
+
+func TestReflectObjectStoreGetNormalizesTypedNil(t *testing.T) {
+	store, ok := objectStoreFor(&nilResultStore{}, true)
+	require.True(t, ok)
+	row, err := store.Get(context.Background(), 1)
+	require.NoError(t, err)
+	assert.True(t, row == nil, "Get returned a non-nil interface holding %T", row)
 }

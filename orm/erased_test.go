@@ -160,3 +160,8 @@ func TestErasedQuerySetGetNormalizesTypedNil(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, row == nil, "nil *T must be returned as untyped nil, not %T", row)
 }
+
+func TestEraseQuerySetRejectsTypedNilBaseQuerySet(t *testing.T) {
+	var qs *BaseQuerySet[ExistsTestItem]
+	assert.True(t, EraseQuerySet[ExistsTestItem](qs) == nil)
+}

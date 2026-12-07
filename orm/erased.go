@@ -85,19 +85,22 @@ func AsErasedQuerySet(v any) (ErasedQuerySet, bool) {
 	return erased, true
 }
 
-// EraseQuerySet hides the model type of qs.
+// EraseQuerySet hides the model type of qs. A nil queryset or a nil
+// *BaseQuerySet[T] returns nil.
 func EraseQuerySet[T any](qs QuerySet[T]) ErasedQuerySet {
-	if qs == nil {
+	switch qs := qs.(type) {
+	case nil:
 		return nil
+	case *BaseQuerySet[T]:
+		if qs == nil {
+			return nil
+		}
 	}
 	return erasedQuerySet[T]{qs: qs}
 }
 
 // Erase hides the model type of the queryset.
 func (qs *BaseQuerySet[T]) Erase() ErasedQuerySet {
-	if qs == nil {
-		return nil
-	}
 	return EraseQuerySet[T](qs)
 }
 
