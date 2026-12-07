@@ -66,3 +66,75 @@ func TestDetector_ParsedRelationsAddForeignKeys(t *testing.T) {
 	assert.Equal(t, "project_id", fks[0].Relation.Name)
 	assert.Equal(t, "projects", fks[0].TargetTable)
 }
+
+func TestDetector_OrdersCreateAndDropTablesByForeignKeys(t *testing.T) {
+	// Alphabetically "alpha" < "middle" < "zebra", but alpha -> middle -> zebra
+	// so parents must be created first (zebra, middle, alpha) and dropped last
+	// (alpha, middle, zebra). "independent" has no FKs and breaks ties alphabetically.
+	src := `package models
+
+import "github.com/gosaz-dev/gosaz/schema"
+
+type Zebra struct{ schema.BaseSchema }
+func (Zebra) Fields() []schema.Field {
+	return []schema.Field{schema.Int64Field("id", schema.Primary(), schema.AutoIncrement())}
+}
+func (Zebra) Meta() schema.Meta { return schema.Meta{TableName: "zebra"} }
+
+type Middle struct{ schema.BaseSchema }
+func (Middle) Fields() []schema.Field {
+	return []schema.Field{
+		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
+		schema.Int64Field("zebra_id", schema.Required()),
+	}
+}
+func (Middle) Meta() schema.Meta { return schema.Meta{TableName: "middle"} }
+func (Middle) Relations() []schema.Relation {
+	return []schema.Relation{schema.ForeignKeyField("zebra_id", "Zebra")}
+}
+
+type Alpha struct{ schema.BaseSchema }
+func (Alpha) Fields() []schema.Field {
+	return []schema.Field{
+		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
+		schema.Int64Field("middle_id", schema.Required()),
+	}
+}
+func (Alpha) Meta() schema.Meta { return schema.Meta{TableName: "alpha"} }
+func (Alpha) Relations() []schema.Relation {
+	return []schema.Relation{schema.ForeignKeyField("middle_id", "Middle")}
+}
+
+type Independent struct{ schema.BaseSchema }
+func (Independent) Fields() []schema.Field {
+	return []schema.Field{schema.Int64Field("id", schema.Primary(), schema.AutoIncrement())}
+}
+func (Independent) Meta() schema.Meta { return schema.Meta{TableName: "independent"} }
+`
+	path := filepath.Join(t.TempDir(), "models.go")
+	require.NoError(t, os.WriteFile(path, []byte(src), 0o644))
+	defs, err := generator.NewASTParser().ParseFile(path)
+	require.NoError(t, err)
+
+	// Up: create tables — referenced parents first, ties broken alphabetically.
+	createChanges, err := NewDetector().DetectChanges(defs, nil)
+	require.NoError(t, err)
+	var created []string
+	for _, ch := range createChanges {
+		if ct, ok := ch.(*core.CreateTable); ok {
+			created = append(created, ct.TableName())
+		}
+	}
+	assert.Equal(t, []string{"independent", "zebra", "middle", "alpha"}, created)
+
+	// Up: drop all tables — referencing children first, ties broken alphabetically.
+	dropChanges, err := NewDetector().DetectChanges(nil, defs)
+	require.NoError(t, err)
+	var dropped []string
+	for _, ch := range dropChanges {
+		if dt, ok := ch.(*core.DropTable); ok {
+			dropped = append(dropped, dt.Table)
+		}
+	}
+	assert.Equal(t, []string{"alpha", "independent", "middle", "zebra"}, dropped)
+}

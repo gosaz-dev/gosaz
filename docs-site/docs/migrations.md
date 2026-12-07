@@ -132,6 +132,6 @@ saz migrate recover --verify
 
 ## SQLite status
 
-SQLite migration apply remains experimental. Transactions are used by default; `txmode none` is rejected. SQLite cannot add or change many existing constraints and columns without a table rebuild, so inspect generated SQL and write rebuild migrations explicitly where needed. Run one migration process at a time for SQLite databases.
+SQLite migration apply remains experimental. Transactions are used by default; `txmode none` is rejected. For each SQLite migration step, the runner follows SQLite's documented `ALTER TABLE` procedure on the pinned connection: it executes `PRAGMA foreign_keys = OFF` before `BEGIN IMMEDIATE`, runs the migration, validates integrity with `PRAGMA foreign_key_check` before `COMMIT` (rolling back on any violation), and restores `PRAGMA foreign_keys = ON` after commit or rollback. This keeps table-rebuild migrations from cascade-deleting child rows and allows parent/child rollbacks safely. SQLite cannot add or change many existing constraints and columns without a table rebuild, so inspect generated SQL and write rebuild migrations explicitly where needed. Run one migration process at a time for SQLite databases.
 
 See the [support contract](/docs/status/#migrations-api-admin-and-identity) for current test coverage and platform status.

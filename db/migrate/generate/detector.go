@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -127,58 +128,69 @@ func (d *Detector) detectChanges(current, previous []*generator.ModelDefinition,
 		previousMap[tableName] = def
 	}
 
-	// Detect table-level changes
-	for _, tableName := range sortedKeys(currentMap) {
-		currentDef := currentMap[tableName]
-		previousDef, exists := previousMap[tableName]
-		if !exists {
-			// New table - create table and add all indexes/foreign keys
-			changes = append(changes, &core.CreateTable{Table: currentDef})
+	// Partition new vs existing tables so newly created tables are ordered with
+	// referenced (parent) tables first, while existing tables stay alphabetical.
+	newTables := make(map[string]*generator.ModelDefinition)
+	for tableName, currentDef := range currentMap {
+		if _, exists := previousMap[tableName]; !exists {
+			newTables[tableName] = currentDef
+		}
+	}
 
-			// Add indexes for new table
-			for _, idx := range effectiveIndexes(tableName, currentDef) {
-				changes = append(changes, &core.AddIndex{
-					Table: tableName,
-					Index: idx,
-				})
-			}
+	// Detect newly created tables in FK topological order (parents first, alphabetical ties).
+	for _, tableName := range orderTablesByForeignKeys(newTables, current, false) {
+		currentDef := newTables[tableName]
+		// New table - create table and add all indexes/foreign keys
+		changes = append(changes, &core.CreateTable{Table: currentDef})
 
-			// Add foreign keys for new table
-			for _, rel := range currentDef.Relations {
-				if isForeignKeyRelation(rel.Type) {
-					// Check if the relation column exists in fields
-					hasColumn := false
-					for _, field := range currentDef.Fields {
-						if field.Name == rel.Name {
-							hasColumn = true
-							break
-						}
-					}
-					if !hasColumn {
-						continue
-					}
+		// Add indexes for new table
+		for _, idx := range effectiveIndexes(tableName, currentDef) {
+			changes = append(changes, &core.AddIndex{
+				Table: tableName,
+				Index: idx,
+			})
+		}
 
-					targetTable := findTargetTable(rel.To, current)
-					if targetTable != "" {
-						changes = append(changes, &core.AddForeignKey{
-							Table:       tableName,
-							Relation:    rel,
-							TargetTable: targetTable,
-						})
+		// Add foreign keys for new table
+		for _, rel := range currentDef.Relations {
+			if isForeignKeyRelation(rel.Type) {
+				// Check if the relation column exists in fields
+				hasColumn := false
+				for _, field := range currentDef.Fields {
+					if field.Name == rel.Name {
+						hasColumn = true
+						break
 					}
 				}
-			}
+				if !hasColumn {
+					continue
+				}
 
-			// Add table constraints for new table
-			for _, constr := range currentDef.Meta.Constraints {
-				changes = append(changes, &core.AddConstraint{
-					Table:      tableName,
-					Constraint: constr,
-				})
+				targetTable := findTargetTable(rel.To, current)
+				if targetTable != "" {
+					changes = append(changes, &core.AddForeignKey{
+						Table:       tableName,
+						Relation:    rel,
+						TargetTable: targetTable,
+					})
+				}
 			}
-		} else if previousDef != nil {
-			// Existing table - detect column, index, constraint changes
-			tableChanges, err := d.detectTableChanges(currentDef, previousDef, tableName, current, renames, &probableRenames)
+		}
+
+		// Add table constraints for new table
+		for _, constr := range currentDef.Meta.Constraints {
+			changes = append(changes, &core.AddConstraint{
+				Table:      tableName,
+				Constraint: constr,
+			})
+		}
+	}
+
+	// Detect changes on existing tables in deterministic alphabetical order.
+	for _, tableName := range sortedKeys(currentMap) {
+		previousDef, exists := previousMap[tableName]
+		if exists && previousDef != nil {
+			tableChanges, err := d.detectTableChanges(currentMap[tableName], previousDef, tableName, current, renames, &probableRenames)
 			if err != nil {
 				return nil, err
 			}
@@ -186,15 +198,18 @@ func (d *Detector) detectChanges(current, previous []*generator.ModelDefinition,
 		}
 	}
 
-	// Detect dropped tables
-	for _, tableName := range sortedKeys(previousMap) {
-		prevDef := previousMap[tableName]
+	// Detect dropped tables in reverse FK order (referencing/child tables first, alphabetical ties).
+	droppedTables := make(map[string]*generator.ModelDefinition)
+	for tableName, prevDef := range previousMap {
 		if _, exists := currentMap[tableName]; !exists {
-			changes = append(changes, &core.DropTable{
-				Table:      tableName,
-				Definition: prevDef,
-			})
+			droppedTables[tableName] = prevDef
 		}
+	}
+	for _, tableName := range orderTablesByForeignKeys(droppedTables, previous, true) {
+		changes = append(changes, &core.DropTable{
+			Table:      tableName,
+			Definition: droppedTables[tableName],
+		})
 	}
 
 	for _, rename := range renames {
@@ -839,10 +854,97 @@ func getTableName(def *generator.ModelDefinition) string {
 	return fmt.Sprintf("%ss", toSnakeCase(def.Name))
 }
 
+// orderTablesByForeignKeys returns table names from tables ordered by foreign
+// key dependencies, breaking ties alphabetically. When childrenFirst is false,
+// referenced (parent) tables come before referencing (child) tables (suitable
+// for CREATE TABLE); when childrenFirst is true, referencing tables come first
+// (suitable for DROP TABLE). Self-references are ignored and cycles are broken
+// deterministically in alphabetical order.
+func orderTablesByForeignKeys(tables map[string]*generator.ModelDefinition, allDefs []*generator.ModelDefinition, childrenFirst bool) []string {
+	names := sortedKeys(tables)
+	if len(names) <= 1 {
+		return names
+	}
+
+	inDegree := make(map[string]int, len(names))
+	dependents := make(map[string][]string, len(names))
+	for _, tableName := range names {
+		def := tables[tableName]
+		if def == nil {
+			continue
+		}
+		seenTargets := make(map[string]bool)
+		for _, rel := range def.Relations {
+			if !isForeignKeyRelation(rel.Type) {
+				continue
+			}
+			target := findTargetTable(rel.To, allDefs)
+			if target == "" || target == tableName {
+				continue
+			}
+			if _, inSet := tables[target]; !inSet {
+				continue
+			}
+			if seenTargets[target] {
+				continue
+			}
+			seenTargets[target] = true
+			if childrenFirst {
+				// child (tableName) must come before parent (target)
+				inDegree[target]++
+				dependents[tableName] = append(dependents[tableName], target)
+			} else {
+				// parent (target) must come before child (tableName)
+				inDegree[tableName]++
+				dependents[target] = append(dependents[target], tableName)
+			}
+		}
+	}
+
+	ready := make([]string, 0, len(names))
+	for _, name := range names {
+		if inDegree[name] == 0 {
+			ready = append(ready, name)
+		}
+	}
+
+	ordered := make([]string, 0, len(names))
+	emitted := make(map[string]bool, len(names))
+	for len(ordered) < len(names) {
+		if len(ready) == 0 {
+			// Cycle: pick the lexicographically smallest remaining table.
+			for _, name := range names {
+				if !emitted[name] {
+					ready = append(ready, name)
+					break
+				}
+			}
+		}
+		next := ready[0]
+		ready = ready[1:]
+		if emitted[next] {
+			continue
+		}
+		emitted[next] = true
+		ordered = append(ordered, next)
+		for _, dep := range dependents[next] {
+			if emitted[dep] {
+				continue
+			}
+			inDegree[dep]--
+			if inDegree[dep] == 0 {
+				idx, _ := slices.BinarySearch(ready, dep)
+				ready = slices.Insert(ready, idx, dep)
+			}
+		}
+	}
+	return ordered
+}
+
 // findTargetTable finds the target table name for a relation
 func findTargetTable(targetModel string, allDefs []*generator.ModelDefinition) string {
 	for _, def := range allDefs {
-		if strings.EqualFold(def.Name, targetModel) {
+		if strings.EqualFold(def.Name, targetModel) || strings.EqualFold(getTableName(def), targetModel) {
 			return getTableName(def)
 		}
 	}

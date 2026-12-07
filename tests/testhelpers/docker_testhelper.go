@@ -334,7 +334,9 @@ func StartPostgresContainer(ctx context.Context, opts PostgresOpts) (*sql.DB, st
 // StartSQLiteMemory returns an in-memory SQLite connection for tests
 func StartSQLiteMemory(dsn string) (*sql.DB, error) {
 	if dsn == "" {
-		dsn = "file::memory:?cache=shared"
+		dsn = "file::memory:?cache=shared&_foreign_keys=1"
+	} else {
+		dsn = ensureSQLiteForeignKeysDSN(dsn)
 	}
 	db, err := sql.Open("sqlite3", dsn)
 	if err != nil {
@@ -347,6 +349,51 @@ func StartSQLiteMemory(dsn string) (*sql.DB, error) {
 	}
 
 	return db, nil
+}
+
+func ensureSQLiteForeignKeysDSN(dsn string) string {
+	if strings.HasPrefix(dsn, "?") {
+		dsn = "file:" + dsn
+	}
+	pos := strings.IndexByte(dsn, '?')
+	if pos == -1 {
+		return dsn + "?_foreign_keys=1"
+	}
+	params, err := url.ParseQuery(dsn[pos+1:])
+	if err != nil {
+		return dsn
+	}
+	hasLong := params.Has("_foreign_keys")
+	hasShort := params.Has("_fk")
+	longNonEmpty := params.Get("_foreign_keys") != ""
+	shortNonEmpty := params.Get("_fk") != ""
+	switch {
+	case !hasLong && !hasShort:
+		if strings.HasSuffix(dsn, "?") || strings.HasSuffix(dsn, "&") {
+			return dsn + "_foreign_keys=1"
+		}
+		return dsn + "&_foreign_keys=1"
+	case longNonEmpty && (!hasShort || shortNonEmpty):
+		return dsn
+	case shortNonEmpty && !hasLong:
+		return dsn
+	case longNonEmpty && hasShort && !shortNonEmpty:
+		params.Del("_fk")
+		return dsn[:pos+1] + params.Encode()
+	case shortNonEmpty && hasLong && !longNonEmpty:
+		params.Del("_foreign_keys")
+		return dsn[:pos+1] + params.Encode()
+	default:
+		if hasLong && hasShort {
+			params.Del("_fk")
+			params.Set("_foreign_keys", "1")
+		} else if hasLong {
+			params.Set("_foreign_keys", "1")
+		} else {
+			params.Set("_fk", "1")
+		}
+		return dsn[:pos+1] + params.Encode()
+	}
 }
 
 // startDirectPostgresConnection connects directly to an existing PostgreSQL database

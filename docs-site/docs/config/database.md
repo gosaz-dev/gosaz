@@ -37,3 +37,7 @@ database:
   max_open_conns: 25
   max_idle_conns: 10
 ```
+
+## SQLite Foreign Keys
+
+SQLite connections opened through `db.NewDB`, `db.NewDBWithDriver`, and `db.NewDBFromConfig` enforce foreign keys (`PRAGMA foreign_keys = ON`) on every pooled connection by default via the `_foreign_keys=1` DSN parameter. Present-but-empty `_foreign_keys=` or `_fk=` parameters are replaced with `1`, and leading-query DSNs starting with `?` are normalized to `file:?...`. To opt out explicitly, set a non-empty false value such as `_foreign_keys=0` (or `_fk=0`, `off`, `false`, `no`) in the SQLite DSN.
