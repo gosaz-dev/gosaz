@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gosaz-dev/gosaz/utils"
 )
@@ -353,9 +354,20 @@ func setFieldValue(field reflect.Value, value any) error {
 
 	switch field.Kind() {
 	case reflect.String:
-		if s, ok := raw.(string); ok {
-			field.SetString(s)
+		switch v := raw.(type) {
+		case string:
+			field.SetString(v)
 			return nil
+		case time.Time:
+			field.SetString(v.Format(time.RFC3339Nano))
+			return nil
+		}
+	case reflect.Slice:
+		if field.Type().Elem().Kind() == reflect.Uint8 {
+			if t, ok := value.(time.Time); ok {
+				field.SetBytes([]byte(t.Format(time.RFC3339Nano)))
+				return nil
+			}
 		}
 	case reflect.Bool:
 		switch v := raw.(type) {

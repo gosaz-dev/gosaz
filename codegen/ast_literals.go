@@ -21,19 +21,58 @@ func recordConstantValues(fset *token.FileSet, dir, name string, files []*ast.Fi
 	// expressions fail to type-check, and let the AST parser handle the DSL.
 	config := types.Config{
 		Importer: importer.ForCompiler(fset, "gc", func(path string) (io.ReadCloser, error) {
-			// Resolve imports in the model's module, including local replacements.
-			cmd := exec.Command("go", "list", "-export", "-f", "{{.Export}}", "--", path)
-			cmd.Dir = dir
-			output, err := cmd.Output()
-			if err != nil {
-				return nil, fmt.Errorf("load export data for %s: %w", path, err)
-			}
-			return os.Open(strings.TrimSpace(string(output)))
+			return openExportData(dir, path)
 		}),
 		Error: func(error) {},
 		Sizes: types.SizesFor("gc", build.Default.GOARCH),
 	}
 	_, _ = config.Check(name, fset, files, &types.Info{Types: values})
+}
+
+func openExportData(dir, path string) (io.ReadCloser, error) {
+	if err := checkImportPath(path); err != nil {
+		return nil, err
+	}
+	// Resolve imports in the model's module, including local replacements.
+	// #nosec G204 -- path is validated as a Go import path and passed after "--" to `go list`.
+	cmd := exec.Command("go", "list", "-export", "-f", "{{.Export}}", "--", path)
+	cmd.Dir = dir
+	output, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("load export data for %s: %w", path, err)
+	}
+	return os.Open(strings.TrimSpace(string(output)))
+}
+
+func checkImportPath(path string) error {
+	if path == "" {
+		return fmt.Errorf("invalid import path %q: must not be empty", path)
+	}
+	if strings.HasPrefix(path, "-") {
+		return fmt.Errorf("invalid import path %q: must not start with '-'", path)
+	}
+	for elem := range strings.SplitSeq(path, "/") {
+		if elem == "" {
+			return fmt.Errorf("invalid import path %q: empty path element", path)
+		}
+		if elem[0] == '.' || elem[len(elem)-1] == '.' {
+			return fmt.Errorf("invalid import path %q: invalid path element %q", path, elem)
+		}
+		for i := 0; i < len(elem); i++ {
+			c := elem[i]
+			if !isImportPathByte(c) {
+				return fmt.Errorf("invalid import path %q: disallowed character %q", path, c)
+			}
+		}
+	}
+	return nil
+}
+
+func isImportPathByte(c byte) bool {
+	return ('a' <= c && c <= 'z') ||
+		('A' <= c && c <= 'Z') ||
+		('0' <= c && c <= '9') ||
+		c == '-' || c == '.' || c == '_' || c == '~' || c == '+'
 }
 
 func (p *ASTParser) constantValue(expr ast.Expr) constant.Value {
