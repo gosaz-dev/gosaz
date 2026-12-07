@@ -127,6 +127,9 @@ func (qs *BaseQuerySet[T]) BulkUpdate(ctx context.Context, updates []UpdateMap) 
 	if qs.err != nil {
 		return qs.err
 	}
+	if qs.db == nil {
+		return noDatabaseError(qs.schema, qs.table)
+	}
 	if len(updates) == 0 {
 		return nil
 	}

@@ -158,7 +158,28 @@ func TestManager_Get_WithoutDB_ReturnsConfigurationError(t *testing.T) {
 	var configErr *errors.ConfigurationError
 	require.ErrorAs(t, err, &configErr)
 	assert.Equal(t, "db", configErr.Field)
-	assert.Contains(t, configErr.Message, "database connection not set")
+	assert.Equal(t, "orm: no database for testModel (test_table): call orm.SetDefaultDB(database) at startup or bind the manager with WithDB", configErr.Message)
+}
+
+func TestManager_WithoutDB_QuerySetOperationsReportConfigurationError(t *testing.T) {
+	manager := MustNewManager[testModel]("test_table")
+	ctx := t.Context()
+	qs, err := manager.Filter(F("price").Gt(10))
+	require.NoError(t, err)
+
+	_, err = qs.All(ctx)
+	require.ErrorContains(t, err, "orm: no database for testModel (test_table)")
+	require.ErrorContains(t, err, "orm.SetDefaultDB(database)")
+	_, err = manager.Count(ctx)
+	require.ErrorContains(t, err, "orm: no database for testModel (test_table)")
+	require.ErrorContains(t, qs.BulkUpdate(ctx, nil), "orm: no database for testModel (test_table)")
+}
+
+func TestManager_NilReceiverRawExecReturnsConfigurationError(t *testing.T) {
+	var manager *Manager[testModel]
+	_, err := manager.RawExec(t.Context(), "SELECT 1")
+	var configErr *errors.ConfigurationError
+	require.ErrorAs(t, err, &configErr)
 }
 
 func TestManager_Create_WithoutDB_ReturnsConfigurationError(t *testing.T) {

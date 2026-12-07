@@ -32,6 +32,10 @@ the change.
 - The API treats empty strings as NULL for optional `*time.Time` fields.
 - Code generation resolves defaults from imported constants and emits wide
   integer defaults that compile on 32-bit Go targets.
+- Server startup sets a process-wide ORM default database for unbound model
+  managers and admin sites. Manager and default bindings are race-safe.
+  Use `Manager.WithDB` to bind a copy for tests, replicas, or multi-tenant
+  operations (#604).
 
 ## v0.5.0 (2026-12-07)
 

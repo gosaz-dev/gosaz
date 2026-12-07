@@ -46,10 +46,9 @@ func main() {
 	uiConfig := adminSite.GetUIConfig()
 	uiConfig.Prefix = settings.Admin.Path
 	adminSite.WithUIConfig(uiConfig)
-	adminSite.SetDB(database)
 
 	// Create server
-	// Sessions and API throttling counters are kept in the database passed here.
+	// This database is shared by model managers, sessions and API throttling.
 	srv, err := server.NewServer(cfg, settings, logger, server.WithDatabase(database))
 	if err != nil {
 		stdlog.Fatal(err)

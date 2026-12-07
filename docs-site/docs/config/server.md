@@ -30,7 +30,7 @@ Note: `server.static_files_url`, `server.uploads_path`, and `server.uploads_url`
 
 ## Framework stores
 
-Sessions, API throttling counters, admin API tokens, admin login lockout, saved views, and change history always live in the application database. Pass `server.WithDatabase(database)` to `server.NewServer` and run `saz migrate up`. There is no configuration setting or memory option. See [Deployment](/docs/deployment/#shared-state).
+Sessions, API throttling counters, admin API tokens, admin login lockout, saved views, and change history live in the application database. Pass `server.WithDatabase(database)` to `server.NewServer` or configure the database at startup with `orm.SetDefaultDB(database)`. Run `saz migrate up` to create the framework tables. See [Deployment](/docs/deployment/#shared-state).
 
 ```yaml
 server:

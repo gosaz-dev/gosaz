@@ -65,6 +65,6 @@ func configure() {
 	require.NoError(t, err)
 	content := string(updated)
 	require.Contains(t, content, `"example.com/project/app/auth"`)
-	require.Contains(t, content, "auth.UserObjects.SetDB(database)")
+	require.NotContains(t, content, ".SetDB(")
 	require.Contains(t, content, "auth.RegisterAuthAPIWithSecuritySettings(router, settings.Security)")
 }
