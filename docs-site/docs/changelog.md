@@ -17,6 +17,10 @@ the change.
   when a `ForeignKeyField` or `OneToOneField` has no matching column in
   `Fields()`. They also validate column types against known integer and UUID
   primary keys. [#603](https://github.com/gosaz-dev/gosaz/issues/603)
+- Server startup sets a process-wide ORM default database for unbound model
+  managers and admin sites. Manager and default bindings are race-safe.
+  Use `Manager.WithDB` to bind a copy for tests, replicas, or multi-tenant
+  operations (#604).
 
 ## v0.5.0 (2026-12-07)
 

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/gosaz-dev/gosaz/db"
@@ -14,10 +15,30 @@ import (
 	"github.com/gosaz-dev/gosaz/schema"
 )
 
-// managerConn holds either a *db.DB or a *db.Tx for a Manager.
+// managerConn holds either a *db.DB or a *db.Tx and is immutable once published.
 type managerConn struct {
 	db *db.DB
 	tx *db.Tx
+}
+
+var defaultConn atomic.Pointer[managerConn]
+
+// SetDefaultDB sets the process-wide database for unbound managers.
+// Passing nil clears the default. The caller owns the database's lifetime.
+func SetDefaultDB(database *db.DB) {
+	if database == nil {
+		defaultConn.Store(nil)
+		return
+	}
+	defaultConn.Store(&managerConn{db: database})
+}
+
+// DefaultDB returns the process-wide database, or nil if it is unset.
+func DefaultDB() *db.DB {
+	if conn := defaultConn.Load(); conn != nil {
+		return conn.db
+	}
+	return nil
 }
 
 func (c *managerConn) isSet() bool {
@@ -65,7 +86,7 @@ func (c *managerConn) executionQuery(query string) (DBTX, string, error) {
 }
 
 func (c *managerConn) raw() any {
-	if c == nil {
+	if !c.isSet() {
 		return nil
 	}
 	if c.tx != nil {
@@ -74,11 +95,11 @@ func (c *managerConn) raw() any {
 	return c.db
 }
 
-// Manager provides type-safe CRUD operations
+// Manager provides type-safe CRUD operations. It must not be copied after first use.
 type Manager[T any] struct {
 	tableName string
 	schema    *ModelSchema
-	db        *managerConn
+	db        atomic.Pointer[managerConn]
 }
 
 // NewManager creates a new manager
@@ -124,9 +145,22 @@ func NewManagerWithDB[T any](tableName string, db *db.DB) (*Manager[T], error) {
 	return manager, nil
 }
 
-// SetDB sets the database connection
+// SetDB sets the shared database binding for future operations. Passing nil
+// clears the binding so the manager uses DefaultDB. Use WithDB to bind a copy.
 func (m *Manager[T]) SetDB(database *db.DB) {
-	m.db = &managerConn{db: database}
+	if database == nil {
+		m.db.Store(nil)
+		return
+	}
+	m.db.Store(&managerConn{db: database})
+}
+
+// WithDB returns a copy bound to database, leaving the receiver's binding
+// unchanged. A nil database returns an unbound copy that uses DefaultDB.
+func (m *Manager[T]) WithDB(database *db.DB) *Manager[T] {
+	bound := &Manager[T]{tableName: m.tableName, schema: m.schema}
+	bound.SetDB(database)
+	return bound
 }
 
 // WithTx returns a copy bound to tx. Manager and QuerySet operations, including
@@ -134,18 +168,19 @@ func (m *Manager[T]) SetDB(database *db.DB) {
 // writes, and use after the transaction ends returns the driver's transaction
 // completion error.
 func (m *Manager[T]) WithTx(tx *db.Tx) *Manager[T] {
-	clone := *m
-	clone.db = &managerConn{tx: tx}
-	return &clone
+	bound := &Manager[T]{tableName: m.tableName, schema: m.schema}
+	bound.db.Store(&managerConn{tx: tx})
+	return bound
 }
 
-// Database returns the configured database when this manager is not already
-// bound to a transaction. It returns nil for an unset or transaction-bound manager.
+// Database returns the manager's explicit database or DefaultDB. It returns
+// nil when the manager is bound to a transaction or has no available database.
 func (m *Manager[T]) Database() *db.DB {
-	if m == nil || m.db == nil || m.db.tx != nil {
+	conn := m.connection()
+	if conn == nil || conn.tx != nil {
 		return nil
 	}
-	return m.db.db
+	return conn.db
 }
 
 // RawQuery executes a parameterized SQL query through the manager's database
@@ -153,10 +188,11 @@ func (m *Manager[T]) Database() *db.DB {
 // transaction and uses its dialect's placeholders. Data values should be
 // passed through args rather than interpolated into query text.
 func (m *Manager[T]) RawQuery(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
-	if !m.hasDB() {
-		return nil, errors.NewConfigurationError("database connection not set", "db")
+	conn := m.connection()
+	if !conn.isSet() {
+		return nil, m.missingDatabaseError()
 	}
-	dbtx, query, err := m.db.executionQuery(query)
+	dbtx, query, err := conn.executionQuery(query)
 	if err != nil {
 		return nil, fmt.Errorf("failed to prepare raw query: %w", err)
 	}
@@ -168,18 +204,39 @@ func (m *Manager[T]) RawQuery(ctx context.Context, query string, args ...any) (*
 // runs on that transaction and uses its dialect's placeholders. Data values
 // should be passed through args rather than interpolated into query text.
 func (m *Manager[T]) RawExec(ctx context.Context, query string, args ...any) (sql.Result, error) {
-	if !m.hasDB() {
-		return nil, errors.NewConfigurationError("database connection not set", "db")
+	conn := m.connection()
+	if !conn.isSet() {
+		return nil, m.missingDatabaseError()
 	}
-	dbtx, query, err := m.db.executionQuery(query)
+	dbtx, query, err := conn.executionQuery(query)
 	if err != nil {
 		return nil, fmt.Errorf("failed to prepare raw statement: %w", err)
 	}
 	return dbtx.ExecContext(ctx, query, args...)
 }
 
-func (m *Manager[T]) hasDB() bool {
-	return m != nil && m.db != nil && m.db.isSet()
+func (m *Manager[T]) connection() *managerConn {
+	if m == nil {
+		return nil
+	}
+	if conn := m.db.Load(); conn != nil {
+		return conn
+	}
+	return defaultConn.Load()
+}
+
+func (m *Manager[T]) missingDatabaseError() error {
+	if m == nil {
+		return errors.NewConfigurationError("orm: cannot use a nil manager; initialize it with orm.NewManager", "db")
+	}
+	return noDatabaseError(m.schema, m.tableName)
+}
+
+func noDatabaseError(schema *ModelSchema, table string) error {
+	return errors.NewConfigurationError(fmt.Sprintf(
+		"orm: no database for %s (%s): call orm.SetDefaultDB(database) at startup or bind the manager with WithDB",
+		schema.GetModelName(), table,
+	), "db")
 }
 
 // GetModelSchema exposes the manager's immutable model metadata to API filters.
@@ -202,35 +259,24 @@ func (m *Manager[T]) GetFieldAccessor() (*FieldAccessor[T], error) {
 }
 
 // QuerySet returns a fresh, unconstrained queryset for the manager's model,
-// carrying over the manager's database connection. It allows view layers to
+// capturing the manager's effective database connection. It allows view layers to
 // apply Offset/Limit through the queryset instead of loading all rows via the
 // manager's All/Count helpers.
 func (m *Manager[T]) QuerySet() QuerySet[T] {
-	qs, err := NewQuerySet[T](m.tableName)
+	conn := m.connection()
+	qs, err := newQuerySet[T](m.tableName, conn)
 	if err != nil {
-		var raw any
-		if m.hasDB() {
-			raw = m.db.raw()
-		}
-		return &BaseQuerySet[T]{table: m.tableName, db: raw, err: err}
-	}
-	if m.hasDB() {
-		qs = qs.SetDB(m.db.raw())
+		return &BaseQuerySet[T]{table: m.tableName, db: conn.raw(), err: err}
 	}
 	return qs
 }
 
 // Filter returns a QuerySet for filtering
 func (m *Manager[T]) Filter(expr Expression) (QuerySet[T], error) {
-	qs, err := NewQuerySet[T](m.tableName)
+	qs, err := newQuerySet[T](m.tableName, m.connection())
 	if err != nil {
 		return nil, err
 	}
-
-	if m.hasDB() {
-		qs = qs.SetDB(m.db.raw())
-	}
-
 	return qs.Filter(expr), nil
 }
 
@@ -251,8 +297,9 @@ func (m *Manager[T]) SelectRelated(relations ...any) QuerySet[T] {
 
 // Get retrieves a single model instance by its primary key ID.
 func (m *Manager[T]) Get(ctx context.Context, id int64) (*T, error) {
-	if !m.hasDB() {
-		return nil, errors.NewConfigurationError("database connection not set", "db")
+	conn := m.connection()
+	if !conn.isSet() {
+		return nil, m.missingDatabaseError()
 	}
 
 	// Prefer schema primary key if available.
@@ -270,23 +317,19 @@ func (m *Manager[T]) Get(ctx context.Context, id int64) (*T, error) {
 		return nil, fmt.Errorf("primary key field not found for %s", m.tableName)
 	}
 
-	qs, err := m.Filter(F(idFieldName).Eq(id))
+	qs, err := newQuerySet[T](m.tableName, conn)
 	if err != nil {
 		return nil, err
 	}
 
-	return qs.Get(ctx)
+	return qs.Filter(F(idFieldName).Eq(id)).Get(ctx)
 }
 
 // All returns all model instances
 func (m *Manager[T]) All(ctx context.Context) ([]*T, error) {
-	qs, err := NewQuerySet[T](m.tableName)
+	qs, err := newQuerySet[T](m.tableName, m.connection())
 	if err != nil {
 		return nil, err
-	}
-
-	if m.hasDB() {
-		qs = qs.SetDB(m.db.raw())
 	}
 
 	return qs.All(ctx)
@@ -294,23 +337,17 @@ func (m *Manager[T]) All(ctx context.Context) ([]*T, error) {
 
 // Count returns the number of model instances
 func (m *Manager[T]) Count(ctx context.Context) (int64, error) {
-	qs, err := NewQuerySet[T](m.tableName)
+	qs, err := newQuerySet[T](m.tableName, m.connection())
 	if err != nil {
 		return 0, err
-	}
-
-	if m.hasDB() {
-		qs = qs.SetDB(m.db.raw())
 	}
 
 	return qs.Count(ctx)
 }
 
-func (m *Manager[T]) placeholderFunc() func(int) string {
-	if m != nil && m.db != nil {
-		if d, err := m.db.dialect(); err == nil && d != nil {
-			return d.Placeholder
-		}
+func (c *managerConn) placeholderFunc() func(int) string {
+	if d, err := c.dialect(); err == nil && d != nil {
+		return d.Placeholder
 	}
 	return defaultPlaceholder
 }
@@ -320,8 +357,9 @@ func (m *Manager[T]) Create(ctx context.Context, instance *T) error {
 	validationCompleted := modelValidationCompleted(ctx)
 	ctx = withoutModelValidationCompleted(ctx)
 
-	if !m.hasDB() {
-		return errors.NewConfigurationError("database connection not set", "db")
+	conn := m.connection()
+	if !conn.isSet() {
+		return m.missingDatabaseError()
 	}
 	if m.schema != nil {
 		if f := m.schema.GetField(m.primaryKeyColumn()); f != nil && f.Type != nil && !isIntKind(f.Type.Kind()) {
@@ -343,17 +381,17 @@ func (m *Manager[T]) Create(ctx context.Context, instance *T) error {
 	}
 
 	// Build and execute INSERT
-	ph := m.placeholderFunc()
+	ph := conn.placeholderFunc()
 	sql, args, _, err := BuildInsertSQLForPK(instance, m.tableName, m.primaryKeyColumn(), ph)
 	if err != nil {
 		return fmt.Errorf("failed to build insert SQL: %w", err)
 	}
 
-	dbtx, err := m.db.dbtx()
+	dbtx, err := conn.dbtx()
 	if err != nil {
 		return fmt.Errorf("failed to get database handle: %w", err)
 	}
-	d, _ := m.db.dialect()
+	d, _ := conn.dialect()
 
 	id, err := ExecuteInsertTx(ctx, dbtx, d, sql, args)
 	if err != nil {
@@ -399,8 +437,9 @@ func (m *Manager[T]) finalizeBulkInstances(ctx context.Context, instances []*T) 
 
 // BulkCreate creates multiple model instances efficiently using a single INSERT statement
 func (m *Manager[T]) BulkCreate(ctx context.Context, instances []*T) error {
-	if !m.hasDB() {
-		return errors.NewConfigurationError("database connection not set", "db")
+	conn := m.connection()
+	if !conn.isSet() {
+		return m.missingDatabaseError()
 	}
 	if len(instances) == 0 {
 		return nil
@@ -416,22 +455,22 @@ func (m *Manager[T]) BulkCreate(ctx context.Context, instances []*T) error {
 	}
 
 	// Build and execute bulk INSERT
-	ph := m.placeholderFunc()
+	ph := conn.placeholderFunc()
 	if _, _, columns, buildErr := BuildInsertSQLForPK(instancesInterface[0], m.tableName, m.primaryKeyColumn(), ph); buildErr == nil && len(columns) == 0 {
 		// Every column is left to the database: there is no multi-row
 		// statement for default-only rows, so insert them one at a time.
-		return m.bulkCreateDefaultRows(ctx, instances)
+		return m.bulkCreateDefaultRows(ctx, conn, instances)
 	}
 	sql, args, _, err := BuildBulkInsertSQLForPK(instancesInterface, m.tableName, m.primaryKeyColumn(), ph)
 	if err != nil {
 		return fmt.Errorf("failed to build bulk insert SQL: %w", err)
 	}
 
-	dbtx, err := m.db.dbtx()
+	dbtx, err := conn.dbtx()
 	if err != nil {
 		return fmt.Errorf("failed to get database handle: %w", err)
 	}
-	d, _ := m.db.dialect()
+	d, _ := conn.dialect()
 
 	ids, err := ExecuteBulkInsertTx(ctx, dbtx, d, sql, args)
 	if err != nil {
@@ -455,8 +494,9 @@ func (m *Manager[T]) Update(ctx context.Context, instance *T) error {
 	validationCompleted := modelValidationCompleted(ctx)
 	ctx = withoutModelValidationCompleted(ctx)
 
-	if !m.hasDB() {
-		return errors.NewConfigurationError("database connection not set", "db")
+	conn := m.connection()
+	if !conn.isSet() {
+		return m.missingDatabaseError()
 	}
 
 	id, err := m.getID(instance)
@@ -481,17 +521,17 @@ func (m *Manager[T]) Update(ctx context.Context, instance *T) error {
 	}
 
 	pkColumn := m.primaryKeyColumn()
-	ph := m.placeholderFunc()
+	ph := conn.placeholderFunc()
 	sql, args, err := BuildUpdateSQL(instance, m.tableName, pkColumn, ph)
 	if err != nil {
 		return fmt.Errorf("failed to build update SQL: %w", err)
 	}
 
-	dbtx, err := m.db.dbtx()
+	dbtx, err := conn.dbtx()
 	if err != nil {
 		return fmt.Errorf("failed to get database handle: %w", err)
 	}
-	d, _ := m.db.dialect()
+	d, _ := conn.dialect()
 
 	rowsAffected, err := ExecuteUpdateTx(ctx, dbtx, d, sql, args)
 	if err != nil {
@@ -519,8 +559,9 @@ func (m *Manager[T]) Save(ctx context.Context, instance *T) error {
 
 // Delete deletes a model instance
 func (m *Manager[T]) Delete(ctx context.Context, instance *T) error {
-	if !m.hasDB() {
-		return errors.NewConfigurationError("database connection not set", "db")
+	conn := m.connection()
+	if !conn.isSet() {
+		return m.missingDatabaseError()
 	}
 
 	id, err := m.getID(instance)
@@ -536,14 +577,14 @@ func (m *Manager[T]) Delete(ctx context.Context, instance *T) error {
 	}
 
 	pkColumn := m.primaryKeyColumn()
-	ph := m.placeholderFunc()
+	ph := conn.placeholderFunc()
 	sql, args := BuildDeleteSQL(m.tableName, pkColumn, id, ph)
 
-	dbtx, err := m.db.dbtx()
+	dbtx, err := conn.dbtx()
 	if err != nil {
 		return fmt.Errorf("failed to get database handle: %w", err)
 	}
-	d, _ := m.db.dialect()
+	d, _ := conn.dialect()
 
 	rowsAffected, err := ExecuteDeleteTx(ctx, dbtx, d, sql, args)
 	if err != nil {
@@ -559,6 +600,11 @@ func (m *Manager[T]) Delete(ctx context.Context, instance *T) error {
 
 // UpdateFields updates specific fields type-safely
 func (m *Manager[T]) UpdateFields(ctx context.Context, id int64, updates UpdateMap) error {
+	conn := m.connection()
+	if !conn.isSet() {
+		return m.missingDatabaseError()
+	}
+
 	// Validate all fields exist
 	for fieldName := range updates {
 		fieldInfo := m.schema.GetField(fieldName)
@@ -582,12 +628,12 @@ func (m *Manager[T]) UpdateFields(ctx context.Context, id int64, updates UpdateM
 		return fmt.Errorf("primary key field not found for %s", m.tableName)
 	}
 
-	qs, err := m.Filter(F(idFieldName).Eq(id))
+	qs, err := newQuerySet[T](m.tableName, conn)
 	if err != nil {
 		return err
 	}
 
-	ub, err := qs.UpdateBuilder()
+	ub, err := qs.Filter(F(idFieldName).Eq(id)).UpdateBuilder()
 	if err != nil {
 		return err
 	}
@@ -955,13 +1001,13 @@ func (m *Manager[T]) runHooks(ctx context.Context, instance *T, hookType string)
 
 // bulkCreateDefaultRows inserts rows whose columns are all left to the
 // database (identity, database-function defaults), one INSERT per row.
-func (m *Manager[T]) bulkCreateDefaultRows(ctx context.Context, instances []*T) error {
-	dbtx, err := m.db.dbtx()
+func (m *Manager[T]) bulkCreateDefaultRows(ctx context.Context, conn *managerConn, instances []*T) error {
+	dbtx, err := conn.dbtx()
 	if err != nil {
 		return fmt.Errorf("failed to get database handle: %w", err)
 	}
-	d, _ := m.db.dialect()
-	ph := m.placeholderFunc()
+	d, _ := conn.dialect()
+	ph := conn.placeholderFunc()
 	for _, instance := range instances {
 		sql, args, _, err := BuildInsertSQLForPK(instance, m.tableName, m.primaryKeyColumn(), ph)
 		if err != nil {

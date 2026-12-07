@@ -290,7 +290,7 @@ func TestDocumentedDeleteHooksSurroundManagerDelete(t *testing.T) {
 	ProductManager := documentedProductManager(t)
 	ctx := context.Background()
 	var events []string
-	product := &documentedProduct{Name: "hooked", Price: 1, InStock: true, events: &events, db: ProductManager.db.db}
+	product := &documentedProduct{Name: "hooked", Price: 1, InStock: true, events: &events, db: ProductManager.Database()}
 	if err := ProductManager.Create(ctx, product); err != nil {
 		t.Fatal(err)
 	}

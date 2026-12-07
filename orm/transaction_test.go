@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	"github.com/gosaz-dev/gosaz/db"
@@ -55,6 +56,88 @@ func setupTxTestDB(t *testing.T) (*db.DB, *Manager[TxTestItem]) {
 	require.NoError(t, err)
 
 	return database, mgr
+}
+
+func TestManager_ConcurrentSetDB(t *testing.T) {
+	first, mgr := setupTxTestDB(t)
+	defer first.Close()
+	second, _ := setupTxTestDB(t)
+	defer second.Close()
+
+	var workers sync.WaitGroup
+	workers.Go(func() {
+		for range 100 {
+			mgr.SetDB(first)
+			mgr.SetDB(second)
+		}
+	})
+	for range 100 {
+		if _, err := mgr.Count(t.Context()); !assert.NoError(t, err) {
+			break
+		}
+	}
+	workers.Wait()
+}
+
+var bindingTestObjects = MustNewManager[TxTestItem]("tx_test_items")
+
+func TestManager_WithDB_IsolatesBindings(t *testing.T) {
+	first, _ := setupTxTestDB(t)
+	defer first.Close()
+	second, _ := setupTxTestDB(t)
+	defer second.Close()
+
+	bindingTestObjects.SetDB(first)
+	defer bindingTestObjects.SetDB(nil)
+	firstObjects := bindingTestObjects.WithDB(first)
+	secondObjects := bindingTestObjects.WithDB(second)
+
+	ctx := t.Context()
+	require.NoError(t, firstObjects.Create(ctx, &TxTestItem{Name: "first", Value: 1}))
+	require.NoError(t, secondObjects.Create(ctx, &TxTestItem{Name: "second", Value: 2}))
+	require.Same(t, first, bindingTestObjects.Database())
+
+	firstRows, err := bindingTestObjects.All(ctx)
+	require.NoError(t, err)
+	require.Len(t, firstRows, 1)
+	assert.Equal(t, "first", firstRows[0].Name)
+	secondRows, err := secondObjects.All(ctx)
+	require.NoError(t, err)
+	require.Len(t, secondRows, 1)
+	assert.Equal(t, "second", secondRows[0].Name)
+
+	unbound := bindingTestObjects.WithDB(nil)
+	assert.Nil(t, unbound.Database())
+	_, err = unbound.Get(ctx, 1)
+	require.ErrorContains(t, err, "orm: no database for TxTestItem (tx_test_items)")
+	require.Same(t, first, bindingTestObjects.Database())
+}
+
+func TestManager_WithDB_ComposesWithTx(t *testing.T) {
+	database, _ := setupTxTestDB(t)
+	defer database.Close()
+	ctx := t.Context()
+	objects := bindingTestObjects.WithDB(database)
+	rollback := errors.New("force rollback")
+
+	err := database.WithTx(ctx, func(tx *db.Tx) error {
+		txObjects := objects.WithTx(tx)
+		item := &TxTestItem{Name: "transactional", Value: 1}
+		if err := txObjects.Create(ctx, item); err != nil {
+			return err
+		}
+		fetched, err := txObjects.Get(ctx, item.ID)
+		if err != nil {
+			return err
+		}
+		assert.Equal(t, item.Name, fetched.Name)
+		return rollback
+	})
+	require.ErrorIs(t, err, rollback)
+	require.Same(t, database, objects.Database())
+	count, err := objects.Count(ctx)
+	require.NoError(t, err)
+	assert.Zero(t, count)
 }
 
 func TestManager_WithTx_Rollback(t *testing.T) {

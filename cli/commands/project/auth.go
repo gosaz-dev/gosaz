@@ -563,7 +563,6 @@ func wireAuthAPI(projectRoot string) error {
 		}`
 	authRoutes := adminRoutes + `
 
-		auth.UserObjects.SetDB(database)
 		if err := auth.RegisterAuthAPIWithSecuritySettings(router, settings.Security); err != nil {
 			stdlog.Fatal(err)
 		}`

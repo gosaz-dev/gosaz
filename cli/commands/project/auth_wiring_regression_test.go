@@ -73,4 +73,5 @@ func TestAuthCommandWiresSimpleTemplateServerMain(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, string(main), `"example.com/wiretest/app/auth"`)
 	require.Contains(t, string(main), "auth.RegisterAuthAPIWithSecuritySettings(")
+	require.NotContains(t, string(main), ".SetDB(")
 }

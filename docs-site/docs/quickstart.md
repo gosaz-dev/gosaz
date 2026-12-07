@@ -113,9 +113,9 @@ configured database.
 
 ## 4. Register the admin and API routes
 
-API generation creates viewsets and serializers, but the app must connect its
-model managers to the database and register its routes. Create
-`app/work/routes.go`:
+API generation creates viewsets and serializers. The generated server
+configures the default database for all model managers. To register the routes,
+create `app/work/routes.go`:
 
 ```go
 package work
@@ -123,13 +123,10 @@ package work
 import (
 	"github.com/gosaz-dev/gosaz/admin"
 	"github.com/gosaz-dev/gosaz/api"
-	"github.com/gosaz-dev/gosaz/db"
 	"github.com/gosaz-dev/gosaz/server"
 )
 
-func Register(router *server.Router, database *db.DB) {
-	OrderObjects.SetDB(database)
-	CustomerObjects.SetDB(database)
+func Register(router *server.Router) {
 	if _, err := admin.Register[Order](&admin.Config[Order]{}); err != nil { panic(err) }
 	if _, err := admin.Register[Customer](&admin.Config[Customer]{}); err != nil { panic(err) }
 	apiRouter := api.NewRouter("/api/v1")
@@ -141,7 +138,7 @@ func Register(router *server.Router, database *db.DB) {
 
 In `cmd/server/main.go`, add `"shop/app/work"` to the imports (use the module
 name shown in your `go.mod` if you chose another project name). Inside the
-existing `srv.RegisterRoutes` callback, call `work.Register(router, database)`.
+existing `srv.RegisterRoutes` callback, call `work.Register(router)`.
 Place it before the scaffold's admin route mounting block. The simple template
 already mounts the admin site at `/admin` when admin is enabled.
 

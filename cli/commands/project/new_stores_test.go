@@ -34,6 +34,7 @@ func TestNewProjectUsesDatabaseStores(t *testing.T) {
 			require.NoError(t, err)
 			require.Contains(t, string(mainGo), "server.NewServer(cfg, settings, logger, server.WithDatabase(database))")
 			require.Contains(t, string(mainGo), "adminSite.UseDatabaseStores(context.Background())")
+			require.NotContains(t, string(mainGo), ".SetDB(")
 		})
 	}
 }

@@ -22,6 +22,7 @@ import (
 	"github.com/gosaz-dev/gosaz/admin/ui"
 	"github.com/gosaz-dev/gosaz/db"
 	"github.com/gosaz-dev/gosaz/identity/repository"
+	"github.com/gosaz-dev/gosaz/orm"
 	"github.com/gosaz-dev/gosaz/server"
 	"github.com/gosaz-dev/gosaz/stores"
 	"github.com/gosaz-dev/gosaz/stores/adminstore"
@@ -112,13 +113,9 @@ func (s *Site) WithUIConfig(config UIConfig) *Site {
 // It automatically applies database stores (tokens, login lockout, saved views,
 // and change history) when given a database.
 func (s *Site) SetDB(database *db.DB) *Site {
-	s.db = database
-	// Propagate to existing admins
-	for _, admin := range s.registry.GetAll() {
-		admin.SetDB(database)
-	}
+	s.bindDB(database)
 	if database != nil {
-		if err := s.UseDatabaseStores(context.Background()); err != nil {
+		if err := s.useDatabaseStores(context.Background(), database); err != nil {
 			s.storesErr = err
 		}
 	} else {
@@ -128,10 +125,24 @@ func (s *Site) SetDB(database *db.DB) *Site {
 	return s
 }
 
+func (s *Site) bindDB(database *db.DB) {
+	s.db = database
+	for _, registered := range s.registry.GetAll() {
+		registered.SetDB(database)
+	}
+}
+
+func (s *Site) database() *db.DB {
+	if s.db != nil {
+		return s.db
+	}
+	return orm.DefaultDB()
+}
+
 // UseDatabaseStores keeps the admin's bearer tokens, login lockout counts,
-// saved views and change history in the database set with SetDB, instead of
-// in process memory, so they survive a restart and are shared by every
-// instance using that database. The framework store tables must exist
+// saved views and change history in the site database. A site without an
+// explicit database adopts the ORM default for both stores and registered
+// models. The framework store tables must exist
 // (saz migrate up, or stores.Migrate); otherwise it returns an error
 // wrapping stores.ErrNotMigrated.
 //
@@ -139,17 +150,24 @@ func (s *Site) SetDB(database *db.DB) *Site {
 // admin.HistoryManager, write their history to the database; a model with
 // its own HistoryManager keeps it. Call it before Handler.
 func (s *Site) UseDatabaseStores(ctx context.Context) error {
-	if s.db == nil {
-		return errors.New("admin: UseDatabaseStores needs a database; call SetDB first")
+	return s.useDatabaseStores(ctx, s.database())
+}
+
+func (s *Site) useDatabaseStores(ctx context.Context, database *db.DB) error {
+	if database == nil {
+		return errors.New("admin: UseDatabaseStores needs a database; call SetDB first or configure the ORM default with orm.SetDefaultDB")
 	}
-	if err := stores.CheckMigrated(ctx, s.db); err != nil {
+	if err := stores.CheckMigrated(ctx, database); err != nil {
 		s.storesErr = err
 		return err
 	}
-	shared, err := stores.New(s.db)
+	shared, err := stores.New(database)
 	if err != nil {
 		s.storesErr = err
 		return err
+	}
+	if s.db == nil {
+		s.bindDB(database)
 	}
 	s.storesErr = nil
 	s.storesErrOnce = sync.Once{}
@@ -265,8 +283,8 @@ func (s *Site) Handler() http.Handler {
 		panic(fmt.Sprintf("admin: invalid extension: %v", err))
 	}
 
-	if s.db != nil && (s.history == nil || s.apiStores.Tokens == nil) {
-		if err := s.UseDatabaseStores(context.Background()); err != nil {
+	if database := s.database(); database != nil && (s.db == nil || s.history == nil || s.apiStores.Tokens == nil) {
+		if err := s.useDatabaseStores(context.Background(), database); err != nil {
 			s.storesErr = err
 		}
 	}
