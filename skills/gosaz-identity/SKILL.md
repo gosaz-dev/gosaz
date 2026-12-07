@@ -48,7 +48,7 @@ ok := identity.CheckPassword("s3cr3t-password", hashed) // or identity.CheckPass
 
 ## Hard Guardrails
 
-- **Identity tables are opt-in**: `identity.SetupIdentitySystem` requires 9 tables (`users`, `user_sessions`, `permissions`, `groups`, `user_permissions`, `user_groups`, `group_permissions`, `email_verification_tokens`, `password_reset_tokens`), tracked in `gosaz_identity_migrations`. Run `saz migrate identity` or `identity.Migrate(ctx, database)` to create them. `saz migrate up` intentionally skips them because `saz auth` projects use their own generated `users` model and table instead.
+- **Identity tables are opt-in**: `identity.SetupIdentitySystem` requires 9 tables (`users`, `user_sessions`, `permissions`, `groups`, `user_permissions`, `user_groups`, `group_permissions`, `email_verification_tokens`, `password_reset_tokens`), tracked in `gosaz_identity_migrations`. `saz migrate up` applies them when `identity.enabled` is `true` (override with `--identity` or `--identity=false`); run `saz migrate identity` or `identity.Migrate(ctx, database)` to apply them standalone. Projects scaffolded with `saz auth` use their own generated `users` model and table instead and leave `identity.enabled` off.
 
 - **No OAuth/OIDC, social login, or field-level permissions**: Only password/token/session auth and user/group/model permissions are implemented (`docs-site/docs/status.md`).
 - **No custom user model**: `identity/repository/user.go` uses `identity/models.User`.
