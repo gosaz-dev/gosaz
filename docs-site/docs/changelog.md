@@ -11,6 +11,11 @@ the change.
 
 ## Unreleased
 
+- Changed (breaking): generated REST collection routes are served only at the
+  trailing-slash path (for example `/api/v1/posts/`); the slashless form now
+  returns `404`. Update clients that call collection URLs without the slash.
+- Fixed: generated schema code keeps `Serialize`, `OperationOnly`,
+  `UniqueForDate/Month/Year`, `ValidationTag` and `ErrorMessages` field options.
 - Added: `schema.TypedField[T]` supports generated, ORM-backed custom database
   column types, optional pointer values, and SQLite storage overrides.
 - Fixed: migration SQL type parsing handles schema-qualified, quoted, modified,
