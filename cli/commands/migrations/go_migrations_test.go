@@ -3,6 +3,7 @@ package migrations
 import (
 	"bytes"
 	"database/sql"
+	"go/format"
 	"os"
 	"path/filepath"
 	"testing"
@@ -46,6 +47,14 @@ func TestMakeMigrationsGoAndVersionNumbering(t *testing.T) {
 
 	goSrc, err := os.ReadFile(filepath.Join(dir, "000002_backfill_users.go"))
 	require.NoError(t, err)
+	formatted, err := format.Source(goSrc)
+	require.NoError(t, err)
+	require.Equal(t, goSrc, formatted, "generated Go migration must be gofmt-clean")
+	registrySrc, err := os.ReadFile(filepath.Join(dir, "registry.go"))
+	require.NoError(t, err)
+	formatted, err = format.Source(registrySrc)
+	require.NoError(t, err)
+	require.Equal(t, registrySrc, formatted, "generated registry must be gofmt-clean")
 	require.Contains(t, string(goSrc), "NewGoMigration(2, \"backfill_users\"")
 	require.Contains(t, string(goSrc), "WithGoDown(")
 
