@@ -15,6 +15,35 @@ import (
 	"github.com/gosaz-dev/gosaz/tests/testhelpers"
 )
 
+func TestCLIAddModelCompiles(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	workdir := t.TempDir()
+	projectDir := filepath.Join(workdir, "todo")
+	stdout, _, err := testhelpers.RunCLI(ctx, workdir, nil, []string{
+		"new", "todo", "--path", projectDir, "--template", "simple", "--database", "sqlite", "--docker=false",
+	}, 30*time.Second)
+	require.NoError(t, err, "saz new output: %s", stdout)
+
+	for _, args := range [][]string{
+		{"add", "app", "tasks"},
+		{"add", "model", "Task", "--app", "tasks", "--field", "title:string:required", "--field", "due_on:time"},
+		{"generate", "--models", "./app/tasks", "--output", "./app/tasks"},
+	} {
+		stdout, _, err := testhelpers.RunCLI(ctx, projectDir, nil, args, 60*time.Second)
+		require.NoError(t, err, "saz %v: %s", args, stdout)
+	}
+
+	check := "package tasks\n\nvar _ = Task{}.Title\nvar _ = Task{}.DueOn\nvar _ = TaskObjects\n"
+	require.NoError(t, os.WriteFile(filepath.Join(projectDir, "app", "tasks", "fields_check.go"), []byte(check), 0600))
+	require.NoError(t, patchGeneratedProject(projectDir))
+	cmd := exec.CommandContext(ctx, "go", "build", "./...")
+	cmd.Dir = projectDir
+	cmd.Env = append(os.Environ(), "GOFLAGS=-buildvcs=false")
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, "go build ./...: %s", out)
+}
+
 // TestCLIAddAppExampleCompiles follows the quickstart: the example model that
 // `saz add app --example` writes, and the code `saz generate` writes for
 // it, must compile against the framework.
