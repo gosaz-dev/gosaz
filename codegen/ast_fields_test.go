@@ -4,7 +4,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -536,15 +535,23 @@ func TestFieldOptions_UnsupportedStaticAndDynamicDiagnostics(t *testing.T) {
 func TestAllSchemaFieldOptsCoveredByCodegen(t *testing.T) {
 	schemaDir := filepath.Join("..", "schema")
 	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, schemaDir, func(info fs.FileInfo) bool {
-		return !strings.HasSuffix(info.Name(), "_test.go")
-	}, 0)
+	paths, err := filepath.Glob(filepath.Join(schemaDir, "*.go"))
 	require.NoError(t, err)
-	schemaPkg, ok := pkgs["schema"]
-	require.True(t, ok, "schema package not found in %s", schemaDir)
+	var files []*ast.File
+	for _, path := range paths {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(fset, path, nil, 0)
+		require.NoError(t, err)
+		if file.Name.Name == "schema" {
+			files = append(files, file)
+		}
+	}
+	require.NotEmpty(t, files, "schema package not found in %s", schemaDir)
 
 	var exportedOpts []string
-	for _, file := range schemaPkg.Files {
+	for _, file := range files {
 		for _, decl := range file.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
 			if !ok || fn.Recv != nil || !fn.Name.IsExported() {
