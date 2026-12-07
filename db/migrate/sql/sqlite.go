@@ -2,8 +2,11 @@ package sql
 
 import (
 	"fmt"
+	"maps"
 	"strings"
 
+	"github.com/gosaz-dev/gosaz/codegen"
+	"github.com/gosaz-dev/gosaz/db/dialect"
 	"github.com/gosaz-dev/gosaz/db/migrate/core"
 )
 
@@ -153,7 +156,11 @@ func (b *SQLiteBuilder) buildChangeUpSQL(change core.Change) (string, error) {
 	case *core.AddColumn:
 		return b.BuildAddColumn(c)
 	case *core.DropColumn:
-		return fmt.Sprintf("ALTER TABLE %s DROP COLUMN %s;", c.Table, c.ColumnName), nil
+		var index string
+		if c.Column != nil {
+			index, _ = c.Column.Options[core.SQLiteFieldUniqueIndexOption].(string)
+		}
+		return sqliteDropColumn(c.Table, c.ColumnName, index), nil
 	case *core.ModifyColumn:
 		return b.BuildModifyColumn(c)
 	case *core.RenameColumn:
@@ -211,7 +218,11 @@ func (b *SQLiteBuilder) buildChangeDownSQL(change core.Change) (string, error) {
 	case *core.RenameTable:
 		return fmt.Sprintf("ALTER TABLE %s RENAME TO %s;", c.NewName, c.OldName), nil
 	case *core.AddColumn:
-		return fmt.Sprintf("ALTER TABLE %s DROP COLUMN %s;", c.Table, c.Column.Name), nil
+		var index string
+		if optionBool(c.Column, "unique") {
+			index = SQLiteFieldUniqueIndexName(c.Table, c.Column)
+		}
+		return sqliteDropColumn(c.Table, columnName(c.Column), index), nil
 	case *core.DropColumn:
 		if c.Column != nil {
 			return b.BuildAddColumn(&core.AddColumn{Table: c.Table, Column: *c.Column})
@@ -388,9 +399,40 @@ func formatForeignKeyConstraint(c *core.AddForeignKey) (string, error) {
 		c.Relation.Name, c.TargetTable, onDelete, onUpdate), nil
 }
 
-// BuildAddColumn delegates to baseBuilder
+// BuildAddColumn uses a unique index because SQLite rejects UNIQUE in ADD COLUMN.
 func (b *SQLiteBuilder) BuildAddColumn(c *core.AddColumn) (string, error) {
-	return b.baseBuilder.BuildAddColumn(c)
+	if !optionBool(c.Column, "unique") {
+		return b.baseBuilder.BuildAddColumn(c)
+	}
+	column := c.Column
+	column.Options = maps.Clone(column.Options)
+	delete(column.Options, "unique")
+	add, err := b.baseBuilder.BuildAddColumn(&core.AddColumn{Table: c.Table, Column: column})
+	if err != nil {
+		return "", err
+	}
+	d := dialect.NewSQLiteDialect()
+	return fmt.Sprintf("%s\nCREATE UNIQUE INDEX %s ON %s (%s);",
+		add, d.QuoteIdentifier(SQLiteFieldUniqueIndexName(c.Table, c.Column)), c.Table, d.QuoteIdentifier(columnName(column))), nil
+}
+
+// SQLiteFieldUniqueIndexName returns the index backing an added unique field.
+func SQLiteFieldUniqueIndexName(table string, field generator.FieldDefinition) string {
+	if name, ok := field.Options[core.SQLiteFieldUniqueIndexOption].(string); ok && name != "" {
+		return name
+	}
+	// SQLite index names are database-wide. The table length disambiguates
+	// table and column names that contain underscores.
+	return fmt.Sprintf("%s%d_%s_%s", core.SQLiteFieldUniqueIndexPrefix, len(table), table, columnName(field))
+}
+
+func sqliteDropColumn(table, column, index string) string {
+	if index != "" {
+		d := dialect.NewSQLiteDialect()
+		return fmt.Sprintf("DROP INDEX IF EXISTS %s;\nALTER TABLE %s DROP COLUMN %s;",
+			d.QuoteIdentifier(index), table, d.QuoteIdentifier(column))
+	}
+	return fmt.Sprintf("ALTER TABLE %s DROP COLUMN %s;", table, column)
 }
 
 // BuildAddIndex delegates to baseBuilder

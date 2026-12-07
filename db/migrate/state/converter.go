@@ -1,9 +1,12 @@
 package state
 
 import (
+	"maps"
 	"sort"
+	"strings"
 
 	generator "github.com/gosaz-dev/gosaz/codegen"
+	"github.com/gosaz-dev/gosaz/db/migrate/core"
 	"github.com/gosaz-dev/gosaz/db/migrate/runner"
 )
 
@@ -38,6 +41,7 @@ func (s *SchemaState) ToModelDefinitions() []*generator.ModelDefinition {
 		}
 
 		// Convert columns to fields
+		fields := make(map[string]int, len(tableState.Columns))
 		for _, colName := range sortedKeys(tableState.Columns) {
 			colState := tableState.Columns[colName]
 			field := generator.FieldDefinition{
@@ -56,12 +60,22 @@ func (s *SchemaState) ToModelDefinitions() []*generator.ModelDefinition {
 			if colState.Unique {
 				field.Options["unique"] = true
 			}
+			fields[colName] = len(def.Fields)
 			def.Fields = append(def.Fields, field)
 		}
 
 		// Convert indexes
 		for _, idxName := range sortedKeys(tableState.Indexes) {
 			idxState := tableState.Indexes[idxName]
+			if idxState.Unique && len(idxState.Fields) == 1 && strings.HasPrefix(idxName, core.SQLiteFieldUniqueIndexPrefix) {
+				if pos, ok := fields[idxState.Fields[0]]; ok {
+					field := &def.Fields[pos]
+					field.Options = maps.Clone(field.Options)
+					field.Options["unique"] = true
+					field.Options[core.SQLiteFieldUniqueIndexOption] = idxName
+					continue
+				}
+			}
 			def.Meta.Indexes = append(def.Meta.Indexes, generator.IndexDefinition{
 				Name:   idxState.Name,
 				Fields: idxState.Fields,

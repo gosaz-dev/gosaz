@@ -168,7 +168,14 @@ func extractColumnDefinitions(sql string, searchStart int) (string, error) {
 		return "", fmt.Errorf("could not locate column definitions")
 	}
 	openIdx += searchStart
+	closeIdx := closingParen(sql, openIdx)
+	if closeIdx == -1 {
+		return "", fmt.Errorf("could not parse column definitions")
+	}
+	return sql[openIdx+1 : closeIdx], nil
+}
 
+func closingParen(sql string, openIdx int) int {
 	depth := 0
 	for i := openIdx; i < len(sql); i++ {
 		switch sql[i] {
@@ -179,11 +186,11 @@ func extractColumnDefinitions(sql string, searchStart int) (string, error) {
 		case ')':
 			depth--
 			if depth == 0 {
-				return sql[openIdx+1 : i], nil
+				return i
 			}
 		}
 	}
-	return "", fmt.Errorf("could not parse column definitions")
+	return -1
 }
 
 // parseColumnDefinition parses a single column definition
@@ -205,9 +212,8 @@ func (p *TableParser) parseColumnDefinition(colDef string) (generator.FieldDefin
 	if !ok {
 		return generator.FieldDefinition{}, fmt.Errorf("could not parse column type")
 	}
-	remaining = remaining[consumed:]
-
 	field := fieldForSQLType(columnName, sqlType)
+	remaining = extractGeneratedColumn(remaining[consumed:], &field)
 	// Keywords are matched outside quoted literals and the default
 	// expression, so a default such as 'NOT NULL' does not set them.
 	masked, defaultExpr, hasDefault := maskedClauses(remaining)
@@ -225,20 +231,6 @@ func (p *TableParser) parseColumnDefinition(colDef string) (generator.FieldDefin
 		field.AutoIncrement = true
 	}
 
-	// Check for GENERATED ALWAYS AS (expr)
-	upperRemaining := strings.ToUpper(masked)
-	if strings.Contains(upperRemaining, "GENERATED ALWAYS AS") && !strings.Contains(upperRemaining, "IDENTITY") {
-		field.Options["generated"] = true
-		startIdx := strings.Index(remaining, "(")
-		endIdx := strings.LastIndex(remaining, ")")
-		if startIdx != -1 && endIdx != -1 && endIdx > startIdx {
-			field.Options["generated_expr"] = strings.TrimSpace(remaining[startIdx+1 : endIdx])
-		}
-		if strings.Contains(upperRemaining, "STORED") {
-			field.Options["generated_stored"] = true
-		}
-	}
-
 	// Check for NOT NULL
 	if strings.Contains(strings.ToUpper(masked), "NOT NULL") {
 		field.Required = true
@@ -254,6 +246,28 @@ func (p *TableParser) parseColumnDefinition(colDef string) (generator.FieldDefin
 	}
 
 	return field, nil
+}
+
+var generatedColumnRegex = regexp.MustCompile(`(?i)\bGENERATED\s+ALWAYS\s+AS\s*\(`)
+var storedColumnRegex = regexp.MustCompile(`(?i)^\s*STORED\b`)
+
+// extractGeneratedColumn records the generated expression and removes it
+// from the text inspected for other column constraints.
+func extractGeneratedColumn(remaining string, field *generator.FieldDefinition) string {
+	match := generatedColumnRegex.FindStringIndex(maskQuoted(remaining))
+	if match == nil {
+		return remaining
+	}
+	open := match[1] - 1
+	close := closingParen(remaining, open)
+	if close == -1 {
+		return remaining
+	}
+	tail := remaining[close+1:]
+	field.Options["generated"] = true
+	field.Options["generated_expr"] = strings.TrimSpace(remaining[open+1 : close])
+	field.Options["generated_stored"] = storedColumnRegex.MatchString(tail)
+	return remaining[:match[0]] + " " + tail
 }
 
 // fieldForSQLType returns a field of the given SQL type, with the options its

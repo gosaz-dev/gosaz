@@ -52,3 +52,14 @@ func TestAlterColumnTypeChangesListsEveryTypeAction(t *testing.T) {
 		{Table: "posts", Column: "B", Type: "public.short_code"},
 	}, got)
 }
+
+func TestParseStatementAddColumnIgnoresSurroundingWhitespace(t *testing.T) {
+	changes, err := NewDDLParser().ParseStatement(&Statement{Text: "\n  ALTER TABLE items ADD COLUMN sku TEXT  \n"})
+	require.NoError(t, err)
+	require.Len(t, changes, 1)
+
+	add, ok := changes[0].(*core.AddColumn)
+	require.True(t, ok, "want *core.AddColumn, got %T", changes[0])
+	require.Equal(t, "items", add.Table)
+	require.Equal(t, "sku", add.Column.Name)
+}

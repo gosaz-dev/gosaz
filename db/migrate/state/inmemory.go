@@ -45,6 +45,11 @@ func (s *InMemoryState) Apply(changes []core.Change) error {
 		case *core.DropColumn:
 			if table, exists := s.state.Tables[c.Table]; exists {
 				delete(table.Columns, c.ColumnName)
+				if c.Column != nil {
+					if index, ok := c.Column.Options[core.SQLiteFieldUniqueIndexOption].(string); ok {
+						delete(table.Indexes, index)
+					}
+				}
 			}
 		case *core.ModifyColumn:
 			if err := s.applyModifyColumn(c); err != nil {
@@ -69,7 +74,12 @@ func (s *InMemoryState) Apply(changes []core.Change) error {
 				return err
 			}
 		case *core.DropIndex:
-			if table, exists := s.state.Tables[c.Table]; exists {
+			if strings.HasPrefix(c.IndexName, core.SQLiteFieldUniqueIndexPrefix) {
+				// SQLite's DROP INDEX names the index without an owning table.
+				for _, table := range s.state.Tables {
+					delete(table.Indexes, c.IndexName)
+				}
+			} else if table, exists := s.state.Tables[c.Table]; exists {
 				delete(table.Indexes, c.IndexName)
 			}
 		case *core.AddForeignKey:

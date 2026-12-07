@@ -307,20 +307,22 @@ func validateChanges(changes []core.Change, defs []*codegen.ModelDefinition) err
 			if _, exists := tableDefs[c.Table]; !exists {
 				return fmt.Errorf("foreign key references non-existent table: %s", c.Table)
 			}
-			// Validate target table exists in definitions
-			targetExists := false
-			for _, def := range defs {
-				if getTableNameFromDef(def) == c.TargetTable {
-					targetExists = true
-					break
-				}
-			}
-			if !targetExists {
+			_, targetExists := tableDefs[c.TargetTable]
+			if !targetExists && !isIdentityTable(c.TargetTable) {
 				return fmt.Errorf("foreign key %s.%s references non-existent target table: %s", c.Table, c.Relation.Name, c.TargetTable)
 			}
 		}
 	}
 	return nil
+}
+
+func isIdentityTable(table string) bool {
+	for _, identityTable := range identityModelTables {
+		if table == identityTable {
+			return true
+		}
+	}
+	return false
 }
 
 func migrationTxMode(upSQL, _ string) (sqlfile.TxMode, error) {
