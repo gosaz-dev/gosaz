@@ -153,6 +153,7 @@ func NewDBWithDriver(driver, dsn string, opts ...Option) (*DB, error) {
 		sqlDriver = "sqlite3"
 		canonicalDriver = "sqlite3"
 		d = dialect.NewSQLiteDialect()
+		dsn = ensureSQLiteForeignKeys(dsn)
 	default:
 		return nil, fmt.Errorf("unsupported database driver: %s", driver)
 	}

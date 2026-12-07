@@ -1,6 +1,7 @@
 package db
 
 import (
+	"net/url"
 	"strconv"
 	"strings"
 )
@@ -80,4 +81,63 @@ func DetectDriverFromDSN(dsn string) string {
 
 	// e. otherwise -> "postgres"
 	return "postgres"
+}
+
+// ensureSQLiteForeignKeys enforces _foreign_keys=1 on a SQLite DSN so
+// mattn/go-sqlite3 runs PRAGMA foreign_keys=ON on every pooled connection.
+// An explicit non-empty _foreign_keys or _fk value is respected; present-but-empty
+// values are replaced or dropped (rebuilding the query with net/url without
+// duplicates) so mattn/go-sqlite3 never silently leaves foreign keys disabled.
+// A DSN starting with "?" is normalized to "file:" + dsn to match SQLite's
+// empty-path URI behavior.
+func ensureSQLiteForeignKeys(dsn string) string {
+	if dsn == "" {
+		return "file:?_foreign_keys=1"
+	}
+	if strings.HasPrefix(dsn, "?") {
+		dsn = "file:" + dsn
+	}
+
+	pos := strings.IndexByte(dsn, '?')
+	if pos == -1 {
+		return dsn + "?_foreign_keys=1"
+	}
+
+	params, err := url.ParseQuery(dsn[pos+1:])
+	if err != nil {
+		return dsn
+	}
+
+	hasLong := params.Has("_foreign_keys")
+	hasShort := params.Has("_fk")
+	longNonEmpty := params.Get("_foreign_keys") != ""
+	shortNonEmpty := params.Get("_fk") != ""
+
+	switch {
+	case !hasLong && !hasShort:
+		if strings.HasSuffix(dsn, "?") || strings.HasSuffix(dsn, "&") {
+			return dsn + "_foreign_keys=1"
+		}
+		return dsn + "&_foreign_keys=1"
+	case longNonEmpty && (!hasShort || shortNonEmpty):
+		return dsn
+	case shortNonEmpty && !hasLong:
+		return dsn
+	case longNonEmpty && hasShort && !shortNonEmpty:
+		params.Del("_fk")
+		return dsn[:pos+1] + params.Encode()
+	case shortNonEmpty && hasLong && !longNonEmpty:
+		params.Del("_foreign_keys")
+		return dsn[:pos+1] + params.Encode()
+	default:
+		if hasLong && hasShort {
+			params.Del("_fk")
+			params.Set("_foreign_keys", "1")
+		} else if hasLong {
+			params.Set("_foreign_keys", "1")
+		} else {
+			params.Set("_fk", "1")
+		}
+		return dsn[:pos+1] + params.Encode()
+	}
 }

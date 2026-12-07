@@ -13,8 +13,9 @@ import (
 )
 
 const (
-	lockRetryDelay = 50 * time.Millisecond
-	cleanupTimeout = 5 * time.Second
+	lockRetryDelay          = 50 * time.Millisecond
+	cleanupTimeout          = 5 * time.Second
+	maxReportedFKViolations = 10
 )
 
 func joinError(result *error, err error, operation string) {
@@ -229,7 +230,7 @@ func (r *Runner) execSQLiteBoundary(ctx context.Context, conn *sql.Conn, command
 
 func (r *Runner) transaction(ctx context.Context, conn *sql.Conn, fn func(DBTX) error) (err error) {
 	if r.cfg.Driver == DriverSQLite {
-		return r.sqliteTransaction(ctx, conn, fn)
+		return r.sqliteTransaction(ctx, conn, false, fn)
 	}
 	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
@@ -255,7 +256,84 @@ func (r *Runner) transaction(ctx context.Context, conn *sql.Conn, fn func(DBTX) 
 	return nil
 }
 
-func (r *Runner) sqliteTransaction(ctx context.Context, conn *sql.Conn, fn func(DBTX) error) (err error) {
+// sqliteMigrationTransaction runs one SQLite migration step using SQLite's
+// documented ALTER TABLE procedure: disable foreign_keys on the pinned
+// connection before BEGIN IMMEDIATE (the pragma is a no-op inside a
+// transaction), execute the migration, run PRAGMA foreign_key_check before
+// COMMIT, and restore PRAGMA foreign_keys on the same connection after COMMIT
+// or ROLLBACK.
+func (r *Runner) sqliteMigrationTransaction(ctx context.Context, conn *sql.Conn, fn func(DBTX) error) (err error) {
+	var previous int
+	if err := conn.QueryRowContext(ctx, `PRAGMA foreign_keys`).Scan(&previous); err != nil {
+		return fmt.Errorf("read SQLite foreign_keys: %w", err)
+	}
+	if _, err := conn.ExecContext(ctx, `PRAGMA foreign_keys = OFF`); err != nil {
+		return fmt.Errorf("disable SQLite foreign_keys: %w", err)
+	}
+	defer func() {
+		if previous == 0 {
+			return
+		}
+		cleanup, cancel := cleanupContext(ctx)
+		defer cancel()
+		_, resetErr := conn.ExecContext(cleanup, `PRAGMA foreign_keys = ON`)
+		if errors.Is(resetErr, sql.ErrConnDone) {
+			return // This connection has already been discarded.
+		}
+		joinError(&err, resetErr, "restore SQLite foreign_keys")
+		if resetErr != nil {
+			joinError(&err, discardConn(conn), "discard SQLite migration connection")
+		}
+	}()
+	return r.sqliteTransaction(ctx, conn, true, fn)
+}
+
+func checkSQLiteForeignKeys(ctx context.Context, conn *sql.Conn) error {
+	rows, err := conn.QueryContext(ctx, `PRAGMA foreign_key_check`)
+	if err != nil {
+		return fmt.Errorf("run SQLite foreign_key_check: %w", err)
+	}
+	var violations []string
+	total := 0
+	for rows.Next() {
+		var table string
+		var rowID sql.NullInt64
+		var parent string
+		var fkID sql.NullInt64
+		if err := rows.Scan(&table, &rowID, &parent, &fkID); err != nil {
+			closeErr := rows.Close()
+			return errors.Join(fmt.Errorf("scan SQLite foreign_key_check row: %w", err), closeErr)
+		}
+		total++
+		if len(violations) < maxReportedFKViolations {
+			var entry string
+			if rowID.Valid {
+				entry = fmt.Sprintf("%s (rowid %d) -> %s", table, rowID.Int64, parent)
+			} else {
+				entry = fmt.Sprintf("%s -> %s", table, parent)
+			}
+			if fkID.Valid {
+				entry += fmt.Sprintf(" (fk %d)", fkID.Int64)
+			}
+			violations = append(violations, entry)
+		}
+	}
+	scanErr := rows.Err()
+	closeErr := rows.Close()
+	if err := errors.Join(scanErr, closeErr); err != nil {
+		return fmt.Errorf("finish SQLite foreign_key_check: %w", err)
+	}
+	if total > 0 {
+		if total > len(violations) {
+			violations = append(violations, fmt.Sprintf("... and %d more", total-len(violations)))
+		}
+		return fmt.Errorf("%w: SQLite foreign_key_check found %d violation(s): %s",
+			ErrForeignKeyViolation, total, strings.Join(violations, "; "))
+	}
+	return nil
+}
+
+func (r *Runner) sqliteTransaction(ctx context.Context, conn *sql.Conn, checkForeignKeys bool, fn func(DBTX) error) (err error) {
 	if err := r.execSQLiteBoundary(ctx, conn, "BEGIN IMMEDIATE"); err != nil {
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			joinError(&err, discardConn(conn), "discard SQLite migration connection after canceled begin")
@@ -277,6 +355,11 @@ func (r *Runner) sqliteTransaction(ctx context.Context, conn *sql.Conn, fn func(
 	}()
 	if err := fn(conn); err != nil {
 		return err
+	}
+	if checkForeignKeys {
+		if err := checkSQLiteForeignKeys(ctx, conn); err != nil {
+			return err
+		}
 	}
 	if err := r.execSQLiteBoundary(ctx, conn, "COMMIT"); err != nil {
 		return err
