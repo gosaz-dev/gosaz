@@ -107,8 +107,8 @@ Gosaz includes first-class support for all common relational and modern data typ
 | `String` | `string` | `VARCHAR(n)` with `MaxLength(n)`, otherwise `TEXT` | `schema.StringField(name, options...)` |
 | `Text` | `string` | `TEXT` | `schema.TextField(name, options...)` |
 | `Bool` | `bool` | `BOOLEAN` / `INTEGER` | `schema.BoolField(name, options...)` |
-| `Time` / `DateTime` | `time.Time` | `TIMESTAMP WITH TIME ZONE` / `TIMESTAMP` | `schema.TimeField(name, options...)` / `schema.DateTimeField(name, options...)` |
-| `Date` | `time.Time` | `DATE` | `schema.DateField(name, options...)` |
+| `Time` / `DateTime` | `time.Time`, `*time.Time` with `Optional()` | `TIMESTAMP WITH TIME ZONE` / `TIMESTAMP` | `schema.TimeField(name, options...)` / `schema.DateTimeField(name, options...)` |
+| `Date` | `time.Time`, `*time.Time` with `Optional()` | `DATE` | `schema.DateField(name, options...)` |
 | `Float64` | `float64` | `DOUBLE PRECISION` / `REAL` | `schema.Float64Field(name, options...)` / `schema.FloatField(name, options...)` |
 | `Float32` | `float32` | `REAL` | `schema.Float32Field(name, options...)` |
 | `Decimal` | `float64` | `NUMERIC(p,s)` (defaults to `NUMERIC(10,2)`) | `schema.DecimalField(name, options...)` |
@@ -117,6 +117,9 @@ Gosaz includes first-class support for all common relational and modern data typ
 | `UUID` | `string` | `UUID` / `CHAR(36)` | `schema.UUIDField(name, options...)` |
 | `JSON` | `[]byte` | `JSONB` / `TEXT` | `schema.JSONField(name, options...)` |
 | `Bytes` | `[]byte` | `BYTEA` / `BLOB` | `schema.BytesField(name, options...)` |
+
+For these temporal types, `Optional()` generates a pointer so SQL NULL reads
+as nil and serializes as JSON null. A later `Required()` restores `time.Time`.
 
 ---
 
@@ -208,7 +211,7 @@ schema.StringField("title",
 
 ### Choices & Enums
 
-`ChoicesOpts` attaches human-friendly values at runtime. `saz generate` and `makemigrations` accept literal `schema.NewChoice("value", "Label")` and `schema.Choice{Value: "...", Label: "..."}` arguments, while computed expressions still emit a diagnostic:
+`ChoicesOpts` attaches human-friendly values at runtime. `saz generate` and `makemigrations` accept `schema.NewChoice("value", "Label")` and `schema.Choice{Value: "...", Label: "..."}` arguments with string literals or constant expressions. Runtime values still emit a diagnostic.
 
 ```go
 schema.StringField("status",
@@ -372,7 +375,7 @@ This compiles your schema into high-performance Go types with zero runtime refle
 
 ### What generation can read
 
-Generation reads direct schema constructor calls in a returned slice, a `var` slice literal, an assignment, or an individual `append`. It cannot evaluate helper calls, values computed by functions, loops, conditional (`if` or `switch`) assembly, or appending computed slices. These constructs are reported as warnings; use `saz generate --strict` to turn any warning into an error.
+Generation reads direct schema constructor calls in a returned slice, a `var` slice literal, an assignment, or an individual `append`. It cannot evaluate helper calls, values computed by functions, loops, conditional (`if` or `switch`) assembly, or appending computed slices. These constructs usually produce warnings, which `saz generate --strict` treats as errors. A runtime value passed to `Default` is an error in every mode.
 
 ### Supported schema DSL
 
@@ -391,9 +394,11 @@ Supported forms:
 - **Fields:** `Int64Field`, `Int32Field`, `StringField`, `TextField`, `EmailField`,
   `URLField`, `UUIDField`, `BoolField`, `Float64Field`, `Float32Field`, `DecimalField`,
   `JSONField`, `BytesField`, `DateField`, `TimeField`, and `DateTimeField`. Each takes
-  literal options: `Primary`, `AutoIncrement`, `Required`, `Optional`, `Unique`,
+  options such as `Primary`, `AutoIncrement`, `Required`, `Optional`, `Unique`,
   `Default`, `MaxLength`, `MinLength`, `MinValue`, `MaxValue`, `MaxDigits`,
   `DecimalPlaces`, `HelpText`, `VerboseName`, `AutoNow`, and `AutoNowAdd`.
+  Scalar option arguments can use literals, constants in the model package,
+  and constant expressions such as `Default(BasePriority + 1)`.
 - **Relations:** `ForeignKeyField` and `OneToOneField` with `OnDelete(schema.Cascade...)`
   and `RelatedName`. Also declare the key column (for example `author_id`) in `Fields()`,
   or no foreign key is created.

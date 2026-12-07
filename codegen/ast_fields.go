@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"fmt"
 	"go/ast"
+	"go/constant"
 	"go/printer"
 	"go/token"
+	"math"
 	"strconv"
 	"strings"
 
@@ -15,7 +17,8 @@ import (
 // extractFields extracts field definitions from Fields() method
 func (p *ASTParser) extractFields(method *ast.FuncDecl) ([]FieldDefinition, error) {
 	var fields []FieldDefinition
-	processed := make(map[ast.Node]bool) // Track processed nodes
+	processed := make(map[*ast.CallExpr]bool)
+	var calls []*ast.CallExpr
 
 	if method == nil || method.Body == nil {
 		return fields, nil
@@ -23,15 +26,12 @@ func (p *ASTParser) extractFields(method *ast.FuncDecl) ([]FieldDefinition, erro
 
 	assignedExprs := collectAssignedExprs(method.Body)
 
-	// Helper to extract fields from a slice composite literal
-	extractFromSliceLit := func(compLit *ast.CompositeLit) {
-		for _, elt := range compLit.Elts {
-			elt = p.resolveAssignedExpr(elt, assignedExprs)
-			if call, ok := elt.(*ast.CallExpr); ok && !processed[call] {
+	collectCalls := func(exprs []ast.Expr) {
+		for _, expr := range exprs {
+			expr = p.resolveAssignedExpr(expr, assignedExprs)
+			if call, ok := expr.(*ast.CallExpr); ok && !processed[call] {
 				processed[call] = true
-				if field := p.extractFieldFromCall(call); field != nil {
-					fields = append(fields, *field)
-				}
+				calls = append(calls, call)
 			}
 		}
 	}
@@ -43,7 +43,7 @@ func (p *ASTParser) extractFields(method *ast.FuncDecl) ([]FieldDefinition, erro
 			for _, result := range s.Results {
 				resExpr := p.resolveAssignedExpr(result, assignedExprs)
 				if compLit, ok := resExpr.(*ast.CompositeLit); ok {
-					extractFromSliceLit(compLit)
+					collectCalls(compLit.Elts)
 				}
 			}
 		case *ast.DeclStmt:
@@ -52,45 +52,37 @@ func (p *ASTParser) extractFields(method *ast.FuncDecl) ([]FieldDefinition, erro
 					if valSpec, ok := spec.(*ast.ValueSpec); ok {
 						for _, val := range valSpec.Values {
 							if compLit, ok := val.(*ast.CompositeLit); ok {
-								extractFromSliceLit(compLit)
+								collectCalls(compLit.Elts)
 							}
 						}
 					}
 				}
 			}
 		case *ast.ExprStmt:
-			if call, ok := s.X.(*ast.CallExpr); ok {
-				if fnIdent, ok := call.Fun.(*ast.Ident); ok && fnIdent.Name == "append" && len(call.Args) > 1 {
-					for _, arg := range call.Args[1:] {
-						arg = p.resolveAssignedExpr(arg, assignedExprs)
-						if c, ok := arg.(*ast.CallExpr); ok && !processed[c] {
-							processed[c] = true
-							if field := p.extractFieldFromCall(c); field != nil {
-								fields = append(fields, *field)
-							}
-						}
-					}
-				}
+			if call, ok := s.X.(*ast.CallExpr); ok && isAppend(call) {
+				collectCalls(call.Args[1:])
 			}
 		case *ast.AssignStmt:
 			for _, rhs := range s.Rhs {
-				if compLit, ok := rhs.(*ast.CompositeLit); ok {
-					extractFromSliceLit(compLit)
-				}
-				if call, ok := rhs.(*ast.CallExpr); ok {
-					if fnIdent, ok := call.Fun.(*ast.Ident); ok && fnIdent.Name == "append" && len(call.Args) > 1 {
-						for _, arg := range call.Args[1:] {
-							arg = p.resolveAssignedExpr(arg, assignedExprs)
-							if c, ok := arg.(*ast.CallExpr); ok && !processed[c] {
-								processed[c] = true
-								if field := p.extractFieldFromCall(c); field != nil {
-									fields = append(fields, *field)
-								}
-							}
-						}
+				switch rhs := rhs.(type) {
+				case *ast.CompositeLit:
+					collectCalls(rhs.Elts)
+				case *ast.CallExpr:
+					if isAppend(rhs) {
+						collectCalls(rhs.Args[1:])
 					}
 				}
 			}
+		}
+	}
+
+	for _, call := range calls {
+		field, err := p.extractFieldFromCall(call)
+		if err != nil {
+			return nil, err
+		}
+		if field != nil {
+			fields = append(fields, *field)
 		}
 	}
 
@@ -98,31 +90,26 @@ func (p *ASTParser) extractFields(method *ast.FuncDecl) ([]FieldDefinition, erro
 }
 
 // extractFieldFromCall extracts a field definition from a call expression (which may be a method chain)
-func (p *ASTParser) extractFieldFromCall(call *ast.CallExpr) *FieldDefinition {
+func (p *ASTParser) extractFieldFromCall(call *ast.CallExpr) (*FieldDefinition, error) {
 	// Find the field builder call in the chain (Int64, String, etc.)
 	fieldBuilderCall, fieldType, fieldName := p.findFieldBuilderInChain(call)
 	if fieldBuilderCall == nil || fieldName == "" {
-		return nil
+		return nil, nil
 	}
 
-	// Extract all options from the entire method chain
 	options := make(map[string]interface{})
-	p.extractOptionsFromChain(call, options)
-
-	// Also extract options from variadic arguments of the field builder call.
-	// The functional API passes options as variadic args:
-	//   schema.StringField("name", schema.Required(), schema.MaxLength(200))
-	// These are in fieldBuilderCall.Args[1:] (index 0 is the field name).
-	p.extractOptionsFromVariadicArgs(fieldBuilderCall, options)
+	if err := p.extractOptionsFromVariadicArgs(fieldBuilderCall, options); err != nil {
+		return nil, err
+	}
+	if err := p.extractOptionsFromChain(call, options); err != nil {
+		return nil, err
+	}
 
 	// Build validation tag
 	validationTag := p.buildValidationTag(fieldType, options)
 
 	// Extract field properties from options
-	required := false
-	if req, ok := options["required"].(bool); ok {
-		required = req
-	}
+	required, explicitRequiredness := options["required"].(bool)
 
 	primaryKey := false
 	if pk, ok := options["primary"].(bool); ok {
@@ -142,6 +129,9 @@ func (p *ASTParser) extractFieldFromCall(call *ast.CallExpr) *FieldDefinition {
 	defaultValue := options["default"]
 
 	goType := p.mapFieldTypeToGoType(fieldType)
+	if goType == "time.Time" && explicitRequiredness && !required {
+		goType = "*time.Time"
+	}
 	if fieldType == typedFieldType {
 		validationTag = ""
 		if bareType, imports, ok := p.resolveTypedFieldType(fieldBuilderCall); ok {
@@ -168,7 +158,7 @@ func (p *ASTParser) extractFieldFromCall(call *ast.CallExpr) *FieldDefinition {
 		AutoIncrement: autoIncrement,
 		Default:       defaultValue,
 		Options:       options,
-	}
+	}, nil
 }
 
 // findFieldBuilderInChain finds the field builder call in a method chain and returns it along with field type and name
@@ -250,29 +240,23 @@ func (p *ASTParser) expressionString(expr ast.Expr) string {
 }
 
 // extractOptionsFromChain extracts all options from a method chain
-func (p *ASTParser) extractOptionsFromChain(expr ast.Expr, options map[string]interface{}) {
+func (p *ASTParser) extractOptionsFromChain(expr ast.Expr, options map[string]interface{}) error {
 	switch x := expr.(type) {
 	case *ast.CallExpr:
 		if sel, ok := x.Fun.(*ast.SelectorExpr); ok {
-			methodName := sel.Sel.Name
-
-			// Skip Build() - it's just a finalizer
-			// Skip field builder methods (Int64, String, etc.) - we already handled those
-			if methodName != "Build" && !p.isFieldBuilder(methodName) {
-				// Extract option from this method call
-				p.extractOptionFromMethod(methodName, x, options)
+			if err := p.extractOptionsFromChain(sel.X, options); err != nil {
+				return err
 			}
-
-			// Continue traversing down the chain
-			p.extractOptionsFromChain(sel.X, options)
-		} else {
-			// Not a selector, continue with the function
-			p.extractOptionsFromChain(x.Fun, options)
+			if name := sel.Sel.Name; name != "Build" && !p.isFieldBuilder(name) {
+				return p.extractOptionFromMethod(name, x, options)
+			}
+			return nil
 		}
+		return p.extractOptionsFromChain(x.Fun, options)
 	case *ast.SelectorExpr:
-		// Continue traversing
-		p.extractOptionsFromChain(x.X, options)
+		return p.extractOptionsFromChain(x.X, options)
 	}
+	return nil
 }
 
 // extractOptionsFromVariadicArgs extracts options from variadic arguments of
@@ -281,16 +265,13 @@ func (p *ASTParser) extractOptionsFromChain(expr ast.Expr, options map[string]in
 //	schema.StringField("name", schema.Required(), schema.MaxLength(200))
 //
 // The variadic args are call expressions passed as arguments at index 1+.
-func (p *ASTParser) extractOptionsFromVariadicArgs(fieldBuilderCall *ast.CallExpr, options map[string]interface{}) {
-	if fieldBuilderCall == nil {
-		return
-	}
+func (p *ASTParser) extractOptionsFromVariadicArgs(fieldBuilderCall *ast.CallExpr, options map[string]interface{}) error {
 	start := 1
 	if fieldType, ok := p.indexedFieldBuilderName(fieldBuilderCall.Fun); ok && fieldType == typedFieldType {
 		start = 2
 		options[optionCustom] = true
 		if len(fieldBuilderCall.Args) > 1 {
-			if sqlType, ok := unquoteStringLit(fieldBuilderCall.Args[1]); ok && strings.TrimSpace(sqlType) != "" {
+			if sqlType, ok := literalString(fieldBuilderCall.Args[1]); ok && strings.TrimSpace(sqlType) != "" {
 				options[optionDBType] = strings.TrimSpace(sqlType)
 			}
 		}
@@ -312,8 +293,11 @@ func (p *ASTParser) extractOptionsFromVariadicArgs(fieldBuilderCall *ast.CallExp
 		default:
 			continue
 		}
-		p.extractOptionFromMethod(methodName, optionCall, options)
+		if err := p.extractOptionFromMethod(methodName, optionCall, options); err != nil {
+			return err
+		}
 	}
+	return nil
 }
 
 // isFieldBuilder checks if a name is a field builder function
@@ -416,7 +400,6 @@ var fieldOptionParsers = map[string]func(p *ASTParser, call *ast.CallExpr, optio
 	"MinLength":            intOption("min_length"),
 	"MaxValue":             floatOption("max_value"),
 	"MinValue":             floatOption("min_value"),
-	"Default":              parseDefaultOption,
 	"HelpText":             stringOption("help_text"),
 	"VerboseName":          stringOption("verbose_name"),
 	"AutoNow":              trueOption("auto_now"),
@@ -506,44 +489,33 @@ func parseOptionalOption(_ *ASTParser, _ *ast.CallExpr, options map[string]inter
 	options["required"] = false
 }
 
-func parseDefaultOption(p *ASTParser, call *ast.CallExpr, options map[string]interface{}) {
-	if len(call.Args) > 0 {
-		if defaultValue := p.extractDefaultValue(call); defaultValue != nil {
-			options["default"] = defaultValue
-		}
+func parseChoicesOption(p *ASTParser, call *ast.CallExpr, options map[string]interface{}) {
+	if len(call.Args) == 0 {
+		return
 	}
-}
-
-func parseChoicesOption(_ *ASTParser, call *ast.CallExpr, options map[string]interface{}) {
-	if len(call.Args) > 0 {
-		options["has_choices"] = true
-		var choices []string
-		for _, arg := range call.Args {
-			if lit, ok := arg.(*ast.BasicLit); ok && lit.Kind == token.STRING {
-				choices = append(choices, strings.Trim(lit.Value, `"`))
-			} else if comp, ok := arg.(*ast.CompositeLit); ok {
-				for _, elt := range comp.Elts {
-					if slit, ok := elt.(*ast.BasicLit); ok && slit.Kind == token.STRING {
-						choices = append(choices, strings.Trim(slit.Value, `"`))
-					}
+	options["has_choices"] = true
+	var choices []string
+	for _, arg := range call.Args {
+		if comp, ok := arg.(*ast.CompositeLit); ok {
+			for _, elt := range comp.Elts {
+				if value, ok := p.stringConstant(elt); ok {
+					choices = append(choices, value)
 				}
 			}
+		} else if value, ok := p.stringConstant(arg); ok {
+			choices = append(choices, value)
 		}
-		if len(choices) > 0 {
-			options["choices"] = choices
-		}
+	}
+	if len(choices) > 0 {
+		options["choices"] = choices
 	}
 }
 
-func parseChoicePairsOption(_ *ASTParser, call *ast.CallExpr, options map[string]interface{}) {
+func parseChoicePairsOption(p *ASTParser, call *ast.CallExpr, options map[string]interface{}) {
 	pairs := make([]string, 0, len(call.Args))
 	for _, arg := range call.Args {
-		lit, ok := arg.(*ast.BasicLit)
-		if !ok || lit.Kind != token.STRING {
-			return
-		}
-		value, err := strconv.Unquote(lit.Value)
-		if err != nil {
+		value, ok := p.stringConstant(arg)
+		if !ok {
 			return
 		}
 		pairs = append(pairs, value)
@@ -560,18 +532,6 @@ func parseChoicePairsOption(_ *ASTParser, call *ast.CallExpr, options map[string
 	options["choices"] = choices
 }
 
-func unquoteStringLit(expr ast.Expr) (string, bool) {
-	lit, ok := expr.(*ast.BasicLit)
-	if !ok || lit.Kind != token.STRING {
-		return "", false
-	}
-	val, err := strconv.Unquote(lit.Value)
-	if err != nil {
-		return "", false
-	}
-	return val, true
-}
-
 func (p *ASTParser) isSchemaSym(expr ast.Expr, name string) bool {
 	sel, ok := expr.(*ast.SelectorExpr)
 	if !ok || sel.Sel.Name != name {
@@ -585,8 +545,8 @@ func (p *ASTParser) extractNewChoiceCall(call *ast.CallExpr) (string, bool) {
 	if !p.isSchemaSym(call.Fun, "NewChoice") || len(call.Args) != 2 {
 		return "", false
 	}
-	val, ok1 := unquoteStringLit(call.Args[0])
-	_, ok2 := unquoteStringLit(call.Args[1])
+	val, ok1 := p.stringConstant(call.Args[0])
+	_, ok2 := p.stringConstant(call.Args[1])
 	return val, ok1 && ok2
 }
 
@@ -606,7 +566,7 @@ func (p *ASTParser) extractChoiceCompositeLit(comp *ast.CompositeLit) (string, b
 			if !ok {
 				return "", false
 			}
-			unquoted, ok := unquoteStringLit(kv.Value)
+			unquoted, ok := p.stringConstant(kv.Value)
 			if !ok {
 				return "", false
 			}
@@ -621,12 +581,12 @@ func (p *ASTParser) extractChoiceCompositeLit(comp *ast.CompositeLit) (string, b
 		}
 		return val, hasVal
 	}
-	val, ok := unquoteStringLit(comp.Elts[0])
+	val, ok := p.stringConstant(comp.Elts[0])
 	if !ok {
 		return "", false
 	}
 	if len(comp.Elts) == 2 {
-		if _, ok := unquoteStringLit(comp.Elts[1]); !ok {
+		if _, ok := p.stringConstant(comp.Elts[1]); !ok {
 			return "", false
 		}
 	}
@@ -674,7 +634,7 @@ func parseGeneratedColumnOption(p *ASTParser, call *ast.CallExpr, options map[st
 	}
 }
 
-func extractStringMapLit(comp *ast.CompositeLit) (map[string]string, bool) {
+func (p *ASTParser) extractStringMapLit(comp *ast.CompositeLit) (map[string]string, bool) {
 	if comp == nil {
 		return nil, false
 	}
@@ -684,11 +644,11 @@ func extractStringMapLit(comp *ast.CompositeLit) (map[string]string, bool) {
 		if !ok {
 			return nil, false
 		}
-		key, ok := unquoteStringLit(kv.Key)
+		key, ok := p.stringConstant(kv.Key)
 		if !ok {
 			return nil, false
 		}
-		val, ok := unquoteStringLit(kv.Value)
+		val, ok := p.stringConstant(kv.Value)
 		if !ok {
 			return nil, false
 		}
@@ -697,7 +657,7 @@ func extractStringMapLit(comp *ast.CompositeLit) (map[string]string, bool) {
 	return msgs, true
 }
 
-func parseErrorMessagesOption(_ *ASTParser, call *ast.CallExpr, options map[string]interface{}) {
+func parseErrorMessagesOption(p *ASTParser, call *ast.CallExpr, options map[string]interface{}) {
 	if len(call.Args) != 1 {
 		return
 	}
@@ -705,52 +665,61 @@ func parseErrorMessagesOption(_ *ASTParser, call *ast.CallExpr, options map[stri
 	if !ok {
 		return
 	}
-	if msgs, ok := extractStringMapLit(comp); ok {
+	if msgs, ok := p.extractStringMapLit(comp); ok {
 		options["error_messages"] = msgs
 	}
 }
 
-// extractOptionFromMethod extracts option value from a method call
-func (p *ASTParser) extractOptionFromMethod(methodName string, call *ast.CallExpr, options map[string]interface{}) {
-	if parser, ok := fieldOptionParsers[methodName]; ok {
-		parser(p, call, options)
-	}
+func isStaticFieldOption(name string) bool {
+	_, ok := fieldOptionParsers[name]
+	return ok || name == "Default"
 }
 
-// extractDefaultValue extracts default value from a function call
-func (p *ASTParser) extractDefaultValue(call *ast.CallExpr) interface{} {
-	if len(call.Args) == 0 {
-		return nil
+func (p *ASTParser) extractOptionFromMethod(methodName string, call *ast.CallExpr, options map[string]interface{}) error {
+	if methodName == "Default" {
+		if len(call.Args) != 1 {
+			return fmt.Errorf("%s: Default expects one argument", p.fset.Position(call.Pos()))
+		}
+		arg := call.Args[0]
+		value, ok := p.defaultConstant(arg)
+		if !ok {
+			return fmt.Errorf("%s: Default(%s) requires a static string, boolean, real number, or nil", p.fset.Position(arg.Pos()), p.expressionString(arg))
+		}
+		options["default"] = value
+	} else if parse, ok := fieldOptionParsers[methodName]; ok {
+		parse(p, call, options)
 	}
-
-	arg := call.Args[0]
-
-	// Try string
-	if str := p.extractStringArg(call); str != "" {
-		return str
-	}
-
-	// Try int
-	if intVal := p.extractIntArg(call); intVal != nil {
-		return *intVal
-	}
-
-	// Try float
-	if floatVal := p.extractFloatArg(call); floatVal != nil {
-		return *floatVal
-	}
-
-	// Try bool
-	if boolVal := p.extractBoolArg(call); boolVal != nil {
-		return *boolVal
-	}
-
-	// Try identifier (like true, false, nil)
-	if ident, ok := arg.(*ast.Ident); ok {
-		return ident.Name
-	}
-
 	return nil
+}
+
+func (p *ASTParser) defaultConstant(expr ast.Expr) (any, bool) {
+	if p.values[expr].IsNil() {
+		return nil, true
+	}
+	value := p.constantValue(expr)
+	switch value.Kind() {
+	case constant.String:
+		return constant.StringVal(value), true
+	case constant.Bool:
+		return constant.BoolVal(value), true
+	case constant.Int:
+		if n, ok := constant.Int64Val(value); ok {
+			// Small defaults retain their int type, with the same range on every GOARCH.
+			if n >= math.MinInt32 && n <= math.MaxInt32 {
+				return int(n), true
+			}
+			return n, true
+		}
+		n, ok := constant.Uint64Val(value)
+		return n, ok
+	case constant.Float:
+		n, _ := constant.Float64Val(value)
+		return n, !math.IsInf(n, 0)
+	}
+	if str, ok := p.schemaConstantString(expr); ok {
+		return str, true
+	}
+	return nil, false
 }
 
 // buildValidationTag builds a validation tag from field type and options

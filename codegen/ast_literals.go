@@ -3,122 +3,171 @@ package generator
 import (
 	"fmt"
 	"go/ast"
+	"go/build"
+	"go/constant"
+	"go/importer"
 	"go/token"
+	"go/types"
+	"io"
+	"os"
+	"os/exec"
 	"strconv"
 	"strings"
 )
 
-// extractStringArg extracts a string argument from a function call
+func recordConstantValues(fset *token.FileSet, dir, name string, files []*ast.File, values map[ast.Expr]types.TypeAndValue) {
+	// Generation may run before imports or embedded generated types are
+	// available. Keep the constant results from this package even when other
+	// expressions fail to type-check, and let the AST parser handle the DSL.
+	config := types.Config{
+		Importer: importer.ForCompiler(fset, "gc", func(path string) (io.ReadCloser, error) {
+			return openExportData(dir, path)
+		}),
+		Error: func(error) {},
+		Sizes: types.SizesFor("gc", build.Default.GOARCH),
+	}
+	_, _ = config.Check(name, fset, files, &types.Info{Types: values})
+}
+
+func openExportData(dir, path string) (io.ReadCloser, error) {
+	if err := checkImportPath(path); err != nil {
+		return nil, err
+	}
+	// Resolve imports in the model's module, including local replacements.
+	// #nosec G204 -- path is validated as a Go import path and passed after "--" to `go list`.
+	cmd := exec.Command("go", "list", "-export", "-f", "{{.Export}}", "--", path)
+	cmd.Dir = dir
+	output, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("load export data for %s: %w", path, err)
+	}
+	return os.Open(strings.TrimSpace(string(output)))
+}
+
+func checkImportPath(path string) error {
+	if path == "" {
+		return fmt.Errorf("invalid import path %q: must not be empty", path)
+	}
+	if strings.HasPrefix(path, "-") {
+		return fmt.Errorf("invalid import path %q: must not start with '-'", path)
+	}
+	for elem := range strings.SplitSeq(path, "/") {
+		if elem == "" {
+			return fmt.Errorf("invalid import path %q: empty path element", path)
+		}
+		if elem[0] == '.' || elem[len(elem)-1] == '.' {
+			return fmt.Errorf("invalid import path %q: invalid path element %q", path, elem)
+		}
+		for i := 0; i < len(elem); i++ {
+			c := elem[i]
+			if !isImportPathByte(c) {
+				return fmt.Errorf("invalid import path %q: disallowed character %q", path, c)
+			}
+		}
+	}
+	return nil
+}
+
+func isImportPathByte(c byte) bool {
+	return ('a' <= c && c <= 'z') ||
+		('A' <= c && c <= 'Z') ||
+		('0' <= c && c <= '9') ||
+		c == '-' || c == '.' || c == '_' || c == '~' || c == '+'
+}
+
+func (p *ASTParser) constantValue(expr ast.Expr) constant.Value {
+	if value := p.values[expr].Value; value != nil {
+		return value
+	}
+	// The syntactic parser can also consume detached literals.
+	switch expr := expr.(type) {
+	case *ast.BasicLit:
+		return constant.MakeFromLiteral(expr.Value, expr.Kind, 0)
+	case *ast.Ident:
+		if p.values == nil {
+			switch expr.Name {
+			case "true":
+				return constant.MakeBool(true)
+			case "false":
+				return constant.MakeBool(false)
+			}
+		}
+	}
+	return constant.MakeUnknown()
+}
+
+func (p *ASTParser) stringConstant(expr ast.Expr) (string, bool) {
+	if value := p.constantValue(expr); value.Kind() == constant.String {
+		return constant.StringVal(value), true
+	}
+	return p.schemaConstantString(expr)
+}
+
 func (p *ASTParser) extractStringArg(call *ast.CallExpr) string {
 	if len(call.Args) == 0 {
 		return ""
 	}
-
-	if lit, ok := call.Args[0].(*ast.BasicLit); ok && lit.Kind == token.STRING {
-		if unquoted, err := strconv.Unquote(lit.Value); err == nil {
-			return unquoted
-		}
-		return strings.Trim(lit.Value, `"`)
-	}
-
-	return ""
+	return p.extractStringFromExpr(call.Args[0])
 }
 
-// extractIntArg extracts an integer argument from a function call
 func (p *ASTParser) extractIntArg(call *ast.CallExpr) *int {
 	if len(call.Args) == 0 {
 		return nil
 	}
-
-	if lit, ok := call.Args[0].(*ast.BasicLit); ok && lit.Kind == token.INT {
-		var val int
-		if _, err := fmt.Sscanf(lit.Value, "%d", &val); err == nil {
-			return &val
-		}
-	}
-
-	return nil
+	return p.extractIntFromExpr(call.Args[0])
 }
 
-// extractFloatArg extracts a float argument from a function call
 func (p *ASTParser) extractFloatArg(call *ast.CallExpr) *float64 {
 	if len(call.Args) == 0 {
 		return nil
 	}
-
-	if lit, ok := call.Args[0].(*ast.BasicLit); ok && (lit.Kind == token.FLOAT || lit.Kind == token.INT) {
-		var val float64
-		if _, err := fmt.Sscanf(lit.Value, "%f", &val); err == nil {
-			return &val
-		}
+	value := constant.ToFloat(p.constantValue(call.Args[0]))
+	if value.Kind() == constant.Unknown {
+		return nil
 	}
-
-	return nil
+	n, _ := constant.Float64Val(value)
+	return &n
 }
 
-// extractBoolArg extracts a boolean argument from a function call
 func (p *ASTParser) extractBoolArg(call *ast.CallExpr) *bool {
 	return p.extractBoolArgAt(call, 0)
 }
 
-// extractBoolArgAt extracts a boolean argument at the given index from a function call
 func (p *ASTParser) extractBoolArgAt(call *ast.CallExpr, index int) *bool {
 	if len(call.Args) <= index {
 		return nil
 	}
-
-	if ident, ok := call.Args[index].(*ast.Ident); ok {
-		if ident.Name == "true" {
-			val := true
-			return &val
-		} else if ident.Name == "false" {
-			val := false
-			return &val
-		}
-	}
-
-	return nil
+	return p.extractBoolFromExpr(call.Args[index])
 }
 
-// extractStringFromExpr extracts a string value from an AST expression
 func (p *ASTParser) extractStringFromExpr(expr ast.Expr) string {
-	if value, ok := p.schemaConstantString(expr); ok {
-		return value
-	}
-	if lit, ok := expr.(*ast.BasicLit); ok && lit.Kind == token.STRING {
-		if unquoted, err := strconv.Unquote(lit.Value); err == nil {
-			return unquoted
-		}
-		// Remove quotes
-		if len(lit.Value) >= 2 {
-			return lit.Value[1 : len(lit.Value)-1]
-		}
-	}
-	return ""
+	value, _ := p.stringConstant(expr)
+	return value
 }
 
-// extractIntFromExpr extracts an int value from an AST expression
 func (p *ASTParser) extractIntFromExpr(expr ast.Expr) *int {
-	if lit, ok := expr.(*ast.BasicLit); ok && lit.Kind == token.INT {
-		var val int
-		if _, err := fmt.Sscanf(lit.Value, "%d", &val); err == nil {
-			return &val
-		}
+	n, ok := constant.Int64Val(constant.ToInt(p.constantValue(expr)))
+	if !ok || int64(int(n)) != n {
+		return nil
 	}
-	return nil
+	value := int(n)
+	return &value
 }
 
-// extractBoolFromExpr extracts a bool value from an AST expression
 func (p *ASTParser) extractBoolFromExpr(expr ast.Expr) *bool {
-	if ident, ok := expr.(*ast.Ident); ok {
-		if ident.Name == "true" {
-			val := true
-			return &val
-		}
-		if ident.Name == "false" {
-			val := false
-			return &val
-		}
+	value := p.constantValue(expr)
+	if value.Kind() != constant.Bool {
+		return nil
 	}
-	return nil
+	n := constant.BoolVal(value)
+	return &n
+}
+
+func literalString(expr ast.Expr) (string, bool) {
+	literal, ok := expr.(*ast.BasicLit)
+	if !ok || literal.Kind != token.STRING {
+		return "", false
+	}
+	value, err := strconv.Unquote(literal.Value)
+	return value, err == nil
 }

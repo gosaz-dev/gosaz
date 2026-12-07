@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gosaz-dev/gosaz/utils"
 )
@@ -117,6 +118,7 @@ func (qs *BaseQuerySet[T]) prepareScanArgs(instance *T, columns []string, fieldM
 	type localHolder struct {
 		field  reflect.Value
 		holder *interface{}
+		column string
 	}
 	localHolders := make([]localHolder, 0)
 
@@ -157,7 +159,7 @@ func (qs *BaseQuerySet[T]) prepareScanArgs(instance *T, columns []string, fieldM
 				if !info.fieldInfo.Required && field.Kind() != reflect.Ptr {
 					holder := new(interface{})
 					scanArgs[i] = holder
-					localHolders = append(localHolders, localHolder{field: field, holder: holder})
+					localHolders = append(localHolders, localHolder{field: field, holder: holder, column: col})
 				} else {
 					scanArgs[i] = field.Addr().Interface()
 				}
@@ -174,7 +176,9 @@ func (qs *BaseQuerySet[T]) prepareScanArgs(instance *T, columns []string, fieldM
 			if lh.holder == nil || *lh.holder == nil {
 				continue
 			}
-			setFieldValue(lh.field, *lh.holder)
+			if err := setFieldValue(lh.field, *lh.holder); err != nil {
+				return fmt.Errorf("scan column %s: %w", lh.column, err)
+			}
 		}
 
 		for relName, fields := range relatedHolders {
@@ -260,8 +264,8 @@ func (qs *BaseQuerySet[T]) prepareScanArgs(instance *T, columns []string, fieldM
 							}
 							continue
 						}
-						if *holder != nil {
-							setFieldValue(structField, *holder)
+						if err := setFieldValue(structField, *holder); err != nil {
+							return fmt.Errorf("scan related field %s.%s: %w", relName, fName, err)
 						}
 					}
 				}
@@ -320,12 +324,27 @@ func (target *nullableScannerTarget) Scan(src interface{}) error {
 	return nil
 }
 
-// Helper to set field value with type conversion
-func setFieldValue(field reflect.Value, value interface{}) {
+// setFieldValue assigns a held column value using the model's field type.
+func setFieldValue(field reflect.Value, value any) error {
+	if value == nil {
+		if field.Kind() == reflect.Ptr {
+			field.SetZero()
+		}
+		return nil
+	}
+
 	val := reflect.ValueOf(value)
-	if val.Type().ConvertibleTo(field.Type()) {
+	if val.CanConvert(field.Type()) {
 		field.Set(val.Convert(field.Type()))
-		return
+		return nil
+	}
+	if field.Kind() == reflect.Ptr {
+		elem := reflect.New(field.Type().Elem())
+		if err := setFieldValue(elem.Elem(), value); err != nil {
+			return err
+		}
+		field.Set(elem)
+		return nil
 	}
 
 	raw := value
@@ -335,15 +354,29 @@ func setFieldValue(field reflect.Value, value interface{}) {
 
 	switch field.Kind() {
 	case reflect.String:
-		if s, ok := raw.(string); ok {
-			field.SetString(s)
+		switch v := raw.(type) {
+		case string:
+			field.SetString(v)
+			return nil
+		case time.Time:
+			field.SetString(v.Format(time.RFC3339Nano))
+			return nil
+		}
+	case reflect.Slice:
+		if field.Type().Elem().Kind() == reflect.Uint8 {
+			if t, ok := value.(time.Time); ok {
+				field.SetBytes([]byte(t.Format(time.RFC3339Nano)))
+				return nil
+			}
 		}
 	case reflect.Bool:
 		switch v := raw.(type) {
 		case string:
-			if parsed, err := strconv.ParseBool(v); err == nil {
-				field.SetBool(parsed)
+			parsed, err := strconv.ParseBool(v)
+			if err != nil {
+				return err
 			}
+			field.SetBool(parsed)
 		case int64:
 			field.SetBool(v != 0)
 		case int32:
@@ -352,55 +385,37 @@ func setFieldValue(field reflect.Value, value interface{}) {
 			field.SetBool(v != 0)
 		case float64:
 			field.SetBool(v != 0)
+		default:
+			return fmt.Errorf("cannot convert %T to %s", value, field.Type())
 		}
+		return nil
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
-		switch v := raw.(type) {
-		case string:
-			if parsed, err := strconv.ParseInt(v, 10, 64); err == nil {
-				field.SetInt(parsed)
+		if v, ok := raw.(string); ok {
+			parsed, err := strconv.ParseInt(v, 10, field.Type().Bits())
+			if err != nil {
+				return err
 			}
-		case float64:
-			field.SetInt(int64(v))
-		case int:
-			field.SetInt(int64(v))
-		case int32:
-			field.SetInt(int64(v))
-		case int64:
-			field.SetInt(v)
+			field.SetInt(parsed)
+			return nil
 		}
 	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
-		switch v := raw.(type) {
-		case string:
-			if parsed, err := strconv.ParseUint(v, 10, 64); err == nil {
-				field.SetUint(parsed)
+		if v, ok := raw.(string); ok {
+			parsed, err := strconv.ParseUint(v, 10, field.Type().Bits())
+			if err != nil {
+				return err
 			}
-		case float64:
-			field.SetUint(uint64(v))
-		case int:
-			if v >= 0 {
-				field.SetUint(uint64(v))
-			}
-		case int64:
-			if v >= 0 {
-				field.SetUint(uint64(v))
-			}
-		case uint64:
-			field.SetUint(v)
+			field.SetUint(parsed)
+			return nil
 		}
 	case reflect.Float32, reflect.Float64:
-		switch v := raw.(type) {
-		case string:
-			if parsed, err := strconv.ParseFloat(v, 64); err == nil {
-				field.SetFloat(parsed)
+		if v, ok := raw.(string); ok {
+			parsed, err := strconv.ParseFloat(v, field.Type().Bits())
+			if err != nil {
+				return err
 			}
-		case float64:
-			field.SetFloat(v)
-		case float32:
-			field.SetFloat(float64(v))
-		case int:
-			field.SetFloat(float64(v))
-		case int64:
-			field.SetFloat(float64(v))
+			field.SetFloat(parsed)
+			return nil
 		}
 	}
+	return fmt.Errorf("cannot convert %T to %s", value, field.Type())
 }

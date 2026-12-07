@@ -2220,6 +2220,17 @@ func setFieldValue(field reflect.Value, value interface{}, schemaField ...*schem
 		return nil
 	}
 
+	fieldType := field.Type()
+	if (value == nil || value == "") && (fieldType == reflect.TypeFor[time.Time]() || fieldType == reflect.TypeFor[*time.Time]()) {
+		if fieldSchema != nil && fieldSchema.Required {
+			return errors.New("is required")
+		}
+		if field.Kind() == reflect.Ptr {
+			field.SetZero()
+			return nil
+		}
+	}
+
 	if value == nil {
 		switch field.Kind() {
 		case reflect.Ptr, reflect.Interface, reflect.Slice, reflect.Map:
@@ -2227,8 +2238,6 @@ func setFieldValue(field reflect.Value, value interface{}, schemaField ...*schem
 		}
 		return nil
 	}
-
-	fieldType := field.Type()
 
 	// []byte fields (codegen JSON/Bytes): accept a base64 string like
 	// encoding/json does, or an array of byte values.

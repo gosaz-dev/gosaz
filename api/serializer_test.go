@@ -4,6 +4,9 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+	"time"
+
+	"github.com/gosaz-dev/gosaz/schema"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -202,4 +205,65 @@ func TestBaseSerializer_Errors(t *testing.T) {
 	// After validation failure, errors should be populated
 	// (This depends on validation implementation)
 	_ = errors
+}
+
+type optionalTimeResponse struct {
+	schema.BaseSchema
+	DueOn    *time.Time `json:"due_on"`
+	StartAt  *time.Time `json:"start_at"`
+	FinishAt *time.Time `json:"finish_at"`
+}
+
+func (optionalTimeResponse) Fields() []schema.Field {
+	return []schema.Field{
+		schema.DateField("due_on", schema.Optional()),
+		schema.TimeField("start_at", schema.Optional()),
+		schema.DateTimeField("finish_at", schema.Optional()),
+	}
+}
+
+func TestSerializeOptionalTimes(t *testing.T) {
+	stamp := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name  string
+		value *time.Time
+		want  string
+	}{
+		{"null", nil, `{"due_on":null,"start_at":null,"finish_at":null}`},
+		{"populated", &stamp, `{"due_on":"2026-12-07","start_at":"2026-12-07T00:00:00Z","finish_at":"2026-12-07T00:00:00Z"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			data, err := json.Marshal(SerializeModel(optionalTimeResponse{DueOn: tc.value, StartAt: tc.value, FinishAt: tc.value}))
+			require.NoError(t, err)
+			assert.JSONEq(t, tc.want, string(data))
+		})
+	}
+}
+
+type requiredDateInput struct {
+	schema.BaseSchema
+	DueOn time.Time `json:"due_on"`
+}
+
+func (requiredDateInput) Fields() []schema.Field {
+	return []schema.Field{schema.DateField("due_on", schema.Optional(), schema.Required())}
+}
+
+func TestPopulateNullableTemporalFields(t *testing.T) {
+	stamp := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	for _, input := range []string{`""`, "null"} {
+		t.Run(input, func(t *testing.T) {
+			optional := &optionalTimeResponse{DueOn: &stamp, StartAt: &stamp, FinishAt: &stamp}
+			var data map[string]any
+			require.NoError(t, json.Unmarshal([]byte(`{"due_on":`+input+`,"start_at":`+input+`,"finish_at":`+input+`}`), &data))
+			require.NoError(t, populateFromMap(optional, data))
+			assert.Nil(t, optional.DueOn)
+			assert.Nil(t, optional.StartAt)
+			assert.Nil(t, optional.FinishAt)
+			assert.NoError(t, validateModelInstance(optional, false))
+
+			required := new(requiredDateInput)
+			assert.ErrorContains(t, populateFromMap(required, data), `field "due_on": is required`)
+		})
+	}
 }

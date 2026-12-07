@@ -280,14 +280,17 @@ func structToMap(v reflect.Value, model interface{}, schemaFields map[string]sch
 				result[key] = modelToMap(value.Interface())
 			}
 		case reflect.Ptr:
-			if !value.IsNil() {
-				if value.Type().Elem() == reflect.TypeOf(time.Time{}) {
-					if timeVal, ok := value.Interface().(*time.Time); ok && timeVal != nil {
-						result[key] = formatSchemaTime(*timeVal, fieldSchema.Type)
-					}
+			if timeVal, ok := value.Interface().(*time.Time); ok {
+				if timeVal != nil {
+					result[key] = formatSchemaTime(*timeVal, fieldSchema.Type)
 				} else {
-					result[key] = modelToMap(value.Elem().Interface())
+					switch fieldSchema.Type {
+					case schema.TypeDate, schema.TypeTime, schema.TypeDateTime:
+						result[key] = nil
+					}
 				}
+			} else if !value.IsNil() {
+				result[key] = modelToMap(value.Elem().Interface())
 			}
 		case reflect.Slice, reflect.Array:
 			if fieldSchema.Type == schema.TypeJSON {
@@ -361,7 +364,9 @@ func schemaFieldsForJSON(model interface{}) map[string]schema.Field {
 
 	out := make(map[string]schema.Field)
 	for _, field := range s.Fields() {
-		if field.Type != schema.TypeJSON && field.Type != schema.TypeDate && field.Type != schema.TypeCustom {
+		switch field.Type {
+		case schema.TypeJSON, schema.TypeCustom, schema.TypeDate, schema.TypeTime, schema.TypeDateTime:
+		default:
 			continue
 		}
 		if resolved, ok := schema.ResolveField(model, field); ok {

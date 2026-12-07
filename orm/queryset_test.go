@@ -1,9 +1,12 @@
 package orm
 
 import (
+	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
 
+	"github.com/gosaz-dev/gosaz/db"
 	"github.com/gosaz-dev/gosaz/schema"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -214,7 +217,7 @@ func TestSetFieldValue_ConvertsNumericBytes(t *testing.T) {
 	var price float64
 	field := reflect.ValueOf(&price).Elem()
 
-	setFieldValue(field, []byte("19.99"))
+	require.NoError(t, setFieldValue(field, []byte("19.99")))
 
 	assert.Equal(t, 19.99, price)
 }
@@ -223,9 +226,78 @@ func TestSetFieldValue_ConvertsIntBytes(t *testing.T) {
 	var count int64
 	field := reflect.ValueOf(&count).Elem()
 
-	setFieldValue(field, []byte("42"))
+	require.NoError(t, setFieldValue(field, []byte("42")))
 
 	assert.Equal(t, int64(42), count)
+}
+
+func TestSetFieldValue_ConvertsTimeToStringAndBytes(t *testing.T) {
+	stamp := time.Date(2026, 12, 7, 18, 22, 20, 123456000, time.UTC)
+	want := stamp.Format(time.RFC3339Nano)
+
+	var str string
+	require.NoError(t, setFieldValue(reflect.ValueOf(&str).Elem(), stamp))
+	assert.Equal(t, want, str)
+
+	var strPtr *string
+	require.NoError(t, setFieldValue(reflect.ValueOf(&strPtr).Elem(), stamp))
+	require.NotNil(t, strPtr)
+	assert.Equal(t, want, *strPtr)
+
+	var raw []byte
+	require.NoError(t, setFieldValue(reflect.ValueOf(&raw).Elem(), stamp))
+	assert.Equal(t, []byte(want), raw)
+}
+
+type stringTimestampModel struct {
+	schema.BaseSchema
+	ID        int64  `db:"id"`
+	Name      string `db:"name"`
+	CreatedAt string `db:"created_at"`
+	UpdatedAt string `db:"updated_at"`
+}
+
+func (stringTimestampModel) Fields() []schema.Field {
+	return []schema.Field{
+		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
+		schema.StringField("name", schema.Required()),
+		schema.TimeField("created_at", schema.AutoNowAdd()),
+		schema.TimeField("updated_at", schema.Optional()),
+	}
+}
+
+func (stringTimestampModel) Meta() schema.Meta {
+	return schema.Meta{TableName: "string_timestamp_models"}
+}
+
+func TestManagerGet_ScansTimestampColumnIntoOptionalStringField(t *testing.T) {
+	database, err := db.NewDB(filepath.Join(t.TempDir(), "string-ts.sqlite"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = database.Close() })
+
+	_, err = database.Exec(`CREATE TABLE string_timestamp_models (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		name TEXT NOT NULL,
+		created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+		updated_at TIMESTAMP
+	)`)
+	require.NoError(t, err)
+
+	stamp := time.Date(2026, 12, 7, 18, 22, 20, 0, time.UTC)
+	_, err = database.Exec(
+		`INSERT INTO string_timestamp_models (name, created_at, updated_at) VALUES (?, ?, NULL)`,
+		"Electronics", stamp,
+	)
+	require.NoError(t, err)
+
+	manager, err := NewManagerWithDB[stringTimestampModel]("string_timestamp_models", database)
+	require.NoError(t, err)
+
+	got, err := manager.Get(t.Context(), 1)
+	require.NoError(t, err)
+	assert.Equal(t, "Electronics", got.Name)
+	assert.Equal(t, stamp.Format(time.RFC3339Nano), got.CreatedAt)
+	assert.Equal(t, "", got.UpdatedAt)
 }
 
 // Note: buildSQL and other build methods are not exported

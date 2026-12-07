@@ -11,12 +11,27 @@ the change.
 
 ## Unreleased
 
+### Breaking
+
+- Explicitly optional `DateField`, `TimeField`, and `DateTimeField` columns
+  now generate `*time.Time` fields and typed ORM accessors. Regenerate models
+  and update callers to handle nil for SQL NULL. The API emits JSON null for
+  these values (#601).
+
+### Fixed
+
 - `saz add model` scaffolds a schema import, embeds the generated model fields,
   and uses snake_case plural table names by default ([#600](https://github.com/gosaz-dev/gosaz/issues/600)).
 - `saz generate` and `saz makemigrations --auto` now report an error
   when a `ForeignKeyField` or `OneToOneField` has no matching column in
   `Fields()`. They also validate column types against known integer and UUID
   primary keys. [#603](https://github.com/gosaz-dev/gosaz/issues/603)
+- Code generation and automatic migrations evaluate package constants and
+  constant expressions in field options. A runtime `Default` now stops
+  generation with a source-positioned error (#602).
+- The API treats empty strings as NULL for optional `*time.Time` fields.
+- Code generation resolves defaults from imported constants and emits wide
+  integer defaults that compile on 32-bit Go targets.
 - Server startup sets a process-wide ORM default database for unbound model
   managers and admin sites. Manager and default bindings are race-safe.
   Use `Manager.WithDB` to bind a copy for tests, replicas, or multi-tenant

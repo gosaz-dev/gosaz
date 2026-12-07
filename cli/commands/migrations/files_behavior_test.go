@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gosaz-dev/gosaz/cli/commands/generation"
 	"github.com/gosaz-dev/gosaz/cli/core"
 )
 
@@ -99,6 +100,49 @@ func (Widget) Meta() schema.Meta { return schema.Meta{TableName:"widgets"} }
 	}
 	if !strings.Contains(strings.ToLower(string(data)), "create table if not exists widgets") {
 		t.Fatalf("generated SQL: %q", data)
+	}
+}
+
+func TestGenerateThenMakeMigrationsWithConstDefault(t *testing.T) {
+	root := t.TempDir()
+	models := filepath.Join(root, "models")
+	migrations := filepath.Join(root, "migrations")
+	if err := os.Mkdir(models, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	source := `package models
+import "github.com/gosaz-dev/gosaz/schema"
+const PriorityNormal = 2
+type Task struct { TaskGenerated }
+func (Task) Fields() []schema.Field {
+	return []schema.Field{
+		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
+		schema.Int64Field("priority", schema.Default(PriorityNormal)),
+	}
+}
+func (Task) Meta() schema.Meta { return schema.Meta{TableName: "tasks"} }
+`
+	if err := os.WriteFile(filepath.Join(models, "models.go"), []byte(source), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	generate := generation.NewGenerateCommand()
+	def := generate.Definition()
+	if err := def.ParseFlags([]string{"--models", models, "--strict"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := generate.Execute(&core.Context{Cmd: def}, nil); err != nil {
+		t.Fatal(err)
+	}
+	_, err := createMigrationCommand(t, migrations, []string{"--models", models, "--auto"}, "initial")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sql, err := os.ReadFile(filepath.Join(migrations, "000001_initial.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(sql), `"priority" INTEGER DEFAULT 2`) {
+		t.Fatalf("generated SQL: %s", sql)
 	}
 }
 

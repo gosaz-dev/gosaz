@@ -154,7 +154,7 @@ func formatDefaultValue(value interface{}, goType string, fieldType string, fiel
 			return "TRUE"
 		}
 		return "FALSE"
-	case int, int32, int64:
+	case int, int32, int64, uint64:
 		return fmt.Sprintf("%d", v)
 	case float32, float64:
 		// For Decimal fields, format to match decimal places

@@ -34,7 +34,12 @@ func TestUnsupportedExpressionsProduceDiagnostics(t *testing.T) {
 				t.Fatal(err)
 			}
 			parser := NewASTParser()
-			if _, err := parser.ParseFile(filename); err != nil {
+			_, err := parser.ParseFile(filename)
+			if test.name == "chained helper default" {
+				if err == nil || !strings.Contains(err.Error(), "Default(loadDefault())") {
+					t.Fatalf("want static default error, got %v", err)
+				}
+			} else if err != nil {
 				t.Fatal(err)
 			}
 			diagnostics := parser.Diagnostics()
