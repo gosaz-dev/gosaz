@@ -132,7 +132,7 @@ func TestGenerateCommand_APIFlag_RejectsNonIntegerPrimaryKey(t *testing.T) {
 			} else {
 				assert.Contains(t, err.Error(), "non-integer primary key")
 			}
-			assert.NoFileExists(t, filepath.Join(tmpDir, "api_gen.go"))
+			assert.NoFileExists(t, filepath.Join(tmpDir, "api.go"))
 		})
 	}
 }
@@ -232,12 +232,13 @@ func TestGenerateCommand_APIFlag(t *testing.T) {
 			assert.Contains(t, string(genBytes), "var ProductObjects = orm.MustNewManager[Product]")
 			genGoOutputs = append(genGoOutputs, genBytes)
 
-			// api_gen.go check
-			apiFile := filepath.Join(tmpDir, "api_gen.go")
+			// api.go check
+			apiFile := filepath.Join(tmpDir, "api.go")
 			if tc.expectAPI {
 				assert.FileExists(t, apiFile)
 				apiBytes, err := os.ReadFile(apiFile)
 				require.NoError(t, err)
+				assert.NotContains(t, string(apiBytes), "DO NOT EDIT")
 				assert.Contains(t, string(apiBytes), "type ProductSerializer struct")
 				assert.Contains(t, string(apiBytes), "type ProductViewSet struct")
 				assert.Contains(t, string(apiBytes), "RegisterAPIRoutes(router *gosazhttp.Router)")
@@ -302,7 +303,7 @@ func TestGenerateCommand_AppDirectory_APIFlag(t *testing.T) {
 			require.NoError(t, err)
 			genGoOutputs = append(genGoOutputs, genBytes)
 
-			apiFile := filepath.Join(appDir, "api_gen.go")
+			apiFile := filepath.Join(appDir, "api.go")
 			if tc.expectAPI {
 				assert.FileExists(t, apiFile)
 			} else {
@@ -414,7 +415,7 @@ func (ManualKey) Fields() []schema.Field {
 	oldGen := []byte("previous generated models\n")
 	oldAPI := []byte("previous generated API\n")
 	require.NoError(t, os.WriteFile(filepath.Join(firstDir, "gen.go"), oldGen, 0o600))
-	require.NoError(t, os.WriteFile(filepath.Join(firstDir, "api_gen.go"), oldAPI, 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(firstDir, "api.go"), oldAPI, 0o600))
 
 	command := NewGenerateCommand().Definition()
 	require.NoError(t, command.Flags().Set("models", appsDir))
@@ -426,10 +427,37 @@ func (ManualKey) Fields() []schema.Field {
 
 	gotGen, readErr := os.ReadFile(filepath.Join(firstDir, "gen.go"))
 	require.NoError(t, readErr)
-	gotAPI, readErr := os.ReadFile(filepath.Join(firstDir, "api_gen.go"))
+	gotAPI, readErr := os.ReadFile(filepath.Join(firstDir, "api.go"))
 	require.NoError(t, readErr)
 	assert.Equal(t, oldGen, gotGen)
 	assert.Equal(t, oldAPI, gotAPI)
+}
+
+func TestGenerateCommand_AppDirectory_SkipsExistingAPIFile(t *testing.T) {
+	tmpDir := t.TempDir()
+	appsDir := filepath.Join(tmpDir, "app")
+	customDir := filepath.Join(appsDir, "custom")
+	freshDir := filepath.Join(appsDir, "fresh")
+	require.NoError(t, os.MkdirAll(customDir, 0o755))
+	require.NoError(t, os.MkdirAll(freshDir, 0o755))
+
+	require.NoError(t, os.WriteFile(filepath.Join(customDir, "models.go"), []byte(testModelSource), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(freshDir, "models.go"), []byte(testModelSource), 0o600))
+	customAPI := []byte("package testmodels\n\n// custom user-edited API\n")
+	require.NoError(t, os.WriteFile(filepath.Join(customDir, "api.go"), customAPI, 0o600))
+
+	command := NewGenerateCommand().Definition()
+	require.NoError(t, command.Flags().Set("models", appsDir))
+	require.NoError(t, command.Flags().Set("output", appsDir))
+	require.NoError(t, command.Flags().Set("api", "true"))
+	require.NoError(t, NewGenerateCommand().Execute(&core.Context{Cmd: command}, nil))
+
+	gotCustomAPI, err := os.ReadFile(filepath.Join(customDir, "api.go"))
+	require.NoError(t, err)
+	assert.Equal(t, customAPI, gotCustomAPI)
+	assert.FileExists(t, filepath.Join(customDir, "gen.go"))
+	assert.FileExists(t, filepath.Join(freshDir, "gen.go"))
+	assert.FileExists(t, filepath.Join(freshDir, "api.go"))
 }
 
 func TestGenerateRejectsUnreadableAppModels(t *testing.T) {

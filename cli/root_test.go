@@ -31,10 +31,11 @@ func TestRootCommandScaffoldsWithoutPrompts(t *testing.T) {
 	t.Chdir(filepath.Join(workdir, "myapp"))
 	root.SetArgs([]string{"add", "app", "blog"})
 	require.NoError(t, root.Execute())
-	for _, name := range []string{"models.go", "admin.go", "api.go"} {
+	for _, name := range []string{"models.go", "admin.go"} {
 		_, err := os.Stat(filepath.Join(workdir, "myapp", "app", "blog", name))
 		require.NoError(t, err)
 	}
+	require.NoFileExists(t, filepath.Join(workdir, "myapp", "app", "blog", "api.go"))
 }
 
 func TestRootShellListsProjectModelsAndDatabaseConfig(t *testing.T) {

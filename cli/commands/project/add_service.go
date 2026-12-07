@@ -1,6 +1,7 @@
 package project
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -111,25 +112,20 @@ func (c *AddServiceCommand) Execute(ctx *core.Context, args []string) error {
 	// Generate service code
 	serviceCode := generateServiceCode(packageName, serviceName, inject)
 
-	// Append or create file
-	file, err := os.OpenFile(filepath.Clean(filePath), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0600)
+	// Read existing file or start a new one, then format and write
+	existing, err := os.ReadFile(filepath.Clean(filePath))
 	if err != nil {
-		return fmt.Errorf("failed to open service file: %w", err)
-	}
-	defer file.Close()
-
-	// Check if file is empty, add package declaration
-	info, _ := file.Stat()
-	if info.Size() == 0 {
-		file.WriteString(fmt.Sprintf("package %s\n\n", packageName))
+		if !os.IsNotExist(err) {
+			return fmt.Errorf("failed to read service file: %w", err)
+		}
+		existing = []byte(fmt.Sprintf("package %s\n\n", packageName))
+	} else if len(bytes.TrimSpace(existing)) == 0 {
+		existing = []byte(fmt.Sprintf("package %s\n\n", packageName))
 	}
 
-	if _, err := file.WriteString("\n" + serviceCode); err != nil {
+	combined := append(existing, []byte("\n"+serviceCode)...)
+	if err := writeFormattedGoFile(filePath, combined, 0600); err != nil {
 		return fmt.Errorf("failed to write service code: %w", err)
-	}
-
-	if err := file.Close(); err != nil {
-		return fmt.Errorf("failed to close service file: %w", err)
 	}
 
 	fmt.Printf("✓ Added service %s\n", serviceName)

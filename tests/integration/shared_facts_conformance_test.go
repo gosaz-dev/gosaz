@@ -45,8 +45,8 @@ func TestSharedFactsConformance(t *testing.T) {
 	generatedText := string(generated)
 	for _, want := range []string{
 		"OptionalNote string `json:\"optional_note\" db:\"optional_note\" validate:\"max=40\"`",
-		"Name string `json:\"name\" db:\"name\" validate:\"required,max=60\"`",
-		"State string `json:\"state\" db:\"state\" validate:\"required,max=20\"`",
+		"Name         string `json:\"name\" db:\"name\" validate:\"required,max=60\"`",
+		"State        string `json:\"state\" db:\"state\" validate:\"required,max=20\"`",
 		"ExternalCode string `json:\"external_code\" db:\"external_code\" validate:\"required,unique,max=32\"`",
 		"schema.StringField(\"optional_note\", schema.Optional(), schema.MaxLength(40))",
 		"schema.StringField(\"state\", schema.Required(), schema.MaxLength(20), schema.Default(\"draft\"))",

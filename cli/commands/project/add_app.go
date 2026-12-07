@@ -2,7 +2,6 @@ package project
 
 import (
 	"fmt"
-	"go/format"
 	"os"
 	"path/filepath"
 	"strings"
@@ -25,7 +24,7 @@ func (c *AddAppCommand) Definition() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "app [app-name]",
 		Short: "Add a new app to the project",
-		Long:  "Create a new app directory with models.go, admin.go, and api.go files",
+		Long:  "Create a new app directory with models.go and admin.go files",
 		Args:  cobra.ExactArgs(1),
 	}
 	cmd.Flags().Bool("example", false, "Include an example model in models.go")
@@ -63,15 +62,12 @@ func (c *AddAppCommand) Execute(ctx *core.Context, args []string) error {
 		return fmt.Errorf("failed to create app directory: %w", err)
 	}
 
-	// Create models.go
+	// Prepare models.go content
 	modelsPath := filepath.Join(appPath, "models.go")
 	modelsContent := `package ` + appName + `
 
 // Add models with saz add model.
 `
-	if err := os.WriteFile(filepath.Clean(modelsPath), []byte(modelsContent), 0600); err != nil {
-		return fmt.Errorf("failed to create models.go: %w", err)
-	}
 
 	// Create admin.go. Example apps register their generated model with the
 	// default site mounted by the project template; blank apps remain a stub.
@@ -87,38 +83,11 @@ func init() {
 	}
 }
 `
-		if err := os.WriteFile(filepath.Clean(adminPath), []byte(adminContent), 0600); err != nil {
+		if err := writeFormattedGoFile(adminPath, []byte(adminContent), 0600); err != nil {
 			return fmt.Errorf("failed to create admin.go: %w", err)
 		}
 	} else if err := templates.WriteTemplateFile(filepath.Clean(adminPath), "admin.go.tmpl", templates.TemplateData{AppName: appName}, 0600); err != nil {
 		return fmt.Errorf("failed to create admin.go: %w", err)
-	}
-
-	// Create api.go
-	apiPath := filepath.Join(appPath, "api.go")
-	apiContent := `package ` + appName + `
-
-import (
-	"github.com/gosaz-dev/gosaz/api"
-	httplib "github.com/gosaz-dev/gosaz/server"
-)
-
-func init() {
-	// Auto-register API routes
-	// Example:
-	// RegisterYourAPI(router)
-}
-
-// RegisterYourAPI registers API endpoints
-func RegisterYourAPI(router *httplib.Router) {
-	// Create viewset and register routes here
-	apiRouter := api.NewRouter("/api/v1")
-	// apiRouter.Register("resource", viewset)
-	apiRouter.RegisterRoutes(router)
-}
-`
-	if err := os.WriteFile(filepath.Clean(apiPath), []byte(apiContent), 0600); err != nil {
-		return fmt.Errorf("failed to create api.go: %w", err)
 	}
 
 	// Optionally create example model.
@@ -165,11 +134,7 @@ func (Example) Hooks() *schema.ModelHooks {
 `
 		modelsContent = exampleModel
 	}
-	formattedModels, err := format.Source([]byte(modelsContent))
-	if err != nil {
-		return fmt.Errorf("failed to format models.go: %w", err)
-	}
-	if err := os.WriteFile(filepath.Clean(modelsPath), formattedModels, 0600); err != nil {
+	if err := writeFormattedGoFile(modelsPath, []byte(modelsContent), 0600); err != nil {
 		return fmt.Errorf("failed to create models.go: %w", err)
 	}
 
@@ -181,7 +146,7 @@ func (Example) Hooks() *schema.ModelHooks {
 
 	fmt.Printf("✓ Created app: %s\n", appName)
 	fmt.Printf("  Location: %s\n", appPath)
-	fmt.Printf("  Files: models.go, admin.go, api.go\n")
+	fmt.Printf("  Files: models.go, admin.go\n")
 	if !mainExists {
 		fmt.Printf("  Note: cmd/server/main.go not found; import this app from your server entry point.\n")
 	}

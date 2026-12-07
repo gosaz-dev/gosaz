@@ -2,8 +2,11 @@ package project
 
 import (
 	"fmt"
+	"go/parser"
+	"go/token"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/AlecAivazis/survey/v2"
@@ -108,25 +111,31 @@ func (c *AddAPICommand) Execute(ctx *core.Context, args []string) error {
 		}
 	}
 
-	// Generate API code
-	apiCode, err := generateAPICode(appName, modelName, resourceName, resourcePath, graphql)
+	// Read existing api.go or initialize a new one if absent
+	existing, err := os.ReadFile(filepath.Clean(apiPath))
+	if err != nil {
+		if !os.IsNotExist(err) {
+			return fmt.Errorf("failed to read api.go: %w", err)
+		}
+		existing = []byte(fmt.Sprintf(`package %s
+
+import (
+	"github.com/gosaz-dev/gosaz/api"
+	httplib "github.com/gosaz-dev/gosaz/server"
+)
+`, appName))
+	}
+
+	// Generate API code using the server import alias already present in api.go.
+	serverAlias := detectServerImportAlias(existing)
+	apiCode, err := generateAPICodeWithServerAlias(appName, modelName, resourceName, resourcePath, graphql, serverAlias)
 	if err != nil {
 		return err
 	}
 
-	// Append to api.go
-	file, err := os.OpenFile(filepath.Clean(apiPath), os.O_APPEND|os.O_WRONLY, 0600)
-	if err != nil {
-		return fmt.Errorf("failed to open api.go: %w", err)
-	}
-	defer file.Close()
-
-	if _, err := file.WriteString("\n" + apiCode); err != nil {
-		return fmt.Errorf("failed to write API code: %w", err)
-	}
-
-	if err := file.Close(); err != nil {
-		return fmt.Errorf("failed to close api.go: %w", err)
+	combined := append(existing, []byte("\n"+apiCode)...)
+	if err := writeFormattedGoFile(apiPath, combined, 0600); err != nil {
+		return fmt.Errorf("failed to write api.go: %w", err)
 	}
 
 	fmt.Printf("✓ Added API %s to app %s\n", resourceName, appName)
@@ -142,14 +151,21 @@ func (c *AddAPICommand) Execute(ctx *core.Context, args []string) error {
 // The resource name is converted to a CamelCase Go identifier for the
 // Register<Name>API function; resourcePath is used verbatim as the URL segment.
 func generateAPICode(appName, modelName, resourceName, resourcePath string, graphql bool) (string, error) {
+	return generateAPICodeWithServerAlias(appName, modelName, resourceName, resourcePath, graphql, "httplib")
+}
+
+func generateAPICodeWithServerAlias(appName, modelName, resourceName, resourcePath string, graphql bool, serverAlias string) (string, error) {
 	resourceIdent, err := templates.GoIdentifier(resourceName)
 	if err != nil {
 		return "", fmt.Errorf("invalid resource name: %w", err)
 	}
+	if serverAlias == "" {
+		serverAlias = "httplib"
+	}
 	var sb strings.Builder
 
 	sb.WriteString(fmt.Sprintf("\n// Register%sAPI registers the %s API endpoints\n", resourceIdent, resourceName))
-	sb.WriteString(fmt.Sprintf("func Register%sAPI(router *httplib.Router) {\n", resourceIdent))
+	sb.WriteString(fmt.Sprintf("func Register%sAPI(router *%s.Router) {\n", resourceIdent, serverAlias))
 	sb.WriteString(fmt.Sprintf("\t// %sObjects is the manager `saz generate` writes for %s.\n", modelName, modelName))
 	sb.WriteString("\tviewset := api.NewBaseViewSet(\n")
 	sb.WriteString(fmt.Sprintf("\t\tNew%sSerializer,\n", modelName))
@@ -187,4 +203,30 @@ func generateAPICode(appName, modelName, resourceName, resourcePath string, grap
 	}
 
 	return sb.String(), nil
+}
+
+// detectServerImportAlias inspects existing Go source for an import of
+// github.com/gosaz-dev/gosaz/server and returns the package identifier to use
+// for Router references (e.g., "gosazhttp", "httplib", or "server").
+func detectServerImportAlias(src []byte) string {
+	file, err := parser.ParseFile(token.NewFileSet(), "api.go", src, parser.ImportsOnly)
+	if err != nil {
+		return "httplib"
+	}
+	for _, spec := range file.Imports {
+		importPath, err := strconv.Unquote(spec.Path.Value)
+		if err != nil || importPath != "github.com/gosaz-dev/gosaz/server" {
+			continue
+		}
+		if spec.Name != nil {
+			if spec.Name.Name == "_" || spec.Name.Name == "." {
+				continue
+			}
+			if spec.Name.Name != "" {
+				return spec.Name.Name
+			}
+		}
+		return "server"
+	}
+	return "httplib"
 }

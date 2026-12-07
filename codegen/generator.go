@@ -2,6 +2,7 @@ package generator
 
 import (
 	"fmt"
+	"path/filepath"
 )
 
 // Generator is the main code generator
@@ -52,23 +53,26 @@ func (g *Generator) Generate() error {
 		return nil
 	}
 
-	// Validate all API constraints before writing either generated file so a
-	// failed API generation cannot leave models and API output out of sync.
 	if g.generateAPI {
-		if err := ValidateAPIModels(definitions); err != nil {
-			return fmt.Errorf("failed to generate API code: %w", err)
-		}
-	}
-
-	if g.generateAPI {
-		apiDefinitions, register, err := g.apiDefinitions(definitions)
+		apiExists, err := apiFileExists(filepath.Join(g.outputDir, "api.go"))
 		if err != nil {
-			return fmt.Errorf("failed to inspect API declarations: %w", err)
-		}
-		if err := g.writer.writeCombinedAndAPI(definitions, apiDefinitions, register, g.outputDir); err != nil {
 			return fmt.Errorf("failed to generate API code: %w", err)
 		}
-		return nil
+		if !apiExists {
+			// Validate all API constraints before writing either file so a
+			// failed API generation cannot leave models and API output out of sync.
+			if err := ValidateAPIModels(definitions); err != nil {
+				return fmt.Errorf("failed to generate API code: %w", err)
+			}
+			apiDefinitions, register, err := g.apiDefinitions(definitions)
+			if err != nil {
+				return fmt.Errorf("failed to inspect API declarations: %w", err)
+			}
+			if err := g.writer.writeCombinedAndAPI(definitions, apiDefinitions, register, g.outputDir); err != nil {
+				return fmt.Errorf("failed to generate API code: %w", err)
+			}
+			return nil
+		}
 	}
 
 	// Generate all models in a single gen.go file.
@@ -79,7 +83,7 @@ func (g *Generator) Generate() error {
 	return nil
 }
 
-// GenerateAPI parses schemas and generates REST API code (api_gen.go)
+// GenerateAPI parses schemas and generates editable REST API code (api.go) if it does not already exist.
 func (g *Generator) GenerateAPI() error {
 	definitions, err := g.parser.ParseDirectory(g.modelsDir)
 	if err != nil {
@@ -89,6 +93,15 @@ func (g *Generator) GenerateAPI() error {
 	if len(definitions) == 0 {
 		return nil
 	}
+
+	exists, err := apiFileExists(filepath.Join(g.outputDir, "api.go"))
+	if err != nil {
+		return fmt.Errorf("failed to generate API code: %w", err)
+	}
+	if exists {
+		return nil
+	}
+
 	if err := ValidateAPIModels(definitions); err != nil {
 		return fmt.Errorf("failed to generate API code: %w", err)
 	}
@@ -103,7 +116,7 @@ func (g *Generator) GenerateAPI() error {
 // apiDefinitions leaves models with handwritten API declarations under their
 // existing owner's control. This applies to auth scaffolding and custom APIs.
 func (g *Generator) apiDefinitions(definitions []*ModelDefinition) ([]apiModel, bool, error) {
-	declared, err := DeclaredNames(g.outputDir, "gen.go", "api_gen.go")
+	declared, err := DeclaredNames(g.outputDir, "gen.go")
 	if err != nil {
 		return nil, false, err
 	}

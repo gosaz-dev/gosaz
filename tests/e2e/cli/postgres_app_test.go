@@ -303,13 +303,21 @@ func registerAppInMainForModule(t *testing.T, mainPath, module string) {
 	content, err := os.ReadFile(mainPath)
 	require.NoError(t, err)
 	src := string(content)
-	for old, replacement := range map[string]string{
-		"\t\"github.com/gosaz-dev/gosaz/server\"\n)": "\t\"github.com/gosaz-dev/gosaz/server\"\n\n\t\"" + module + "/app/work\"\n)",
-		"\t\t// Register admin routes\n":             "\t\twork.Register(router, database)\n\n\t\t// Register admin routes\n",
-	} {
-		require.Contains(t, src, old, "scaffolded main.go changed; update the journey")
-		src = strings.Replace(src, old, replacement, 1)
+
+	blankImport := "\t_ \"" + module + "/app/work\"\n"
+	namedImport := "\t\"" + module + "/app/work\"\n"
+	if strings.Contains(src, blankImport) {
+		src = strings.Replace(src, blankImport, namedImport, 1)
+	} else {
+		serverImport := "\t\"github.com/gosaz-dev/gosaz/server\"\n"
+		require.Contains(t, src, serverImport, "scaffolded main.go changed; update the journey")
+		src = strings.Replace(src, serverImport, serverImport+namedImport, 1)
 	}
+
+	adminMarker := "\t\t// Register admin routes\n"
+	require.Contains(t, src, adminMarker, "scaffolded main.go changed; update the journey")
+	src = strings.Replace(src, adminMarker, "\t\twork.Register(router, database)\n\n"+adminMarker, 1)
+
 	require.NoError(t, os.WriteFile(mainPath, []byte(src), 0o644))
 }
 

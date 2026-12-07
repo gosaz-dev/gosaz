@@ -304,20 +304,14 @@ func generateFieldCode(field FieldDefinition) string {
 	return fmt.Sprintf("schema.%s(%s)", constructor, strings.Join(args, ", "))
 }
 
-// appendToModelsFile appends model code to models.go
-func appendToModelsFile(filePath string, modelCode string) (err error) {
-	file, err := os.OpenFile(filepath.Clean(filePath), os.O_APPEND|os.O_WRONLY, 0600)
+// appendToModelsFile appends model code to models.go and formats the file.
+func appendToModelsFile(filePath string, modelCode string) error {
+	existing, err := os.ReadFile(filepath.Clean(filePath))
 	if err != nil {
 		return err
 	}
-	defer func() {
-		if cerr := file.Close(); err == nil {
-			err = cerr
-		}
-	}()
-
-	_, err = file.WriteString(modelCode)
-	return err
+	combined := append(existing, []byte(modelCode)...)
+	return writeFormattedGoFile(filePath, combined, 0600)
 }
 
 // registerModelInAdmin registers the model in admin.go
@@ -349,7 +343,7 @@ func registerModelInAdmin(adminPath, appName, modelName string) error {
 			fmt.Sprintf("func init() {\n\t%s", registrationComment),
 			1)
 
-		return os.WriteFile(filepath.Clean(adminPath), []byte(newContent), 0600)
+		return writeFormattedGoFile(adminPath, []byte(newContent), 0600)
 	}
 
 	return nil

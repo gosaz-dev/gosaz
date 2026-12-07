@@ -18,5 +18,3 @@ func {{.HandlerName}}(w http.ResponseWriter, r *http.Request) {
 func Register{{.HandlerName}}Routes(router *server.Router) {
 	router.{{.Method}}("{{.Path}}", {{.HandlerName}})
 }
-
-

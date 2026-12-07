@@ -28,6 +28,25 @@ func TestGenerateAPICodeDashedResourceName(t *testing.T) {
 	require.Error(t, err, "a name that cannot start an identifier is rejected")
 }
 
+func TestDetectServerImportAlias(t *testing.T) {
+	tests := []struct {
+		name, importSpec, want string
+	}{
+		{"default", `"github.com/gosaz-dev/gosaz/server"`, "server"},
+		{"gosazhttp", `gosazhttp "github.com/gosaz-dev/gosaz/server"`, "gosazhttp"},
+		{"server", `server "github.com/gosaz-dev/gosaz/server"`, "server"},
+		{"httplib", `httplib "github.com/gosaz-dev/gosaz/server"`, "httplib"},
+		{"generated api alias", `gosazhttp "github.com/gosaz-dev/gosaz/server"`, "gosazhttp"},
+		{"missing", `"github.com/gosaz-dev/gosaz/api"`, "httplib"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			src := []byte("package app\nimport " + tt.importSpec + "\n")
+			assert.Equal(t, tt.want, detectServerImportAlias(src))
+		})
+	}
+}
+
 func TestAddAPIGraphQLFlagDescribesPlaceholder(t *testing.T) {
 	flag := NewAddAPICommand().Definition().Flags().Lookup("graphql")
 	require.NotNil(t, flag)

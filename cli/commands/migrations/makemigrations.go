@@ -3,6 +3,7 @@ package migrations
 import (
 	"errors"
 	"fmt"
+	"go/format"
 	"os"
 	"path/filepath"
 	"strings"
@@ -181,8 +182,12 @@ func Source() runner.Source {
 	return runner.CompositeSource(runner.FSSource(sqlFiles, "."), runner.SliceSource(goMigrations))
 }
 `, pkg)
+		formattedReg, err := format.Source([]byte(regContent))
+		if err != nil {
+			return "", "", fmt.Errorf("failed to format registry.go: %w", err)
+		}
 		// #nosec G304 -- regFile is under the validated migrations directory.
-		if err := os.WriteFile(regFile, []byte(regContent), 0600); err != nil {
+		if err := os.WriteFile(regFile, formattedReg, 0600); err != nil {
 			return "", "", err
 		}
 		registryPath = regFile
@@ -203,13 +208,18 @@ func Source() runner.Source {
 		fmt.Fprintf(&body, "\nfunc %s(ctx context.Context, db runner.DBTX) error {\n\treturn nil\n}\n", downFn)
 	}
 
+	formattedMig, err := format.Source([]byte(body.String()))
+	if err != nil {
+		return registryPath, "", fmt.Errorf("failed to format migration %s: %w", name, err)
+	}
+
 	migFile := filepath.Join(dir, fmt.Sprintf("%06d_%s.go", next, name))
 	// #nosec G304 -- name is validated above to contain no path separators or wildcards.
 	f, err := os.OpenFile(migFile, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
 		return registryPath, "", err
 	}
-	_, writeErr := f.WriteString(body.String())
+	_, writeErr := f.Write(formattedMig)
 	closeErr := f.Close()
 	if writeErr != nil || closeErr != nil {
 		return registryPath, "", errors.Join(writeErr, closeErr, os.Remove(migFile))

@@ -3,8 +3,10 @@ package templates
 import (
 	"bytes"
 	"fmt"
+	"go/format"
 	"os"
 	"path/filepath"
+	"strings"
 	"text/template"
 )
 
@@ -72,6 +74,14 @@ func WriteTemplateFile(filePath string, templateName string, data TemplateData, 
 	content, err := RenderTemplate(templateName, data)
 	if err != nil {
 		return err
+	}
+
+	if strings.HasSuffix(filePath, ".go") {
+		formatted, fmtErr := format.Source(content)
+		if fmtErr != nil {
+			return fmt.Errorf("failed to format generated Go file %s: %w", filePath, fmtErr)
+		}
+		content = formatted
 	}
 
 	// Create directory if needed

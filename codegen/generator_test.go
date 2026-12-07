@@ -64,11 +64,12 @@ func (Product) Hooks() *schema.ModelHooks {
 	assert.Contains(t, string(genBytes), "type ProductGenerated struct")
 	assert.Contains(t, string(genBytes), "var ProductObjects = orm.MustNewManager[Product]")
 
-	// Verify api_gen.go
-	apiGenFile := filepath.Join(tmpDir, "api_gen.go")
-	assert.FileExists(t, apiGenFile)
-	apiBytes, err := os.ReadFile(apiGenFile)
+	// Verify api.go
+	apiFile := filepath.Join(tmpDir, "api.go")
+	assert.FileExists(t, apiFile)
+	apiBytes, err := os.ReadFile(apiFile)
 	require.NoError(t, err)
+	assert.NotContains(t, string(apiBytes), "DO NOT EDIT")
 	assert.Contains(t, string(apiBytes), "type ProductSerializer struct")
 	assert.Contains(t, string(apiBytes), "type ProductViewSet struct")
 	assert.Contains(t, string(apiBytes), "vs.ExcludeResponseFields = api.NonSerializableFields(&Product{})")
@@ -107,7 +108,7 @@ type Product struct { schema.BaseSchema; ID int64 }
 func (Product) Fields() []schema.Field { return []schema.Field{schema.Int64("id").Primary().AutoIncrement().Build()} }
 `
 			require.NoError(t, os.WriteFile(filepath.Join(dir, "models.go"), []byte(models), 0600))
-			require.NoError(t, os.WriteFile(filepath.Join(dir, "api.go"), []byte("package models\ntype UserSerializer struct{}\nfunc NewUserSerializer() *UserSerializer { return &UserSerializer{} }\n"), 0600))
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "serializers.go"), []byte("package models\ntype UserSerializer struct{}\nfunc NewUserSerializer() *UserSerializer { return &UserSerializer{} }\n"), 0600))
 			gen := NewGenerator(dir, dir).SetGenerateAPI(true)
 			var err error
 			if apiOnly {
@@ -116,7 +117,7 @@ func (Product) Fields() []schema.Field { return []schema.Field{schema.Int64("id"
 				err = gen.Generate()
 			}
 			require.NoError(t, err)
-			api, err := os.ReadFile(filepath.Join(dir, "api_gen.go"))
+			api, err := os.ReadFile(filepath.Join(dir, "api.go"))
 			require.NoError(t, err)
 			assert.NotContains(t, string(api), "type UserSerializer struct")
 			assert.NotContains(t, string(api), "func NewUserSerializer()")
@@ -124,6 +125,36 @@ func (Product) Fields() []schema.Field { return []schema.Field{schema.Int64("id"
 			assert.Contains(t, string(api), "func RegisterUserRoutes(")
 			assert.Contains(t, string(api), `apiRouter.Register("users", NewUserViewSet())`)
 			assert.Contains(t, string(api), "ProductSerializer")
+		})
+	}
+}
+
+func TestGeneratorSkipsExistingAPIFile(t *testing.T) {
+	for _, apiOnly := range []bool{false, true} {
+		t.Run(map[bool]string{false: "generate", true: "api_only"}[apiOnly], func(t *testing.T) {
+			dir := t.TempDir()
+			models := `package models
+import "github.com/gosaz-dev/gosaz/schema"
+type Product struct { schema.BaseSchema; ID int64 }
+func (Product) Fields() []schema.Field { return []schema.Field{schema.Int64("id").Primary().AutoIncrement().Build()} }
+`
+			customAPI := "package models\n\n// User-edited API file.\nfunc CustomEndpoint() {}\n"
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "models.go"), []byte(models), 0600))
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "api.go"), []byte(customAPI), 0600))
+
+			gen := NewGenerator(dir, dir).SetGenerateAPI(true)
+			var err error
+			if apiOnly {
+				err = gen.GenerateAPI()
+			} else {
+				err = gen.Generate()
+			}
+			require.NoError(t, err)
+
+			gotAPI, err := os.ReadFile(filepath.Join(dir, "api.go"))
+			require.NoError(t, err)
+			assert.Equal(t, customAPI, string(gotAPI), "existing api.go must never be overwritten")
+			assert.NoFileExists(t, filepath.Join(dir, "api_gen.go"))
 		})
 	}
 }
@@ -138,10 +169,10 @@ type User struct { schema.BaseSchema; ID int64 }
 func (User) Fields() []schema.Field { return []schema.Field{schema.Int64("id").Primary().AutoIncrement().Build()} }
 `
 			require.NoError(t, os.WriteFile(filepath.Join(dir, "models.go"), []byte(models), 0600))
-			require.NoError(t, os.WriteFile(filepath.Join(dir, "api.go"), []byte("package models\n"+declaration+"\n"), 0600))
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "serializers.go"), []byte("package models\n"+declaration+"\n"), 0600))
 			err := NewGenerator(dir, dir).SetGenerateAPI(true).Generate()
 			require.ErrorContains(t, err, "handwritten")
-			assert.NoFileExists(t, filepath.Join(dir, "api_gen.go"))
+			assert.NoFileExists(t, filepath.Join(dir, "api.go"))
 		})
 	}
 }
@@ -192,7 +223,7 @@ func (Product) Fields() []schema.Field {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "model Product")
 	assert.Contains(t, err.Error(), "no concrete int64 ID or Id field")
-	assert.NoFileExists(t, filepath.Join(tmpDir, "api_gen.go"))
+	assert.NoFileExists(t, filepath.Join(tmpDir, "api.go"))
 }
 
 func TestGeneratorGenerate_RejectsConcreteIntID(t *testing.T) {
@@ -208,7 +239,7 @@ func (Product) Fields() []schema.Field {
 
 	err := NewGenerator(tmpDir, tmpDir).SetGenerateAPI(true).Generate()
 	require.ErrorContains(t, err, "no concrete int64 ID or Id field")
-	assert.NoFileExists(t, filepath.Join(tmpDir, "api_gen.go"))
+	assert.NoFileExists(t, filepath.Join(tmpDir, "api.go"))
 }
 
 func TestGeneratorGenerate_AcceptsModelWithIDMethods(t *testing.T) {
@@ -227,7 +258,7 @@ func (p *Product) SetID(id int64) { p.key = id }
 `
 	require.NoError(t, os.WriteFile(filepath.Join(tmpDir, "model_id.go"), []byte(methodSrc), 0644))
 	require.NoError(t, NewGenerator(tmpDir, tmpDir).SetGenerateAPI(true).Generate())
-	assert.FileExists(t, filepath.Join(tmpDir, "api_gen.go"))
+	assert.FileExists(t, filepath.Join(tmpDir, "api.go"))
 }
 
 func TestGeneratorGenerate_IgnoresIDMethodsOutsideActiveProductionFiles(t *testing.T) {
@@ -281,7 +312,7 @@ func (Product) Fields() []schema.Field {
 `
 	require.NoError(t, os.WriteFile(filepath.Join(tmpDir, "models.go"), []byte(modelSrc), 0644))
 	require.NoError(t, NewGenerator(tmpDir, tmpDir).SetGenerateAPI(true).Generate())
-	assert.FileExists(t, filepath.Join(tmpDir, "api_gen.go"))
+	assert.FileExists(t, filepath.Join(tmpDir, "api.go"))
 }
 
 func TestGeneratorGenerate_RejectsPointerEmbeddedIDMethods(t *testing.T) {
@@ -331,7 +362,7 @@ type Product struct { schema.BaseSchema; Identified; Other }
 			err := NewGenerator(tmpDir, tmpDir).SetGenerateAPI(true).Generate()
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), "model Product")
-			assert.NoFileExists(t, filepath.Join(tmpDir, "api_gen.go"))
+			assert.NoFileExists(t, filepath.Join(tmpDir, "api.go"))
 		})
 	}
 }
@@ -353,7 +384,7 @@ func (Product) Fields() []schema.Field {
 `
 	require.NoError(t, os.WriteFile(filepath.Join(tmpDir, "models.go"), []byte(modelSrc), 0644))
 	require.NoError(t, NewGenerator(tmpDir, tmpDir).SetGenerateAPI(true).Generate())
-	assert.FileExists(t, filepath.Join(tmpDir, "api_gen.go"))
+	assert.FileExists(t, filepath.Join(tmpDir, "api.go"))
 }
 
 func TestGeneratorGenerate_HonorsBuildTagsFromGOFLAGS(t *testing.T) {
@@ -376,7 +407,7 @@ func (p *Product) SetID(id int64) { p.key = id }
 
 	t.Setenv("GOFLAGS", "-mod=mod -tags=enterprise")
 	require.NoError(t, NewGenerator(tmpDir, tmpDir).SetGenerateAPI(true).Generate())
-	assert.FileExists(t, filepath.Join(tmpDir, "api_gen.go"))
+	assert.FileExists(t, filepath.Join(tmpDir, "api.go"))
 }
 
 func TestGeneratorGenerate_InvalidAPIModelPreservesGeneratedFiles(t *testing.T) {
@@ -390,18 +421,14 @@ func (Category) Fields() []schema.Field {
 `
 	require.NoError(t, os.WriteFile(filepath.Join(tmpDir, "models.go"), []byte(modelSrc), 0644))
 	oldGen := []byte("old models output\n")
-	oldAPI := []byte("old API output\n")
 	require.NoError(t, os.WriteFile(filepath.Join(tmpDir, "gen.go"), oldGen, 0644))
-	require.NoError(t, os.WriteFile(filepath.Join(tmpDir, "api_gen.go"), oldAPI, 0644))
 
 	err := NewGenerator(tmpDir, tmpDir).SetGenerateAPI(true).Generate()
 	require.Error(t, err)
 	genContents, readErr := os.ReadFile(filepath.Join(tmpDir, "gen.go"))
 	require.NoError(t, readErr)
-	apiContents, readErr := os.ReadFile(filepath.Join(tmpDir, "api_gen.go"))
-	require.NoError(t, readErr)
 	assert.Equal(t, oldGen, genContents)
-	assert.Equal(t, oldAPI, apiContents)
+	assert.NoFileExists(t, filepath.Join(tmpDir, "api.go"))
 }
 
 func TestGeneratorGenerate_APIWritePreparationFailurePreservesGen(t *testing.T) {
@@ -416,7 +443,7 @@ func (Product) Fields() []schema.Field {
 	require.NoError(t, os.WriteFile(filepath.Join(tmpDir, "models.go"), []byte(modelSrc), 0644))
 	oldGen := []byte("old models output\n")
 	require.NoError(t, os.WriteFile(filepath.Join(tmpDir, "gen.go"), oldGen, 0644))
-	require.NoError(t, os.Mkdir(filepath.Join(tmpDir, "api_gen.go"), 0755))
+	require.NoError(t, os.Mkdir(filepath.Join(tmpDir, "api.go"), 0755))
 
 	err := NewGenerator(tmpDir, tmpDir).SetGenerateAPI(true).Generate()
 	require.Error(t, err)
@@ -437,7 +464,7 @@ func (Category) Fields() []schema.Field {
 	require.NoError(t, os.WriteFile(filepath.Join(tmpDir, "models.go"), []byte(modelSrc), 0644))
 	require.NoError(t, NewGenerator(tmpDir, tmpDir).SetGenerateAPI(true).Generate())
 
-	contents, err := os.ReadFile(filepath.Join(tmpDir, "api_gen.go"))
+	contents, err := os.ReadFile(filepath.Join(tmpDir, "api.go"))
 	require.NoError(t, err)
 	assert.Contains(t, string(contents), `apiRouter.Register("categories", NewCategoryViewSet())`)
 }
@@ -454,7 +481,7 @@ func (ProductVariant) Fields() []schema.Field {
 	require.NoError(t, os.WriteFile(filepath.Join(tmpDir, "models.go"), []byte(modelSrc), 0644))
 	require.NoError(t, NewGenerator(tmpDir, tmpDir).SetGenerateAPI(true).Generate())
 
-	contents, err := os.ReadFile(filepath.Join(tmpDir, "api_gen.go"))
+	contents, err := os.ReadFile(filepath.Join(tmpDir, "api.go"))
 	require.NoError(t, err)
 	assert.Contains(t, string(contents), `apiRouter.Register("product-variants", NewProductVariantViewSet())`)
 	assert.NotContains(t, string(contents), "product_variants")
@@ -505,10 +532,10 @@ func (Customer) Meta() schema.Meta {
 	contents, err := os.ReadFile(genFile)
 	require.NoError(t, err)
 	assert.Contains(t, string(contents), "type CustomerFields struct")
-	assert.Contains(t, string(contents), "Id orm.Field[int64]")
+	assert.Contains(t, string(contents), "Id    orm.Field[int64]")
 	assert.Contains(t, string(contents), "Email orm.Field[string]")
 	assert.Contains(t, string(contents), "var CustomerFieldsInstance = CustomerFields{")
-	assert.Contains(t, string(contents), `Id: orm.NewField[int64]("id", "customers")`)
+	assert.Contains(t, string(contents), `Id:    orm.NewField[int64]("id", "customers")`)
 	assert.Contains(t, string(contents), `Email: orm.NewField[string]("email", "customers")`)
 }
 
