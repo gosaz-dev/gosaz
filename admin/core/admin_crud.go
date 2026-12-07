@@ -637,7 +637,7 @@ func toInt64(v interface{}) (int64, error) {
 	case int64:
 		return val, nil
 	case uint:
-		if val > math.MaxInt64 {
+		if uint64(val) > math.MaxInt64 {
 			return 0, fmt.Errorf("uint value %d exceeds max int64", val)
 		}
 		return int64(val), nil

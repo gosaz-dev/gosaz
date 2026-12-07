@@ -214,7 +214,7 @@ func TestSetFieldValue_ConvertsNumericBytes(t *testing.T) {
 	var price float64
 	field := reflect.ValueOf(&price).Elem()
 
-	setFieldValue(field, []byte("19.99"))
+	require.NoError(t, setFieldValue(field, []byte("19.99")))
 
 	assert.Equal(t, 19.99, price)
 }
@@ -223,7 +223,7 @@ func TestSetFieldValue_ConvertsIntBytes(t *testing.T) {
 	var count int64
 	field := reflect.ValueOf(&count).Elem()
 
-	setFieldValue(field, []byte("42"))
+	require.NoError(t, setFieldValue(field, []byte("42")))
 
 	assert.Equal(t, int64(42), count)
 }

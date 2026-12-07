@@ -194,11 +194,10 @@ func BuildModelSchema(schemaInstance schema.Schema) (*ModelSchema, error) {
 		if resolved, ok := schema.ResolveField(schemaInstance, field); ok {
 			fieldInfo.StructFieldName = resolved.GoName
 			fieldInfo.Aliases = resolved.Names()
-			fieldInfo.Type = customFieldStructType(field, ms.ModelType, resolved.GoName, fieldInfo.Type)
 		} else {
 			fieldInfo.Aliases = schema.ResolvedField{SchemaName: field.Name, DBColumn: field.DBColumn}.Names()
-			fieldInfo.Type = customFieldStructType(field, nil, "", fieldInfo.Type)
 		}
+		fieldInfo.Type = backingFieldType(field, ms.ModelType, fieldInfo.StructFieldName, fieldInfo.Type)
 
 		if field.PrimaryKey {
 			ms.PrimaryKey = fieldInfo.DBColumn
@@ -326,20 +325,21 @@ func fieldStructName(f FieldInfo) string {
 	return f.DBColumn
 }
 
-// customFieldStructType returns the Go type of the struct field backing a
-// custom (TypedField) column. An optional TypedField is generated as *T, and
-// typed filters and updates must check values against that type, not T.
-// Without a backing struct field, a non-required custom field is *T.
-func customFieldStructType(field schema.Field, modelType reflect.Type, goName string, declared reflect.Type) reflect.Type {
-	if field.Type != schema.TypeCustom || declared == nil {
+// backingFieldType follows the Go struct for custom fields and optional times.
+// The temporal DSL leaves Required false both for implicit and explicitly
+// optional fields, so the backing struct distinguishes time.Time from *time.Time.
+func backingFieldType(field schema.Field, modelType reflect.Type, goName string, declared reflect.Type) reflect.Type {
+	custom := field.Type == schema.TypeCustom
+	optionalTime := !field.Required && declared == reflect.TypeFor[time.Time]()
+	if declared == nil || (!custom && !optionalTime) {
 		return declared
 	}
 	if modelType != nil && modelType.Kind() == reflect.Struct && goName != "" {
-		if structField, ok := modelType.FieldByName(goName); ok {
+		if structField, ok := modelType.FieldByName(goName); ok && (custom || structField.Type == reflect.TypeFor[*time.Time]()) {
 			return structField.Type
 		}
 	}
-	if !field.Required && !field.PrimaryKey && declared.Kind() != reflect.Ptr {
+	if custom && !field.Required && !field.PrimaryKey && declared.Kind() != reflect.Ptr {
 		return reflect.PointerTo(declared)
 	}
 	return declared

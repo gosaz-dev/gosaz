@@ -151,7 +151,7 @@ func (p *ASTParser) ParseDirectory(dir string) ([]*ModelDefinition, error) {
 	p.values = make(map[ast.Expr]types.TypeAndValue)
 	defer func() { p.values = nil }()
 	for key, nodes := range packages {
-		recordConstantValues(p.fset, key.name, nodes, p.values)
+		recordConstantValues(p.fset, key.dir, key.name, nodes, p.values)
 	}
 	for _, file := range files {
 		defs, err := p.parseSourceFile(file.node)
@@ -251,7 +251,7 @@ func (p *ASTParser) ParseFile(filename string) ([]*ModelDefinition, error) {
 	}
 	p.values = make(map[ast.Expr]types.TypeAndValue)
 	defer func() { p.values = nil }()
-	recordConstantValues(p.fset, node.Name.Name, []*ast.File{node}, p.values)
+	recordConstantValues(p.fset, filepath.Dir(filename), node.Name.Name, []*ast.File{node}, p.values)
 	return p.parseSourceFile(node)
 }
 

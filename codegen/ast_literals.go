@@ -1,18 +1,38 @@
 package generator
 
 import (
+	"fmt"
 	"go/ast"
+	"go/build"
 	"go/constant"
+	"go/importer"
 	"go/token"
 	"go/types"
+	"io"
+	"os"
+	"os/exec"
 	"strconv"
+	"strings"
 )
 
-func recordConstantValues(fset *token.FileSet, name string, files []*ast.File, values map[ast.Expr]types.TypeAndValue) {
+func recordConstantValues(fset *token.FileSet, dir, name string, files []*ast.File, values map[ast.Expr]types.TypeAndValue) {
 	// Generation may run before imports or embedded generated types are
 	// available. Keep the constant results from this package even when other
 	// expressions fail to type-check, and let the AST parser handle the DSL.
-	config := types.Config{Error: func(error) {}}
+	config := types.Config{
+		Importer: importer.ForCompiler(fset, "gc", func(path string) (io.ReadCloser, error) {
+			// Resolve imports in the model's module, including local replacements.
+			cmd := exec.Command("go", "list", "-export", "-f", "{{.Export}}", "--", path)
+			cmd.Dir = dir
+			output, err := cmd.Output()
+			if err != nil {
+				return nil, fmt.Errorf("load export data for %s: %w", path, err)
+			}
+			return os.Open(strings.TrimSpace(string(output)))
+		}),
+		Error: func(error) {},
+		Sizes: types.SizesFor("gc", build.Default.GOARCH),
+	}
 	_, _ = config.Check(name, fset, files, &types.Info{Types: values})
 }
 

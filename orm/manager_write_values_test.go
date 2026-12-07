@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 
@@ -266,6 +267,99 @@ type optionalTimeModel struct {
 	FinishAt  *time.Time `db:"finish_at"`
 	CreatedAt *time.Time `db:"created_at"`
 	UpdatedAt *time.Time `db:"updated_at"`
+}
+
+type temporalFieldTypes struct {
+	schema.BaseSchema
+	DueOn    *time.Time
+	StartAt  *time.Time
+	FinishAt *time.Time
+	Required time.Time
+	Implicit time.Time
+}
+
+func (temporalFieldTypes) Fields() []schema.Field {
+	return []schema.Field{
+		schema.DateField("due_on", schema.Optional()),
+		schema.TimeField("start_at", schema.Optional()),
+		schema.DateTimeField("finish_at", schema.Optional()),
+		schema.DateField("required", schema.Optional(), schema.Required()),
+		schema.DateTimeField("implicit"),
+	}
+}
+
+func TestOptionalTemporalORMTypes(t *testing.T) {
+	stamp := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	qs, err := NewQuerySet[temporalFieldTypes]("tasks")
+	require.NoError(t, err)
+	modelSchema, err := GetModelSchema[temporalFieldTypes]()
+	require.NoError(t, err)
+	for _, name := range []string{"due_on", "start_at", "finish_at"} {
+		assert.Equal(t, reflect.TypeFor[*time.Time](), modelSchema.GetField(name).Type, name)
+	}
+	for _, name := range []string{"required", "implicit"} {
+		assert.Equal(t, reflect.TypeFor[time.Time](), modelSchema.GetField(name).Type, name)
+	}
+
+	dueOn := NewField[*time.Time]("due_on", "tasks")
+	for _, tc := range []struct {
+		name string
+		qs   QuerySet[temporalFieldTypes]
+		want string
+	}{
+		{"IsNull", qs.Filter(dueOn.IsNull()), "IS NULL"},
+		{"Eq", qs.Filter(dueOn.Eq(&stamp)), "due_on"},
+		{"OrderBy", qs.OrderBy(dueOn.Asc()), "ORDER BY"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sql, _, err := tc.qs.(*BaseQuerySet[temporalFieldTypes]).buildSQL()
+			require.NoError(t, err)
+			assert.Contains(t, sql, tc.want)
+		})
+	}
+
+	t.Run("UpdateBuilder", func(t *testing.T) {
+		database, err := db.NewDB(filepath.Join(t.TempDir(), "tasks.sqlite"))
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = database.Close() })
+		_, err = database.Exec(`CREATE TABLE tasks (id INTEGER PRIMARY KEY, due_on DATE);
+			INSERT INTO tasks (id) VALUES (1)`)
+		require.NoError(t, err)
+		for _, tc := range []struct {
+			name  string
+			value any
+			want  *time.Time
+		}{
+			{"set date", &stamp, &stamp},
+			{"clear date", nil, nil},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				update, err := qs.SetDB(database).UpdateBuilder()
+				require.NoError(t, err)
+				count, err := update.Set("due_on", tc.value).Execute(t.Context())
+				require.NoError(t, err)
+				assert.EqualValues(t, 1, count)
+				var got *time.Time
+				require.NoError(t, database.QueryRow(`SELECT due_on FROM tasks WHERE id = 1`).Scan(&got))
+				assert.Equal(t, tc.want, got)
+			})
+		}
+	})
+
+	t.Run("SafeAccessor", func(t *testing.T) {
+		accessor, err := NewSafeAccessor[temporalFieldTypes]()
+		require.NoError(t, err)
+		model := &temporalFieldTypes{}
+		assert.NoError(t, accessor.Set(model, "due_on", &stamp))
+		assert.Equal(t, &stamp, model.DueOn)
+		assert.NoError(t, accessor.Set(model, "due_on", nil))
+		assert.Nil(t, model.DueOn)
+		assert.Error(t, accessor.Set(model, "required", nil))
+	})
+}
+
+func (optionalTimeModel) Meta() schema.Meta {
+	return schema.Meta{TableName: "optional_time_models"}
 }
 
 func (optionalTimeModel) Fields() []schema.Field {

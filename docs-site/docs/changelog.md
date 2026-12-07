@@ -23,6 +23,9 @@ the change.
 - Code generation and automatic migrations evaluate package constants and
   constant expressions in field options. A runtime `Default` now stops
   generation with a source-positioned error (#602).
+- The API treats empty strings as NULL for optional `*time.Time` fields.
+- Code generation resolves defaults from imported constants and emits wide
+  integer defaults that compile on 32-bit Go targets.
 
 ## v0.5.0 (2026-12-07)
 

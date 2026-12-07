@@ -704,7 +704,8 @@ func (p *ASTParser) defaultConstant(expr ast.Expr) (any, bool) {
 		return constant.BoolVal(value), true
 	case constant.Int:
 		if n, ok := constant.Int64Val(value); ok {
-			if int64(int(n)) == n {
+			// Small defaults retain their int type, with the same range on every GOARCH.
+			if n >= math.MinInt32 && n <= math.MaxInt32 {
 				return int(n), true
 			}
 			return n, true

@@ -71,12 +71,6 @@ func (sa *SafeAccessor[T]) Set(instance *T, fieldName string, value interface{})
 		}
 	}
 
-	// Validate type
-	valueType := reflect.TypeOf(value)
-	if !valueType.AssignableTo(fieldInfo.Type) && !valueType.ConvertibleTo(fieldInfo.Type) {
-		return fmt.Errorf("field %s expects type %v, got %v", fieldName, fieldInfo.Type, valueType)
-	}
-
 	// Set value using reflection
 	v := reflect.ValueOf(instance)
 	if v.Kind() == reflect.Ptr {
@@ -96,10 +90,22 @@ func (sa *SafeAccessor[T]) Set(instance *T, fieldName string, value interface{})
 		return fmt.Errorf("field %s cannot be set", fieldName)
 	}
 
+	if value == nil {
+		if !canHoldNil(fieldInfo.Type) || !canHoldNil(fieldValue.Type()) || fieldValue.Kind() == reflect.Struct {
+			return fmt.Errorf("field %s cannot be set to nil", fieldName)
+		}
+		fieldValue.SetZero()
+		return nil
+	}
+
 	valueReflect := reflect.ValueOf(value)
-	if valueReflect.Type().AssignableTo(fieldValue.Type()) {
+	valueType := valueReflect.Type()
+	if !valueType.AssignableTo(fieldInfo.Type) && !valueReflect.CanConvert(fieldInfo.Type) {
+		return fmt.Errorf("field %s expects type %v, got %v", fieldName, fieldInfo.Type, valueType)
+	}
+	if valueType.AssignableTo(fieldValue.Type()) {
 		fieldValue.Set(valueReflect)
-	} else if valueReflect.Type().ConvertibleTo(fieldValue.Type()) {
+	} else if valueReflect.CanConvert(fieldValue.Type()) {
 		fieldValue.Set(valueReflect.Convert(fieldValue.Type()))
 	} else {
 		return fmt.Errorf("cannot assign value of type %v to field %s of type %v", valueType, fieldName, fieldValue.Type())

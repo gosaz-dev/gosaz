@@ -239,3 +239,31 @@ func TestSerializeOptionalTimes(t *testing.T) {
 		})
 	}
 }
+
+type requiredDateInput struct {
+	schema.BaseSchema
+	DueOn time.Time `json:"due_on"`
+}
+
+func (requiredDateInput) Fields() []schema.Field {
+	return []schema.Field{schema.DateField("due_on", schema.Optional(), schema.Required())}
+}
+
+func TestPopulateNullableTemporalFields(t *testing.T) {
+	stamp := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	for _, input := range []string{`""`, "null"} {
+		t.Run(input, func(t *testing.T) {
+			optional := &optionalTimeResponse{DueOn: &stamp, StartAt: &stamp, FinishAt: &stamp}
+			var data map[string]any
+			require.NoError(t, json.Unmarshal([]byte(`{"due_on":`+input+`,"start_at":`+input+`,"finish_at":`+input+`}`), &data))
+			require.NoError(t, populateFromMap(optional, data))
+			assert.Nil(t, optional.DueOn)
+			assert.Nil(t, optional.StartAt)
+			assert.Nil(t, optional.FinishAt)
+			assert.NoError(t, validateModelInstance(optional, false))
+
+			required := new(requiredDateInput)
+			assert.ErrorContains(t, populateFromMap(required, data), `field "due_on": is required`)
+		})
+	}
+}

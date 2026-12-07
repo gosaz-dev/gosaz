@@ -3,6 +3,7 @@ package generator
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -121,4 +122,83 @@ func (Task) Fields() []schema.Field {
 			assert.NoFileExists(t, filepath.Join(dir, "gen.go"))
 		})
 	}
+}
+
+func TestImportedConstantDefaults(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/constantfixture\n\ngo 1.26.11\n"), 0o600))
+	rolesDir := filepath.Join(dir, "roles")
+	require.NoError(t, os.Mkdir(rolesDir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(rolesDir, "roles.go"), []byte(`package roles
+type Role string
+const Admin Role = "admin"
+var Dynamic = "guest"
+`), 0o600))
+	source := `package models
+import (
+	"net/http"
+	"example.com/constantfixture/roles"
+	"github.com/gosaz-dev/gosaz/schema"
+)
+type Task struct { TaskGenerated }
+func (Task) Fields() []schema.Field {
+	return []schema.Field{
+		schema.Int64Field("status", schema.Default(http.StatusOK)),
+		schema.StringField("role", schema.Default(%s)),
+	}
+}
+`
+	models := filepath.Join(dir, "models.go")
+	require.NoError(t, os.WriteFile(models, []byte(fmt.Sprintf(source, "roles.Admin")), 0o600))
+
+	t.Run("directory", func(t *testing.T) {
+		defs, err := NewASTParser().ParseDirectory(dir)
+		require.NoError(t, err)
+		require.Len(t, defs, 1)
+		require.Len(t, defs[0].Fields, 2)
+		assert.Equal(t, 200, defs[0].Fields[0].Default)
+		assert.Equal(t, "admin", defs[0].Fields[1].Default)
+	})
+	t.Run("file", func(t *testing.T) {
+		defs, err := NewASTParser().ParseFile(models)
+		require.NoError(t, err)
+		require.Len(t, defs, 1)
+		require.Len(t, defs[0].Fields, 2)
+		assert.Equal(t, 200, defs[0].Fields[0].Default)
+		assert.Equal(t, "admin", defs[0].Fields[1].Default)
+	})
+	t.Run("runtime value", func(t *testing.T) {
+		require.NoError(t, os.WriteFile(models, []byte(fmt.Sprintf(source, "roles.Dynamic")), 0o600))
+		err := NewGenerator(dir, dir).Generate()
+		require.ErrorContains(t, err, "models.go:11:")
+		assert.ErrorContains(t, err, "Default(roles.Dynamic) requires a static")
+		assert.NoFileExists(t, filepath.Join(dir, "gen.go"))
+	})
+}
+
+func TestGeneratedLargeIntegerDefaultsBuildOn386(t *testing.T) {
+	dir := t.TempDir()
+	root, err := filepath.Abs("..")
+	require.NoError(t, err)
+	mod := fmt.Sprintf("module example.com/defaultfixture\n\ngo 1.26.11\n\nrequire github.com/gosaz-dev/gosaz v0.0.0\nreplace github.com/gosaz-dev/gosaz => %q\n", root)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "go.mod"), []byte(mod), 0o600))
+	sum, err := os.ReadFile(filepath.Join(root, "go.sum"))
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "go.sum"), sum, 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "models.go"), []byte(`package models
+import "github.com/gosaz-dev/gosaz/schema"
+type Task struct { TaskGenerated }
+func (Task) Fields() []schema.Field {
+	return []schema.Field{
+		schema.Int64Field("positive", schema.Default(int64(1<<40))),
+		schema.Int64Field("negative", schema.Default(-int64(1<<40))),
+	}
+}
+`), 0o600))
+	require.NoError(t, NewGenerator(dir, dir).Generate())
+	cmd := exec.Command("go", "build", "-mod=mod", "./...")
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "GOARCH=386", "CGO_ENABLED=0", "GOWORK=off")
+	output, err := cmd.CombinedOutput()
+	require.NoError(t, err, "%s", output)
 }

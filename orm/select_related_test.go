@@ -69,6 +69,57 @@ func (Post) Relations() []schema.Relation {
 	}
 }
 
+type scheduledTask struct {
+	schema.BaseSchema
+	ID     int64
+	TaskID int64
+	Task   *optionalTimeModel
+}
+
+func (scheduledTask) Fields() []schema.Field {
+	return []schema.Field{schema.Int64Field("id", schema.Primary()), schema.Int64Field("task_id")}
+}
+
+func (scheduledTask) Relations() []schema.Relation {
+	return []schema.Relation{schema.ForeignKeyField("Task", "optionalTimeModel")}
+}
+
+func TestSelectRelatedOptionalTimes(t *testing.T) {
+	stamp := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	database, err := db.NewDB(filepath.Join(t.TempDir(), "scheduled.sqlite"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = database.Close() })
+	_, err = database.Exec(`CREATE TABLE optional_time_models (
+		id INTEGER PRIMARY KEY, due_on DATE, start_at TIMESTAMP, finish_at DATETIME,
+		created_at TIMESTAMP, updated_at TIMESTAMP
+	);
+	CREATE TABLE scheduled_tasks (id INTEGER PRIMARY KEY, task_id INTEGER);
+	INSERT INTO optional_time_models (id, due_on, start_at, finish_at) VALUES (1, ?, ?, ?), (2, NULL, NULL, NULL);
+	INSERT INTO scheduled_tasks VALUES (1, 1), (2, 2), (3, NULL)`, stamp, stamp, stamp)
+	require.NoError(t, err)
+	_, err = GetModelSchema[optionalTimeModel]()
+	require.NoError(t, err)
+	qs, err := NewQuerySet[scheduledTask]("scheduled_tasks")
+	require.NoError(t, err)
+	rows, err := qs.SetDB(database).SelectRelated("Task").OrderBy("id").All(t.Context())
+	require.NoError(t, err)
+	require.Len(t, rows, 3)
+	require.NotNil(t, rows[0].Task)
+	assert.Equal(t, &stamp, rows[0].Task.DueOn)
+	assert.Equal(t, &stamp, rows[0].Task.StartAt)
+	assert.Equal(t, &stamp, rows[0].Task.FinishAt)
+	require.NotNil(t, rows[1].Task)
+	assert.Nil(t, rows[1].Task.DueOn)
+	assert.Nil(t, rows[1].Task.StartAt)
+	assert.Nil(t, rows[1].Task.FinishAt)
+	assert.Nil(t, rows[2].Task)
+
+	_, err = database.Exec(`UPDATE optional_time_models SET due_on = X'2A' WHERE id = 1`)
+	require.NoError(t, err)
+	_, err = qs.SetDB(database).SelectRelated("Task").All(t.Context())
+	require.ErrorContains(t, err, "scan related field Task.due_on")
+}
+
 func TestSelectRelated_Integration(t *testing.T) {
 	sqlDB := testutils.SetupTestDB(t)
 	// Create tables manually for now as migration system is separate
