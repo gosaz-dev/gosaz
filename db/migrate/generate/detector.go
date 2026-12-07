@@ -813,7 +813,7 @@ func getTableName(def *generator.ModelDefinition) string {
 
 // identityModelTables maps the model types in identity/models to tables
 // owned by the separate identity/migrations stream.
-var identityModelTables = map[string]string{
+var identityModelTables = map[string]string{ // #nosec G101 -- table names, not credentials
 	"user":                   "users",
 	"group":                  "groups",
 	"permission":             "permissions",
