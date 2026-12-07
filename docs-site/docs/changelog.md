@@ -20,6 +20,8 @@ the change.
 
 ### Fixed
 
+- `saz add model` scaffolds a schema import, embeds the generated model fields,
+  and uses snake_case plural table names by default ([#600](https://github.com/gosaz-dev/gosaz/issues/600)).
 - Code generation and automatic migrations evaluate package constants and
   constant expressions in field options. A runtime `Default` now stops
   generation with a source-positioned error (#602).
