@@ -45,6 +45,18 @@ saz migrate recover --verify
 
 ## Version-Specific Notes
 
+### Upgrading from `v0.4.x` to `v0.5.0`
+
+`v0.5.0` has breaking changes in routing, SQLite and `makemigrations`:
+
+1. **Update the CLI and library together** (`saz@v0.5.0` and `go get github.com/gosaz-dev/gosaz@v0.5.0`), then regenerate with `saz generate`. An existing `api.go` is no longer overwritten; delete an unedited generated `api.go` and rerun `saz generate --api` to get the new editable file.
+2. **Collection routes need the trailing slash:** `GET /api/v1/posts/` works, `GET /api/v1/posts` returns `404`.
+3. **SQLite enforces foreign keys:** run `PRAGMA foreign_key_check;` before upgrading and fix every row it lists.
+4. **`makemigrations --auto` stops on probable renames** and on custom column type changes. Pass `--rename table.old:new` or `--no-rename`, and write a migration with a `USING` cast for custom type changes.
+5. **The admin UI is embedded by default.** Drop `-tags embed`; use `-tags noadminui` to leave it out.
+
+See the [v0.5.0 changelog entry](/docs/changelog/#v050-2026-12-07) for the full list.
+
 ### Upgrading from `v0.3.x` to `v0.4.0`
 
 `v0.4.0` renames the project from Forge to Gosaz with no compatibility layer. Follow these steps in order:

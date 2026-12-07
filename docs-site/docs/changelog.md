@@ -11,34 +11,128 @@ the change.
 
 ## Unreleased
 
-- Added: `saz makemigrations` now emits PostgreSQL `COMMENT ON TABLE` and
-  `COMMENT ON COLUMN` statements for `schema.Meta.TableComment` and
-  `schema.DBComment` (including changes, removals via `IS NULL`, down SQL, and
-  migration-state round-tripping). Comments are ignored on SQLite.
-- Changed: the compiled React admin UI (`admin/ui/dist`) is now shipped in the
-  Go module and embedded by default without build tags; pass `-tags noadminui`
-  to opt out and serve the placeholder stub for smaller binaries (#572).
-- Fixed: `saz migrate show` and `saz makemigrations --auto` now plan changes
-  through the same generator, so `show` no longer reports changes (PostgreSQL)
-  or fails (SQLite) when `makemigrations` finds none.
-- Added: `saz add model --field name:type[:opt,...]` (repeatable; options
+## v0.5.0 (2026-12-07)
+
+v0.5.0 fixes a set of migration, ORM, admin and CLI defects, ships the built
+admin UI inside the Go module, and adds PostgreSQL comments, custom column
+types and non-interactive `saz add model`. It is a minor release with
+breaking changes: follow **Upgrading from v0.4.x** below before you update.
+
+### Breaking
+
+- Generated REST collection routes are served only at the trailing-slash path
+  (for example `GET /api/v1/posts/`); the slashless form returns `404`, as the
+  model docs already stated. Update clients that call collection URLs without
+  the slash (#589, fixes #557).
+- Every SQLite connection opened by Gosaz enforces foreign keys
+  (`_foreign_keys=1` in the DSN). Inserts, updates and deletes that leave a
+  dangling reference now fail, and a migration that leaves one fails. SQLite
+  migrations that rebuild a table follow SQLite's documented procedure, so
+  `ON DELETE CASCADE` children survive (#595, fixes #569).
+- `saz makemigrations --auto` stops when it sees a probable column rename (a
+  dropped and an added column with the same definition on one table). Pass
+  `--rename table.old:new` to emit `RENAME COLUMN`, or `--no-rename` to keep
+  the drop and add (#555).
+- `saz makemigrations --auto` stops when a custom column type changes and asks
+  for a handwritten migration with a `USING` cast; migration lint rejects a
+  custom-type `ALTER COLUMN ... TYPE` without one (#556).
+- `QuerySet.Values` and `ValuesList` return an error for a name that is
+  neither a field nor an annotation, before any SQL runs (#591, fixes #560).
+- `saz generate --api` writes an editable `api.go` without the
+  `DO NOT EDIT` header and never overwrites an existing `api.go`. `saz add app`
+  no longer creates a stub `api.go` (#579, closes #578).
+
+### Added
+
+- The compiled admin UI (`admin/ui/dist`) is part of the Go module and
+  embedded by default, so applications built from the module cache serve the
+  real admin instead of the placeholder page. `-tags noadminui` serves the
+  placeholder for smaller binaries; the old `embed` tag is no longer needed
+  (#597, fixes #572).
+- `saz makemigrations` writes `schema.Meta.TableComment` and
+  `schema.DBComment` to PostgreSQL as `COMMENT ON TABLE` and
+  `COMMENT ON COLUMN`, including changes, removals (`IS NULL`) and down SQL.
+  Migration state reads them back, so regenerating reports no changes.
+  SQLite ignores comments (#598, fixes #565).
+- `schema.TypedField[T](name, sqlType, opts...)` declares a column of a
+  database type Gosaz does not model (citext, `vector(n)`, domains, enums),
+  backed by a Go type with its own `Scanner`/`Valuer`, with optional pointer
+  values and SQLite storage overrides. `schema.RegisterFieldType` is
+  deprecated (#556, closes #533).
+- `saz add model --field name:type[:opt,...]` (repeatable; options
   `required`, `unique`, `max_length=N`, `default=V`) for non-interactive use.
-  Without a terminal and without `--field`/`--app`, the command now fails with
-  a clear error instead of `EOF`. Field names must be snake_case; `id` is
-  reserved.
-- Changed (breaking): generated REST collection routes are served only at the
-  trailing-slash path (for example `/api/v1/posts/`); the slashless form now
-  returns `404`. Update clients that call collection URLs without the slash.
-- Fixed: generated schema code keeps `Serialize`, `OperationOnly`,
-  `UniqueForDate/Month/Year`, `ValidationTag` and `ErrorMessages` field options.
-- Added: `schema.TypedField[T]` supports generated, ORM-backed custom database
-  column types, optional pointer values, and SQLite storage overrides.
-- Fixed: migration SQL type parsing handles schema-qualified, quoted, modified,
-  array, and time-zone spellings and canonicalizes PostgreSQL aliases.
-- Changed: `makemigrations` requires a handwritten `USING` cast for custom
-  column type changes, and migration lint rejects custom targets without one.
-- Changed: `makemigrations` stops on probable column renames until you pass
-  `--rename table.old:new` or `--no-rename`.
+  Field names must be snake_case and `id` is reserved (#596, fixes #570).
+- `ErasedManager` and `ErasedQuerySet` let code that holds models as `any`
+  use an ORM manager or queryset without knowing its type; ORM-backed
+  viewsets dispatch through them instead of reflection (#577, closes #580).
+- The admin handler sends a `Content-Security-Policy` header (#590,
+  fixes #566).
+
+### Fixed
+
+- `saz add app` imports the new app in `cmd/server/main.go`, and
+  `--example` registers the example model with the admin site; `saz auth`
+  wires the auth API into `cmd/server/main.go` (#554, fixes #550).
+- CLI runtime errors print once, without the usage block (#553, fixes #537).
+- `saz migrate show` and `saz makemigrations --auto` share one planner, so
+  `show` no longer reports changes (PostgreSQL) or fails (SQLite) when
+  `makemigrations` finds none. `saz add model` without a terminal fails with
+  a clear message instead of `EOF` (#596, fixes #568, #570).
+- Migrations on SQLite: adding a `Unique()` field emits a unique index
+  instead of an invalid `ADD COLUMN ... UNIQUE`; generated columns survive
+  state replay; foreign keys to framework models such as the identity `User`
+  are emitted, and an unresolvable target fails with a diagnostic (#592,
+  fixes #563, #564, #573).
+- Generated `CREATE TABLE` and `DROP TABLE` statements are ordered by
+  foreign-key dependencies (#595).
+- Migration SQL type parsing handles schema-qualified, quoted, modified,
+  array and time-zone spellings and canonicalizes PostgreSQL aliases, so
+  equivalent spellings no longer produce `ALTER COLUMN TYPE` (#556).
+- Generated schema code keeps the `Serialize`, `OperationOnly`,
+  `UniqueForDate/Month/Year`, `ValidationTag` and `ErrorMessages` field
+  options (#589, fixes #562).
+- ORM: `Offset` without `Limit` produces valid SQL on SQLite; `Values` and
+  `ValuesList` select annotation expressions; lookups work on Text, Email,
+  URL, UUID, JSON, Date, DateTime and Time fields (#591, fixes #559, #560,
+  #561).
+- Admin: extension assets load when the site is mounted under a prefix, and
+  a failed audit write under `audit.FailOpen` no longer aborts the
+  PostgreSQL transaction (#590, fixes #571, #574).
+- All generated Go files are `gofmt`-formatted, and `saz add handler` no
+  longer duplicates the package and import preamble (#579).
+- Docs: identity migrations and password reset are described as they behave,
+  and the upgrade guide covers v0.3.x to v0.4.0 (#593, fixes #558, #576).
+- The release evidence gate runs the upgrade test against v0.4.0 and fails
+  if it skips (#552).
+
+### Upgrading from v0.4.x
+
+**Who is affected:** API clients that call collection URLs without a trailing
+slash, SQLite applications with dangling foreign-key data, scripts that run
+`saz makemigrations --auto` unattended, and projects with a generated
+`api.go`.
+
+1. Update the CLI and the library:
+   `go install github.com/gosaz-dev/gosaz/cmd/saz@v0.5.0` and
+   `go get github.com/gosaz-dev/gosaz@v0.5.0 && go mod tidy`.
+2. Regenerate: `saz generate --models ./app/<name> --output ./app/<name>`.
+   `gen.go` changes only in formatting and in field options that v0.4.0
+   dropped. `saz generate --api` leaves an existing `api.go` alone; to get the
+   new editable file, delete a generated `api.go` you never edited and run it
+   again.
+3. Code changes: call collection endpoints with the trailing slash
+   (`/api/v1/posts/`). Replace `schema.RegisterFieldType` with
+   `schema.TypedField[T]` when convenient (the old call still works).
+   Remove `-tags embed` from builds; it is no longer used.
+4. SQLite: check for dangling references before upgrading:
+   `sqlite3 app.db 'PRAGMA foreign_key_check;'` must print nothing. Fix or
+   delete the rows it lists, or the next write that touches them fails.
+5. Migrations: if `saz makemigrations --auto` stops with a probable rename,
+   rerun it with `--rename table.old:new` or `--no-rename`. In CI, pass the
+   flag explicitly.
+6. Configuration changes: none.
+7. Verify: `go build ./... && go vet ./...`, `saz migrate recover --verify`,
+   `saz migrate status`, then your smoke check.
 
 ## v0.4.0 (2026-12-04)
 
