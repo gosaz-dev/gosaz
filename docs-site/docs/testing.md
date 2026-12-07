@@ -28,8 +28,13 @@ if err != nil {
 }
 defer database.Close()
 
-catalog.ProductObjects.SetDB(database)
+products := catalog.ProductObjects.WithDB(database)
+count, err := products.Count(t.Context()) // after creating the test schema
 ```
+
+Use `WithDB` to give each test its own binding. A suite that shares a
+database can call `orm.SetDefaultDB(database)` once during setup and
+`orm.SetDefaultDB(nil)` during teardown.
 
 Note: Applying generated SQL migrations on SQLite is experimental; test schema migrations against PostgreSQL 15.
 

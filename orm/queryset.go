@@ -162,8 +162,12 @@ func (qs *BaseQuerySet[T]) GetModelSchema() *ModelSchema {
 	return qs.schema
 }
 
-// NewQuerySet creates a new QuerySet
+// NewQuerySet creates a QuerySet using the current default database.
 func NewQuerySet[T any](tableName string) (QuerySet[T], error) {
+	return newQuerySet[T](tableName, defaultConn.Load())
+}
+
+func newQuerySet[T any](tableName string, conn *managerConn) (QuerySet[T], error) {
 	schema, err := GetModelSchema[T]()
 	if err != nil {
 		return nil, err
@@ -182,6 +186,7 @@ func NewQuerySet[T any](tableName string) (QuerySet[T], error) {
 		preloaded:  make(map[string]bool),
 		joins:      []string{},
 		joinMap:    make(map[string]bool),
+		db:         conn.raw(),
 	}, nil
 }
 
@@ -196,7 +201,7 @@ func (qs *BaseQuerySet[T]) getDB(ctx context.Context) (DBTX, error) {
 	if qs.db != nil {
 		return GetDBTX(qs.db)
 	}
-	return nil, fmt.Errorf("database connection not set on QuerySet")
+	return nil, noDatabaseError(qs.schema, qs.table)
 }
 
 // getDialect retrieves the SQL dialect from the database connection
@@ -206,7 +211,7 @@ func (qs *BaseQuerySet[T]) getDialect() (interface {
 	if qs.db != nil {
 		return GetDialect(qs.db)
 	}
-	return nil, fmt.Errorf("database connection not set on QuerySet")
+	return nil, noDatabaseError(qs.schema, qs.table)
 }
 
 // newSQLBuilder creates an SQLBuilder configured with the queryset's dialect if available.

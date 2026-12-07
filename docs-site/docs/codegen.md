@@ -30,7 +30,7 @@ saz generate --models ./app/blog --output ./app/blog --api
 ### `gen.go`
 - **`<Model>Generated`**: Struct embedding `schema.BaseSchema` with all schema fields and `json`, `db`, and `validate` tags. Embed this in your model struct.
 - **`Validate()`**: Generated validation method on your model.
-- **`<Model>Objects`**: Package-level `*orm.Manager[Model]` bound to `Meta().TableName` (or snake_case plural of the model name). Bind its database at startup with `<Model>Objects.SetDB(database)`.
+- **`<Model>Objects`** is a package-level `*orm.Manager[Model]` for `Meta().TableName` (or the snake_case plural of the model name). It uses the process-wide ORM default database. Use `WithDB(database)` for a copy bound to a test database, replica, or tenant database. Use `SetDB(database)` to override the binding on the shared manager.
 - **`<Model>Fields` & `<Model>FieldsInstance`**: Typed `orm.Field[T]` accessors for compile-time-checked queries.
 
 ### `api.go` (with `--api`)

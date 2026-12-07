@@ -17,6 +17,7 @@ import (
 	"github.com/gosaz-dev/gosaz/db"
 	"github.com/gosaz-dev/gosaz/identity/models"
 	"github.com/gosaz-dev/gosaz/identity/repository"
+	"github.com/gosaz-dev/gosaz/orm"
 	"github.com/gosaz-dev/gosaz/schema"
 	"github.com/gosaz-dev/gosaz/stores"
 	"github.com/gosaz-dev/gosaz/stores/storestest"
@@ -266,6 +267,30 @@ func TestSite_SetDBAppliesDatabaseStoresAutomatically(t *testing.T) {
 
 	status, _ = adminCall(t, server.URL, http.MethodGet, "/api/config", token, nil)
 	assert.Equal(t, http.StatusOK, status)
+}
+
+func TestSite_HandlerUsesORMDefaultDatabase(t *testing.T) {
+	database := storestest.OpenMemory(t)
+	createNotesTable(t, database)
+	previous := orm.DefaultDB()
+	t.Cleanup(func() { orm.SetDefaultDB(previous) })
+	orm.SetDefaultDB(database)
+
+	site := NewSite("default-db")
+	registered, err := RegisterWithSite(site, &core.Config[storeNote]{})
+	require.NoError(t, err)
+	handler := site.Handler()
+	require.NotNil(t, site.apiStores.Tokens)
+	require.NotNil(t, site.history)
+
+	// The site keeps its model and authentication stores on the same database.
+	orm.SetDefaultDB(nil)
+	require.Same(t, database, registered.Manager().Database())
+	require.NoError(t, registered.Manager().Create(t.Context(), &storeNote{Title: "note"}))
+
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/config", nil))
+	require.Equal(t, http.StatusUnauthorized, response.Code)
 }
 
 func TestSite_SetDBUnmigratedDatabaseReturns503(t *testing.T) {

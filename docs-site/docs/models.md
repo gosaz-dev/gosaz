@@ -427,17 +427,21 @@ saz generate --api
 
 With `--api`, generation also writes an editable `api.go` next to `gen.go` when `api.go` does not already exist. For each model it contains a serializer, a ViewSet, and a `Register<Model>Routes` function, plus `RegisterAPIRoutes` for the whole package. Existing `api.go` files are never overwritten, so you can customize them directly.
 
-Nothing is served until you register the routes yourself, during server setup:
+During server setup, register the routes. Generated managers use the default
+database set by `server.NewServer` when you pass `server.WithDatabase(database)`.
+In a standalone program, call `orm.SetDefaultDB(database)` at startup.
 
 ```go
 import blog "myapp/app/blog"
 
-// Generated managers are created without a database connection, so bind them first.
-blog.PostObjects.SetDB(database)
-blog.CategoryObjects.SetDB(database)
-
 blog.RegisterAPIRoutes(router) // serves /api/v1/posts/, /api/v1/categories/, ...
 ```
+
+For tests, read replicas, or multi-tenant code, use an explicitly bound copy such as
+`posts := blog.PostObjects.WithDB(database)`. Use `SetDB(database)` to
+override the database for future operations on the shared manager.
+`SetDB(nil)` clears the override, and `WithDB(nil)` creates a copy that uses
+the default. Calling `WithTx(tx)` binds operations to that transaction.
 
 Each model is served under `/api/v1/<kebab-case plural of the model name>/`. The collection
 routes are registered with a trailing slash, so the list and create URL is `/api/v1/posts/`,

@@ -17,6 +17,7 @@ import (
 	"github.com/gosaz-dev/gosaz/db"
 	"github.com/gosaz-dev/gosaz/log"
 	"github.com/gosaz-dev/gosaz/netutil"
+	"github.com/gosaz-dev/gosaz/orm"
 	"go.uber.org/multierr"
 	"go.uber.org/zap"
 )
@@ -33,9 +34,9 @@ type Server struct {
 	health   *HealthRegistry
 }
 
-// NewServer creates a new framework server. Pass WithDatabase with the
-// application database: sessions and API throttling counters are kept in the
-// database.
+// NewServer creates a framework server backed by the application database.
+// WithDatabase sets the ORM default on success. Without it, NewServer uses
+// the existing ORM default for sessions and API throttling counters.
 func NewServer(cfg *config.Config, settings *config.Settings, logger *log.Logger, opts ...Option) (*Server, error) {
 	if cfg == nil {
 		return nil, fmt.Errorf("server config is nil")
@@ -67,6 +68,10 @@ func NewServer(cfg *config.Config, settings *config.Settings, logger *log.Logger
 	var options serverOptions
 	for _, opt := range opts {
 		opt(&options)
+	}
+	explicitDatabase := options.database
+	if options.database == nil {
+		options.database = orm.DefaultDB()
 	}
 	shared, err := sharedStores(options)
 	if err != nil {
@@ -168,6 +173,9 @@ func NewServer(cfg *config.Config, settings *config.Settings, logger *log.Logger
 		health:   health,
 	}
 
+	if explicitDatabase != nil {
+		orm.SetDefaultDB(explicitDatabase)
+	}
 	return server, nil
 }
 

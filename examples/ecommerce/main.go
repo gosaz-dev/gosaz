@@ -18,6 +18,7 @@ import (
 	"github.com/gosaz-dev/gosaz/api"
 	"github.com/gosaz-dev/gosaz/config"
 	"github.com/gosaz-dev/gosaz/db"
+	"github.com/gosaz-dev/gosaz/orm"
 	"github.com/gosaz-dev/gosaz/server"
 	"github.com/lib/pq"
 	_ "github.com/mattn/go-sqlite3"
@@ -163,18 +164,12 @@ func buildEcommerceRouter(ctx context.Context, cfg *config.Config, database *db.
 	apiPath := normalizePath(cfg.GetString("api.path", "/api/v1"), "/api/v1")
 
 	SetupSchema(database)
+	orm.SetDefaultDB(database)
 
-	// Initialize all modules
-	catalog.Init(database)
-	commerce.Init(database)
-	customers.Init(database)
-	engagement.Init(database)
-	inventory.Init(database)
-	marketing.Init(database)
-	orders.Init(database)
-	promotions.Init(database)
-	support.Init(database)
-	users.Init(database)
+	commerce.Init()
+	engagement.Init()
+	promotions.Init()
+	support.Init()
 
 	adminSite := admin.DefaultSite
 	adminSite.Title = "Gosaz Ecommerce Admin"
@@ -207,7 +202,6 @@ func buildEcommerceRouter(ctx context.Context, cfg *config.Config, database *db.
 		uiConfig.StaticDir = adminStaticDir
 	}
 	adminSite.WithUIConfig(uiConfig)
-	adminSite.SetDB(database)
 
 	// Register all models with admin
 	catalog.RegisterAdmin(ctx)

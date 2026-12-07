@@ -11,6 +11,11 @@ the change.
 
 ## Unreleased
 
+- Server startup sets a process-wide ORM default database for unbound model
+  managers and admin sites. Manager and default bindings are race-safe.
+  Use `Manager.WithDB` to bind a copy for tests, replicas, or multi-tenant
+  operations (#604).
+
 ## v0.5.0 (2026-12-07)
 
 v0.5.0 fixes a set of migration, ORM, admin and CLI defects, ships the built

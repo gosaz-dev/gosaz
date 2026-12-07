@@ -212,10 +212,13 @@ shows their version. `saz migrate rollback` does not touch them; to remove
 them, drop the framework tables and `gosaz_framework_migrations`. To apply
 them from Go instead, call `stores.Migrate(ctx, database)`.
 
-`server.NewServer` requires `server.WithDatabase(database)`. It fails to start
-if framework tables are missing, reporting that you must run `saz migrate
-up`. In the admin, `adminSite.SetDB(database)` applies the database stores
-automatically. If the tables are missing, the admin answers 503 "admin stores
+Pass `server.WithDatabase(database)` to `server.NewServer` to set the ORM
+default database and initialize the server's stores. If you have already
+called `orm.SetDefaultDB(database)`, the server can use that database.
+The server fails to start if the framework tables are missing and reports
+that you must run `saz migrate up`. Admin sites use the ORM default to
+initialize their stores, with `adminSite.SetDB(database)` available as an
+override. If the tables are missing, the admin answers 503 "admin stores
 unavailable: run saz migrate up".
 
 Expired sessions, tokens and counter rows are deleted by the instances

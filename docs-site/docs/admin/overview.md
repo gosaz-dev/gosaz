@@ -41,7 +41,10 @@ func SetupAdmin(r chi.Router) error {
 }
 ```
 
-`admin.Register(&admin.Config[T]{...})` registers on `admin.DefaultSite`. Use `RegisterWithSite` for a separate site. Set the site's database with `site.SetDB(database)` before registering models that need it.
+`admin.Register(&admin.Config[T]{...})` registers on `admin.DefaultSite`. Use
+`RegisterWithSite` for a separate site. The site adopts the ORM default when
+initializing its database stores. Use `site.SetDB(database)` to choose a
+different database for the site and its registered models.
 
 ## Permissions
 

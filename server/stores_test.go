@@ -11,6 +11,7 @@ import (
 	"github.com/gosaz-dev/gosaz/api/throttling"
 	"github.com/gosaz-dev/gosaz/config"
 	"github.com/gosaz-dev/gosaz/log"
+	"github.com/gosaz-dev/gosaz/orm"
 	"github.com/gosaz-dev/gosaz/stores"
 	"github.com/gosaz-dev/gosaz/stores/storestest"
 	"github.com/stretchr/testify/assert"
@@ -26,6 +27,9 @@ func storesSettings() *config.Settings {
 }
 
 func TestNewServer_NeedsAMigratedDatabase(t *testing.T) {
+	previous := orm.DefaultDB()
+	orm.SetDefaultDB(nil)
+	t.Cleanup(func() { orm.SetDefaultDB(previous) })
 	cfg := config.NewConfig()
 
 	_, err := NewServer(cfg, storesSettings(), log.NewNopLogger())
@@ -35,6 +39,24 @@ func TestNewServer_NeedsAMigratedDatabase(t *testing.T) {
 	_, err = NewServer(cfg, storesSettings(), log.NewNopLogger(), WithDatabase(unmigrated))
 	require.ErrorIs(t, err, stores.ErrNotMigrated)
 	require.ErrorContains(t, err, "run `saz migrate up`")
+}
+
+func TestNewServer_SharesTheORMDefaultDatabase(t *testing.T) {
+	previous := orm.DefaultDB()
+	t.Cleanup(func() { orm.SetDefaultDB(previous) })
+	t.Cleanup(func() { throttling.SetDefaultStoreFactory(nil) })
+	cfg := config.NewConfig()
+	first, second := storestest.OpenMemory(t), storestest.OpenMemory(t)
+	orm.SetDefaultDB(first)
+
+	srv, err := NewServer(cfg, storesSettings(), nil)
+	require.NoError(t, err)
+	require.Same(t, first, srv.database)
+
+	srv, err = NewServer(cfg, storesSettings(), nil, WithDatabase(second))
+	require.NoError(t, err)
+	require.Same(t, second, srv.database)
+	require.Same(t, second, orm.DefaultDB())
 }
 
 // sessionServer builds a server whose /put stores a value in the session
