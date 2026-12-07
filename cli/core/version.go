@@ -10,7 +10,7 @@ const modulePath = "github.com/gosaz-dev/gosaz"
 
 // fallbackVersion is used when the binary carries no module version, as in a
 // local `go build` from a checkout. Update it when tagging a release.
-const fallbackVersion = "v0.4.0"
+const fallbackVersion = "v0.5.0"
 
 // Version reports the version of the Gosaz module this binary was built from.
 // `go install github.com/gosaz-dev/gosaz/cmd/saz@vX.Y.Z` records vX.Y.Z (or a
