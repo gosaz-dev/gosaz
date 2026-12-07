@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/gosaz-dev/gosaz/db/migrate/generate"
+	"github.com/gosaz-dev/gosaz/db/migrate/state"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -156,4 +157,65 @@ func (Note) Meta() schema.Meta {
 	info, err := os.Stat(migrationsDir)
 	require.NoError(t, err)
 	assert.Equal(t, os.FileMode(0750), info.Mode().Perm())
+}
+
+func TestMigrationGeneratorPlanDoesNotWriteFiles(t *testing.T) {
+	const modelSrc = `package models
+
+import "github.com/gosaz-dev/gosaz/schema"
+
+type Note struct {
+	schema.BaseSchema
+	ID int64
+}
+
+func (Note) Fields() []schema.Field {
+	return []schema.Field{
+		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
+		schema.StringField("title", schema.Required()),
+	}
+}
+
+func (Note) Meta() schema.Meta {
+	return schema.Meta{TableName: "notes"}
+}
+`
+
+	tmpDir := t.TempDir()
+	modelsDir := filepath.Join(tmpDir, "models")
+	migrationsDir := filepath.Join(tmpDir, "migrations")
+	require.NoError(t, os.MkdirAll(modelsDir, 0700))
+
+	// Empty models dir -> NoModels=true, no error, no files created.
+	gen, err := generate.NewMigrationGeneratorForDriverWithOptions(modelsDir, migrationsDir, "sqlite", state.LoaderOptions{Verbose: true})
+	require.NoError(t, err)
+	plan, err := gen.Plan(generate.GenerateOptions{WithDown: true})
+	require.NoError(t, err)
+	require.True(t, plan.NoModels)
+	require.False(t, plan.HasChanges())
+	_, statErr := os.Stat(migrationsDir)
+	require.ErrorIs(t, statErr, os.ErrNotExist)
+
+	// With model present -> returns changes, up/down SQL, without writing files.
+	require.NoError(t, os.WriteFile(filepath.Join(modelsDir, "note.go"), []byte(modelSrc), 0600))
+	gen, err = generate.NewMigrationGeneratorForDriverWithOptions(modelsDir, migrationsDir, "sqlite", state.LoaderOptions{Verbose: true})
+	require.NoError(t, err)
+	plan, err = gen.Plan(generate.GenerateOptions{WithDown: true})
+	require.NoError(t, err)
+	require.False(t, plan.NoModels)
+	require.True(t, plan.HasChanges())
+	require.NotEmpty(t, plan.Changes)
+	require.Contains(t, plan.UpSQL, "CREATE TABLE")
+	require.Contains(t, plan.DownSQL, "DROP TABLE")
+	_, statErr = os.Stat(migrationsDir)
+	require.ErrorIs(t, statErr, os.ErrNotExist)
+
+	// After GenerateMigrations writes the file, Plan reports no changes.
+	require.NoError(t, gen.GenerateMigrations("create_notes"))
+	genAfter, err := generate.NewMigrationGeneratorForDriver(modelsDir, migrationsDir, "sqlite")
+	require.NoError(t, err)
+	planAfter, err := genAfter.Plan(generate.GenerateOptions{WithDown: true})
+	require.NoError(t, err)
+	require.False(t, planAfter.NoModels)
+	require.False(t, planAfter.HasChanges())
 }

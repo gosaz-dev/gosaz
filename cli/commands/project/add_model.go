@@ -2,14 +2,21 @@ package project
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/AlecAivazis/survey/v2"
 	"github.com/gosaz-dev/gosaz/cli/core"
 	"github.com/spf13/cobra"
+	"golang.org/x/term"
 )
+
+var isStdinTerminal = func() bool {
+	return term.IsTerminal(int(os.Stdin.Fd()))
+}
 
 // AddModelCommand creates the "add model" command
 type AddModelCommand struct{}
@@ -29,17 +36,31 @@ func (c *AddModelCommand) Definition() *cobra.Command {
 	}
 	cmd.Flags().String("app", "", "App name (auto-detected if in app directory)")
 	cmd.Flags().String("table", "", "Table name (default: pluralized model name)")
+	cmd.Flags().StringArray("field", nil, "Field definition in name:type[:opt,...] format (repeatable; opts: required, unique, max_length=N, default=V)")
 	cmd.Flags().Bool("dry-run", false, "Preview changes without writing files")
 	return cmd
 }
 
 // Execute runs the command logic
 func (c *AddModelCommand) Execute(ctx *core.Context, args []string) error {
+	out := ctx.Cmd.OutOrStdout()
 	modelName := args[0]
 
 	// Validate model name
 	if err := validateModelName(modelName); err != nil {
 		return err
+	}
+
+	fieldSpecs, err := ctx.Cmd.Flags().GetStringArray("field")
+	if err != nil {
+		return fmt.Errorf("failed to read --field flags: %w", err)
+	}
+	var fields []FieldDefinition
+	if len(fieldSpecs) > 0 {
+		fields, err = parseFieldSpecs(fieldSpecs)
+		if err != nil {
+			return fmt.Errorf("invalid --field flag: %w", err)
+		}
 	}
 
 	// Detect project root and app
@@ -68,16 +89,24 @@ func (c *AddModelCommand) Execute(ctx *core.Context, args []string) error {
 	// Check dry-run
 	dryRun, _ := ctx.Cmd.Flags().GetBool("dry-run")
 	if dryRun {
-		fmt.Printf("Dry-run mode - would create model %s in app %s\n", modelName, appName)
-		fmt.Printf("Table name: %s\n", tableName)
-		fmt.Println("Fields: chosen interactively when applied")
+		fmt.Fprintf(out, "Dry-run mode - would create model %s in app %s\n", modelName, appName)
+		fmt.Fprintf(out, "Table name: %s\n", tableName)
+		if len(fields) > 0 {
+			fmt.Fprintf(out, "Fields: %d\n", len(fields))
+		} else {
+			fmt.Fprintln(out, "Fields: chosen interactively when applied")
+		}
 		return nil
 	}
 
-	// Interactive field generation
-	fields, err := promptForFields()
-	if err != nil {
-		return fmt.Errorf("failed to get fields: %w", err)
+	if len(fields) == 0 {
+		if !isStdinTerminal() {
+			return fmt.Errorf("cannot prompt for fields without an interactive terminal; pass --field name:type[:opt,...]")
+		}
+		fields, err = promptForFields()
+		if err != nil {
+			return fmt.Errorf("failed to get fields: %w", err)
+		}
 	}
 
 	// Generate model code
@@ -95,9 +124,9 @@ func (c *AddModelCommand) Execute(ctx *core.Context, args []string) error {
 		return fmt.Errorf("failed to register model in admin: %w", err)
 	}
 
-	fmt.Printf("✓ Added model %s to app %s\n", modelName, appName)
-	fmt.Printf("  Table: %s\n", tableName)
-	fmt.Printf("  Fields: %d\n", len(fields))
+	fmt.Fprintf(out, "✓ Added model %s to app %s\n", modelName, appName)
+	fmt.Fprintf(out, "  Table: %s\n", tableName)
+	fmt.Fprintf(out, "  Fields: %d\n", len(fields))
 
 	return nil
 }
@@ -138,6 +167,9 @@ func detectAppName(ctx *core.Context, projectRoot string) (string, error) {
 	}
 
 	// Prompt for app name
+	if !isStdinTerminal() {
+		return "", fmt.Errorf("cannot prompt for app name without an interactive terminal; pass --app <name>")
+	}
 	var appName string
 	prompt := &survey.Input{
 		Message: "Enter app name:",
@@ -157,6 +189,182 @@ type FieldDefinition struct {
 	Unique    bool
 	Default   string
 	MaxLength int
+}
+
+func parseFieldSpecs(specs []string) ([]FieldDefinition, error) {
+	fields := make([]FieldDefinition, 0, len(specs))
+	seen := make(map[string]bool, len(specs))
+	for _, spec := range specs {
+		field, err := parseFieldSpec(spec)
+		if err != nil {
+			return nil, err
+		}
+		if seen[field.Name] {
+			return nil, fmt.Errorf("duplicate field %q", field.Name)
+		}
+		seen[field.Name] = true
+		fields = append(fields, field)
+	}
+	return fields, nil
+}
+
+func parseFieldSpec(spec string) (FieldDefinition, error) {
+	parts := strings.SplitN(spec, ":", 3)
+	if len(parts) < 2 {
+		return FieldDefinition{}, fmt.Errorf("field %q must use name:type[:opt,...] format", spec)
+	}
+
+	name := strings.TrimSpace(parts[0])
+	if name == "" {
+		return FieldDefinition{}, fmt.Errorf("field name cannot be empty in %q", spec)
+	}
+	if name == "id" {
+		return FieldDefinition{}, fmt.Errorf("field name %q is reserved (generated automatically)", name)
+	}
+	if !isValidFieldName(name) {
+		return FieldDefinition{}, fmt.Errorf("invalid field name %q: must match ^[a-z][a-z0-9_]*$", name)
+	}
+
+	fieldType, err := normalizeFieldType(parts[1])
+	if err != nil {
+		return FieldDefinition{}, err
+	}
+
+	field := FieldDefinition{
+		Name: name,
+		Type: fieldType,
+	}
+
+	if len(parts) == 3 {
+		if strings.TrimSpace(parts[2]) == "" {
+			return FieldDefinition{}, fmt.Errorf("empty field option in %q", spec)
+		}
+		for _, rawOpt := range strings.Split(parts[2], ",") {
+			if err := applyFieldOption(&field, rawOpt); err != nil {
+				return FieldDefinition{}, fmt.Errorf("field %q: %w", name, err)
+			}
+		}
+	}
+
+	return field, nil
+}
+
+func isValidFieldName(name string) bool {
+	if len(name) == 0 {
+		return false
+	}
+	for i := 0; i < len(name); i++ {
+		c := name[i]
+		isLower := c >= 'a' && c <= 'z'
+		isDigit := c >= '0' && c <= '9'
+		if i == 0 {
+			if !isLower {
+				return false
+			}
+			continue
+		}
+		if !isLower && !isDigit && c != '_' {
+			return false
+		}
+	}
+	return true
+}
+
+func normalizeFieldType(raw string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "string":
+		return "String", nil
+	case "int64", "int":
+		return "Int64", nil
+	case "bool":
+		return "Bool", nil
+	case "time":
+		return "Time", nil
+	case "float64", "float":
+		return "Float64", nil
+	default:
+		return "", fmt.Errorf("unsupported field type %q (supported: string, int64, bool, time, float64)", raw)
+	}
+}
+
+func applyFieldOption(field *FieldDefinition, rawOpt string) error {
+	opt := strings.TrimSpace(rawOpt)
+	if opt == "" {
+		return fmt.Errorf("empty field option")
+	}
+	key, val, hasVal := strings.Cut(opt, "=")
+	key = strings.ToLower(strings.TrimSpace(key))
+	val = strings.TrimSpace(val)
+
+	switch key {
+	case "required":
+		if hasVal {
+			return fmt.Errorf("option %q does not take a value", key)
+		}
+		field.Required = true
+	case "unique":
+		if hasVal {
+			return fmt.Errorf("option %q does not take a value", key)
+		}
+		field.Unique = true
+	case "max_length", "maxlength":
+		if field.Type != "String" {
+			return fmt.Errorf("max_length is only supported on string fields")
+		}
+		if !hasVal {
+			return fmt.Errorf("max_length requires a positive integer value")
+		}
+		n, err := strconv.Atoi(val)
+		if err != nil || n <= 0 {
+			return fmt.Errorf("max_length must be a positive integer, got %q", val)
+		}
+		field.MaxLength = n
+	case "default":
+		if !hasVal || val == "" {
+			return fmt.Errorf("default requires a value")
+		}
+		formatted, err := formatFieldDefault(field.Type, val)
+		if err != nil {
+			return err
+		}
+		field.Default = formatted
+	default:
+		return fmt.Errorf("unknown field option %q (supported: required, unique, max_length=N, default=V)", opt)
+	}
+	return nil
+}
+
+func formatFieldDefault(fieldType, val string) (string, error) {
+	switch fieldType {
+	case "String", "Time":
+		if unquoted, err := strconv.Unquote(val); err == nil {
+			val = unquoted
+		}
+		return strconv.Quote(val), nil
+	case "Int64":
+		n, err := strconv.ParseInt(val, 10, 64)
+		if err != nil {
+			return "", fmt.Errorf("invalid int64 default %q: %w", val, err)
+		}
+		return strconv.FormatInt(n, 10), nil
+	case "Float64":
+		f, err := strconv.ParseFloat(val, 64)
+		if err != nil {
+			return "", fmt.Errorf("invalid float64 default %q: %w", val, err)
+		}
+		if math.IsNaN(f) || math.IsInf(f, 0) {
+			return "", fmt.Errorf("invalid float64 default %q: must be a finite number", val)
+		}
+		return strconv.FormatFloat(f, 'g', -1, 64), nil
+	case "Bool":
+		b, err := strconv.ParseBool(val)
+		if err != nil {
+			return "", fmt.Errorf("invalid bool default %q: %w", val, err)
+		}
+		return strconv.FormatBool(b), nil
+	default:
+		return "", fmt.Errorf("unsupported field type %q for default value", fieldType)
+	}
 }
 
 // promptForFields prompts the user for fields interactively

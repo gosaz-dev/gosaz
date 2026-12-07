@@ -103,12 +103,19 @@ func (c *LintCommand) Execute(ctx *core.Context, args []string) error {
 
 func printParseDiagnostics(cmd *cobra.Command, loader state.StateManager) {
 	fileLoader, ok := loader.(*state.FileStateLoader)
-	if !ok || len(fileLoader.GetParseErrors()) == 0 {
+	if !ok {
+		return
+	}
+	printParseErrorDiagnostics(cmd, fileLoader.GetParseErrors())
+}
+
+func printParseErrorDiagnostics(cmd *cobra.Command, diagnostics []*state.ParseErrorInfo) {
+	if len(diagnostics) == 0 {
 		return
 	}
 	out := cmd.OutOrStdout()
 	fmt.Fprintln(out, "Parse warnings:")
-	for _, diagnostic := range fileLoader.GetParseErrors() {
+	for _, diagnostic := range diagnostics {
 		fmt.Fprintf(out, "  %s", diagnostic.File)
 		if diagnostic.Line > 0 {
 			fmt.Fprintf(out, ":%d", diagnostic.Line)
