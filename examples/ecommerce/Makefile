@@ -139,7 +139,7 @@ run-go:          ## Run the server with plain `go run` (serves the built admin U
 	go run .
 
 build-embed: admin-ui   ## Production binary with the admin UI embedded
-	go build -tags embed -o ecommerce -ldflags="-s -w" .
+	go build -o ecommerce -ldflags="-s -w" .
 
 ui-test:         ## Run the Playwright admin suite (needs Chrome; starts the server itself)
 	cd ui-tests && npm ci && npx playwright test

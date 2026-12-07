@@ -15,6 +15,9 @@ the change.
   `COMMENT ON COLUMN` statements for `schema.Meta.TableComment` and
   `schema.DBComment` (including changes, removals via `IS NULL`, down SQL, and
   migration-state round-tripping). Comments are ignored on SQLite.
+- Changed: the compiled React admin UI (`admin/ui/dist`) is now shipped in the
+  Go module and embedded by default without build tags; pass `-tags noadminui`
+  to opt out and serve the placeholder stub for smaller binaries (#572).
 - Fixed: `saz migrate show` and `saz makemigrations --auto` now plan changes
   through the same generator, so `show` no longer reports changes (PostgreSQL)
   or fails (SQLite) when `makemigrations` finds none.
