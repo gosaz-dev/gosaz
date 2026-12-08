@@ -3,9 +3,11 @@ package core
 import (
 	"bytes"
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 
-	"github.com/gosaz-dev/gosaz/log"
+	"github.com/gosaz-dev/gosaz/config"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/require"
 )
@@ -43,7 +45,7 @@ func (g *registryTestGroup) Definition() *cobra.Command {
 	return &cobra.Command{Use: g.use, RunE: func(*cobra.Command, []string) error { return nil }}
 }
 
-func TestBuildRootCommandProvidesContextAndLogger(t *testing.T) {
+func TestBuildRootCommandProvidesContext(t *testing.T) {
 	standalone := &registryTestCommand{use: "standalone"}
 	groupCommand := &registryTestCommand{use: "group"}
 	child := &registryTestCommand{use: "child"}
@@ -71,8 +73,6 @@ func TestBuildRootCommandProvidesContextAndLogger(t *testing.T) {
 			require.NotNil(t, tc.impl.seen)
 			require.Same(t, tc.cmd, tc.impl.seen.Cmd)
 			require.NotNil(t, tc.impl.seen.Config)
-			require.NotNil(t, tc.impl.seen.Logger)
-			require.IsType(t, (*log.Logger)(nil), tc.impl.seen.Logger)
 		})
 	}
 }
@@ -128,4 +128,20 @@ func TestBuildRootCommandUsageOnErrors(t *testing.T) {
 			require.NotContains(t, output.String(), "Error:", "output must not contain Error:; main.go is the single printer")
 		})
 	}
+}
+
+func TestCommandRunEDoesNotCreateLogsDir(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+
+	cfg := config.NewConfig()
+	cfg.Set("app.debug", false)
+
+	cmd := &registryTestCommand{use: "noop"}
+	cobraCmd := cmd.Definition()
+	cobraCmd.RunE = commandRunE(cmd, cfg)
+
+	require.NoError(t, cobraCmd.RunE(cobraCmd, nil))
+	_, err := os.Stat(filepath.Join(dir, "logs"))
+	require.ErrorIs(t, err, os.ErrNotExist)
 }
