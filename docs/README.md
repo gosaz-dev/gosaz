@@ -1,6 +1,6 @@
 # Contributor Documentation
 
-This directory holds maintainer and contributor documentation for the Gosaz repository. User documentation lives on the [Gosaz docs site](https://gosaz-dev.github.io/gosaz/docs/introduction) (source in `docs-site/docs/`).
+This directory holds maintainer and contributor documentation for the Gosaz repository. User documentation lives on the [Gosaz docs site](https://gosaz-dev.github.io/gosaz/docs/) (source in `docs-site/docs/`).
 
 ## Maintainer docs
 

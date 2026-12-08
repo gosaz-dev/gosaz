@@ -71,10 +71,12 @@ A serializer may implement any subset of four optional methods:
 
 | Method | Return type | Effect |
 | :--- | :--- | :--- |
-| `Fields()` | `[]string` | Response allowlist. A nil or empty slice keeps all serializable fields. Does not restrict request writes. |
+| `Fields()` | `[]string` | Response allowlist; nil or empty keeps all serializable fields. |
 | `Exclude()` | `[]string` | Keys removed from responses. |
-| `ReadOnlyFields()` | `[]string` | Keys present in responses and stripped from `POST`, `PUT`, and `PATCH` input (`ReadonlyFields()` is also recognized). |
+| `ReadOnlyFields()` | `[]string` | Keys kept in responses and stripped from `POST`/`PUT`/`PATCH`. |
 | `WriteOnlyFields()` | `[]string` | Keys accepted in requests and removed from responses. |
+
+`Fields()` does not restrict request writes. `ReadonlyFields()` is also recognized as an alias for `ReadOnlyFields()`.
 
 Model schemas set `Editable` and `Serialize` on each field, which combine into four roles:
 
@@ -156,11 +158,16 @@ A key is considered known when it matches a visible or write-only model field, a
 
 | Request value | Effect |
 | :--- | :--- |
-| Key omitted | On `PATCH`, keeps the stored value. On `PUT`, resets an omitted optional writable field to its Go-side schema `Default` or zero value (primary-key and read-only fields keep their stored values). On `POST`, applies the Go-side schema `Default` or zero value. |
-| Explicit zero (`0`, `""`, `false`) | Written as sent, except where `orm.Manager.Create` omits zero-valued columns on `INSERT` (see [Models](../models.md#defaults-nullability-and-insert-omission)). |
+| Key omitted | Keeps stored value (`PATCH`), resets optional field (`PUT`), or defaults (`POST`). |
+| Explicit zero (`0`, `""`, `false`) | Written as sent, except zero-valued columns omitted on `INSERT`. |
 | `null` on pointer, slice, map, or interface | Clears the field to `nil`. |
 | `null` on value type (`string`, `int64`, `bool`) | Ignored; keeps the current value instead of setting zero. |
 | `null` on `schema.TypeJSON` `[]byte` | Writes the JSON bytes `null`. |
+
+Notes:
+
+- Key omitted: on `PATCH`, keeps the stored value. On `PUT`, resets an omitted optional writable field to its Go-side schema `Default` or zero value (primary-key and read-only fields keep their stored values). On `POST`, applies the Go-side schema `Default` or zero value.
+- Explicit zero: `orm.Manager.Create` omits certain zero-valued columns on `INSERT` (see [Models](../models.md#defaults-nullability-and-insert-omission)).
 
 ### `PUT` and `PATCH`
 

@@ -49,12 +49,15 @@ Supported lookups and value parsing rules:
 
 | Lookups | Value parsing |
 | --- | --- |
-| `exact`, `iexact`, `contains`, `icontains`, `startswith`, `istartswith`, `endswith`, `iendswith` | Raw string; empty value becomes `nil` |
+| `exact`, `iexact`, `contains`, `icontains` | Raw string; empty value becomes `nil` |
+| `startswith`, `istartswith`, `endswith`, `iendswith` | Raw string; empty value becomes `nil` |
 | `gt`, `gte`, `lt`, `lte` | Parsed with `strconv.ParseFloat(..., 64)`; empty value becomes `nil` |
-| `in` | Comma-separated, trimmed non-empty strings (`[]string`); empty value becomes empty slice |
+| `in` | Comma-separated, trimmed non-empty strings (`[]string`); empty becomes `[]` |
 | `range` | Exactly two comma-separated values (`min,max`); returns an error otherwise |
-| `isnull`, `isnotnull` | Case-insensitive `true`, `1`, `yes`, or `on` is true; any other non-empty string is false (`isnotnull` negates the result) |
+| `isnull`, `isnotnull` | Truthy strings (`true`, `1`, `yes`, `on`); `isnotnull` negates |
 | `year`, `month`, `day` | Parsed as integer with `strconv.Atoi` |
+
+For `isnull` and `isnotnull`, case-insensitive `true`, `1`, `yes`, or `on` parses as true; any other non-empty string parses as false (`isnotnull` negates the result).
 
 ## Security limits and defaults
 
@@ -67,9 +70,9 @@ Supported lookups and value parsing rules:
 | `MaxConditions` | `50` | `100` | `SecurityConfig.ValidateComplexity` (called by `ApplyAST`) |
 | `MaxORBranches` | `20` | `50` | `SecurityConfig.ValidateComplexity` (called by `ApplyAST`) |
 | `TimeoutDuration` | `30s` | `60s` | Config field only; not enforced by `ApplyQueryParams` or `ApplyAST` |
-| `CostThreshold` | `100` | `500` | Checked only if you call `ValidateCost` explicitly; not enforced on the `FilterSet` request path |
+| `CostThreshold` | `100` | `500` | Checked only if you call `ValidateCost` explicitly |
 
-Setting `MaxJoinDepth`, `MaxConditions`, or `MaxORBranches` to a negative number disables that check.
+`CostThreshold` is not enforced on the `FilterSet` request path. Setting `MaxJoinDepth`, `MaxConditions`, or `MaxORBranches` to a negative number disables that check.
 
 Two subtle allowlist behaviors in `Parser`:
 
@@ -104,11 +107,20 @@ filteredQS, err := loadedFS.WithQueryset(catalog.ProductObjects.QuerySet()).
 
 Gosaz has three distinct filtering paths. Do not assume settings from one apply to the others:
 
-| Path | Allowlist and limits | Supported lookups and behavior |
-| --- | --- | --- |
-| Standalone `filter.FilterSet` | Explicit `SecurityConfig.AllowedFields` and `AllowedLookups`; defaults to 50 conditions, 20 OR branches, join depth 3 | 18 lookups (`exact`, `iexact`, `contains`, `icontains`, `startswith`, `istartswith`, `endswith`, `iendswith`, `in`, `range`, `gt`, `gte`, `lt`, `lte`, `isnull`, `isnotnull`, `year`, `month`, `day`) |
-| Stock REST `api.BaseViewSet` | `api.FilterableFields(model)` (fields with `Serialize: true`) or custom `FilterFields`; capped at `api.MaxFilterConditions` (`20`), returning HTTP 400 with code `filter_too_complex` | 14 lookups (`exact`, `ne`, `gt`, `gte`, `lt`, `lte`, `contains`, `icontains`, `startswith`, `istartswith`, `endswith`, `iendswith`, `in`, `isnull`). Use `api.NewFilterSetIntegration(fs)` to opt into `FilterSet` on a ViewSet |
-| Admin list view | `AdminConfig.SearchFields` for `search`; `AdminConfig.ListFilter` for UI sidebar metadata; `AdminConfig.Filters` for custom handler overrides | Runs matching custom `Filters` handlers first, then parses `<field>__<lookup>` into `orm.F(field)` expressions. Normalizes bare `YYYY-MM-DD` values on `DateTime`/`Time` fields for `lte` and `gt` to whole-day boundaries |
+### Standalone `filter.FilterSet`
+
+- Allowlist and limits: explicit `SecurityConfig.AllowedFields` and `AllowedLookups`; defaults to 50 conditions, 20 OR branches, and join depth 3.
+- Supported lookups: 18 lookups (`exact`, `iexact`, `contains`, `icontains`, `startswith`, `istartswith`, `endswith`, `iendswith`, `in`, `range`, `gt`, `gte`, `lt`, `lte`, `isnull`, `isnotnull`, `year`, `month`, `day`).
+
+### Stock REST `api.BaseViewSet`
+
+- Allowlist and limits: `api.FilterableFields(model)` (fields with `Serialize: true`) or custom `FilterFields`; capped at `api.MaxFilterConditions` (`20`), returning HTTP 400 with code `filter_too_complex`.
+- Supported lookups: 14 lookups (`exact`, `ne`, `gt`, `gte`, `lt`, `lte`, `contains`, `icontains`, `startswith`, `istartswith`, `endswith`, `iendswith`, `in`, `isnull`). Use `api.NewFilterSetIntegration(fs)` to opt into `FilterSet` on a ViewSet.
+
+### Admin list view
+
+- Allowlist and limits: `AdminConfig.SearchFields` for `search`; `AdminConfig.ListFilter` for UI sidebar metadata; `AdminConfig.Filters` for custom handler overrides.
+- Behavior: runs matching custom `Filters` handlers first, then parses `<field>__<lookup>` into `orm.F(field)` expressions. Normalizes bare `YYYY-MM-DD` values on `DateTime`/`Time` fields for `lte` and `gt` to whole-day boundaries.
 
 ## Next
 

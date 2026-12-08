@@ -65,19 +65,30 @@ Every subcommand under `saz migrate` (alias `saz migrations`) as implemented in 
 
 | Command | Behavior |
 | --- | --- |
-| `saz migrate up` (alias `apply`) | Applies pending framework, optional identity, audit, and app migrations. Flags: `--dry-run`, `--allow-destructive`, `--allow-out-of-order`, `--identity`, plus ledger flags. |
-| `saz migrate to <version>` | Applies framework, optional identity, audit, and app migrations through `<version>`. Fails if `<version>` is below the current applied version. |
-| `saz migrate rollback` | Reverts applied app migrations using `--steps N` (default `1`) or `--to <version>` (`0` reverts all; nonzero target must already be applied). Requires down SQL or a Go down callback for every reverted version. |
-| `saz migrate status` | Lists migration files and reports app, framework, and identity ledger status (falls back to file-only output if the DB is unavailable; does not report audit stream status). |
-| `saz migrate show [version]` | With no argument, previews the pending `--auto` diff (`--models`, `--sql`, `--verbose`). With `<version>`, prints that file's metadata, checksum, ledger status, and SQL. |
-| `saz migrate lint` | Runs offline checks on `--path` (`--verbose` prints SQL parse diagnostics) and exits non-zero on errors. |
+| `saz migrate up` (alias `apply`) | Applies pending framework, optional identity, audit, and app migrations. |
+| `saz migrate to <version>` | Applies all streams through `<version>`; fails if below current version. |
+| `saz migrate rollback` | Reverts applied app migrations via `--steps N` or `--to <version>`. |
+| `saz migrate status` | Lists migration files and app, framework, and identity ledger status. |
+| `saz migrate show [version]` | Previews pending `--auto` diff, or prints one version's details and SQL. |
+| `saz migrate lint` | Runs offline checks on `--path` and exits non-zero on errors. |
 | `saz migrate makemigrations <name>` | Same command as top-level `saz makemigrations <name>`. |
 | `saz migrate identity` | Applies only the built-in identity stream (`gosaz_identity_migrations`). |
-| `saz migrate recover` | Inspects incomplete app ledger entries and resolves them with `--version <v>` plus `--mark-applied` or `--delete-failed`, or runs `--verify`. |
-| `saz migrate baseline` | Verifies recorded app up checksums via `Plan`. `--adopt` is unavailable and returns an error. |
-| `saz migrate force <version>` | Unavailable stub. Directs you to `saz migrate recover`. |
-| `saz migrate fake [version]` | Unavailable stub. Returns an error directing you to `saz migrate up` or `saz migrate recover`. |
-| `saz migrate squash <start> <end> <name>` | Not implemented stub. Returns a not-implemented error. |
+| `saz migrate recover` | Inspects and resolves incomplete app ledger entries, or runs `--verify`. |
+| `saz migrate baseline` | Verifies recorded app up checksums via `Plan` (`--adopt` unavailable). |
+| `saz migrate force <version>` | Unavailable stub; directs you to `saz migrate recover`. |
+| `saz migrate fake [version]` | Unavailable stub; directs you to `saz migrate up` or `recover`. |
+| `saz migrate squash <start> <end> <name>` | Not implemented stub; returns a not-implemented error. |
+
+Subcommand notes:
+
+- `saz migrate up`: accepts `--dry-run`, `--allow-destructive`, `--allow-out-of-order`, `--identity`, and the shared ledger flags below.
+- `saz migrate rollback`: defaults to `--steps 1`. `--to 0` reverts all; a nonzero `--to <version>` must already be applied. Requires down SQL or a Go down callback for every reverted version.
+- `saz migrate status`: falls back to file-only output if the DB is unavailable; does not report audit stream status.
+- `saz migrate show [version]`: with no argument, previews the pending `--auto` diff (`--models`, `--sql`, `--verbose`). With `<version>`, prints that file's metadata, checksum, ledger status, and SQL.
+- `saz migrate lint`: `--verbose` prints SQL parse diagnostics.
+- `saz migrate recover`: resolves entries with `--version <v>` plus `--mark-applied` or `--delete-failed`, or runs `--verify`.
+- `saz migrate baseline`: `--adopt` is unavailable and returns an error.
+- `saz migrate fake [version]`: returns an error directing you to `saz migrate up` or `saz migrate recover`.
 
 Ledger flags shared by `up`, `to`, `rollback`, `status`, `recover`, and `baseline`:
 

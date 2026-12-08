@@ -67,19 +67,28 @@ Notes on specific types:
 
 | Option | Effect | Dialect and migration notes |
 |---|---|---|
-| `Primary()` | Marks the field as primary key and sets `Required: true`. | Emits `PRIMARY KEY`. |
-| `AutoIncrement()` | Marks an integer primary key as auto-incrementing. | PostgreSQL: `GENERATED ALWAYS AS IDENTITY`. SQLite (with `Primary()`): `INTEGER PRIMARY KEY AUTOINCREMENT`. |
-| `Default(value)` | Sets a Go default value (or zero-arg callable) and a SQL `DEFAULT` clause. | Literals are formatted per dialect (`TRUE`/`FALSE` on PostgreSQL, `1`/`0` on SQLite). Recognized SQL function names are written unquoted (see below). |
-| `DBDefault(expr)` | Sets a raw SQL `DEFAULT` expression emitted verbatim. | Takes precedence over `AutoNowAdd`, `AutoNow`, and `Default` in DDL. |
-| `DBColumn(name)` | Overrides the SQL column name. | `makemigrations` rejects changing `DBColumn` on an existing column. |
-| `DBType(sqlType)` | Overrides the SQL column type. | Applied on PostgreSQL, and on SQLite unless `SQLiteType` is set or the field is a `TypedField`. |
-| `SQLiteType(sqlType)` | Overrides the SQLite column type independently of `DBType`. | Used on SQLite only. |
+| `Primary()` | Marks the field as primary key (`Required: true`). | Emits `PRIMARY KEY`. |
+| `AutoIncrement()` | Marks an integer primary key as auto-incrementing. | PG: `GENERATED ALWAYS AS IDENTITY`; SQLite: `AUTOINCREMENT`. |
+| `Default(value)` | Sets a Go default (or callable) and SQL `DEFAULT`. | Formats literals per dialect; see SQL function note below. |
+| `DBDefault(expr)` | Sets a raw SQL `DEFAULT` expression verbatim. | Overrides `AutoNowAdd`, `AutoNow`, and `Default` in DDL. |
+| `DBColumn(name)` | Overrides the SQL column name. | `makemigrations` rejects changing it on existing columns. |
+| `DBType(sqlType)` | Overrides the SQL column type. | Applied on PG, and on SQLite unless overridden. |
+| `SQLiteType(sqlType)` | Overrides the SQLite column type. | Used on SQLite only, independent of `DBType`. |
 | `DBIndex()` | Creates a non-unique B-tree index on the column. | Included in `makemigrations` index detection. |
-| `Unique()` | Adds a uniqueness constraint. | `CREATE TABLE` emits inline `UNIQUE`. SQLite `ADD COLUMN` emits a separate `CREATE UNIQUE INDEX`. |
-| `GeneratedColumn(expr, stored)` | Declares a SQL generated column (`GENERATED ALWAYS AS (expr)`). | PostgreSQL always emits `STORED`. SQLite emits `STORED` when `stored` is `true`, otherwise `VIRTUAL`. Suppresses `DEFAULT` and `AutoNowAdd` `NOT NULL`. |
-| `DBComment(text)` | Sets a column comment. | PostgreSQL emits `COMMENT ON COLUMN ...` (and `IS NULL` when removed). Ignored on SQLite. |
-| `DBCollation(name)` | Stores collation metadata on `schema.Field`. | Parsed by codegen, but migration DDL does not emit `COLLATE`. |
-| `DBTablespace(name)` | Stores tablespace metadata on `schema.Field`. | Parsed by codegen, but migration DDL does not emit `TABLESPACE`. |
+| `Unique()` | Adds a uniqueness constraint. | Inline `UNIQUE` on `CREATE TABLE`; see SQLite note. |
+| `GeneratedColumn(expr, stored)` | Declares `GENERATED ALWAYS AS (expr)`. | PG always `STORED`; SQLite `STORED`/`VIRTUAL`; see note. |
+| `DBComment(text)` | Sets a column comment. | PG emits `COMMENT ON COLUMN`; ignored on SQLite. |
+| `DBCollation(name)` | Stores collation metadata on `schema.Field`. | Parsed by codegen; DDL does not emit `COLLATE`. |
+| `DBTablespace(name)` | Stores tablespace metadata on `schema.Field`. | Parsed by codegen; DDL does not emit `TABLESPACE`. |
+
+Notes:
+
+- `AutoIncrement()` with `Primary()` emits `INTEGER PRIMARY KEY AUTOINCREMENT` on SQLite.
+- `Default(value)` accepts a value or zero-arg callable. Literals format per dialect (`TRUE`/`FALSE` on PostgreSQL, `1`/`0` on SQLite); recognized SQL function names are written unquoted (see below).
+- `DBType(sqlType)` applies on SQLite unless `SQLiteType` is set or the field is a `TypedField`.
+- `Unique()` on SQLite `ADD COLUMN` emits a separate `CREATE UNIQUE INDEX`.
+- `GeneratedColumn(expr, stored)` emits `STORED` on SQLite when `stored` is `true`, otherwise `VIRTUAL`, and suppresses `DEFAULT` and `AutoNowAdd` `NOT NULL`.
+- `DBComment(text)` emits `COMMENT ON COLUMN ... IS NULL` on PostgreSQL when removed.
 
 ### Recognized database function defaults
 
@@ -94,7 +103,7 @@ Use `DBDefault(expr)` for any other SQL expression.
 | Option | Effect | Notes |
 |---|---|---|
 | `Required()` | Emits `NOT NULL` in DDL and enforces presence in validation. | Does not emit `validate:"required"` on `bool`, `int*`, or `float*`. |
-| `Optional()` | Sets `Required: false` (column is nullable). | On `TypedField`, non-required fields generate as `*T`. On built-in fields, `Optional()` does not generate a pointer type. |
+| `Optional()` | Sets `Required: false` (column is nullable). | Generates `*T` on `TypedField`; non-pointer on built-ins. |
 | `Blank()` | Permits empty string values in validation. | Adds `omitempty` before format validators (`email`, `url`, `uuid`). |
 | `MinLength(n)` | Minimum string length (`validate:"min=n"`). | Enforced by validator. |
 | `MaxLength(n)` | Maximum string length (`validate:"max=n"`). | Also sets `VARCHAR(n)` for `StringField`, `EmailField`, and `URLField`. |
@@ -106,28 +115,32 @@ Use `DBDefault(expr)` for any other SQL expression.
 | `ChoicesFromPairsOpts(pairs...)` | Builds choices from `"value", "Label"` pairs (or values only if odd count). | Emits `oneof=...` in `validate` tag. |
 | `ValidationTag(tag)` | Replaces the generated `validate` struct tag verbatim. | Overrides all auto-derived tag rules for that field. |
 | `ErrorMessages(map[string]string)` | Stores custom error messages keyed by validation rule name. | Emitted into generated `Fields()` when passed as a string map literal. |
-| `Validators(v...)` | Attaches runtime `schema.Validator` values. | Cannot be evaluated by static AST codegen (`saz generate` emits a warning; `--strict` fails). |
+| `Validators(v...)` | Attaches runtime `schema.Validator` values. | Not evaluated by static AST codegen (warns; `--strict` fails). |
 | `UniqueForDate(field)` | Stores date-scoped uniqueness metadata. | Runtime metadata; no DDL generated. |
 | `UniqueForMonth(field)` | Stores month-scoped uniqueness metadata. | Runtime metadata; no DDL generated. |
 | `UniqueForYear(field)` | Stores year-scoped uniqueness metadata. | Runtime metadata; no DDL generated. |
 
 ### Timestamps
 
-| Option | DDL behavior | ORM write behavior |
-|---|---|---|
-| `AutoNowAdd()` | Emits `DEFAULT now()` (PostgreSQL) or `DEFAULT CURRENT_TIMESTAMP` (SQLite), and implies `NOT NULL` unless `DBDefault` is set or the field is a primary key. | `Create` omits zero values so the database sets the timestamp. Non-zero values are written as given. |
-| `AutoNow()` | Emits `DEFAULT now()` (PostgreSQL) or `DEFAULT CURRENT_TIMESTAMP` (SQLite). | `Create` omits zero values. `Update` sets the field to `time.Now().UTC()` on the struct (for `time.Time`, `*time.Time`, or `string` fields) before writing. `UpdateFields` adds `AutoNow` columns when omitted from the update map. `QuerySet.Update` does not touch `AutoNow`. |
+- `AutoNowAdd()`: emits `DEFAULT now()` (PostgreSQL) or `DEFAULT CURRENT_TIMESTAMP` (SQLite), and implies `NOT NULL` unless `DBDefault` is set or the field is a primary key. `Create` omits zero values so the database sets the timestamp; non-zero values are written as given.
+- `AutoNow()`: emits `DEFAULT now()` (PostgreSQL) or `DEFAULT CURRENT_TIMESTAMP` (SQLite). `Create` omits zero values. `Update` sets the field to `time.Now().UTC()` on the struct (for `time.Time`, `*time.Time`, or `string` fields) before writing. `UpdateFields` adds `AutoNow` columns when omitted from the update map. `QuerySet.Update` does not touch `AutoNow`.
 
 ### Visibility and presentation
 
 | Option | Default | Effect |
 |---|---|---|
-| `Editable(bool)` | `true` | Generated ViewSets add non-editable fields to `ReadOnlyRequestFields` (ignored on create/update requests). Admin forms treat them as read-only. |
-| `Serialize(bool)` | `true` | Generated ViewSets add non-serializable fields to `ExcludeResponseFields` (omitted from API JSON responses). Does not change direct `encoding/json` marshaling on the struct. |
+| `Editable(bool)` | `true` | Non-editable fields are read-only in ViewSets and admin forms. |
+| `Serialize(bool)` | `true` | Non-serializable fields are omitted from API JSON responses. |
 | `WriteOnly()` | `Serialize: false` | Shorthand for `Serialize(false)`. |
-| `OperationOnly()` | `false` | Blocks generic REST API create/update requests that include this field (or any of its JSON, DB, or Go aliases), reserving changes for explicit operations. |
+| `OperationOnly()` | `false` | Blocks generic REST create/update writes; requires operations. |
 | `VerboseName(name)` | `""` | Human-readable label for admin UI and metadata. |
 | `HelpText(text)` | `""` | Descriptive hint for admin UI and metadata. |
+
+Notes:
+
+- `Editable(false)`: generated ViewSets add the field to `ReadOnlyRequestFields` (ignored on create/update requests), and admin forms treat it as read-only.
+- `Serialize(false)`: generated ViewSets add the field to `ExcludeResponseFields` (omitted from API JSON responses). Does not change direct `encoding/json` marshaling on the struct.
+- `OperationOnly()`: blocks generic REST API create/update requests that include the field (or any of its JSON, DB, or Go aliases), reserving changes for explicit operations.
 
 ## `schema.Meta` reference
 
@@ -144,7 +157,9 @@ Use `DBDefault(expr)` for any other SQL expression.
 | `OperationOnlyFields` | `[]string` | No | Yes (generic API write blocking, same as field-level `OperationOnly()`) |
 | `VerboseName` / `VerboseNamePlural` | `string` | Parsed by AST | Admin UI labels |
 | `AppLabel` | `string` | Parsed by AST | Admin grouping |
-| `DefaultRelatedName`, `DefaultManager`, `BaseManager`, `GetLatestBy`, `DBTablespace`, `Permissions`, `Proxy`, `Abstract`, `Managed`, `SelectOnSave`, `Swappable`, `RequiredDBFeatures`, `RequiredDBVendor`, `TableOptions` | various | `Proxy`, `Abstract`, `Managed` are parsed; the rest are not read by codegen/migrations | Metadata (`DefaultMeta()` sets `Managed: true`) |
+| Other metadata fields (see below) | various | Only `Proxy`, `Abstract`, `Managed` are parsed | Metadata (`DefaultMeta()` sets `Managed: true`) |
+
+Other `schema.Meta` fields not read by codegen or migrations (except `Proxy`, `Abstract`, and `Managed`, which are parsed): `DefaultRelatedName`, `DefaultManager`, `BaseManager`, `GetLatestBy`, `DBTablespace`, `Permissions`, `Proxy`, `Abstract`, `Managed`, `SelectOnSave`, `Swappable`, `RequiredDBFeatures`, `RequiredDBVendor`, and `TableOptions`.
 
 ### Helper constructors
 

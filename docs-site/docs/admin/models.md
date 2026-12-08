@@ -36,80 +36,120 @@ Fields typed as `admin.Field` accept generated field references (`catalog.Produc
 
 | Field | Type | Default | Effect |
 | :--- | :--- | :--- | :--- |
-| `VerboseName` | `string` | `schema.Meta().VerboseName`, else table/type name | Singular label in headings, buttons, and metadata. |
-| `VerboseNamePlural` | `string` | `schema.Meta().VerboseNamePlural`, else `name + "s"` | Plural label in sidebar, KPI tiles, and list headers. |
+| `VerboseName` | `string` | `Meta().VerboseName`, else table/type | Singular label in headings, buttons, metadata. |
+| `VerboseNamePlural` | `string` | `Meta().VerboseNamePlural`, else `+ "s"` | Plural label in sidebar, KPI tiles, headers. |
 | `Description` | `string` | `""` | Sent in `GET /api/meta/{model}` as `description`. |
-| `Icon` | `string` | `"file"` | Lucide icon name sent in metadata for sidebar navigation. |
-| `Group` | `string` | Go package name of `T` (`""` for `package main`) | Sidebar group heading for the model. |
-| `PageType` | `string` | `"list"` | Serialized as `metadata.page_type` (`"list"`, `"form"`, `"list-form"`, `"detail"`). Currently unused by the React UI. |
-| `UIOverrides` | `map[string]string` | `nil` | **Experimental** (see [Support contract](../status.md)). Maps UI slot keys to React component names registered in the frontend. Supported slots: `list.title`, `list.actions`, `list.row`, `form.header`, `form.body`, `form.footer`, and `field.<name>`. |
+| `Icon` | `string` | `"file"` | Lucide icon name for sidebar navigation. |
+| `Group` | `string` | Go package of `T` (`""` for `main`) | Sidebar group heading for the model. |
+| `PageType` | `string` | `"list"` | Serialized as `metadata.page_type` (unused in UI). |
+| `UIOverrides` | `map[string]string` | `nil` | Experimental: maps UI slots to React components. |
+
+Notes:
+
+- `VerboseName` falls back from `schema.Meta().VerboseName` to the table or type name; `VerboseNamePlural` falls back from `schema.Meta().VerboseNamePlural` to `name + "s"`.
+- `Group` defaults to the Go package name of `T` (`""` for `package main`).
+- `PageType` accepts `"list"`, `"form"`, `"list-form"`, and `"detail"`; it is currently unused by the React UI.
+- `UIOverrides` is **Experimental** (see [Support contract](../status.md)). It maps UI slot keys to React component names registered in the frontend. Supported slots: `list.title`, `list.actions`, `list.row`, `form.header`, `form.body`, `form.footer`, and `field.<name>`.
 
 ## History and audit policy
 
 | Field | Type | Default | Effect |
 | :--- | :--- | :--- | :--- |
-| `HistoryManager` | `core.HistoryManager` | Site database history store once the site has a database (the ORM default or `SetDB`) | Records add, change, and delete entries. Leaving it nil lets `Site.UseDatabaseStores` attach the shared database history store. If you use the legacy `admin.HistoryManager` wrapper, its `TrackFields` slice is stored on the struct but is not read by `admin`. |
-| `AuditPolicy` | `audit.Policy` | `audit.FailClosed` (zero value) | Controls history write failure handling on create, update, and delete. `FailClosed` rolls back the mutation; `FailOpen` writes history inside a database savepoint and lets the mutation commit if the history write fails. |
-| `AuditLogger` | `*slog.Logger` | `nil` | Logger passed to `audit.HandleError` for fail-open diagnostics. |
-| `AuditFailures` | `*audit.Counter` | `nil` | Counter incremented when `audit.HandleError` handles a fail-open write failure. |
+| `HistoryManager` | `core.HistoryManager` | Site DB history store (when DB set) | Records add, change, and delete entries. |
+| `AuditPolicy` | `audit.Policy` | `audit.FailClosed` (zero value) | Controls history write failure handling on mutations. |
+| `AuditLogger` | `*slog.Logger` | `nil` | Logger passed to `audit.HandleError` on fail-open. |
+| `AuditFailures` | `*audit.Counter` | `nil` | Counter incremented by `audit.HandleError` on fail-open. |
+
+Notes:
+
+- `HistoryManager` defaults to the site database history store once the site has a database (the ORM default or `SetDB`). Leaving it nil lets `Site.UseDatabaseStores` attach the shared database history store. If you use the legacy `admin.HistoryManager` wrapper, its `TrackFields` slice is stored on the struct but is not read by `admin`.
+- `AuditPolicy` controls history write failure handling on create, update, and delete. `FailClosed` rolls back the mutation; `FailOpen` writes history inside a database savepoint and lets the mutation commit if the history write fails.
 
 ## List view options
 
 | Field | Type | Default | Effect |
 | :--- | :--- | :--- | :--- |
-| `ListDisplay` | `[]admin.Field` | Up to 5 inferred non-text, non-file, non-`*_at`/`*_by` fields, or `["id"]` | Columns shown in the list table and included in CSV/JSON exports. |
-| `ListDisplayLinks` | `[]admin.Field` | `nil` (first visible column links to the record) | Columns rendered as links to the record page. Set an empty non-nil slice (`[]admin.Field{}`) to disable links. |
-| `ListFilter` | `[]admin.Field` | `nil` | Schema fields emitted in `metadata.filters` for the UI filter controls. See [Admin list filters and saved views](./filters.md). |
-| `SearchFields` | `[]admin.Field` | All inferred `string`, `text`, and `email` schema fields | Fields matched with case-insensitive `IContains` (OR-ed together) for `?search=` and autocomplete queries. |
-| `Ordering` | `[]admin.Field` | `nil` | Default `ORDER BY` paths when the request does not specify valid `?ordering=`. Prefix `-` for descending. |
-| `SortableBy` | `[]admin.Field` | `nil` (all schema fields plus `id` and `pk`) | Allowlist for user-requested `?ordering=` parameters. Unknown fields are dropped. Set an empty non-nil slice (`[]admin.Field{}`) to disable user-requested sorting. |
+| `ListDisplay` | `[]admin.Field` | Up to 5 inferred fields, or `["id"]` | Columns shown in the list table and CSV/JSON exports. |
+| `ListDisplayLinks` | `[]admin.Field` | `nil` (first visible column links) | Columns rendered as links to the record page. |
+| `ListFilter` | `[]admin.Field` | `nil` | Schema fields emitted in `metadata.filters` for UI filters. |
+| `SearchFields` | `[]admin.Field` | All inferred `string`/`text`/`email` | Fields matched with `IContains` for `?search=` and autocomplete. |
+| `Ordering` | `[]admin.Field` | `nil` | Default `ORDER BY` paths when `?ordering=` is absent or invalid. |
+| `SortableBy` | `[]admin.Field` | `nil` (all schema fields + `id`, `pk`) | Allowlist for user-requested `?ordering=` parameters. |
 | `ListPerPage` | `int` | `25` | Page size used when `?page_size=` is omitted. |
-| `ListMaxShowAll` | `int` | `100` | Serialized as `pagination.max_page_size` and used as the batch page size during exports. List API requests (`parseListParams`) cap `page_size` at `100` even if `ListMaxShowAll` is higher. |
-| `ListSelectRelated` | `[]string` | `nil` | ORM relation names passed to `QuerySet.SelectRelated` on list queries. Nested association structs are stripped from REST list JSON; scalar foreign keys and permission-checked display labels remain. |
-| `ListPrefetchRelated` | `[]string` | `nil` | ORM relation names passed to `QuerySet.PrefetchRelated` on list queries. Nested association structs are stripped from REST list JSON. |
+| `ListMaxShowAll` | `int` | `100` | `pagination.max_page_size` and export batch page size. |
+| `ListSelectRelated` | `[]string` | `nil` | Relation names passed to `QuerySet.SelectRelated` on lists. |
+| `ListPrefetchRelated` | `[]string` | `nil` | Relation names passed to `QuerySet.PrefetchRelated` on lists. |
+
+Notes:
+
+- `ListDisplay` infers up to 5 non-text, non-file, non-`*_at`/`*_by` fields when unset, falling back to `["id"]`.
+- `ListDisplayLinks`: set an empty non-nil slice (`[]admin.Field{}`) to disable links.
+- `ListFilter`: see [Admin list filters and saved views](./filters.md).
+- `SearchFields`: matched with case-insensitive `IContains` (OR-ed together) for `?search=` and autocomplete queries.
+- `Ordering`: prefix `-` for descending.
+- `SortableBy`: unknown fields are dropped. Set an empty non-nil slice (`[]admin.Field{}`) to disable user-requested sorting.
+- `ListMaxShowAll`: list API requests (`parseListParams`) cap `page_size` at `100` even if `ListMaxShowAll` is higher.
+- `ListSelectRelated` and `ListPrefetchRelated`: nested association structs are stripped from REST list JSON; with `ListSelectRelated`, scalar foreign keys and permission-checked display labels remain.
 
 ## Form and write options
 
 | Field | Type | Default | Effect |
 | :--- | :--- | :--- | :--- |
-| `Fields` | `[]string` | `nil` (all schema fields) | Static allowlist of fields shown on forms and accepted on writes. |
+| `Fields` | `[]string` | `nil` (all fields) | Static allowlist of fields shown on forms and accepted on writes. |
 | `Exclude` | `[]string` | `nil` | Fields removed from forms and rejected on writes. Wins over `Fields`. |
-| `ReadOnlyFields` | `[]string` | `nil` | Marked `read_only: true` and `required: false` in metadata; silently dropped on writes. Auto-managed fields (`AutoNow`, `AutoNowAdd`, `Generated`, auto-increment primary keys) and non-editable schema fields are always read-only. |
-| `OperationOnlyFields` | `[]string` | `nil` | Merged with schema operation-only fields. Generic create, update, and replace requests that include these fields are rejected by `apicore.EnforceOperationOnlyFields`. |
-| `RawIDFields` | `[]string` | `nil` | Switches foreign-key and one-to-one relation widgets to `raw_id`. Accepts either the relation name or the `<name>_id` column name. Takes precedence over `AutocompleteFields` when both name the same relation. |
-| `AutocompleteFields` | `[]string` | `nil` | Switches foreign-key, one-to-one, or many-to-many relation widgets to `autocomplete`. Matching uses `SearchFields` and `HasViewPermission` on the related model's admin. |
-| `Fieldsets` | `[]admin.Fieldset[T]` | `nil` | Groups form fields into named sections via `admin.NewFieldset[T](name, fields...)` with `.WithCollapsed(bool)` and `.WithDescription(string)`. Hidden, excluded, operation-only, and unknown fields are stripped; empty fieldsets are omitted. |
-| `InlineRelations` | `map[string]admin.InlineRelationConfig` | `nil` | Configures inline relation sections on record forms using `admin.InlineTypeOneToMany`, `admin.InlineTypeOneToOne`, or `admin.InlineTypeManyToMany`. |
-| `GetFields` | `func(ctx context.Context, instance *T, isNew bool) []string` | `nil` | Per-request writable field allowlist enforced during `CreateObject` and `UpdateObject`. Does not change cached `GetMetadata` form fields. |
-| `GetReadOnlyFields` | `func(ctx context.Context, instance *T, isNew bool) []string` | `nil` | Per-request read-only field list dropped during writes (replaces static `ReadOnlyFields` during write filtering). Does not change cached `GetMetadata`. |
+| `ReadOnlyFields` | `[]string` | `nil` | Marked read-only in metadata and silently dropped on writes. |
+| `OperationOnlyFields` | `[]string` | `nil` | Merged with schema operation-only fields; rejected on generic writes. |
+| `RawIDFields` | `[]string` | `nil` | Switches FK/O2O relation widgets to `raw_id`. |
+| `AutocompleteFields` | `[]string` | `nil` | Switches FK/O2O/M2M relation widgets to `autocomplete`. |
+| `Fieldsets` | `[]admin.Fieldset[T]` | `nil` | Groups form fields into named sections. |
+| `InlineRelations` | `map[string]admin.InlineRelationConfig` | `nil` | Configures inline relation sections on record forms. |
+| `GetFields` | `func(ctx context.Context, instance *T, isNew bool) []string` | `nil` | Per-request writable field allowlist for create and update. |
+| `GetReadOnlyFields` | `func(ctx context.Context, instance *T, isNew bool) []string` | `nil` | Per-request read-only field list dropped during writes. |
+
+Notes:
+
+- `ReadOnlyFields`: marked `read_only: true` and `required: false` in metadata. Auto-managed fields (`AutoNow`, `AutoNowAdd`, `Generated`, auto-increment primary keys) and non-editable schema fields are always read-only.
+- `OperationOnlyFields`: generic create, update, and replace requests that include these fields are rejected by `apicore.EnforceOperationOnlyFields`.
+- `RawIDFields`: accepts either the relation name or the `<name>_id` column name. Takes precedence over `AutocompleteFields` when both name the same relation.
+- `AutocompleteFields`: matching uses `SearchFields` and `HasViewPermission` on the related model's admin.
+- `Fieldsets`: built via `admin.NewFieldset[T](name, fields...)` with `.WithCollapsed(bool)` and `.WithDescription(string)`. Hidden, excluded, operation-only, and unknown fields are stripped; empty fieldsets are omitted.
+- `InlineRelations`: uses `admin.InlineTypeOneToMany`, `admin.InlineTypeOneToOne`, or `admin.InlineTypeManyToMany`.
+- `GetFields` and `GetReadOnlyFields`: enforced during `CreateObject` and `UpdateObject` (`GetReadOnlyFields` replaces static `ReadOnlyFields` during write filtering). Neither changes cached `GetMetadata` form fields.
 
 Admin multipart file uploads are **Not implemented** (see [Support contract](../status.md)): `POST`/`PUT`/`PATCH` requests with `multipart/form-data` return HTTP `415` (`unsupported_capability`), and file fields render read-only in the admin UI.
 
 ## Actions and custom filters
 
-| Field | Type | Default | Effect |
-| :--- | :--- | :--- | :--- |
-| `Actions` | `[]admin.Action[T]` | `nil` | Bulk actions exposed on `POST /api/<model>/action/<name>`. See [Admin bulk actions, exports, and audit history](./actions.md). |
-| `Filters` | `[]admin.Filter[T]` | `nil` | Custom server-side query handlers matched by query parameter name in `ListObjects`. Not emitted into `metadata.filters` for the UI sidebar. See [Admin list filters and saved views](./filters.md). |
+- `Actions` (`[]admin.Action[T]`, default `nil`): bulk actions exposed on `POST /api/<model>/action/<name>`. See [Admin bulk actions, exports, and audit history](./actions.md).
+- `Filters` (`[]admin.Filter[T]`, default `nil`): custom server-side query handlers matched by query parameter name in `ListObjects`. Not emitted into `metadata.filters` for the UI sidebar. See [Admin list filters and saved views](./filters.md).
 
 ## Permissions
 
 | Field | Type | Default | Effect |
 | :--- | :--- | :--- | :--- |
-| `PermissionChecker` | `core.PermissionChecker` | `nil` | Used whenever a `Has*Permission` callback is nil. Checks `view_<model>`, `add_<model>`, `change_<model>`, and `delete_<model>` via `HasPermission` and `HasObjectPermission`. |
-| `HasAddPermission` | `func(ctx context.Context, admin *Admin[T], user interface{}) bool` | `nil` | Overrides add permission checks. Without a callback or `PermissionChecker`, only superusers are permitted. |
-| `HasChangePermission` | `func(ctx context.Context, admin *Admin[T], user interface{}, obj *T) bool` | `nil` | Overrides model-level (`obj == nil`) and object-level (`obj != nil`) change checks. |
+| `PermissionChecker` | `core.PermissionChecker` | `nil` | Fallback checker when a `Has*Permission` callback is nil. |
+| `HasAddPermission` | `func(ctx context.Context, admin *Admin[T], user interface{}) bool` | `nil` | Overrides add permission checks. |
+| `HasChangePermission` | `func(ctx context.Context, admin *Admin[T], user interface{}, obj *T) bool` | `nil` | Overrides model-level and object-level change checks. |
 | `HasDeletePermission` | `func(ctx context.Context, admin *Admin[T], user interface{}, obj *T) bool` | `nil` | Overrides model-level and object-level delete checks. |
-| `HasViewPermission` | `func(ctx context.Context, admin *Admin[T], user interface{}, obj *T) bool` | `nil` | Overrides model-level and object-level view checks, including list row filtering, search suggestions, and exports. |
-| `HasModulePermission` | `func(ctx context.Context, admin *Admin[T], user interface{}) bool` | `nil` | Controls whether the model appears in `GET /api/meta` and `GET /api/activity`. Defaults to `PermissionChecker` view check, superuser check, or any of view/add/change/delete permission. |
+| `HasViewPermission` | `func(ctx context.Context, admin *Admin[T], user interface{}, obj *T) bool` | `nil` | Overrides view checks (list, search suggestions, exports). |
+| `HasModulePermission` | `func(ctx context.Context, admin *Admin[T], user interface{}) bool` | `nil` | Controls visibility in `GET /api/meta` and `GET /api/activity`. |
+
+Notes:
+
+- `PermissionChecker` checks `view_<model>`, `add_<model>`, `change_<model>`, and `delete_<model>` via `HasPermission` and `HasObjectPermission`.
+- Without a callback or `PermissionChecker`, `HasAddPermission` permits only superusers.
+- `HasChangePermission`, `HasDeletePermission`, and `HasViewPermission` receive `obj == nil` for model-level checks and `obj != nil` for object-level checks. `HasViewPermission` also governs list row filtering, search suggestions, and exports.
+- `HasModulePermission` defaults to `PermissionChecker` view check, superuser check, or any of view/add/change/delete permission.
 
 ## Persistence and queryset hooks
 
 | Field | Type | Default | Effect |
 | :--- | :--- | :--- | :--- |
 | `GetQueryset` | `func(ctx context.Context, admin *Admin[T], qs orm.QuerySet[T]) (orm.QuerySet[T], error)` | `nil` | Wraps the base queryset for `ListObjects`, `Autocomplete`, and `ObjectLabels`. |
-| `SaveModel` | `func(ctx context.Context, admin *Admin[T], instance *T, isNew bool) error` | `nil` | Called by `CreateObject` (with `isNew == true`) and direct `SaveModel` calls. Not called by `UpdateObject`, which writes changed fields directly through `manager.UpdateFields`. |
+| `SaveModel` | `func(ctx context.Context, admin *Admin[T], instance *T, isNew bool) error` | `nil` | Called by `CreateObject` (`isNew == true`) and direct `SaveModel`. |
 | `DeleteModel` | `func(ctx context.Context, admin *Admin[T], instance *T) error` | `nil` | Called by `DeleteObject` instead of `manager.Delete`. |
+
+`SaveModel` is not called by `UpdateObject`, which writes changed fields directly through `manager.UpdateFields`.
 
 ## Next
 

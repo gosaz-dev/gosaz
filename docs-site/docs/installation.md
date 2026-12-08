@@ -154,7 +154,7 @@ go vet ./...
 
 ## Next
 
-- [Tutorial: build a catalog app](./tutorial/index.md)
+- [Build your first app](./tutorial.md)
 - [Project layout](./project-layout.md)
 - [Configuration](./configuration.md)
 - [Support contract](./status.md)

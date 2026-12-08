@@ -62,12 +62,12 @@ When a model defines both a direct method and a `Hooks()` callback for the same 
 
 | Path | Hooks | `Clean` and validation | `AutoNow` refresh |
 |---|---|---|---|
-| `Manager.BulkCreate` | Yes (`BeforeCreate` + `BeforeSave` for all rows before `INSERT`; `AfterCreate` + `AfterSave` for all rows after IDs are assigned) | Yes (per row, before `INSERT`) | SQL default on insert |
+| `Manager.BulkCreate` | Yes (all before-hooks, then `INSERT`, then after-hooks) | Yes (per row, before `INSERT`) | SQL default on insert |
 | `Manager.UpdateFields` | No | Field existence check only | Yes, adds omitted `AutoNow` columns |
 | `QuerySet.Update` / `QuerySet.BulkUpdate` | No | Field existence check only | No |
 | `QuerySet.Delete` | No | No | n/a |
 
-In `Manager.BulkCreate`, if the first row omits every column (a default-only row), rows are inserted one at a time instead of in a single multi-row `INSERT`; hook order stays the same.
+In `Manager.BulkCreate`, `BeforeCreate` and `BeforeSave` run for all rows before `INSERT`, and `AfterCreate` and `AfterSave` run for all rows after IDs are assigned. If the first row omits every column (a default-only row), rows are inserted one at a time instead of in a single multi-row `INSERT`; hook order stays the same.
 
 ## REST API prevalidation
 

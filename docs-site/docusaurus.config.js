@@ -111,7 +111,7 @@ const config = {
           {
             title: 'Start here',
             items: [
-              {label: 'Introduction', to: '/docs/introduction'},
+              {label: 'Introduction', to: '/docs/'},
               {label: 'Installation', to: '/docs/installation'},
               {label: 'Tutorial', to: '/docs/tutorial'},
               {label: 'Project status', to: '/docs/status'},
@@ -160,8 +160,9 @@ const config = {
         // Pages moved in the 2026-12 docs rewrite.
         redirects: [
           {from: '/docs/quickstart', to: '/docs/tutorial'},
-          {from: '/docs/features', to: '/docs/introduction'},
-          {from: ['/docs/compare/django', '/docs/compare/go-frameworks'], to: '/docs/compare'},
+          {from: ['/docs/features', '/docs/introduction'], to: '/docs/'},
+          {from: ['/docs/compare', '/docs/compare/django', '/docs/compare/go-frameworks'], to: '/docs/'},
+          {from: ['/docs/tutorial/models', '/docs/tutorial/api', '/docs/tutorial/admin'], to: '/docs/tutorial'},
           {from: ['/docs/community', '/docs/contributing/development', '/docs/contributing/extension-contracts'], to: '/docs/contributing'},
           {from: '/docs/contributing/versioning-and-support', to: '/docs/status'},
           {from: '/docs/orm', to: '/docs/querying'},
