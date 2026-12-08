@@ -51,35 +51,30 @@ type FieldInfo struct {
 func (ag *AdminGenerator) generateAdminFile(modelName, packageName string, fields []FieldInfo) (string, error) {
 	tmpl := `package {{.PackageName}}
 
-import (
-	admincore "github.com/gosaz-dev/gosaz/admin"
-	"github.com/gosaz-dev/gosaz/orm"
-	"github.com/gosaz-dev/gosaz/schema"
-)
+import "github.com/gosaz-dev/gosaz/admin"
 
-// Register{{.ModelName}}Admin registers {{.ModelName}} with admin
-// This function should be called during application initialization
-func Register{{.ModelName}}Admin(
-	schemaInstance schema.Schema,
-	manager *orm.Manager[{{.ModelName}}],
-) (*admin.Admin[{{.ModelName}}], error) {
-	config := &admin.Config[{{.ModelName}}]{
-		VerboseName:       "{{.ModelName}}",
-		VerboseNamePlural: "{{.ModelName}}s",
+func init() {
+	if _, err := admin.Register(&admin.Config[{{.ModelName}}]{
+		VerboseName:       {{printf "%q" .ModelName}},
+		VerboseNamePlural: {{printf "%q" (printf "%ss" .ModelName)}},
 		ListPerPage:       20,
-		{{if .Fields}}
-		ListDisplay: []interface{}{
-			{{range .Fields}}"{{.Name}}",
-			{{end}}
+{{- if .Fields}}
+		ListDisplay: []admin.Field{
+{{- range .Fields}}
+			admin.Computed({{printf "%q" .Name}}),
+{{- end}}
 		},
-		SearchFields: []interface{}{
-			{{range .SearchFields}}"{{.}}",
-			{{end}}
+{{- end}}
+{{- if .SearchFields}}
+		SearchFields: []admin.Field{
+{{- range .SearchFields}}
+			admin.Computed({{printf "%q" .}}),
+{{- end}}
 		},
-		{{end}}
+{{- end}}
+	}); err != nil {
+		panic(err)
 	}
-
-	return admin.Register[{{.ModelName}}](schemaInstance, manager, config)
 }
 `
 

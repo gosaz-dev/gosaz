@@ -118,11 +118,12 @@ func (c *AddModelCommand) Execute(ctx *core.Context, args []string) error {
 		}
 	}
 
-	// Check admin.go before writing models.go so a missing or unreadable
-	// admin.go cannot leave the command half-applied.
+	// Read admin.go before writing models.go so an unreadable admin.go
+	// cannot leave the command half-applied.
 	adminPath := filepath.Join(appPath, "admin.go")
+	adminContent, err := os.ReadFile(filepath.Clean(adminPath))
 	adminMissing := false
-	if _, err := os.Stat(adminPath); err != nil {
+	if err != nil {
 		if !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("cannot read %s: %w", adminPath, err)
 		}
@@ -143,7 +144,7 @@ func (c *AddModelCommand) Execute(ctx *core.Context, args []string) error {
 		fmt.Fprintf(out, "  admin.Register(&admin.Config[%s]{})\n", modelName)
 	} else {
 		// Update admin.go to register the model.
-		if err := registerModelInAdmin(adminPath, appName, modelName); err != nil {
+		if err := registerModelInAdmin(adminPath, adminContent, modelName); err != nil {
 			return fmt.Errorf("failed to register model in admin: %w", err)
 		}
 	}
@@ -602,33 +603,26 @@ func adminRegistrationHint(modelName string) string {
 	}, "\n\t")
 }
 
-// registerModelInAdmin registers the model in admin.go
-func registerModelInAdmin(adminPath, appName, modelName string) error {
-	// Read existing admin.go
-	content, err := os.ReadFile(filepath.Clean(adminPath))
-	if err != nil {
-		return err
-	}
-
-	// Check if model is already registered
-	registrationComment := adminRegistrationHint(modelName)
-	if strings.Contains(string(content), modelName+"Schema") || strings.Contains(string(content), "Register") {
-		return nil // Already registered or has registration pattern
-	}
-
-	// Find the init function and add registration
+// registerModelInAdmin adds a commented admin registration hint for modelName
+// to admin.go if that model is not already referenced there.
+func registerModelInAdmin(adminPath string, content []byte, modelName string) error {
 	contentStr := string(content)
-	if !strings.Contains(contentStr, registrationComment) {
-		// Add registration in init function as a commented example.
-		newContent := strings.Replace(contentStr,
-			"func init() {",
-			fmt.Sprintf("func init() {\n\t%s", registrationComment),
-			1)
-
-		return writeFormattedGoFile(adminPath, []byte(newContent), 0600)
+	if strings.Contains(contentStr, "admin.Config["+modelName+"]") {
+		return nil
 	}
 
-	return nil
+	hint := adminRegistrationHint(modelName)
+	var newContent string
+	if strings.Contains(contentStr, "func init() {") {
+		newContent = strings.Replace(contentStr,
+			"func init() {",
+			fmt.Sprintf("func init() {\n\t%s", hint),
+			1)
+	} else {
+		newContent = strings.TrimRight(contentStr, "\n") + "\n\nfunc init() {\n\t" + hint + "\n}\n"
+	}
+
+	return writeFormattedGoFile(adminPath, []byte(newContent), 0600)
 }
 
 // pluralizeModelName creates a simple plural form
