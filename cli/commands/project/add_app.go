@@ -8,8 +8,13 @@ import (
 
 	"github.com/gosaz-dev/gosaz/cli/core"
 	"github.com/gosaz-dev/gosaz/cli/templates"
+	codegen "github.com/gosaz-dev/gosaz/codegen"
 	"github.com/spf13/cobra"
 )
+
+var runAppGenerate = func(appPath string) error {
+	return codegen.NewGenerator(appPath, appPath).Generate()
+}
 
 // AddAppCommand creates the "add app" command
 type AddAppCommand struct{}
@@ -116,7 +121,7 @@ func (Example) Fields() []schema.Field {
 // Meta returns model metadata
 func (Example) Meta() schema.Meta {
 	return schema.Meta{
-		TableName:        "examples",
+		TableName:        "` + appName + `_examples",
 		VerboseName:      "Example",
 		VerboseNamePlural: "Examples",
 	}
@@ -144,20 +149,60 @@ func (Example) Hooks() *schema.ModelHooks {
 		return err
 	}
 
+	files := []string{"models.go", "admin.go"}
+	if exampleFlag {
+		if err := runAppGenerate(appPath); err != nil {
+			fmt.Fprintf(os.Stderr, "warning: code generation failed: %v\n", err)
+			fmt.Fprintf(os.Stderr, "Run manually: saz generate --models ./app/%s --output ./app/%s\n", appName, appName)
+			return fmt.Errorf("generate code for app %s: %w", appName, err)
+		}
+		extra, err := listAdditionalAppFiles(appPath, files)
+		if err != nil {
+			return fmt.Errorf("list generated files for app %s: %w", appName, err)
+		}
+		files = append(files, extra...)
+	}
+
 	fmt.Printf("✓ Created app: %s\n", appName)
 	fmt.Printf("  Location: %s\n", appPath)
-	fmt.Printf("  Files: models.go, admin.go\n")
+	fmt.Printf("  Files: %s\n", strings.Join(files, ", "))
 	if !mainExists {
 		fmt.Printf("  Note: cmd/server/main.go not found; import this app from your server entry point.\n")
 	}
 	if exampleFlag {
 		fmt.Printf("\nNext steps:\n")
-		fmt.Printf("  1. Run: saz generate --models ./app/%s --output ./app/%s\n", appName, appName)
-		fmt.Printf("  2. Run: saz makemigrations initial --auto --models ./app/%s\n", appName)
-		fmt.Printf("  3. Run: saz migrate up\n")
+		fmt.Printf("  1. Run: saz makemigrations initial --auto --models ./app\n")
+		fmt.Printf("  2. Run: saz migrate up\n")
+	} else {
+		fmt.Printf("\nNext steps:\n")
+		fmt.Printf("  1. Add a model: saz add model <Name> --app %s\n", appName)
+		fmt.Printf("  2. Run: saz generate, then saz makemigrations initial --auto --models ./app\n")
 	}
 
 	return nil
+}
+
+func listAdditionalAppFiles(appPath string, base []string) ([]string, error) {
+	entries, err := os.ReadDir(appPath)
+	if err != nil {
+		return nil, err
+	}
+	seen := make(map[string]struct{}, len(base))
+	for _, name := range base {
+		seen[name] = struct{}{}
+	}
+	var extra []string
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		if _, ok := seen[name]; ok {
+			continue
+		}
+		extra = append(extra, name)
+	}
+	return extra, nil
 }
 
 // validateAppName validates the app name

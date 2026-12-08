@@ -44,9 +44,9 @@ func TestCLIAddModelCompiles(t *testing.T) {
 	require.NoError(t, err, "go build ./...: %s", out)
 }
 
-// TestCLIAddAppExampleCompiles follows the quickstart: the example model that
-// `saz add app --example` writes, and the code `saz generate` writes for
-// it, must compile against the framework.
+// TestCLIAddAppExampleCompiles follows the quickstart: the example model and
+// generated code that `saz add app --example` writes must compile against the
+// framework without an extra `saz generate` step.
 func TestCLIAddAppExampleCompiles(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
@@ -67,11 +67,6 @@ func TestCLIAddAppExampleCompiles(t *testing.T) {
 
 	stdout, _, err = testhelpers.RunCLI(ctx, projectDir, nil, []string{"add", "app", "blog", "--example"}, 30*time.Second)
 	require.NoError(t, err, "saz add app output: %s", stdout)
-
-	stdout, _, err = testhelpers.RunCLI(ctx, projectDir, nil, []string{
-		"generate", "--models", "./app/blog", "--output", "./app/blog",
-	}, 60*time.Second)
-	require.NoError(t, err, "saz generate output: %s", stdout)
 
 	main, err := os.ReadFile(filepath.Join(projectDir, "cmd", "server", "main.go"))
 	require.NoError(t, err)
@@ -116,7 +111,7 @@ func TestCLIAddAppExampleCompiles(t *testing.T) {
 	require.True(t, ok, "admin metadata has no models: %v", body)
 	for _, raw := range models {
 		model, ok := raw.(map[string]any)
-		if ok && model["name"] == "examples" {
+		if ok && model["name"] == "blog_examples" {
 			return
 		}
 	}
