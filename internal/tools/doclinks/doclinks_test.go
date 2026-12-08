@@ -403,9 +403,19 @@ func writeDocsSiteFixture(t *testing.T, root string) {
 	writeFixture(t, root, "docs-site/static/llms.txt", "llms\n")
 }
 
+func buildIndex(t *testing.T, root string) *siteIndex {
+	t.Helper()
+	idx, err := buildSiteIndex(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return idx
+}
+
 func TestResolveSiteRoute(t *testing.T) {
 	root := t.TempDir()
 	writeDocsSiteFixture(t, root)
+	idx := buildIndex(t, root)
 
 	tests := []struct {
 		name  string
@@ -425,8 +435,8 @@ func TestResolveSiteRoute(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := resolveSiteRoute(root, tt.route); got != tt.want {
-				t.Fatalf("resolveSiteRoute(%q) = %v, want %v", tt.route, got, tt.want)
+			if got := idx.resolve(tt.route); got != tt.want {
+				t.Fatalf("resolve(%q) = %v, want %v", tt.route, got, tt.want)
 			}
 		})
 	}
@@ -486,6 +496,172 @@ func TestDocusaurusConfigToTargetsChecked(t *testing.T) {
 	got := problems[0]
 	if got.file != "docs-site/docusaurus.config.js" || got.line != 5 || got.target != "/docs/filters" {
 		t.Fatalf("unexpected problem: %v", got)
+	}
+}
+
+func TestEffectiveDocumentationRoutes(t *testing.T) {
+	tests := []struct {
+		name  string
+		files map[string]string
+		want  map[string]bool
+	}{
+		{
+			name:  "relative slug resolves from the file directory",
+			files: map[string]string{"api/overview.md": "---\nslug: intro\n---\n"},
+			want: map[string]bool{
+				"/docs/api/intro":    true,
+				"/docs/api/overview": false,
+				"/docs/intro":        false,
+			},
+		},
+		{
+			name:  "custom slug hides the filename route",
+			files: map[string]string{"foo.md": "---\nslug: /bar\n---\n"},
+			want: map[string]bool{
+				"/docs/bar": true,
+				"/docs/foo": false,
+			},
+		},
+		{
+			name:  "id becomes the route when slug is absent",
+			files: map[string]string{"api/auth-guide.md": "---\nid: authentication\n---\n"},
+			want: map[string]bool{
+				"/docs/api/authentication": true,
+				"/docs/api/auth-guide":     false,
+			},
+		},
+		{
+			name:  "quoted slug with an inline comment",
+			files: map[string]string{"custom.md": "---\nslug: \"/custom\" # comment\n---\n"},
+			want: map[string]bool{
+				"/docs/custom": true,
+			},
+		},
+		{
+			name:  "unquoted slug with an inline comment",
+			files: map[string]string{"custom.md": "---\nslug: /custom # comment\n---\n"},
+			want: map[string]bool{
+				"/docs/custom": true,
+			},
+		},
+		{
+			name:  "indented slug is ignored",
+			files: map[string]string{"page.md": "---\nmeta:\n  slug: /other\n---\n"},
+			want: map[string]bool{
+				"/docs/page":  true,
+				"/docs/other": false,
+			},
+		},
+		{
+			name:  "empty slug is ignored",
+			files: map[string]string{"page.md": "---\nslug:\n---\n"},
+			want: map[string]bool{
+				"/docs/page": true,
+				"/docs/":     false,
+			},
+		},
+		{
+			name:  "index file collapses to its directory",
+			files: map[string]string{"guides/index.md": "# Guides\n"},
+			want: map[string]bool{
+				"/docs/guides":       true,
+				"/docs/guides/index": false,
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			root := t.TempDir()
+			for rel, content := range tt.files {
+				writeFixture(t, root, "docs-site/docs/"+rel, content)
+			}
+			idx := buildIndex(t, root)
+			for route, want := range tt.want {
+				if got := idx.resolve(route); got != want {
+					t.Fatalf("resolve(%q) = %v, want %v", route, got, want)
+				}
+			}
+		})
+	}
+}
+
+func TestSrcPagesRoutes(t *testing.T) {
+	root := t.TempDir()
+	writeFixture(t, root, "docs-site/src/pages/about.tsx", "export default () => null\n")
+	writeFixture(t, root, "docs-site/src/pages/guides/index.md", "# Guides\n")
+	writeFixture(t, root, "docs-site/src/pages/index.js", "export default () => null\n")
+	writeFixture(t, root, "docs-site/src/pages/_hidden.tsx", "export default () => null\n")
+	writeFixture(t, root, "docs-site/src/pages/about.module.css", ".x {}\n")
+
+	idx := buildIndex(t, root)
+	for route, want := range map[string]bool{
+		"/about":     true,
+		"/guides":    true,
+		"/":          true,
+		"/_hidden":   false,
+		"/index":     false,
+		"/about.css": false,
+	} {
+		if got := idx.resolve(route); got != want {
+			t.Fatalf("resolve(%q) = %v, want %v", route, got, want)
+		}
+	}
+}
+
+func TestStaticRoutesRequireRegularFilesAndDecodePercentEncoding(t *testing.T) {
+	root := t.TempDir()
+	writeFixture(t, root, "docs-site/static/img/logo.svg", "<svg/>\n")
+	writeFixture(t, root, "docs-site/static/img/my logo.svg", "<svg/>\n")
+
+	idx := buildIndex(t, root)
+	for route, want := range map[string]bool{
+		"/img/logo.svg":      true,
+		"/img/my%20logo.svg": true,
+		"/img/my logo.svg":   true,
+		"/img":               false,
+		"/img/":              false,
+		"/":                  true,
+	} {
+		if got := idx.resolve(route); got != want {
+			t.Fatalf("resolve(%q) = %v, want %v", route, got, want)
+		}
+	}
+}
+
+func TestPercentEncodedStaticMarkdownLinkPasses(t *testing.T) {
+	root := t.TempDir()
+	writeFixture(t, root, "docs-site/static/img/my logo.svg", "<svg/>\n")
+	writeFixture(t, root, "README.md", "# Title\n\n[logo](/img/my%20logo.svg)\n")
+	if problems := checkFixture(t, root); len(problems) != 0 {
+		t.Fatalf("expected no problems, got %v", problems)
+	}
+}
+
+func TestEscapeRouteReported(t *testing.T) {
+	for _, link := range []string{"/../package.json", "/docs/../../README"} {
+		t.Run(link, func(t *testing.T) {
+			root := t.TempDir()
+			writeFixture(t, root, "README.md", "# Title\n\n[escape]("+link+")\n")
+			problems := checkFixture(t, root)
+			if len(problems) != 1 || problems[0].target != link {
+				t.Fatalf("expected %q to be reported, got %v", link, problems)
+			}
+		})
+	}
+}
+
+func TestCheckRebuildsSiteIndexOnEveryCall(t *testing.T) {
+	root := t.TempDir()
+	writeFixture(t, root, "README.md", "# Title\n\n[new page](/docs/newpage)\n")
+
+	problems := checkFixture(t, root)
+	if len(problems) != 1 || problems[0].target != "/docs/newpage" {
+		t.Fatalf("expected missing route before the page exists, got %v", problems)
+	}
+
+	writeFixture(t, root, "docs-site/docs/newpage.md", "# New page\n")
+	if problems := checkFixture(t, root); len(problems) != 0 {
+		t.Fatalf("expected route to resolve after adding the page, got %v", problems)
 	}
 }
 

@@ -1,15 +1,16 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
-	"sync"
 
 	"github.com/gosaz-dev/gosaz/internal/safepath"
 )
@@ -146,128 +147,8 @@ func targetExists(path string) bool {
 // siteBaseURL is the Docusaurus baseUrl configured in docs-site/docusaurus.config.js.
 const siteBaseURL = "/gosaz"
 
-// slugIndexMu guards slugIndexCache. The slug map is built once per root so a
-// check run reads the docs front matter only once.
-var (
-	slugIndexMu    sync.Mutex
-	slugIndexCache = map[string]map[string]bool{}
-)
-
-// docsSlugIndex returns the set of documentation routes declared by front
-// matter `slug:` values under docs-site/docs.
-func docsSlugIndex(absRoot string) map[string]bool {
-	slugIndexMu.Lock()
-	defer slugIndexMu.Unlock()
-	if slugs, ok := slugIndexCache[absRoot]; ok {
-		return slugs
-	}
-	slugs := map[string]bool{}
-	docsDir := filepath.Join(absRoot, "docs-site", "docs")
-	if info, err := os.Stat(docsDir); err == nil && info.IsDir() {
-		_ = filepath.WalkDir(docsDir, func(path string, d os.DirEntry, err error) error {
-			if err != nil || d.IsDir() {
-				return nil
-			}
-			if !strings.HasSuffix(d.Name(), ".md") && !strings.HasSuffix(d.Name(), ".mdx") {
-				return nil
-			}
-			data, err := safepath.ReadFile(absRoot, path)
-			if err != nil {
-				return nil
-			}
-			if slug, ok := frontMatterSlug(data); ok {
-				slugs[normalizeSitePath(slug)] = true
-			}
-			return nil
-		})
-	}
-	slugIndexCache[absRoot] = slugs
-	return slugs
-}
-
-// frontMatterSlug returns the `slug:` value from the leading `---` front
-// matter block, if any. Other front matter is ignored.
-func frontMatterSlug(data []byte) (string, bool) {
-	lines := strings.Split(string(data), "\n")
-	if len(lines) == 0 || strings.TrimSpace(lines[0]) != "---" {
-		return "", false
-	}
-	for _, line := range lines[1:] {
-		if strings.TrimSpace(line) == "---" {
-			break
-		}
-		key, value, ok := strings.Cut(line, ":")
-		if !ok || strings.TrimSpace(key) != "slug" {
-			continue
-		}
-		return strings.Trim(strings.TrimSpace(value), `"'`), true
-	}
-	return "", false
-}
-
-// normalizeSitePath turns a site route or slug into the path form used by the
-// docs tree: no leading or trailing slash ("/docs/filters/" -> "filters").
-func normalizeSitePath(route string) string {
-	p := strings.TrimPrefix(strings.TrimSpace(route), "/")
-	return strings.TrimSuffix(p, "/")
-}
-
-// resolveSiteRoute reports whether an absolute Docusaurus route resolves to a
-// documentation page or a static file. Routes outside /docs (after stripping
-// the optional baseUrl) are looked up under docs-site/static.
-func resolveSiteRoute(absRoot, route string) bool {
-	route = strings.TrimSpace(route)
-	if i := strings.IndexAny(route, "#?"); i >= 0 {
-		route = route[:i]
-	}
-	if !strings.HasPrefix(route, "/") || strings.HasPrefix(route, "//") {
-		return true
-	}
-	if route == siteBaseURL {
-		route = "/"
-	} else if strings.HasPrefix(route, siteBaseURL+"/") {
-		route = strings.TrimPrefix(route, siteBaseURL)
-	}
-	if route == "/docs" || strings.HasPrefix(route, "/docs/") {
-		p := normalizeSitePath(strings.TrimPrefix(route, "/docs"))
-		return docsPageExists(absRoot, p)
-	}
-	staticPath := strings.TrimPrefix(route, "/")
-	if staticPath == "" {
-		return true
-	}
-	return targetExists(filepath.Join(absRoot, "docs-site", "static", filepath.FromSlash(staticPath)))
-}
-
-// docsPageExists reports whether path p is a documentation page, either as a
-// markdown file (or its index) or through a front matter slug.
-func docsPageExists(absRoot, p string) bool {
-	docsDir := filepath.Join(absRoot, "docs-site", "docs")
-	var candidates []string
-	if p == "" {
-		candidates = []string{
-			filepath.Join(docsDir, "index.md"),
-			filepath.Join(docsDir, "index.mdx"),
-		}
-	} else {
-		base := filepath.Join(docsDir, filepath.FromSlash(p))
-		candidates = []string{
-			base + ".md",
-			base + ".mdx",
-			filepath.Join(base, "index.md"),
-			filepath.Join(base, "index.mdx"),
-		}
-	}
-	for _, candidate := range candidates {
-		if targetExists(candidate) {
-			return true
-		}
-	}
-	return docsSlugIndex(absRoot)[p]
-}
-
 // cleanLinkTarget normalizes a markdown link target. absolute reports a
-// site-absolute route that resolveSiteRoute must check. It reports false for
+// site-absolute route that the site index must check. It reports false for
 // targets the checker must skip (external URLs, anchors, empty targets).
 func cleanLinkTarget(raw string) (target string, absolute bool, ok bool) {
 	t := strings.TrimSpace(raw)
@@ -292,13 +173,8 @@ func cleanLinkTarget(raw string) (target string, absolute bool, ok bool) {
 	if strings.HasPrefix(t, "//") || strings.HasPrefix(t, "#") {
 		return "", false, false
 	}
-	if strings.HasPrefix(t, "/") {
-		return t, true, true
-	}
-	if i := strings.Index(t, "#"); i >= 0 {
-		t = t[:i]
-	}
-	if i := strings.Index(t, "?"); i >= 0 {
+	absolute = strings.HasPrefix(t, "/")
+	if i := strings.IndexAny(t, "#?"); i >= 0 {
 		t = t[:i]
 	}
 	t = strings.TrimSpace(t)
@@ -312,7 +188,7 @@ func cleanLinkTarget(raw string) (target string, absolute bool, ok bool) {
 	if t == "" {
 		return "", false, false
 	}
-	return t, false, true
+	return t, absolute, true
 }
 
 // backtickCandidate reports whether a backticked token looks like a
@@ -493,17 +369,17 @@ func extractLinks(line string) []string {
 }
 
 // resolveTarget reports whether a cleaned markdown target exists. Site
-// absolute routes resolve against the Docusaurus site; relative targets
+// absolute routes resolve against the built site index; relative targets
 // resolve against the containing directory.
-func resolveTarget(absRoot, dir, target string, absolute bool) bool {
+func resolveTarget(idx *siteIndex, dir, target string, absolute bool) bool {
 	if absolute {
-		return resolveSiteRoute(absRoot, target)
+		return idx.resolve(target)
 	}
 	return targetExists(filepath.Join(dir, filepath.FromSlash(target)))
 }
 
 // checkFile scans a single file for missing link targets.
-func checkFile(absRoot, absPath string) ([]problem, error) {
+func checkFile(absRoot string, idx *siteIndex, absPath string) ([]problem, error) {
 	data, err := safepath.ReadFile(absRoot, absPath)
 	if err != nil {
 		return nil, err
@@ -540,13 +416,13 @@ func checkFile(absRoot, absPath string) ([]problem, error) {
 			if !ok {
 				continue
 			}
-			if !resolveTarget(absRoot, dir, target, absolute) {
+			if !resolveTarget(idx, dir, target, absolute) {
 				problems = append(problems, problem{file: rel, line: lineno, target: target})
 			}
 		}
 		if m := referenceDefRe.FindStringSubmatch(line); m != nil {
 			target, absolute, ok := cleanLinkTarget(m[1])
-			if ok && !resolveTarget(absRoot, dir, target, absolute) {
+			if ok && !resolveTarget(idx, dir, target, absolute) {
 				problems = append(problems, problem{file: rel, line: lineno, target: target})
 			}
 		}
@@ -568,10 +444,16 @@ func checkFile(absRoot, absPath string) ([]problem, error) {
 // checkDocusaurusConfig checks the `to:` route targets in the Docusaurus
 // config (navbar, footer, and redirects). `from:` and `href:` values are not
 // site routes and are skipped.
-func checkDocusaurusConfig(absRoot string) ([]problem, error) {
+func checkDocusaurusConfig(absRoot string, idx *siteIndex) ([]problem, error) {
 	absPath := filepath.Join(absRoot, "docs-site", "docusaurus.config.js")
 	info, err := os.Stat(absPath)
-	if err != nil || info.IsDir() {
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	if info.IsDir() {
 		return nil, nil
 	}
 	data, err := safepath.ReadFile(absRoot, absPath)
@@ -589,7 +471,7 @@ func checkDocusaurusConfig(absRoot string) ([]problem, error) {
 			if !strings.HasPrefix(route, "/") || strings.HasPrefix(route, "//") {
 				continue
 			}
-			if !resolveSiteRoute(absRoot, route) {
+			if !idx.resolve(route) {
 				problems = append(problems, problem{file: rel, line: i + 1, target: route})
 			}
 		}
@@ -611,15 +493,19 @@ func check(root string) (int, []problem, error) {
 	if len(files) == 0 {
 		return 0, nil, fmt.Errorf("doclinks: no documentation files found under %s", root)
 	}
+	idx, err := buildSiteIndex(absRoot)
+	if err != nil {
+		return 0, nil, err
+	}
 	var problems []problem
 	for _, f := range files {
-		found, err := checkFile(absRoot, f)
+		found, err := checkFile(absRoot, idx, f)
 		if err != nil {
 			return 0, nil, err
 		}
 		problems = append(problems, found...)
 	}
-	configProblems, err := checkDocusaurusConfig(absRoot)
+	configProblems, err := checkDocusaurusConfig(absRoot, idx)
 	if err != nil {
 		return 0, nil, err
 	}
