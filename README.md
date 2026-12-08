@@ -118,6 +118,8 @@ To try a larger application first, run the [ecommerce example](examples/ecommerc
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) for local setup, test gates and pull request expectations. Report security vulnerabilities privately by following [SECURITY.md](SECURITY.md).
 
+Gosaz is created and maintained by Hamidreza Abedi ([@hamidrabedi](https://github.com/hamidrabedi)). Contact: [hamidrezaabedi80@gmail.com](mailto:hamidrezaabedi80@gmail.com) or [Telegram](https://t.me/hamidr_abd).
+
 ## License
 
 MIT. See [LICENSE](LICENSE).

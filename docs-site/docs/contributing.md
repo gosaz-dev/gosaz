@@ -9,7 +9,7 @@ Gosaz development happens on [GitHub](https://github.com/gosaz-dev/gosaz).
 
 ## Where to ask questions
 
-Use [GitHub Discussions](https://github.com/gosaz-dev/gosaz/discussions) for usage questions, architecture feedback, and design proposals before opening a large pull request.
+Use [GitHub Discussions](https://github.com/gosaz-dev/gosaz/discussions) for usage questions, architecture feedback, and design proposals before opening a large pull request. To reach the maintainer, Hamidreza Abedi, directly, email [hamidrezaabedi80@gmail.com](mailto:hamidrezaabedi80@gmail.com) or message [Telegram](https://t.me/hamidr_abd).
 
 ## How to report bugs
 
