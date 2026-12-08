@@ -19,7 +19,7 @@ export function isInvalidJsonDraft(val: unknown): val is InvalidJsonDraftValue {
 
 export function formatJsonDraft(value: unknown): string {
   if (isInvalidJsonDraft(value)) return value.raw;
-  if (value === null || value === undefined || value === "") return "";
+  if (value === null || value === undefined) return "";
   if (typeof value === "string") {
     // If a stored JSON value is a plain string (e.g. from JSON.parse('"hello"')),
     // serialize it back to a JSON string literal unless it's already raw draft text.

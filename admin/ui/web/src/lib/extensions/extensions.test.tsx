@@ -10,7 +10,12 @@ import {
   getActionForm,
   clearRegisteredActionForms,
 } from "./api";
-import { loadExtensions, getExtensionFailures, clearExtensionFailures } from "./loader";
+import {
+  EXTENSION_SETUP_TIMEOUT_MS,
+  loadExtensions,
+  getExtensionFailures,
+  clearExtensionFailures,
+} from "./loader";
 import { ExtensionBoundary } from "./ExtensionBoundary";
 import { ExtensionErrorBanner } from "./ExtensionErrorBanner";
 import { widgetRegistry } from "../widgets";
@@ -252,6 +257,74 @@ describe("Admin UI Extensions", () => {
       expect(getExtensionFailures().length).toBeGreaterThanOrEqual(1);
 
       consoleErrorSpy.mockRestore();
+    });
+
+    it("times out a hanging extension setup, records execution_failed, and still loads fast extensions", async () => {
+      vi.useFakeTimers();
+      const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      try {
+        const hangingDefaultCode = `
+          export default function() {
+            globalThis.__hangingDefaultRuns = (globalThis.__hangingDefaultRuns || 0) + 1;
+            return new Promise(() => {});
+          }
+        `;
+        const hangingInitCode = `
+          export function init() {
+            return new Promise(() => {});
+          }
+        `;
+        const fastCode = `
+          export default async function(api) {
+            api.registerPage({ path: "fast", title: "Fast" }, () => null);
+          }
+        `;
+        const testGlobal = globalThis as { __hangingDefaultRuns?: number };
+        testGlobal.__hangingDefaultRuns = 0;
+
+        const hangingDefaultUrl = `data:text/javascript;base64,${Buffer.from(hangingDefaultCode).toString("base64")}`;
+        const hangingInitUrl = `data:text/javascript;base64,${Buffer.from(hangingInitCode).toString("base64")}`;
+        const fastUrl = `data:text/javascript;base64,${Buffer.from(fastCode).toString("base64")}`;
+
+        const meta = {
+          models: [],
+          plugins: [],
+          extensions: [
+            { name: "hanging-default-ext", entry: hangingDefaultUrl, version: 1 },
+            { name: "hanging-init-ext", entry: hangingInitUrl, version: 1 },
+            { name: "fast-ext", entry: fastUrl, version: 1 },
+          ],
+        };
+
+        const loadPromise = loadExtensions(meta);
+        await vi.advanceTimersByTimeAsync(EXTENSION_SETUP_TIMEOUT_MS);
+        const failures = await loadPromise;
+
+        const defaultFailure = failures.find((f) => f.name === "hanging-default-ext");
+        expect(defaultFailure).toBeDefined();
+        expect(defaultFailure?.reason).toBe("execution_failed");
+        expect(defaultFailure?.error.message).toContain("hanging-default-ext");
+
+        const initFailure = failures.find((f) => f.name === "hanging-init-ext");
+        expect(initFailure).toBeDefined();
+        expect(initFailure?.reason).toBe("execution_failed");
+        expect(initFailure?.error.message).toContain("hanging-init-ext");
+
+        expect(failures.find((f) => f.name === "fast-ext")).toBeUndefined();
+        expect(
+          getRegisteredPages().some((p) => p.fullPath === "/ext/fast-ext/fast")
+        ).toBe(true);
+
+        // Timed-out extensions are marked attempted and never re-run
+        await loadExtensions(meta);
+        expect(testGlobal.__hangingDefaultRuns).toBe(1);
+        expect(getExtensionFailures()).toHaveLength(2);
+      } finally {
+        delete (globalThis as { __hangingDefaultRuns?: number }).__hangingDefaultRuns;
+        consoleErrorSpy.mockRestore();
+        vi.useRealTimers();
+      }
     });
   });
 

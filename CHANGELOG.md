@@ -16,6 +16,8 @@ Gosaz is pre-1.0. See the [support contract](https://gosaz-dev.github.io/gosaz/d
 
 ### Fixed
 
+- Admin UI: an extension whose setup never settles no longer blocks the admin; setup times out after 10 s and is recorded as `execution_failed` (#645). Number range filters apply 350 ms after typing stops, or on blur or Enter, instead of on every keystroke (#644). JSON fields keep the JSON string `""` distinct from `null` when loading and saving (#646).
+
 - Admin UI: API errors show an `ErrorState` with retry instead of blank or endless loading screens; 4xx responses are no longer retried. A failed plugin page, record, or list keeps the layout and explains what went wrong (#640).
 - Admin UI: signing in after a session expires returns to the requested page, and redirect targets are restricted to admin paths, including after dot-segment normalisation; plugin page links go through the same check (#640).
 - Admin UI: list pages reset to page 1 when filters change, clamp out-of-range pages, ask before deleting a saved view, and expose rows and selects to keyboard and screen-reader users (#640).

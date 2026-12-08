@@ -12,6 +12,7 @@ import {
 } from "../ui/select";
 
 import { cn } from "../../lib/utils";
+import { NumberFilterInput } from "./NumberFilterInput";
 
 type ListFilterPanelProps = {
   filters: FilterMetadata[];
@@ -153,16 +154,14 @@ export function ListFilterPanel({
                     >
                       {filter.label} minimum
                     </label>
-                    <Input
+                    <NumberFilterInput
                       id={`filter-${filter.name}-min`}
                       data-testid={`filter-${filter.name}-min`}
-                      type="number"
-                      inputMode="decimal"
                       placeholder="Min"
                       className="h-9 text-ui"
-                      value={activeFilters[`${filter.name}__gte`] ?? ""}
-                      onChange={(e) =>
-                        setFilterValue(`${filter.name}__gte`, e.target.value)
+                      value={String(activeFilters[`${filter.name}__gte`] ?? "")}
+                      onCommit={(value) =>
+                        setFilterValue(`${filter.name}__gte`, value)
                       }
                     />
                   </div>
@@ -176,16 +175,14 @@ export function ListFilterPanel({
                     >
                       {filter.label} maximum
                     </label>
-                    <Input
+                    <NumberFilterInput
                       id={`filter-${filter.name}-max`}
                       data-testid={`filter-${filter.name}-max`}
-                      type="number"
-                      inputMode="decimal"
                       placeholder="Max"
                       className="h-9 text-ui"
-                      value={activeFilters[`${filter.name}__lte`] ?? ""}
-                      onChange={(e) =>
-                        setFilterValue(`${filter.name}__lte`, e.target.value)
+                      value={String(activeFilters[`${filter.name}__lte`] ?? "")}
+                      onCommit={(value) =>
+                        setFilterValue(`${filter.name}__lte`, value)
                       }
                     />
                   </div>

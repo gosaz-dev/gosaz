@@ -6,6 +6,8 @@ import { isSafeKey } from "../../lib/safeRecord";
 
 export type ListDensity = Density;
 
+export const FILTER_DEBOUNCE_MS = 350;
+
 /**
  * Drops empty-string, null, undefined, and unsafe keys from filter maps so
  * requests never send `?field=` (which filters `field = ''` or 500s on bools).
@@ -143,7 +145,10 @@ export function useListState(modelName: string) {
   const [debouncedSearch, setDebouncedSearch] = useState(initial.searchInput);
   useEffect(() => {
     if (searchInput === debouncedSearch) return;
-    const timer = setTimeout(() => setDebouncedSearch(searchInput), 350);
+    const timer = setTimeout(
+      () => setDebouncedSearch(searchInput),
+      FILTER_DEBOUNCE_MS
+    );
     return () => clearTimeout(timer);
   }, [searchInput, debouncedSearch]);
 
