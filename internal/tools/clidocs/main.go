@@ -47,11 +47,11 @@ func main() {
 		return
 	}
 
-	if err := os.MkdirAll(filepath.Dir(*outPath), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(*outPath), 0o750); err != nil {
 		fmt.Fprintf(os.Stderr, "clidocs: create parent dir: %v\n", err)
 		os.Exit(1)
 	}
-	if err := os.WriteFile(*outPath, generated, 0o644); err != nil {
+	if err := os.WriteFile(*outPath, generated, 0o600); err != nil {
 		fmt.Fprintf(os.Stderr, "clidocs: write %s: %v\n", *outPath, err)
 		os.Exit(1)
 	}

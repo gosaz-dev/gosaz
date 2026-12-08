@@ -11,6 +11,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/gosaz-dev/gosaz/internal/safepath"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -50,7 +51,7 @@ type evalQuery struct {
 // strips any leading "v".
 func readReleaseVersion(absRoot string) (string, error) {
 	versionPath := filepath.Join(absRoot, filepath.FromSlash(versionFileRelPath))
-	raw, err := os.ReadFile(versionPath)
+	raw, err := safepath.ReadFile(absRoot, versionPath)
 	if err != nil {
 		return "", fmt.Errorf("skillcheck: read %s: %w", versionFileRelPath, err)
 	}
@@ -137,7 +138,7 @@ func checkSkill(absRoot, skillMDPath, releaseVersion string) ([]problem, error) 
 		})
 	}
 
-	raw, err := os.ReadFile(skillMDPath)
+	raw, err := safepath.ReadFile(absRoot, skillMDPath)
 	if err != nil {
 		return nil, err
 	}
@@ -191,7 +192,7 @@ func checkSkill(absRoot, skillMDPath, releaseVersion string) ([]problem, error) 
 
 	evalPath := filepath.Join(skillDir, "eval_queries.json")
 	evalRel := relDir + "/eval_queries.json"
-	evalRaw, err := os.ReadFile(evalPath)
+	evalRaw, err := safepath.ReadFile(absRoot, evalPath)
 	if err != nil {
 		add(evalRel, "missing required file")
 	} else {
