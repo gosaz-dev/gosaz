@@ -32,6 +32,8 @@ cd shop
 go mod tidy
 ```
 
+The generated `.env` includes commented-out bootstrap admin login keys (`GOSAZ_ADMIN_USERNAME`, `GOSAZ_ADMIN_PASSWORD`) for logging into `/admin/` until a superuser exists in the users table; the generated README explains the same.
+
 Run `go mod tidy` before your first build because the scaffold writes `go.mod` without a `go.sum`.
 
 Add an app directory under `app/<name>/` with `saz add app`, then append models with `saz add model`:
@@ -89,7 +91,7 @@ Create a staff superuser in the identity tables with `saz createsuperuser`:
 saz createsuperuser
 ```
 
-`saz createsuperuser` writes a superuser through `identity.SetupIdentitySystem`. Admin login uses that account only when your app wires an identity-backed login authenticator; the default `saz new` scaffold uses `GOSAZ_ADMIN_USERNAME` and `GOSAZ_ADMIN_PASSWORD` instead.
+`saz createsuperuser` writes a superuser through `identity.SetupIdentitySystem`. Admin login uses that account only when your app wires an identity-backed login authenticator; the default `saz new` scaffold uses `GOSAZ_ADMIN_USERNAME` and `GOSAZ_ADMIN_PASSWORD` instead. If the database has no `users` table yet, the command fails before prompting with `users table not found: run "saz auth", then "saz makemigrations auth --auto --models ./app" and "saz migrate up" before creating a superuser`.
 
 Run the local server from the project root:
 

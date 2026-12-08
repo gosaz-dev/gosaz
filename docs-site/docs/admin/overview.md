@@ -73,6 +73,8 @@ Protected routes under `<prefix>/api/` require an `Authorization: Bearer <token>
 
 Neither environment variable has a default. If you configure neither a custom authenticator nor both environment variables, `POST /api/login` returns HTTP `503` (`admin_login_disabled`).
 
+In production (`GOSAZ_APP_ENV=production`), the environment-credential fallback is also refused with HTTP `503` (`admin_password_weak`) when `GOSAZ_ADMIN_PASSWORD` is shorter than the identity password policy minimum (12 characters by default); outside production a short password is accepted with a one-time warning. A configured `SetLoginAuthenticator` is unaffected. See [Security](../security.md#admin-access-control-and-response-safety).
+
 ```go
 type StaffAuthenticator struct {
 	// your user lookup and password verifier
