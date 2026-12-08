@@ -15,24 +15,24 @@ type UserRateThrottle struct {
 	Scope    string
 	store    Store // set by WithStore; nil uses the default factory
 	defaults *defaultStore
-	parseErr error
 }
 
 // NewUserRateThrottle creates a new user rate throttle.
+// It panics if rate is invalid; use ValidateRate to check rates that come from configuration.
 func NewUserRateThrottle(rate string) *UserRateThrottle {
 	limit, window, err := parseRate(rate)
-	throttle := &UserRateThrottle{
+	if err != nil {
+		panic("throttling: " + err.Error())
+	}
+	return &UserRateThrottle{
 		Rate:     rate,
 		Scope:    "user",
-		parseErr: err,
+		defaults: &defaultStore{name: "user/" + rate, limit: limit, window: window},
 	}
-	if err == nil {
-		throttle.defaults = &defaultStore{name: "user/" + rate, limit: limit, window: window}
-	}
-	return throttle
 }
 
 // NewUserRateThrottleWithStore creates a new user rate throttle with a custom store.
+// It panics if rate is invalid; use ValidateRate to check rates that come from configuration.
 func NewUserRateThrottleWithStore(rate string, store Store) *UserRateThrottle {
 	throttle := NewUserRateThrottle(rate)
 	throttle.store = store
@@ -47,9 +47,6 @@ func (t *UserRateThrottle) WithStore(store Store) *UserRateThrottle {
 
 // AllowRequest checks whether the authenticated request should be allowed.
 func (t *UserRateThrottle) AllowRequest(r *http.Request, view interface{}) (bool, time.Duration, error) {
-	if t.parseErr != nil {
-		return true, 0, t.parseErr
-	}
 	store := t.store
 	if store == nil && t.defaults != nil {
 		store = t.defaults.get()

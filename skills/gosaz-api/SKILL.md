@@ -47,7 +47,7 @@ apiRouter.RegisterRoutes(router)
 - `401` vs `403` on denied requests: unauthenticated denials return `401` only when the first configured authenticator returns a non-empty `AuthenticateHeader(r)` (`Token`, `Bearer`, `Basic`). `SessionAuthentication` and `APIKeyAuthentication` return `""`, so unauthenticated denials return `403`.
 - Permissions: pass constructors (`permissions.NewIsAuthenticated()`, `permissions.NewIsOwnerOrReadOnly("owner_id")`) because built-in permissions use pointer receivers. Multiple permissions combine with logical AND (no built-in OR combinator).
 - `ObjectRuleReporter` pitfall: any custom `permissions.Permission` that does not implement `HasObjectRules(*http.Request) bool` forces `BaseViewSet.List` to load the entire filtered table into memory before slicing the page. Implement `HasObjectRules` returning `false` for request-only permissions.
-- Throttling: `throttling.NewAnonRateThrottle("60/min")` and `throttling.NewUserRateThrottle("1000/hour")` do not return parse errors at construction time; a bad rate string causes `500` on every request, so test rate strings. With `server.NewServer(..., server.WithDatabase(db))`, default throttles share counters in `gosaz_rate_limits`; configure `server.trusted_proxies` behind a proxy.
+- Throttling: `throttling.NewAnonRateThrottle("60/min")` and `throttling.NewUserRateThrottle("1000/hour")` panic on invalid rate strings (including non-positive limits) so bad literals fail at startup; call `throttling.ValidateRate(rate)` first for rates from configuration. With `server.NewServer(..., server.WithDatabase(db))`, default throttles share counters in `gosaz_rate_limits`; configure `server.trusted_proxies` behind a proxy.
 
 ## Pagination, versioning, errors, OpenAPI, and testing
 

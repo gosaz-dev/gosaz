@@ -12,6 +12,7 @@ Gosaz is pre-1.0. See the [support contract](https://gosaz-dev.github.io/gosaz/d
 
 ### Changed
 
+- Breaking: `throttling.NewAnonRateThrottle` and `throttling.NewUserRateThrottle` panic on an invalid rate string instead of failing every request with an error; `throttling.ValidateRate` checks rates that come from configuration. A rate limit must be a positive integer (#614).
 - Breaking: explicitly optional `DateField`, `TimeField`, and `DateTimeField` columns generate `*time.Time` fields and typed ORM accessors. Regenerate models and handle `nil` for SQL `NULL`; the REST API emits JSON `null` for these values and treats empty strings as `NULL` (#601).
 
 ### Fixed

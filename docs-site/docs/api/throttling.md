@@ -50,7 +50,7 @@ Client IP extraction uses `netutil.ClientIP(r, netutil.TrustedProxies())`, which
 
 ## Rate syntax
 
-A rate string has the form `<limit>/<period>`, where `<period>` is matched case-insensitively by prefix:
+A rate string has the form `<limit>/<period>`, where `<limit>` is a positive integer and `<period>` is matched case-insensitively by prefix:
 
 - `sec`: 1 second (`"10/sec"`, `"10/second"`)
 - `min`: 1 minute (`"60/min"`, `"60/minute"`)
@@ -59,8 +59,8 @@ A rate string has the form `<limit>/<period>`, where `<period>` is matched case-
 
 Windows are fixed: the counter for a key starts on its first request and resets when the window ends.
 
-:::warning
-`NewAnonRateThrottle` and `NewUserRateThrottle` do not return an error on an unparseable rate string. Instead, the parse error is stored on the throttle and returned on every request, causing `500` responses. Validate your rate strings in tests.
+:::note
+`NewAnonRateThrottle`, `NewUserRateThrottle`, and their `WithStore` variants panic on an invalid rate string so bad literals fail at startup. Call `throttling.ValidateRate(rate)` first to validate rates that come from configuration.
 :::
 
 ## Backing stores
