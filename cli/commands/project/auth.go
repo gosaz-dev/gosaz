@@ -129,7 +129,7 @@ func (User) Hooks() *schema.ModelHooks {
 
 func init() {
 	` + adminRegistrationHint("User") + `
-	// Customise it with admin.Config fields, for example:
+	// Customize it with admin.Config fields, for example:
 	// admin.Config[User]{VerboseName: "User", VerboseNamePlural: "Users"}
 }
 `
