@@ -87,11 +87,12 @@ func TestExternalAndAnchorLinksSkipped(t *testing.T) {
 	}
 }
 
-func TestDocsSiteRouteSkipped(t *testing.T) {
+func TestDocsSiteRouteChecked(t *testing.T) {
 	root := t.TempDir()
 	writeFixture(t, root, "README.md", "# Title\n\n[guide](/docs/guides/models)\n")
-	if problems := checkFixture(t, root); len(problems) != 0 {
-		t.Fatalf("expected no problems, got %v", problems)
+	problems := checkFixture(t, root)
+	if len(problems) != 1 || problems[0].target != "/docs/guides/models" {
+		t.Fatalf("expected missing site route to be reported, got %v", problems)
 	}
 }
 
@@ -390,6 +391,101 @@ func TestPercentEncodedLocalLinksDecoded(t *testing.T) {
 	problems := checkFixture(t, root)
 	if len(problems) != 1 || problems[0].target != "docs/missing file.md" {
 		t.Fatalf("expected missing decoded target, got %v", problems)
+	}
+}
+
+func writeDocsSiteFixture(t *testing.T, root string) {
+	t.Helper()
+	writeFixture(t, root, "docs-site/docs/filtering.md", "# Filtering\n")
+	writeFixture(t, root, "docs-site/docs/api/overview.md", "# REST API overview\n")
+	writeFixture(t, root, "docs-site/docs/introduction.md", "---\ntitle: Introduction\nslug: /\n---\n\n# Introduction\n")
+	writeFixture(t, root, "docs-site/static/img/logo.svg", "<svg/>\n")
+	writeFixture(t, root, "docs-site/static/llms.txt", "llms\n")
+}
+
+func TestResolveSiteRoute(t *testing.T) {
+	root := t.TempDir()
+	writeDocsSiteFixture(t, root)
+
+	tests := []struct {
+		name  string
+		route string
+		want  bool
+	}{
+		{"missing docs page with trailing slash", "/docs/filters/", false},
+		{"existing docs page with trailing slash", "/docs/filtering/", true},
+		{"existing docs page without trailing slash", "/docs/filtering", true},
+		{"docs root resolves through slug", "/docs/", true},
+		{"nested docs page", "/docs/api/overview", true},
+		{"baseUrl-prefixed docs route", "/gosaz/docs/api/overview", true},
+		{"static image", "/img/logo.svg", true},
+		{"static file", "/llms.txt", true},
+		{"missing static file", "/img/missing.svg", false},
+		{"fragment and query stripped", "/docs/filtering/?x=1#section", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := resolveSiteRoute(root, tt.route); got != tt.want {
+				t.Fatalf("resolveSiteRoute(%q) = %v, want %v", tt.route, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestMarkdownSiteRoutesChecked(t *testing.T) {
+	root := t.TempDir()
+	writeDocsSiteFixture(t, root)
+	writeFixture(t, root, "README.md", "# Title\n\n"+
+		"See [filtering](/docs/filtering/), [intro](/docs/), and [filters](/docs/filters/).\n")
+	problems := checkFixture(t, root)
+	if len(problems) != 1 {
+		t.Fatalf("expected 1 problem, got %v", problems)
+	}
+	if got := problems[0]; got.file != "README.md" || got.line != 3 || got.target != "/docs/filters/" {
+		t.Fatalf("unexpected problem: %v", got)
+	}
+}
+
+func TestReferenceDefinitionSiteRouteChecked(t *testing.T) {
+	root := t.TempDir()
+	writeDocsSiteFixture(t, root)
+	writeFixture(t, root, "README.md", "[filters]: /docs/filters/\n\nSee [filters].\n")
+	problems := checkFixture(t, root)
+	if len(problems) != 1 {
+		t.Fatalf("expected 1 problem, got %v", problems)
+	}
+	if got := problems[0]; got.file != "README.md" || got.line != 1 || got.target != "/docs/filters/" {
+		t.Fatalf("unexpected problem: %v", got)
+	}
+}
+
+func TestDocusaurusConfigToTargetsChecked(t *testing.T) {
+	root := t.TempDir()
+	writeDocsSiteFixture(t, root)
+	writeFixture(t, root, "README.md", "# Title\n")
+	writeFixture(t, root, "docs-site/docusaurus.config.js", strings.Join([]string{
+		"const config = {",                     // 1
+		"  navbar: {",                          // 2
+		"    items: [",                         // 3
+		"      {label: 'Docs', to: '/docs/'},", // 4
+		"      {label: 'Filters', to: '/docs/filters'},",        // 5
+		"      {label: 'Filtering', to: \"/docs/filtering\"},",  // 6
+		"      {label: 'GitHub', href: 'https://example.com'},", // 7
+		"    ],",         // 8
+		"  },",           // 9
+		"  redirects: [", // 10
+		"    {from: '/docs/old', to: '/docs/filtering/'},", // 11
+		"  ],", // 12
+		"};",   // 13
+	}, "\n"))
+
+	problems := checkFixture(t, root)
+	if len(problems) != 1 {
+		t.Fatalf("expected 1 problem, got %v", problems)
+	}
+	got := problems[0]
+	if got.file != "docs-site/docusaurus.config.js" || got.line != 5 || got.target != "/docs/filters" {
+		t.Fatalf("unexpected problem: %v", got)
 	}
 }
 
