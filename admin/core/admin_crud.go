@@ -131,7 +131,7 @@ func (a *Admin[T]) createObject(ctx context.Context, tx *db.Tx, data map[string]
 	if err != nil {
 		return nil, fmt.Errorf("failed to decode data: %w", err)
 	}
-	if err := a.decodeData(generic, &instance); err != nil {
+	if err := a.decodeSchemaFields(generic, &instance); err != nil {
 		return nil, fmt.Errorf("failed to decode data: %w", err)
 	}
 
@@ -214,12 +214,26 @@ func (a *Admin[T]) updateObject(ctx context.Context, tx *db.Tx, id interface{}, 
 	if len(updates) == 0 {
 		return instance, nil
 	}
-	decoded, err := customfields.GoValues(instance, updates)
-	if err != nil {
-		return nil, err
-	}
-	if err := a.manager.UpdateFields(ctx, intID, decoded); err != nil {
-		return nil, err
+	if a.config.SaveModel != nil {
+		merged := *instance
+		generic, err := customfields.DecodeInto(&merged, updates)
+		if err != nil {
+			return nil, fmt.Errorf("failed to decode data: %w", err)
+		}
+		if err := a.decodeSchemaFields(generic, &merged); err != nil {
+			return nil, fmt.Errorf("failed to decode data: %w", err)
+		}
+		if err := a.config.SaveModel(ctx, a, &merged, false); err != nil {
+			return nil, err
+		}
+	} else {
+		decoded, err := customfields.GoValues(instance, updates)
+		if err != nil {
+			return nil, err
+		}
+		if err := a.manager.UpdateFields(ctx, intID, decoded); err != nil {
+			return nil, err
+		}
 	}
 
 	updated, err := a.safeGetObjectByID(ctx, intID)
@@ -498,8 +512,7 @@ func (a *Admin[T]) safeGetObjectByID(ctx context.Context, id int64) (*T, error) 
 	return nil, fmt.Errorf("object with id %d not found", id)
 }
 
-// decodeData uses mapstructure to decode a map into the model struct
-func (a *Admin[T]) decodeData(data map[string]interface{}, result interface{}) error {
+func newMapstructureDecoder(result interface{}) (*mapstructure.Decoder, error) {
 	config := &mapstructure.DecoderConfig{
 		Metadata:         nil,
 		Result:           result,
@@ -515,12 +528,71 @@ func (a *Admin[T]) decodeData(data map[string]interface{}, result interface{}) e
 		),
 	}
 
-	decoder, err := mapstructure.NewDecoder(config)
+	return mapstructure.NewDecoder(config)
+}
+
+// decodeData uses mapstructure to decode a map into the model struct
+func (a *Admin[T]) decodeData(data map[string]interface{}, result interface{}) error {
+	decoder, err := newMapstructureDecoder(result)
 	if err != nil {
 		return err
 	}
 
 	return decoder.Decode(data)
+}
+
+// decodeSchemaFields decodes submitted values into instance by resolving each
+// key through the model's schema definition rather than struct json tags.
+func (a *Admin[T]) decodeSchemaFields(data map[string]interface{}, instance *T) error {
+	if a.schema == nil {
+		return a.decodeData(data, instance)
+	}
+	if len(data) == 0 {
+		return nil
+	}
+
+	schemaFields := make(map[string]schema.Field, len(a.schema.Fields()))
+	for _, field := range a.schema.Fields() {
+		schemaFields[field.Name] = field
+	}
+
+	keys := make([]string, 0, len(data))
+	for key := range data {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+
+	elem := reflect.ValueOf(instance).Elem()
+	for _, key := range keys {
+		field, ok := schemaFields[key]
+		if !ok {
+			return fmt.Errorf("admin: field %q has no matching struct field on %T", key, *instance)
+		}
+		resolved, ok := schema.ResolveField(instance, field)
+		if !ok {
+			return fmt.Errorf("admin: field %q has no matching struct field on %T", key, *instance)
+		}
+		dst, err := elem.FieldByIndexErr(resolved.StructField.Index)
+		if err != nil {
+			return fmt.Errorf("field %q: %w", key, err)
+		}
+
+		val := data[key]
+		if val == nil {
+			dst.Set(reflect.Zero(dst.Type()))
+			continue
+		}
+
+		decoder, err := newMapstructureDecoder(dst.Addr().Interface())
+		if err != nil {
+			return fmt.Errorf("field %q: %w", key, err)
+		}
+		if err := decoder.Decode(val); err != nil {
+			return fmt.Errorf("field %q: %w", key, err)
+		}
+	}
+
+	return nil
 }
 
 // stringToDateTimeHook handles conversion from string (ISO8601 or similar) to time.Time

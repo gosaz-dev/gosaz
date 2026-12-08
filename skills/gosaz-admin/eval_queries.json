@@ -4,7 +4,7 @@
     "expected_trigger": true
   },
   {
-    "query": "Why is admin.Config.SaveModel not called when updating a record in the admin panel?",
+    "query": "How do I intercept admin record updates with admin.Config.SaveModel?",
     "expected_trigger": true
   },
   {

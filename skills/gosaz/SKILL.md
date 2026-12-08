@@ -63,7 +63,6 @@ Do not rely on these unimplemented or ignored APIs:
 - `api.ViewSetConfig` fields `ListFields`, `DetailFields`, `Searchable`, and `Ordering` are ignored (#611). Use serializer `Fields()`, `api/filters.SearchFilter`, and `api/filters.OrderingFilter`.
 - `api/versioning` `Reverse()` returns `""` on all built-in strategies (#612).
 - `api/errors.RedisStore` is a stub (#613). Use `api/errors.DatabaseStore` for idempotency keys.
-- `admin.Config.SaveModel` runs on create only (#615); `UpdateObject` calls `manager.UpdateFields` directly.
 - `admin.UISourceExternal` mounts no UI handler (#617). Use `UISourceEmbedded` or `UISourceStatic`.
 - `server.uploads_path` and `server.uploads_url` are ignored (#618); mount the uploads handler yourself.
 

@@ -77,6 +77,9 @@ type Config[T any] struct {
 
 	// View customization hooks
 	GetQueryset func(ctx context.Context, admin *Admin[T], qs orm.QuerySet[T]) (orm.QuerySet[T], error)
+	// SaveModel is called on create (isNew == true) and on update (isNew == false,
+	// with instance holding the stored row with the submitted fields applied).
+	// When nil, updates write only the submitted fields.
 	SaveModel   func(ctx context.Context, admin *Admin[T], instance *T, isNew bool) error
 	DeleteModel func(ctx context.Context, admin *Admin[T], instance *T) error
 }
