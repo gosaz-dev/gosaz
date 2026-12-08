@@ -1,75 +1,75 @@
 ---
 name: gosaz-api
-description: Build REST APIs in Gosaz using `github.com/gosaz-dev/gosaz/api` ViewSets, serializers, routers, authentication, permissions, throttling, pagination, and `saz generate --api`. Use when creating REST endpoints, serializers, viewsets, or OpenAPI metadata. Do NOT use for the `/admin` UI (use `gosaz-admin`) or ORM queries outside HTTP handlers (use `gosaz-orm`).
+description: Guides Gosaz v0.5.x REST API development with BaseViewSet, ViewSetConfig, serializers, api.Router, authentication, permissions, throttling, pagination, versioning, RFC 7807 errors, OpenAPI, and apitest. Use when building or testing HTTP API endpoints in Gosaz. Do NOT use for schema models, ORM queries, or migrations (use gosaz-data), admin UI or admin REST routes (use gosaz-admin), server middleware, config, or identity setup (use gosaz-server), or general project routing (use gosaz).
 license: MIT
-compatibility: Go 1.26.11+, github.com/gosaz-dev/gosaz v0.3.x
+compatibility: Go 1.26.11+, github.com/gosaz-dev/gosaz v0.5.x
 metadata:
   author: gosaz-dev
-  version: "0.2"
+  version: "0.5.0"
 ---
 
-# Gosaz REST API
+# REST API in Gosaz
 
-Gosaz's REST layer (`api/`) is modelled on Django REST Framework: serializer factories, `ViewSet` / `ViewSetConfig`, `api.Router`, content negotiation, authentication, permissions, throttling, and RFC 7807 problem-detail errors.
+Covers `api`, `api/authentication`, `api/permissions`, `api/throttling`, `api/versioning`, `api/errors`, `api/docs`, `api/testing`, and `validate`.
 
-## Golden Path
+## Before you write code
 
-### Option A: Auto-generate from Models
+- Confirm every model exposed via `saz generate --api` has one auto-increment `int64` primary key named `id` and embeds `<Model>Generated` (or declares `ID`/`Id int64` or `orm.ModelWithID`).
+- Remember `saz generate --api` writes `api.go` once and preserves it on later runs; maintain `api.go` by hand after scaffolding.
+- Configure authentication and permissions explicitly: `api.DefaultSettings().DefaultPermissions` is empty (allows all requests) and generated viewsets do not set auth or permissions.
+- Respect route trailing slashes: collection routes require a trailing slash (`/api/v1/products/`), while detail routes omit it (`/api/v1/products/{id}`).
 
-```bash
-`saz generate --models ./app/catalog --output ./app/catalog --api
-```
-
-Requires each model in the package to have a single auto-increment `int64` primary key named `id`. Generated viewsets enable `RejectUnknownRequestFields: true`.
-
-### Option B: Manual Serializer + ViewSet
+## ViewSets, routing, and serializers
 
 ```go
-type ProductSerializer struct {
-	*api.BaseSerializer
-}
+vs := api.NewBaseViewSet(NewProductSerializer, ProductObjects, &Product{})
+vs.ExcludeResponseFields = api.NonSerializableFields(&Product{})
+vs.ReadOnlyRequestFields = api.NonEditableFields(&Product{})
+vs.Filterable = api.FilterableFields(&Product{})
+vs.RejectUnknownRequestFields = true
 
-func NewProductSerializer() api.Serializer {
-	return &ProductSerializer{BaseSerializer: api.NewBaseSerializer(nil)}
-}
-
-func (s *ProductSerializer) New() api.Serializer       { return NewProductSerializer() }
-func (s *ProductSerializer) Fields() []string        { return []string{"id", "name", "price", "is_active"} }
-func (s *ProductSerializer) ReadOnlyFields() []string { return []string{"id"} }
-```
-
-Register on `api.Router` and mount on `*server.Server`:
-
-```go
 apiRouter := api.NewRouter("/api/v1")
-vs := api.NewBaseViewSet(NewProductSerializer, catalog.ProductObjects, &catalog.Product{})
-vs.Authentication = []authentication.Authentication{authentication.NewTokenAuthentication(tokenStore)}
-vs.Permissions = []permissions.Permission{permissions.IsAuthenticated{}}
 apiRouter.Register("products", vs)
-
-srv.RegisterRoutes(func(r *server.Router) {
-	apiRouter.RegisterRoutes(r)
-})
+apiRouter.RegisterRoutes(router)
 ```
 
-## Endpoints Registered by `apiRouter.Register("products", vs)`
+- Startup checks: `apiRouter.Register` and `RegisterRoutes` call `vs.CheckConfiguration()` and panic if the serializer factory, model pointer, or required `Queryset` methods (`Count`, `All`, `Get`, `Create`, `Update`, `Delete`) are missing or mismatched. Set `vs.ReadOnly = true` when only `Count`, `All`, and `Get` exist (writes return `405` with `Allow: GET`).
+- `ViewSetConfig` gap (#611): `ViewSetConfig.ListFields`, `DetailFields`, `Searchable`, and `Ordering` are ignored by `NewConfigurableViewSet`. Use serializer `Fields()`, `api/filters.SearchFilter`, and `api/filters.OrderingFilter` instead. When using `ViewSetConfig`, override `New() api.Serializer` on your serializer struct so each request gets a fresh clone.
+- Serializer visibility: `Fields()` filters responses only and does not block request writes. Use `ReadOnlyFields()` (or `vs.ReadOnlyRequestFields`) to ignore request keys, `WriteOnlyFields()` (or `schema.WriteOnly()`) to accept input without returning it, and `schema.OperationOnly()` / `vs.OperationOnlyFields` to reject `PUT`/`PATCH` mutations with `403` (`operation_only_field`).
+- `PUT` vs `PATCH` and unknown keys: `PUT` resets omitted optional fields to defaults/zero values and rejects missing required fields; `PATCH` updates only supplied keys. Hand-written `BaseViewSet` ignores unknown keys unless `vs.RejectUnknownRequestFields = true`.
+- Request-level scoping: `BaseViewSet` has no per-request queryset hook. For fixed scoping, embed `*orm.Manager[T]` and override both `QuerySet()` (for `List`) and `Get(ctx, id)` (for detail and write routes). For user-dependent scoping, embed `*api.BaseViewSet` and override the handlers.
+- Stock list filtering: `BaseViewSet.List` caps filter conditions at `api.MaxFilterConditions` (`20`, returning `400` `filter_too_complex`) and supports 14 lookups. Wrap `filter.FilterSet` with `api.NewFilterSetIntegration(fs)` if you need `FilterSet` lookups.
 
-- `GET /api/v1/products/` (`List`)
-- `POST /api/v1/products/` (`Create`)
-- `GET /api/v1/products/{id}` (`Retrieve` — no trailing slash)
-- `PUT /api/v1/products/{id}` (`Update`)
-- `PATCH /api/v1/products/{id}` (`PartialUpdate`)
-- `DELETE /api/v1/products/{id}` (`Destroy`)
+## Authentication, permissions, and throttling
 
-## Hard Guardrails
+- Inheritance rule: on `BaseViewSet`, a `nil` slice for `Authentication`, `Permissions`, or `Throttles` inherits global defaults (`api.SetDefault*`). A non-nil empty slice (`[]permissions.Permission{}`) disables that layer on the viewset.
+- Built-in authenticators: `NewTokenAuthentication`, `NewJWTAuthentication` (HS256; use `NewJWTAuthenticationWithKeys` for key rotation), `NewSessionAuthentication`, `NewBasicAuthentication`, and `NewAPIKeyAuthentication` (`X-API-Key` header, then `api_key` query param). Invalid credentials return `401` immediately without falling through.
+- `401` vs `403` on denied requests: unauthenticated denials return `401` only when the first configured authenticator returns a non-empty `AuthenticateHeader(r)` (`Token`, `Bearer`, `Basic`). `SessionAuthentication` and `APIKeyAuthentication` return `""`, so unauthenticated denials return `403`.
+- Permissions: pass constructors (`permissions.NewIsAuthenticated()`, `permissions.NewIsOwnerOrReadOnly("owner_id")`) because built-in permissions use pointer receivers. Multiple permissions combine with logical AND (no built-in OR combinator).
+- `ObjectRuleReporter` pitfall: any custom `permissions.Permission` that does not implement `HasObjectRules(*http.Request) bool` forces `BaseViewSet.List` to load the entire filtered table into memory before slicing the page. Implement `HasObjectRules` returning `false` for request-only permissions.
+- Throttling: `throttling.NewAnonRateThrottle("60/min")` and `throttling.NewUserRateThrottle("1000/hour")` do not return parse errors at construction time; a bad rate string causes `500` on every request, so test rate strings. With `server.NewServer(..., server.WithDatabase(db))`, default throttles share counters in `gosaz_rate_limits`; configure `server.trusted_proxies` behind a proxy.
 
-- **Always override `New() api.Serializer`** on custom serializer structs and pass `nil` (or initial data map) to `api.NewBaseSerializer(nil)`.
-- **`Router.Register` validates at startup**: It checks that the viewset's queryset/manager implements the operations it routes and **panics on mismatch**; set `ReadOnly: true` for read-only resources (`docs-site/docs/api/data-access.md`).
-- **Field contract & unknown keys**: Generated viewsets set `RejectUnknownRequestFields: true` (400 on unknown keys). Declare write-only inputs in `WriteOnlyFields()`, read-only fields in `ReadOnlyFields()`, and hidden fields in `ExcludeResponseFields()` (`docs-site/docs/api/field-contract.md`).
-- **Mount via `srv.RegisterRoutes(...)`**: It is a method on `*server.Server`, not a package function. `api.Router` does not have a `.Use()` middleware method.
-- **No automatic `?search=` on `BaseViewSet`**: `BaseViewSet.List` ignores `?search=`; wire `api/filters.SearchFilter` explicitly when needed.
-- **OpenAPI**: `api/docs/openapi.go` generates OpenAPI 3.0 `paths` and `components.schemas` (`<resource>`, `<resource>Input`, `<resource>List`, `Problem`) when `WithRoutes(api.DocsRoutes(apiRouter.Routes()))` is called; field schemas and security require populating `Route.Fields` and `Route.Security` manually (without routes, only the `info` block is emitted).
+## Pagination, versioning, errors, OpenAPI, and testing
 
-## References
+- Pagination: page-number pagination (`page`, `page_size`) is the only built-in mode and cannot be disabled per viewset. Defaults are `Settings.PageSize = 20` and `Settings.MaxPageSize = 100` (`vs.PerPage` is still clamped by `MaxPageSize`).
+- Versioning (#612): `URLPathVersioning`, `QueryParameterVersioning`, and `HeaderVersioning` resolve `api.RequestVersion(r)`. `Reverse()` is a stub returning `""`, and built-in schemes do not reject unknown versions unless you return an error from a custom `DetermineVersion`.
+- Two `400` validation formats: schema constraints, `Clean()`, and `Validate()` return RFC 7807 `application/problem+json` (`code: "VALIDATION_ERROR"`), whereas `serializer.Validate()` writes plain JSON `{"errors": {...}}`.
+- Idempotency store gap (#613): `api/errors.RedisStore` is a stub. Use `api/errors.DatabaseStore` (backed by `idempotency_keys`) in production and `InMemoryStore` in tests.
+- `validate` package name: importing `github.com/gosaz-dev/gosaz/validate` binds package name `validation`, not `validate`.
+- OpenAPI: `docs.NewOpenAPIGenerator(title, version)` emits empty `paths` and `components` until you pass `WithRoutes(api.DocsRoutes(apiRouter.Routes()))` and populate each route's `Fields` and `Security` slices manually. `OpenAPIGenerator.BaseURL` is unused, and no Swagger UI handler is built in.
+- API testing: import `apitest "github.com/gosaz-dev/gosaz/api/testing"` and use `apitest.NewApp`, `app.Client()`, `AsPrincipal`, and `apitest.WithRollback` for in-process HTTP tests. Send real `Authorization` headers when testing authenticator and `WWW-Authenticate` paths.
 
-- [REST API, serializers, auth, permissions & errors](references/rest-api.md)
+## Docs
+
+- [REST API overview](https://gosaz-dev.github.io/gosaz/docs/api/overview)
+- [Serializers and field contract](https://gosaz-dev.github.io/gosaz/docs/api/serializers)
+- [ViewSets](https://gosaz-dev.github.io/gosaz/docs/api/viewsets)
+- [Authentication](https://gosaz-dev.github.io/gosaz/docs/api/authentication)
+- [Permissions](https://gosaz-dev.github.io/gosaz/docs/api/permissions)
+- [Throttling](https://gosaz-dev.github.io/gosaz/docs/api/throttling)
+- [Pagination](https://gosaz-dev.github.io/gosaz/docs/api/pagination)
+- [Versioning](https://gosaz-dev.github.io/gosaz/docs/api/versioning)
+- [Renderers and parsers](https://gosaz-dev.github.io/gosaz/docs/api/renderers-parsers)
+- [Errors and validation](https://gosaz-dev.github.io/gosaz/docs/api/errors)
+- [OpenAPI](https://gosaz-dev.github.io/gosaz/docs/api/openapi)
+- [Testing APIs](https://gosaz-dev.github.io/gosaz/docs/api/testing)

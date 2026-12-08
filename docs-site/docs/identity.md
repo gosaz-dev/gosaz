@@ -1,85 +1,50 @@
 ---
-sidebar_position: 23
-title: Go users, sessions and permissions
-sidebar_label: Identity
-description: Built-in identity system for users, sessions, and permissions.
-image: /social-card.png
+title: Identity
+description: Built-in users, sessions, tokens, permissions, password hashing, and HTTP handlers in package identity.
 ---
 
 # Identity
 
-Gosaz includes a full identity system for user management and authentication.
+Package `github.com/gosaz-dev/gosaz/identity` provides user accounts, sessions, permissions, groups, verification and reset tokens, bcrypt password helpers, and HTTP auth routes backed by a nine-table SQL schema.
 
-## What you can do
+Projects scaffolded with `saz auth` define their own generated `users` model and JWT login instead of using `identity.SetupIdentitySystem`. For API authenticators and JWT signing-key rotation, see [API authentication](./api/authentication.md).
 
-- Users, groups, permissions, sessions, and tokens
-- Pluggable auth backends
-- Password policies, lockout, and rate limits
-- Middleware for auth requirements
+## Setup example
 
-Inactive and locked accounts cannot authenticate through password login, token
-refresh, session lookup, or API authentication. Deactivating or locking an
-account revokes its existing sessions. `PasswordService.ChangePassword`
-revokes all of the user's sessions except the one named by
-`ChangePasswordRequest.CurrentSessionKey`; leave that field empty when the
-password change should end every session.
+Call `identity.SetupIdentitySystem` with an open `*db.DB` and an optional `*identityconfig.IdentityConfig` from `github.com/gosaz-dev/gosaz/identity/config` (distinct from the root `github.com/gosaz-dev/gosaz/config` package):
 
-Custom repositories that need the same atomic revocation must implement
-`repository.AccountStateMutations` and `repository.PasswordSessionMutations`.
-The built-in SQL repository implements both; older custom repositories remain
-compatible with the existing repository interfaces.
+```go
+identitySystem, err := identity.SetupIdentitySystem(db, nil)
+if err != nil {
+	panic(err)
+}
+_ = identitySystem
+```
 
-## Components
+Passing `nil` uses `identityconfig.DefaultIdentityConfig()` (imported from `github.com/gosaz-dev/gosaz/identity/config`). `SetupIdentitySystem` wires five SQL repositories (`UserRepo`, `SessionRepo`, `TokenRepo`, `PermissionRepo`, `GroupRepo`), four services (`UserService`, `AuthService`, `PasswordService`, `PermissionService`), a `BackendRegistry` with `PasswordBackend` and `TokenBackend`, and `Config`. HTTP handlers and `AuthenticationMiddleware` are created later when you call `identitySystem.RegisterRoutes(router)`.
 
-- Repositories: user, session, token, permission, group
-- Services: user, auth, password, permission
-- Backends: password, token
-- Config: password policy, lockout, rate limits
+`SetupIdentitySystem` wires two parts of `identityconfig.IdentityConfig`:
 
-## Principals
+- `PasswordPolicy` length and character checks (`MinLength` default 12, `RequireUppercase`, `RequireLowercase`, `RequireNumbers`, `RequireSymbols`) in `PasswordService.ValidatePassword`
+- `EmailVerificationRequired` (default `false`) in `AuthService.Authenticate`
 
-Gosaz carries the actor for a request as an `identity/principal.Principal`.
-Principals have an ID, a kind (`user`, `service`, `anonymous`, or `system`),
-a display name, and role and permission accessors. `principal.FromUser` adapts
-an active `models.User`; inactive or locked accounts return the same account
-state errors used during authentication. `principal.Anonymous` and
-`principal.System` create the corresponding non-user principals.
+Other fields on `identityconfig.IdentityConfig` (`LockoutConfig`, `RateLimitConfig`, `PasswordPolicy.MaxAge`, `PasswordPolicy.HistoryCount`, `SessionTimeout`, `RememberMeDuration`, `SessionCleanupInterval`) are not enforced by the built-in services. `AuthService.CreateSession` sets a 30-day expiry when `RememberMe` is `true` and no expiry (`nil`) otherwise.
 
-`api/core.WithUser` continues to store the original backend user for existing
-callers and also adapts supported values into the request principal.
-`principal.PrincipalFromContext` retrieves that principal. Custom backend user
-values can be adapted when they implement `GetID() string`; a
-`GetDisplayName() string` method supplies their display name. An unsupported or
-inactive user is represented as anonymous in the principal context.
+## Built-in models
 
-## User API access
+The `identity/models` package defines six structs mapped to the identity tables:
 
-All `/api/users` routes require authentication. Listing users requires staff or
-superuser status. A user can retrieve their own record; staff and superusers can
-retrieve any record. A user can update their own email, first name, and last name.
-Only superusers can update another user or set `is_active`, `is_staff`, or
-`is_locked`. Attempts to set those flags without superuser status return 403
-without saving any part of the request. Creating and deleting users requires
-superuser status. `/api/auth/logout` only revokes a session belonging to the
-authenticated user.
+- `User`: core identity fields (`ID`, `Username`, `Email`, `Password` tagged `json:"-"`), profile and preference fields, status flags (`IsActive`, `IsStaff`, `IsSuperuser`, `IsLocked`, `EmailVerified`), password and lockout metadata, and soft-delete `DeletedAt`. Calling `user.AccountStateError()` returns `models.ErrUserInactive` when `user == nil || !user.IsActive` and `models.ErrUserLocked` when `user.IsLocked`.
+- `UserSession`: `SessionKey`, `UserID`, `IPAddress`, `UserAgent`, `LastActivity`, `CreatedAt`, `ExpiresAt`, and `IsRememberMe`, with `IsExpired()` and `IsActive()`.
+- `EmailVerificationToken` and `PasswordResetToken`: hashed `Token`, `UserID`, `ExpiresAt`, and consumption timestamps (`VerifiedAt` / `UsedAt`), with `IsExpired()` and `IsUsed()`.
+- `Permission`: `Name`, `Codename`, `ContentType`, `AppLabel`, and `GetFullCodename()` (`app_label.codename`).
+- `Group`: `Name`, `Description`, and `Permissions` (loaded separately).
 
-## Database tables
+Inactive and locked users cannot authenticate through password login, `TokenBackend.GetUser`, `AuthService.GetSession` or `RefreshSession`, identity middleware, or API authenticators.
 
-`identity.SetupIdentitySystem` uses nine tables:
+## Identity migrations
 
-- `users`
-- `user_sessions`
-- `permissions`
-- `groups`
-- `user_permissions`
-- `user_groups`
-- `group_permissions`
-- `email_verification_tokens`
-- `password_reset_tokens`
-
-Gosaz embeds PostgreSQL and SQLite migrations for these tables and tracks them
-in `gosaz_identity_migrations`, separately from both your application's
-`gosaz_migrations` and `gosaz_framework_migrations`.
+Gosaz embeds PostgreSQL and SQLite SQL migrations for nine tables: `users`, `user_sessions`, `permissions`, `groups`, `user_permissions`, `user_groups`, `group_permissions`, `email_verification_tokens`, and `password_reset_tokens`. Applied versions are recorded in `gosaz_identity_migrations` (`identity.MigrationsTable`), separate from `gosaz_migrations` and `gosaz_framework_migrations`.
 
 Apply them with the CLI:
 
@@ -87,7 +52,7 @@ Apply them with the CLI:
 saz migrate identity
 ```
 
-Or apply them from Go before calling `identity.SetupIdentitySystem`:
+Or apply them in Go before calling `identity.SetupIdentitySystem`:
 
 ```go
 if err := identity.Migrate(ctx, database); err != nil {
@@ -99,76 +64,126 @@ if err != nil {
 }
 ```
 
-Both `saz migrate identity` and `identity.Migrate` are idempotent. You can
-also verify that the schema is up to date with `identity.CheckMigrated(ctx, database)`,
-and once `gosaz_identity_migrations` exists, `saz migrate status` includes
-the identity migration version in its output.
+Both `saz migrate identity` and `identity.Migrate` are idempotent. You can also use `identity.MigrateWithOptions(ctx, database, opts)`, `identity.Version(ctx, database)`, `identity.LatestVersion(driver)`, and `identity.CheckMigrated(ctx, database)` (which returns an error wrapping `identity.ErrNotMigrated` if pending migrations remain). Once `gosaz_identity_migrations` exists, `saz migrate status` prints the identity migration version.
 
-> **Note:** `saz migrate up` applies built-in identity migrations when
-> `identity.enabled` is `true` in configuration; pass `--identity` or
-> `--identity=false` to override that setting for a single run. Run
-> `saz migrate identity` (or `identity.Migrate`) to apply them standalone.
-> Projects scaffolded with `saz auth` define and migrate their own generated
-> `users` model and table instead, so leave `identity.enabled` off unless you
-> are using `identity.SetupIdentitySystem`.
+:::note
+`saz migrate up` includes built-in identity migrations only when `identity.enabled` is `true` in configuration, or when you pass `--identity` (`--identity=false` overrides the config for one run). Projects scaffolded with `saz auth` manage their own `users` table, so leave `identity.enabled` off unless you use `identity.SetupIdentitySystem`.
+:::
 
-## Setup example
+## Password hashing
 
-### Rotating JWT signing keys
+Package `identity` re-exports bcrypt helpers from `identity/utils` (`golang.org/x/crypto/bcrypt`):
 
-Set `security.secret_key` and `security.secret_key_id` to the new current key
-and its public identifier. Add each retired key to
-`security.previous_secret_keys` with its `id`, secret `key`, and RFC3339
-`verify_until` deadline. Tokens include a `kid`; verification selects only that
-key, rejects unknown IDs, and accepts a previous key only before its deadline.
-New tokens must be signed with the current key. Set
-`security.token_max_lifetime` to the maximum issued token lifetime and retain a
-previous key for at least that long after switching issuers. Remove expired
-keys after the overlap. Never log these secret values.
+- `HashPassword(password)` and `HashPasswordWithCost(password, cost)`: hash with `DefaultCost` (`10`) or an explicit cost between `MinCost` (`4`) and `MaxCost` (`31`).
+- `CheckPassword(password, hash)` and `CheckPasswordHash(password, hash)`: constant-time bcrypt verification.
+- `NeedsRehash(hash, cost)`: reports whether `hash` has a cost different from `cost` (or cannot be parsed).
+- `IsHashed(value)`: checks for a `$2a$`, `$2b$`, or `$2y$` prefix.
 
-The `saz auth` scaffold passes `settings.Security` to its JWT authenticator.
-When a key ID or previous key is configured, issued login tokens include the
-current `kid`; API authentication accepts a previous key only until its
-`verify_until` deadline. Without rotation keys, the scaffold keeps the existing
-single-key behavior. `security.token_max_lifetime` controls the lifetime of
-login tokens issued by the scaffold.
+Bcrypt accepts at most 72 bytes (`identity.MaxPasswordBytes`). `HashPassword` and `HashPasswordWithCost` return `identity.ErrPasswordTooLong` for inputs over 72 bytes instead of silently truncating them, and `CheckPassword` returns `false`.
 
-Cookie-authenticated writes through identity middleware must pass Gosaz's
-[CSRF middleware](/docs/server/security/) before authentication.
+`HashPassword` always hashes its input even if the string begins with a bcrypt prefix. Use `IsHashed` only when inspecting already-stored values, never to skip hashing user input.
 
-```go
-identitySystem, err := identity.SetupIdentitySystem(db, nil)
-if err != nil {
-    panic(err)
-}
-_ = identitySystem
+## Authentication backends
+
+`backends.AuthenticationBackend` defines `Authenticate(ctx, credentials)`, `GetUser(ctx, identifier)`, `Supports(credentialType)`, and `Name()`. `backends.BackendRegistry` holds registered backends and tries those matching the credential type first.
+
+`SetupIdentitySystem` registers two backends:
+
+- `backends.NewPasswordBackend(userRepo)` (`"password"`): reads `username` or `email` plus `password`. Identifiers containing `@` look up by email; others look up by username. Missing users still run a dummy bcrypt check before returning `backends.ErrInvalidCredentials`. Active and lock state are checked via `AccountStateError()`.
+- `backends.NewTokenBackend(userRepo, sessionRepo)` (`"token"`, supports `"token"` and `"bearer"`): resolves a session key in `user_sessions`, rejects expired sessions, and verifies `AccountStateError()`. `backends.ExtractTokenFromHeader` parses `Authorization: Bearer <token>`.
+
+For the admin panel, `backends.NewStaffLoginAuthenticator(backend)` adapts an `AuthenticationBackend` to `adminSite.SetLoginAuthenticator`. It requires an active, unlocked user with `IsStaff` or `IsSuperuser` and returns `*backends.AdminLoginDeniedError` on rejected credentials.
+
+## HTTP handlers and routes
+
+Calling `identitySystem.RegisterRoutes(router)` mounts these routes on a `*server.Router`:
+
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| `POST` | `/api/auth/register` | Public | Creates an active non-staff user (`username`, `email`, `password`; password min 8 chars in `RegisterSerializer`). |
+| `POST` | `/api/auth/login` | Public | Accepts `username` or `email`, `password`, and optional `remember_me`. Returns user JSON plus `session_key`. |
+| `POST` | `/api/auth/logout` | `RequireAuth` | Reads `X-Session-Key` header or JSON `session_key`. Only revokes a session owned by the caller; returns `204`. |
+| `GET` | `/api/auth/me` | `RequireAuth` | Returns the authenticated user. |
+| `GET` | `/api/users/` | `RequireAuth` + staff or superuser | Paginated (`page`, `page_size`) with filters `email`, `username`, `search`, `is_active`. |
+| `POST` | `/api/users/` | `RequireAuth` + `RequireSuperuser` | Creates a user (`is_active`, `is_staff` allowed; `is_superuser` is not set on create). |
+| `GET` | `/api/users/{id}` | `RequireAuth` | Self, staff, or superuser. |
+| `PUT` | `/api/users/{id}` | `RequireAuth` | Self (`email`, `first_name`, `last_name`) or superuser (any user plus `is_active`, `is_staff`, `is_locked`). |
+| `DELETE` | `/api/users/{id}` | `RequireAuth` + `RequireSuperuser` | Soft-deletes the user; returns `204`. |
+
+On `PUT /api/users/{id}`, sending `is_active`, `is_staff`, or `is_locked` without superuser status returns `403` before any field is saved. Password reset and email verification are implemented in the service layer only; `RegisterRoutes` does not mount HTTP endpoints for them.
+
+Inside authenticated handlers, call `handlers.GetUserFromContext(r.Context())` to retrieve `*models.User`.
+
+## Middleware and principals
+
+Construct standalone middleware with `middleware.NewAuthenticationMiddleware(registry, sessionRepo, userRepo)` or `middleware.NewAuthenticationMiddlewareWithPermissionService(registry, sessionRepo, userRepo, permissionSvc)`.
+
+`RequireAuth` and `OptionalAuth` resolve credentials in this order:
+
+1. `Authorization: Bearer <token>` header via `BackendRegistry.Authenticate`
+2. `X-Session-Key` header via `sessionRepo` and `userRepo`
+3. `session_key` cookie via `sessionRepo` and `userRepo`
+
+On unsafe HTTP methods (anything other than `GET`, `HEAD`, or `OPTIONS`), `session_key` cookies are ignored unless `server.CSRFChecked(r)` is `true`. Mount Gosaz's [CSRF middleware](./security.md#csrf-protection) before routes that accept cookie-authenticated writes.
+
+Authorization helpers on `AuthenticationMiddleware` expect `RequireAuth` to have populated the user:
+
+- `RequireStaff`: requires `user.IsStaff` (`403` otherwise).
+- `RequireSuperuser`: requires `user.IsSuperuser` (`403` otherwise).
+- `RequirePermission(codename)`: allows active superusers (`user.IsSuperuser && user.IsActive`), denies inactive users with `403`, and checks `PermissionService.CheckPermission(ctx, user.ID, codename)`. If `PermissionService` is `nil`, it falls back to `user.IsStaff`.
+
+`api/core.WithUser` stores the raw user in the context and also sets a `principal.Principal` (`identity/principal`). `*models.User` values are adapted with `principal.FromUser` (setting `KindUser` and `"staff"` / `"superuser"` roles). Custom backend user values are adapted with `principal.FromBackend`, which reads `GetID() string`, `GetID() int64`, or `ID`/`Id` fields, `GetDisplayName() string` or `Username`, boolean `IsStaff`/`IsSuperuser`/`IsAdmin` fields or methods, and rejects disabled or locked accounts via `AccountStateError()`, `IsActive`, or `IsLocked`. Unsupported, inactive, or locked values become `principal.Anonymous()`. Retrieve the principal with `principal.PrincipalFromContext(ctx)` or `api/core.PrincipalFromContext(ctx)`, and adapt it to an operation actor with `principal.Actor(p)`.
+
+## Services and repositories
+
+The service layer (`identity/service`) separates user lifecycle, sessions, passwords, and permissions:
+
+- `UserService`: `CreateUser`, `UpdateUser`, `DeleteUser`, `GetUser`, `ListUsers`, `Register`, `VerifyEmail`, `ResendVerificationEmail`, and `CreateEmailVerificationToken`. Verification emails go through `service.EmailSender`; `SetupIdentitySystem` wires `service.LogEmailSender`, which logs with the token redacted (`service.NoOpEmailSender` is also provided).
+- `AccountStateService`: implemented by the built-in user service with `DeactivateUser(ctx, id)` and `LockUser(ctx, id, reason)`. Both revoke existing sessions atomically when the repository supports `repository.AccountStateMutations`.
+- `AuthService`: `Authenticate`, `CreateSession`, `GetSession`, `ListSessions`, `RefreshSession`, `Logout`, and `LogoutAll`. Pass `service.WithEmailVerificationRequired(true)` or set `IdentityConfig.EmailVerificationRequired` to reject unverified accounts at login.
+- `PasswordService`: `ChangePassword`, `RequestPasswordReset`, `ResetPassword`, `ValidatePassword`, and `CheckPassword`. `ChangePassword` revokes all sessions for the user except `ChangePasswordRequest.CurrentSessionKey`; leave it empty to revoke every session. `SetupIdentitySystem` constructs `PasswordService` without a notifier, so `RequestPasswordReset` returns `service.ErrResetNotifierNotConfigured` until you replace `identitySystem.PasswordService` using `service.NewPasswordServiceWithNotifier`.
+- `PermissionService`: `CheckPermission`, `CheckPermissions`, `CheckAnyPermission`, `GetUserPermissions`, `AssignPermission`, and `RemovePermission`. Active superusers pass all permission checks.
+
+The repository layer (`identity/repository`) defines `UserRepository`, `SessionRepository`, `TokenRepository`, `PermissionRepository`, and `GroupRepository`, plus optional interfaces for atomic and column-targeted writes:
+
+- `UserMutations` and `UserEmailMutations`: column-targeted updates for login timestamps, profile changes, password changes, and compare-and-swap email updates. Without them, services fall back to full-row `Update`, which can overwrite concurrent changes.
+- `AccountStateMutations` and `PasswordSessionMutations`: atomic account-state or password updates paired with session revocation.
+- `TokenCommitRepository`: lets a custom token repository commit token consumption and the matching user update in one transaction. The built-in SQL repositories share a transaction when backed by the same `*db.DB`; custom token repositories without `TokenCommitRepository` consume the token before writing the user (fail-closed).
+- `SessionActivityRepository`: updates `last_activity` without rewriting expiry.
+
+## Creating users and testing
+
+Create a superuser interactively from the CLI:
+
+```bash
+saz createsuperuser
 ```
 
-Password reset delivery requires a `service.PasswordResetNotifier`. The password
-service returned by `SetupIdentitySystem` has no notifier, so
-`RequestPasswordReset` returns a configuration error. To enable reset requests,
-construct a service with `service.NewPasswordServiceWithNotifier` and your
-notifier, then assign it to `identitySystem.PasswordService`.
+The command reads configuration, connects to the database, prompts for username, email, and password (without terminal echo), calls `UserService.CreateUser` with `IsStaff: true` and `IsActive: true`, and then sets `IsSuperuser: true` via `UpdateUser`. `CreateUser` always creates non-superusers; promoting an account in Go requires `UpdateUser` with `IsSuperuser`.
 
-Custom user repositories can implement `repository.UserMutations` to support
-column-targeted login, password, and profile writes. Implement
-`repository.UserEmailMutations` as well to reject an email update when the
-address changed since it was read, even when the submitted email is unchanged.
-Without `UserMutations`, services use the existing full-row `Update` method for
-compatibility; those non-atomic writes can overwrite a concurrent password,
-lock, or email change. Without `UserEmailMutations`, email updates and
-`email_verified` writes have no address condition and can apply after a
-concurrent email change. Custom repositories should implement both interfaces.
+For tests against PostgreSQL, `identity/testutils.SetupTestDB(t)` creates a temporary database, applies the embedded identity migrations, and drops the database in `t.Cleanup`. It reads `GOSAZ_TEST_DATABASE_URL` and skips if PostgreSQL is unreachable unless `GOSAZ_REQUIRE_DB=1` is set.
 
-A custom token repository uses a fail-closed sequence for password reset and
-email verification: it consumes the token before changing the user, so a later
-user write failure may leave the token consumed. The built-in SQL user and
-token repositories commit both writes in one transaction when they share a
-database. A custom token repository can implement `repository.TokenCommitRepository`
-to own that atomic commit explicitly; a transaction claim inherited from a
-wrapped repository does not opt it in.
+For in-process unit tests without PostgreSQL, migrate an in-memory SQLite database and wire `SetupIdentitySystem`:
 
-## Next steps
+```go
+database, err := db.NewDBWithDriver("sqlite3", ":memory:", db.WithMaxOpenConns(1))
+if err != nil {
+	t.Fatal(err)
+}
+t.Cleanup(func() { _ = database.Close() })
 
-- [API Overview](/docs/api/overview/)
-- [Server Overview](/docs/server/overview/)
+if err := identity.Migrate(ctx, database); err != nil {
+	t.Fatal(err)
+}
+identitySystem, err := identity.SetupIdentitySystem(database, nil)
+if err != nil {
+	t.Fatal(err)
+}
+```
+
+## See also
+
+- [API authentication](./api/authentication.md): REST API authenticators and JWT signing-key rotation
+- [Security](./security.md): CSRF, sessions, secure headers, CORS, and production secret validation
+- [Migrations](./migrations.md): application, framework, identity, and audit migration streams
+- [Admin overview](./admin/overview.md): wiring `StaffLoginAuthenticator` and admin permissions

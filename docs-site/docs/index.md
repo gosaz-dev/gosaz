@@ -1,69 +1,53 @@
 ---
 title: Documentation
 slug: /
-sidebar_position: 0
 description: Gosaz Go framework documentation covering setup guides, models, ORM queries, migrations, admin, REST APIs, configuration, and API reference.
 image: /social-card.png
 ---
 
 # Gosaz documentation
 
-Use this page to find the guide or reference for a Gosaz task. Capability tiers, tested platforms, and current exclusions are listed in the [support contract](./status.md).
+Gosaz turns Go structs into a database schema, typed queries, a REST API and an admin panel. Check the [support contract](./status.md) for what is supported, partial or planned.
 
 ## Start here
 
-- [Introduction](/docs/introduction): framework scope and package structure
-- [Quick Start](/docs/quickstart): create and run a project
-- [Installation](/docs/installation): toolchain and CLI installation
-- [Support contract](./status.md): support tiers, limits, and test evidence
+- [Introduction](/docs/introduction): what Gosaz does and how the packages fit together
+- [Tutorial](/docs/tutorial): build a small catalog app from `saz new` to the admin
+- [Installation](/docs/installation): Go version, the `saz` CLI and database drivers
+- [Project layout](/docs/project-layout): the files `saz new` and `saz generate` write
+- [Compare](/docs/compare): Gosaz next to Django and other Go frameworks
 
-## Core guides
+## Data
 
-### Database and models
+- [Models](/docs/models), [relations](/docs/relations) and [code generation](/docs/codegen)
+- [Lifecycle hooks](/docs/lifecycle)
+- [Querying](/docs/querying), [transactions](/docs/transactions) and [filtering](/docs/filtering)
+- [Migrations](/docs/migrations)
+- [Testing](/docs/testing)
 
-- [Models](/docs/models): schema fields, relations, defaults, and validation
-- [Code generation](/docs/codegen): AST parsing, `gen.go`, and `api.go`
-- [ORM](/docs/orm): queries, relations, aggregates, and transactions
-- [Migrations](/docs/migrations): generate, inspect, apply, and recover migrations
-- [Testing](/docs/testing): unit, API, and PostgreSQL integration tests
+## HTTP
 
-### HTTP interfaces
+- [REST API overview](/docs/api/overview): serializers, viewsets, routers and the rest of the API section
+- [Admin overview](/docs/admin/overview): registering models, actions, filters and extensions
+- [Identity](/docs/identity): users, sessions, tokens and permissions
+- [Server](/docs/server/overview), [middleware](/docs/server/middleware) and [health checks](/docs/server/health)
 
-- [Admin interface](/docs/admin/overview): admin registration, configuration, and security
-- [REST APIs](/docs/api/overview): serializers, viewsets, and routers
-- [Authentication](/docs/api/authentication): API authentication and permissions
-- [Server](/docs/server/overview): routes, middleware, health checks, and shutdown
+## Running it
 
-## Configuration
+- [Configuration](/docs/configuration) and [logging](/docs/logging)
+- [Operations](/docs/operations), [audit log](/docs/audit-log) and [deployment](/docs/deployment)
+- [Security](/docs/security)
+- [Upgrading](/docs/upgrading)
 
-- [Configuration overview](/docs/config/overview): loading and validating settings
-- [Database configuration](/docs/config/database): connection and pool settings
-- [Logging](/docs/config/logging): levels, formats, and outputs
-- [Security](/docs/config/security): secrets, sessions, CSRF, and proxy settings
+## Reference
 
-## API reference
+- [CLI guide](/docs/cli) and [generated command reference](/docs/reference/cli)
+- [Fields](/docs/reference/fields), [QuerySet](/docs/reference/queryset) and [Manager](/docs/reference/manager)
+- [Go package docs](https://pkg.go.dev/github.com/gosaz-dev/gosaz)
 
-- [Schema API](/docs/api-reference/schema)
-- [Fields](/docs/api-reference/fields)
-- [Relations](/docs/api-reference/relations)
-- [QuerySet](/docs/api-reference/queryset)
-- [Manager](/docs/api-reference/manager)
-- [Hooks](/docs/api-reference/hooks)
+## Project
 
-## Additional guides
-
-- [Filters](/docs/filters): parsed query filters and security controls
-- [Identity system](/docs/identity): users, sessions, tokens, groups, and permissions
-- [Validation](/docs/validation-errors): model and request validation
-- [Deployment](/docs/deployment): one or more application instances
-- [Upgrading](/docs/upgrading): upgrade and regeneration steps
-
-## Resources
-
-- [CLI reference](/docs/cli): commands and flags
-- [Features](/docs/features): map of packages and guides
-- [Agent skills and llms.txt](/docs/ai-skills): repository guidance for coding agents
-- [Changelog](/docs/changelog): version history
-- [Security](/docs/security): reporting and security policy
-- [Community](/docs/community): support and contribution links
-- [Examples](https://github.com/gosaz-dev/gosaz/tree/master/examples): reference applications
+- [Changelog](/docs/changelog) and [roadmap](/docs/roadmap)
+- [Contributing](/docs/contributing)
+- [Agent skills and llms.txt](/docs/ai-skills)
+- [Examples](https://github.com/gosaz-dev/gosaz/tree/master/examples)

@@ -1,0 +1,4 @@
+[
+  {"query": "positive", "expected_trigger": true},
+  {"query": "negative", "expected_trigger": false}
+]

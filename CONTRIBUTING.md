@@ -1,543 +1,157 @@
 # Contributing to Gosaz
 
-Thank you for your interest in contributing to Gosaz! This document provides guidelines and instructions for contributing.
+This guide covers local development setup, the CI gate commands, coding conventions and how pull requests are reviewed.
 
-## Table of Contents
+## Prerequisites
 
-- [Code of Conduct](#code-of-conduct)
-- [Getting Started](#getting-started)
-- [Development Setup](#development-setup)
-- [Making Changes](#making-changes)
-- [Pull Request Process](#pull-request-process)
-- [Coding Standards](#coding-standards)
-- [Testing](#testing)
-- [Documentation](#documentation)
+- Go 1.26.11 or newer (`go.mod` requires `1.26.11`; CI runs unit tests on `1.26.11` and `1.27.4`, and the remaining Go jobs on `1.27.4`).
+- PostgreSQL 15 for integration, CLI E2E and release-evidence tests (`postgres:15` in `.github/workflows/test.yml`). Admin browser E2E uses PostgreSQL 16 (`.github/workflows/admin-e2e.yml`).
+- Node.js 26.8.1 for the admin UI and docs site (CI uses `26.8.1`). Admin UI dependencies require Node 22.12.0 or newer; the docs site requires Node 20.0 or newer.
 
-## Code of Conduct
+## Repository layout
 
-### Our Pledge
+The repository has three Go modules: the root module (`github.com/gosaz-dev/gosaz`), `tests/` and `examples/ecommerce/`. Running `go test ./...` at the root does not test `tests/` or `examples/ecommerce/`.
 
-We are committed to providing a welcoming and inspiring community for all. Please be respectful and constructive in your interactions.
+- Core Go packages at the root: `admin/`, `api/`, `audit/`, `cli/`, `cmd/saz/`, `codegen/`, `config/`, `db/`, `errors/`, `filter/`, `identity/`, `log/`, `netutil/`, `operation/`, `orm/`, `registry/`, `schema/`, `server/`, `stores/`, `utils/`, `validate/`
+- `admin/ui/web/`: React and TypeScript source for the admin UI, built into `admin/ui/dist/`
+- `docs/`: Architecture, release, review and docs-style guides
+- `docs-site/`: Docusaurus user documentation
+- `examples/ecommerce/`: Reference application (57 models across 10 apps)
+- `skills/` and `.agents/skills/gosaz/`: Agent skills
+- `tests/`: Cross-module integration, CLI E2E, Playwright admin E2E and docsample tests
 
-### Our Standards
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the package map, request flow and extension contracts.
 
-- **Be respectful** of differing viewpoints and experiences
-- **Give and accept constructive feedback** gracefully
-- **Focus on what is best** for the community
-- **Show empathy** towards other community members
+## Local setup and gate commands
 
-### Unacceptable Behavior
+Run the commands that match the areas you touched before opening a pull request. Every command below comes from `.github/workflows/`.
 
-- Harassment, trolling, or derogatory comments
-- Publishing others' private information
-- Any conduct that could reasonably be considered inappropriate
-
-## Getting Started
-
-### Prerequisites
-
-- **Go 1.26.11+** - [Install Go](https://go.dev/dl/)
-- **PostgreSQL 15+** - [Install PostgreSQL](https://www.postgresql.org/download/)
-- **Node.js 26.8.1+** (Node 20+ minimum for docs site) - [Install Node](https://nodejs.org/) (for admin UI and docs)
-- **Git** - [Install Git](https://git-scm.com/)
-
-### Fork and Clone
+### Root Go module
 
 ```bash
-# Fork the repository on GitHub
-# Clone your fork
-git clone https://github.com/YOUR_USERNAME/gosaz.git
-cd gosaz
-
-# Add upstream remote
-git remote add upstream https://github.com/gosaz-dev/gosaz.git
-```
-
-## Development Setup
-
-### Backend Setup
-
-```bash
-# Download dependencies
 go mod download
-
-# Build all packages
 go build ./...
-
-# Run tests
-go test ./...
+CGO_ENABLED=0 go build ./...
+go test -race ./...
+golangci-lint run --timeout=5m
+govulncheck ./...
 ```
 
-### Frontend Setup (Admin UI)
+CI pins `golangci-lint` `v2.13.2`.
+
+### Integration and CLI E2E tests (`tests/` module)
+
+With PostgreSQL 15 listening on `127.0.0.1:5432` (default user `postgres`, password `123`, or override with `GOSAZ_TEST_DATABASE_URL`):
+
+```bash
+cd tests
+go mod download
+POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=5432 POSTGRES_USER=postgres POSTGRES_PASSWORD=123 \
+  go test -timeout 15m ./integration/...
+```
+
+CLI E2E tests expect the `saz` binary built from the checkout on `PATH`:
+
+```bash
+go build -o /tmp/saz ./cmd/saz
+PATH="/tmp:$PATH" RUN_POSTGRES_TESTS=1 \
+  POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=5432 POSTGRES_USER=postgres POSTGRES_PASSWORD=123 \
+  go test -C tests ./e2e/cli/...
+```
+
+### Release evidence gate
+
+`.github/workflows/test.yml` splits the release evidence across 3 shards for the root module (`release-evidence-root`) and 2 shards for `tests/` (`release-evidence-tests`), running packages serially (`-p 1`) against a dedicated `postgres:15` database with `GOSAZ_REQUIRE_DB=1` so missing DB infrastructure fails instead of skipping.
+
+To run the same checks locally against a scratch database (tests truncate tables):
+
+```bash
+go run ./internal/tools/capcheck
+go build -o /tmp/testreport ./internal/tools/testreport
+
+set -o pipefail
+GOSAZ_REQUIRE_DB=1 \
+GOSAZ_TEST_DATABASE_URL='postgres://USER:PASS@127.0.0.1:5432/SCRATCH_DB?sslmode=disable' \
+  go test -count=1 -p 1 -json ./... | /tmp/testreport --out /tmp/gosaz-report.txt \
+  --require-no-skip '^github.com/.*/(identity|internal/testutils)'
+
+(cd tests && \
+  GOSAZ_REQUIRE_DB=1 \
+  GOSAZ_TEST_DATABASE_URL='postgres://USER:PASS@127.0.0.1:5432/SCRATCH_DB?sslmode=disable' \
+  go test -count=1 -p 1 -json ./... | /tmp/testreport --out /tmp/tests-report.txt \
+  --require-no-skip '^github.com/gosaz-dev/gosaz/tests/(integration|pkg_migrations|e2e)')
+```
+
+### Admin UI (`admin/ui/web`)
 
 ```bash
 cd admin/ui/web
-
-# Install dependencies
-npm install
-
-# Run development server
-npm run dev
-
-# Build for production
+npm ci
 npm run build
-
-# Run tests
-npm test
+npm run lint
+npm run test -- --run
 ```
 
-### Documentation Setup
+`npm test` launches Vitest in watch mode; pass `-- --run` for a single run. Whenever you change files in `admin/ui/web/`, rebuild and commit the updated `admin/ui/dist/` bundle. The `frontend` job in `.github/workflows/test.yml` fails if `git status --porcelain admin/ui/dist` is non-empty after `npm run build`.
+
+For admin UI visual conventions, read [docs/design/admin-ui-system.md](docs/design/admin-ui-system.md).
+
+### Ecommerce example
 
 ```bash
-cd docs-site
-
-# Install dependencies
-npm install
-
-# Run development server
-npm start
-
-# Build
-npm run build
-```
-
-## Making Changes
-
-### 1. Create a Branch
-
-```bash
-# Update your fork
-git checkout master
-git pull upstream master
-
-# Create a feature branch
-git checkout -b feature/your-feature-name
-```
-
-### 2. Make Your Changes
-
-- Write clean, readable code
-- Follow the [Coding Standards](#coding-standards)
-- Add tests for new features
-- Update documentation as needed
-
-### 3. Commit Your Changes
-
-```bash
-# Stage your changes
-git add .
-
-# Commit with a descriptive message
-git commit -m "feat: add awesome feature
-
-- Detailed description of changes
-- Why this change is needed
-- Any breaking changes"
-```
-
-#### Commit Message Format
-
-We use conventional commits:
-
-```
-<type>(<scope>): <subject>
-
-<body>
-
-<footer>
-```
-
-**Types:**
-- `feat`: New feature
-- `fix`: Bug fix
-- `docs`: Documentation changes
-- `style`: Code style changes (formatting)
-- `refactor`: Code refactoring
-- `test`: Adding or updating tests
-- `chore`: Maintenance tasks
-- `perf`: Performance improvements
-- `ci`: CI/CD changes
-
-**Examples:**
-```
-feat(orm): add support for composite primary keys
-fix(admin): correct filter query generation
-docs(readme): update installation instructions
-test(migration): add tests for column renaming
-```
-
-## Pull Request Process
-
-### Before Submitting
-
-- [ ] Code builds successfully
-- [ ] All tests pass
-- [ ] New tests added for new features
-- [ ] Documentation updated
-- [ ] Code follows style guidelines
-- [ ] Commit messages are clear
-- [ ] No merge conflicts
-
-### Submitting a PR
-
-1. Push your branch to your fork
-   ```bash
-   git push origin feature/your-feature-name
-   ```
-
-2. Open a Pull Request on GitHub
-
-3. Fill in the PR template with:
-   - Description of changes
-   - Related issues
-   - Testing performed
-   - Screenshots (if UI changes)
-
-4. Wait for review
-
-### PR Review Process
-
-- **Automated Checks**: CI tests, security scans, linting
-- **Code Review**: At least one maintainer review required
-- **Review baseline**: [Review standard](docs/REVIEWING.md), including affected flows and architecture.
-- **Documentation ownership**: [Public/local policy](docs/DOCUMENTATION-POLICY.md).
-- **Security Review**: Automatic security scan on all PRs
-- **Testing**: All tests must pass
-- **Documentation**: Docs must be updated
-
-### After Approval
-
-- Maintainers will merge your PR
-- Your contribution will be acknowledged
-- Branch can be deleted
-
-## Coding Standards
-
-### Go Code
-
-```go
-// Good: Clear function names and comments
-// CreateUser creates a new user with validation
-func CreateUser(ctx context.Context, email string) (*User, error) {
-    if email == "" {
-        return nil, errors.New("email is required")
-    }
-    // Implementation...
-}
-
-// Bad: Unclear names, no validation
-func create(e string) *User {
-    return &User{Email: e}
-}
-```
-
-**Guidelines:**
-- Use `gofmt` for formatting
-- Follow [Effective Go](https://go.dev/doc/effective_go)
-- Write godoc comments for exported functions
-- Handle all errors explicitly
-- Use context for cancellation
-- Avoid global variables
-- Keep functions small and focused
-
-### TypeScript/React Code
-
-```typescript
-// Good: Type-safe with proper typing
-interface User {
-  id: number;
-  name: string;
-  email: string;
-}
-
-const UserCard: React.FC<{ user: User }> = ({ user }) => {
-  return <div>{user.name}</div>;
-};
-
-// Bad: Using any, unclear types
-const UserCard = ({ user }: any) => <div>{user.name}</div>;
-```
-
-**Guidelines:**
-- Use TypeScript strict mode
-- Define proper interfaces
-- Avoid `any` type
-- Use functional components with hooks
-- Keep components small
-- Use meaningful variable names
-
-### Code Review Checklist
-
-- [ ] Code is clean and readable
-- [ ] No commented-out code
-- [ ] No debugging statements (console.log, fmt.Println)
-- [ ] Error handling is comprehensive
-- [ ] Security best practices followed
-- [ ] Performance is acceptable
-- [ ] No hardcoded values (use config/env)
-
-### Framework Patterns
-
-- **Interfaces**: small, focused interfaces; embed for defaults
-  (`BaseSchema`, `BaseQuerySet`).
-- **Generics**: type-safe collections (`QuerySet[T]`); prefer concrete
-  types when possible.
-- **Context**: every public Go API takes `context.Context` first and
-  threads it through.
-- **Errors**: custom framework error types implementing `error`; wrap
-  with context; HTTP layer returns structured responses with
-  appropriate status codes; validation collects field-specific errors
-  in a consistent format.
-
-## Testing
-
-### Writing Tests
-
-**Go Tests:**
-
-```go
-func TestUserCreation(t *testing.T) {
-    // Setup
-    ctx := context.Background()
-    db := setupTestDB(t)
-    defer db.Close()
-
-    // Execute
-    user, err := CreateUser(ctx, "test@example.com")
-
-    // Assert
-    require.NoError(t, err)
-    assert.Equal(t, "test@example.com", user.Email)
-}
-```
-
-**Frontend Tests:**
-
-```typescript
-describe('UserCard', () => {
-  it('renders user name', () => {
-    const user = { id: 1, name: 'John', email: 'john@example.com' };
-    render(<UserCard user={user} />);
-    expect(screen.getByText('John')).toBeInTheDocument();
-  });
-});
-```
-
-### Testing Patterns
-
-- **Setup/teardown**: `t.Cleanup()` for resources, timestamped
-  database names, 60s context timeouts, shared `testhelpers.Assert*`.
-- **Table-driven tests** for multiple inputs/outputs with descriptive
-  case structs.
-- **Test helpers**: pure assertions in `tests/testhelpers/`, infra setup
-  in `tests/infra/`, reused across packages.
-
-### Running Tests
-
-```bash
-# Run all Go tests
+cd examples/ecommerce
 go test ./...
-
-# Run integration tests (requires PostgreSQL)
-(cd tests && go test ./integration/...)
-
-# Run frontend tests
-(cd admin/ui/web && npm test)
-
-# Run with coverage
-go test -coverprofile=coverage.out ./...
-go tool cover -html=coverage.out
 ```
 
-### Test Requirements
+See [examples/ecommerce/README.md](examples/ecommerce/README.md) for local server and Playwright browser test setup.
 
-- All new features must have tests
-- Bug fixes should include regression tests
-- Aim for >70% code coverage
-- Tests should be fast and isolated
-- Use meaningful test names
+### Documentation
 
-## Documentation
+Read [docs/DOCS-STYLE.md](docs/DOCS-STYLE.md) before writing or editing documentation. Run these checks after changing Markdown files:
 
-### Code Documentation
-
-- Add godoc comments for all exported functions/types
-- Include usage examples in comments
-- Document edge cases and limitations
-
-```go
-// CreateUser creates a new user with the given email.
-// It validates the email format and checks for duplicates.
-// Returns an error if validation fails or user already exists.
-//
-// Example:
-//   user, err := CreateUser(ctx, "user@example.com")
-//   if err != nil {
-//       log.Fatal(err)
-//   }
-func CreateUser(ctx context.Context, email string) (*User, error) {
-    // Implementation...
-}
+```bash
+go run ./internal/tools/doclinks -root .
+go run ./internal/tools/skillcheck -root .
+go test ./internal/tools/clidocs/
+bash docs-site/scripts/check-style.sh
+cd docs-site && npm ci && npm run build
 ```
 
-### User Documentation
+When you change Go code samples embedded in `README.md` or `docs-site/docs/`, also run:
 
-- Update relevant documentation in `docs-site/docs/`
-- Add examples for new features
-- Update API reference if needed
-- Include screenshots for UI changes
-
-## Project Structure
-
-```
-admin/              # Admin interface and React UI
-api/                # REST API framework
-cli/                # CLI implementation
-cmd/saz/          # CLI entry point (go install target)
-codegen/            # AST-based code generator
-config/             # Viper configuration and settings
-db/                 # Database layer and migrations
-errors/             # Structured error types
-filter/             # Shared filter AST and security whitelist
-identity/           # Users, groups, permissions, sessions, tokens
-log/                # Structured logging
-netutil/            # Trusted proxy and client IP helpers
-orm/                # ORM system
-registry/           # Extension registries
-schema/             # Schema definition DSL
-server/             # HTTP server and middleware
-stores/             # Shared database-backed stores
-utils/              # Shared utilities
-validate/           # Struct and schema validation
-
-examples/
-└── ecommerce/      # E-commerce example
-
-tests/
-├── integration/    # Integration tests
-└── testdata/       # Test fixtures
-
-docs-site/
-└── docs/           # Documentation
+```bash
+go test ./codegen/ -run TestPublished
+(cd tests && go test ./docsamples/...)
 ```
 
-## Framework Rules
+`docs-site/package.json` pins overrides for `tinypool` (`^2.2.0`) and `postcss-selector-parser` (`^7.1.7`) under both npm and pnpm to avoid vulnerable transitive versions under Docusaurus `3.10.2`. Do not run `npm audit fix --force` in `docs-site/`: it downgrades Docusaurus without resolving the remaining dev-only `braces` advisory.
 
-These are load-bearing conventions. Do not break them without updating
-`docs/DESIGN.md` first.
+## Coding conventions
 
-- **QuerySets are chainable, lazy, and effectively immutable.** Never
-  mutate a QuerySet in place; each chaining call returns a new one.
-- **Registry-centric extensibility.** Prefer registries over hard-coded
-  lists and `main.go` wiring.
-- **Deterministic codegen.** `saz generate` output (`*.gen.go`) must
-  never clobber user files, and generated files must round-trip
-  (a CI check enforces freshness).
-- **Test helper contract.** DB-backed tests use timestamped database
-  names, `t.Cleanup()` for teardown, 60s context timeouts, and the
-  shared `testhelpers.Assert*` assertions.
+- Format Go code with `gofmt` and handle every error explicitly.
+- Take `context.Context` as the first parameter on I/O and database methods. Pure constructors and query builders (such as `config.NewConfig`, `server.NewRouter`, `Manager.Filter`) omit it.
+- Keep `QuerySet` query-building methods pure: each chaining call clones the receiver (`SetDB` mutates the receiver in place).
+- Use functional builders for schema definitions (`schema.StringField("name", schema.Required())`).
+- Do not hand-edit `gen.go` files written by `saz generate`. `saz generate --api` writes an editable `api.go` only when one does not already exist; existing `api.go` files are preserved on regeneration.
+- For database tests in `tests/`, use the shared helpers in `tests/testhelpers/` or `tests/infra/database/` with `t.Cleanup()` teardown.
+- Use TypeScript strict mode in `admin/ui/web/` and avoid `any`.
 
-## Reporting Bugs
+## Pull requests and review
 
-### Before Reporting
+1. Create a branch from `master` with focused commits (conventional prefixes such as `feat(orm):`, `fix(admin):`, `docs:`, `test:`).
+2. Update tests for behavior changes and add a regression test for bug fixes.
+3. Update user docs in `docs-site/docs/` when public behavior, CLI flags or configuration keys change. Update `docs-site/docs/status.md` when a capability changes support tier.
+4. Keep PR descriptions factual: what changed, why, and the exact verification commands you ran.
 
-- Search existing issues
-- Try the latest version
-- Collect debug information
+Reviews follow [docs/REVIEWING.md](docs/REVIEWING.md), which traces affected flows end to end and separates implementation from acceptance review.
 
-### Bug Report Template
+CI workflows use path filters (for example `.github/workflows/test.yml`, `.github/workflows/pr-security-check.yml`, `.github/workflows/admin-e2e.yml`), so only the jobs matching your changed paths run automatically on a PR.
 
-```markdown
-**Describe the bug**
-A clear description of the bug.
+## Reporting issues and security
 
-**To Reproduce**
-Steps to reproduce:
-1. Go to '...'
-2. Click on '...'
-3. See error
-
-**Expected behavior**
-What you expected to happen.
-
-**Environment:**
-- OS: [e.g., Ubuntu 22.04]
-- Go version: [e.g., 1.26.11]
-- Gosaz version: [e.g., v0.3.0]
-
-**Additional context**
-Any other relevant information.
-```
-
-## Feature Requests
-
-We welcome feature requests! Please:
-
-1. Check if it already exists
-2. Describe the use case
-3. Explain why it's needed
-4. Suggest implementation approach (optional)
-
-## Security
-
-**Do not report security vulnerabilities as GitHub issues.**
-
-See [SECURITY.md](SECURITY.md) for security reporting.
-
-## Getting Help
-
-- **Documentation**: https://gosaz-dev.github.io/gosaz/
-- **Discussions**: [GitHub Discussions](https://github.com/gosaz-dev/gosaz/discussions)
-- **Issues**: [GitHub Issues](https://github.com/gosaz-dev/gosaz/issues)
-
-## Recognition
-
-Contributors are recognized in:
-- GitHub contributors page
-- Release notes
-- Documentation acknowledgments
+- Search existing [GitHub Issues](https://github.com/gosaz-dev/gosaz/issues) before opening a new one, and include your Go version, Gosaz version, database driver and reproduction steps.
+- Do not open public issues for security vulnerabilities. Follow [SECURITY.md](SECURITY.md).
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under the MIT License.
-
----
-
-## Quick Reference
-
-### Common Commands
-
-```bash
-# Build
-go build ./...
-
-# Test
-go test ./...
-cd tests && go test ./integration/...
-
-# Lint
-golangci-lint run
-
-# Frontend
-cd admin/ui/web && npm run dev
-
-# Docs
-cd docs-site && npm start
-```
-
-### Useful Links
-
-- [Go Documentation](https://go.dev/doc/)
-- [Effective Go](https://go.dev/doc/effective_go)
-- [React Documentation](https://react.dev/)
-- [TypeScript Handbook](https://www.typescriptlang.org/docs/)
-
----
-
-<div align="center">
-
-**Thank you for contributing to Gosaz.**
-
-[Documentation](https://gosaz-dev.github.io/gosaz/) · [Issues](https://github.com/gosaz-dev/gosaz/issues)
-
-</div>
+Contributions are licensed under the [MIT License](LICENSE).

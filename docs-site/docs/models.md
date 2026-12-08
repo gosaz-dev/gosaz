@@ -1,515 +1,244 @@
 ---
-sidebar_position: 10
-title: Go models and schema DSL
-sidebar_label: Models & Schema DSL
-description: Define type-safe models, fields, constraints, generated columns, relations, and lifecycle hooks.
-image: /social-card.png
+title: Define models
+description: Declare Gosaz models using the functional schema DSL, including fields, choices, defaults, nullability, visibility, Meta options, primary key rules, and validation.
 ---
 
-# Models & Schema DSL
+Gosaz models are Go structs that declare their fields, relations, table metadata, and hooks using `github.com/gosaz-dev/gosaz/schema`. After you write a model, `saz generate` parses the Go source AST and writes `gen.go` with struct fields, typed `orm.Field[T]` query accessors, a `Validate()` method, and a package-level `orm.Manager[T]`.
 
-Models are the cornerstone of a Gosaz application. By implementing the `schema.Schema` interface, you define fields, validation rules, database options, relations, and lifecycle hooks in pure Go.
+SQL migrations and REST scaffolding are separate commands: `saz makemigrations --auto` generates SQL migrations, and `saz generate --api` scaffolds `api.go`.
 
-From these schema definitions, Gosaz automatically generates:
-- Strongly typed model structs
-- Compile-time checked QuerySet expression trees (`orm.Q`)
-- Deterministic database migrations
-- Schema metadata that the Admin UI uses after a model is registered (model generation does not emit admin configuration; the older claim that it does is removed)
-- REST API serializers and ViewSets (model generation does not emit OpenAPI paths or schemas)
+## Minimal model
 
----
-
-## The Model Contract
-
-Any model struct embeds its generated fields type and implements the following methods. This example uses functional constructors supported by Go and generation:
+Embed `<Model>Generated` in your model struct (or `schema.BaseSchema` if you write the struct fields by hand). Because `<Model>Generated` embeds `schema.BaseSchema`, you only need to implement the `schema.Schema` methods you use:
 
 ```go
-package models
+package catalog
 
-import (
-    "context"
-    "github.com/gosaz-dev/gosaz/schema"
-)
+import "github.com/gosaz-dev/gosaz/schema"
 
 type Product struct {
-    ProductGenerated
+	ProductGenerated
 }
 
 func (Product) Fields() []schema.Field {
-    return []schema.Field{
-        schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
-        schema.StringField("sku", schema.MaxLength(64), schema.Unique()),
-        schema.StringField("name", schema.MaxLength(255), schema.Required()),
-        schema.DecimalField("price", schema.MaxDigits(10), schema.DecimalPlaces(2), schema.Required()),
-        schema.Float64Field("tax_rate", schema.DBDefault("0.10")),
-        schema.BoolField("in_stock", schema.DBDefault("true")),
-        schema.Int64Field("category_id", schema.Optional()),
-        schema.TimeField("created_at", schema.AutoNowAdd()),
-    }
-}
-
-func (Product) Relations() []schema.Relation {
-    return []schema.Relation{
-        schema.ForeignKeyField("category_id", "Category", schema.OnDelete(schema.CascadeSET_NULL), schema.RelatedName("products")),
-    }
+	return []schema.Field{
+		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
+		schema.StringField("sku", schema.Required(), schema.MaxLength(64), schema.Unique()),
+		schema.StringField("name", schema.Required(), schema.MaxLength(200)),
+		schema.DecimalField("price", schema.Required(), schema.MaxDigits(10), schema.DecimalPlaces(2)),
+		schema.BoolField("is_active", schema.Default(true)),
+		schema.TimeField("created_at", schema.AutoNowAdd()),
+		schema.TimeField("updated_at", schema.AutoNow()),
+	}
 }
 
 func (Product) Meta() schema.Meta {
-    return schema.Meta{
-        TableName: "store_products",
-        OrderBy:   []string{"-created_at"},
-    }
-}
-
-func (Product) Hooks() *schema.ModelHooks {
-    return schema.NewModelHooks().
-        WithBeforeSave(func(ctx context.Context, instance interface{}) error {
-            // Run pre-save calculations or validations
-            return nil
-        })
+	return schema.Meta{
+		TableName: "products",
+		OrderBy:   []string{"-created_at", "name"},
+	}
 }
 ```
 
----
+Run `saz generate` to create `gen.go` in the same package. `gen.go` defines `ProductGenerated`, `ProductFieldsInstance`, `ProductObjects`, and `(*Product).Validate()`.
 
-## Functional Field Options
+### Choosing a database
 
-Use `schema.*Field(name, options...)` constructors. The builder-chain examples once shown here do not compile against the current `schema` package.
+Generated managers such as `ProductObjects` run on the process-wide default database. `server.NewServer(..., server.WithDatabase(database))` sets it; a program without a server calls `orm.SetDefaultDB(database)` once at startup. If no database is configured, the first query fails with an error naming the model and table and telling you to call `orm.SetDefaultDB` or bind the manager with `WithDB`.
 
-```go
-schema.StringField("email",
-    schema.MaxLength(255),
-    schema.Required(),
-    schema.Unique(),
-    schema.DBIndex(),
-)
+To use a different database for some work, such as a test database, a read replica, or a tenant database, take a bound copy: `products := ProductObjects.WithDB(database)`. The shared `ProductObjects` keeps using the default. `ProductObjects.SetDB(database)` instead rebinds the shared manager for every caller, and `SetDB(nil)` returns it to the default. A manager from `WithTx(tx)` runs on that transaction, which takes precedence over both.
 
-schema.DecimalField("balance",
-    schema.MaxDigits(12),
-    schema.DecimalPlaces(2),
-    schema.Required(),
-    schema.MinValue(0.0),
-)
+## Primary key rules
 
-schema.TimeField("created_at", schema.AutoNowAdd())
-```
-
----
-
-## Supported Field Types
-
-Gosaz includes first-class support for all common relational and modern data types:
-
-| Field Type | Go field | SQL Type (PostgreSQL / SQLite) | Constructor |
-| :--- | :--- | :--- | :--- |
-| `Int64` | `int64` | `BIGINT` / `INTEGER` | `schema.Int64Field(name, options...)` |
-| `Int32` | `int32` | `INTEGER` | `schema.Int32Field(name, options...)` |
-| `String` | `string` | `VARCHAR(n)` with `MaxLength(n)`, otherwise `TEXT` | `schema.StringField(name, options...)` |
-| `Text` | `string` | `TEXT` | `schema.TextField(name, options...)` |
-| `Bool` | `bool` | `BOOLEAN` / `INTEGER` | `schema.BoolField(name, options...)` |
-| `Time` / `DateTime` | `time.Time`, `*time.Time` with `Optional()` | `TIMESTAMP WITH TIME ZONE` / `TIMESTAMP` | `schema.TimeField(name, options...)` / `schema.DateTimeField(name, options...)` |
-| `Date` | `time.Time`, `*time.Time` with `Optional()` | `DATE` | `schema.DateField(name, options...)` |
-| `Float64` | `float64` | `DOUBLE PRECISION` / `REAL` | `schema.Float64Field(name, options...)` / `schema.FloatField(name, options...)` |
-| `Float32` | `float32` | `REAL` | `schema.Float32Field(name, options...)` |
-| `Decimal` | `float64` | `NUMERIC(p,s)` (defaults to `NUMERIC(10,2)`) | `schema.DecimalField(name, options...)` |
-| `Email` | `string` (validated email format) | `VARCHAR(n)` with `MaxLength(n)`, otherwise `TEXT` | `schema.EmailField(name, options...)` |
-| `URL` | `string` (validated URL format) | `VARCHAR(n)` with `MaxLength(n)`, otherwise `TEXT` | `schema.URLField(name, options...)` |
-| `UUID` | `string` | `UUID` / `CHAR(36)` | `schema.UUIDField(name, options...)` |
-| `JSON` | `[]byte` | `JSONB` / `TEXT` | `schema.JSONField(name, options...)` |
-| `Bytes` | `[]byte` | `BYTEA` / `BLOB` | `schema.BytesField(name, options...)` |
-
-For these temporal types, `Optional()` generates a pointer so SQL NULL reads
-as nil and serializes as JSON null. A later `Required()` restores `time.Time`.
-
----
-
-## Custom column types (`TypedField`)
-
-Use `schema.TypedField[T](name, sqlType, options...)` for a database-specific
-column type while keeping a concrete Go type in generated models:
+Declare an `int64` auto-increment primary key named `id`:
 
 ```go
-import (
-    "database/sql/driver"
-    "fmt"
-    "strings"
-)
-
-type ShortCode string
-
-func (v ShortCode) Value() (driver.Value, error) {
-    return strings.ToUpper(string(v)), nil
-}
-
-func (v *ShortCode) Scan(src any) error {
-    switch value := src.(type) {
-    case string:
-        *v = ShortCode(value)
-    case []byte:
-        *v = ShortCode(value)
-    case nil:
-        *v = ""
-    default:
-        return fmt.Errorf("cannot scan %T into ShortCode", src)
-    }
-    return nil
-}
-
-schema.TypedField[ShortCode]("code", "short_code", schema.Required())
-schema.TypedField[ShortCode]("backup_code", "public.short_code",
-    schema.Optional(),
-    schema.SQLiteType("TEXT"),
-)
+schema.Int64Field("id", schema.Primary(), schema.AutoIncrement())
 ```
 
-`T` must implement `database/sql/driver.Valuer`, and `*T` must implement
-`database/sql.Scanner`. A required field generates as `T`; `schema.Optional()`
-generates it as `*T`, so SQL `NULL` round-trips as `nil`. `sqlType` is emitted
-verbatim for PostgreSQL. `schema.SQLiteType(typeName)` supplies the SQLite
-storage type; without it, SQLite uses `TEXT` for a typed custom field.
+Two rules apply:
 
-Gosaz does not invent a `validate` struct tag for `TypedField`; add model-level
-validation when the database type's rules must also be checked before SQL is
-executed. API and admin handling is opaque text by default rather than a
-database-type-specific editor or parser. Standard JSON encoding still honors a
-custom type's `json.Marshaler` implementation.
+- `saz generate --api` enforces this exact shape: one `int64` primary key field named `id` with `AutoIncrement()`, plus a writable `int64` `ID`/`Id` field or `orm.ModelWithID` (`GetID() int64`, `SetID(int64)`).
+- `orm.Manager[T]` lookup and mutation methods (`Get`, `Update`, `Delete`, `UpdateFields`) pass `int64` IDs. `Manager.Create` can write to other integer field kinds and custom integer primary key column names, but non-integer primary keys return `NotImplemented`.
 
-`schema.RegisterFieldType` and its registry helpers are deprecated. They remain
-available for compatibility, but code generation and migrations use
-`schema.TypedField` for custom column types.
+Composite primary keys and UUID primary keys are not supported by `orm.Manager` or `saz generate --api`.
 
----
+## Fields and custom types
 
-## Generated Columns
+Use the functional field constructors in `schema` (`Int64Field`, `StringField`, `TextField`, `EmailField`, `URLField`, `UUIDField`, `BoolField`, `Float64Field`, `DecimalField`, `TimeField`, `DateField`, `DateTimeField`, `JSONField`, `BytesField`). See [Field and schema reference](./reference/fields.md) for the complete constructor, Go type, and SQL type matrix.
 
-`schema.GeneratedColumn(expr, stored)` defines a SQL computed column. `saz makemigrations` automatically emits `GENERATED ALWAYS AS (<expr>) STORED` on PostgreSQL (or `STORED` / `VIRTUAL` on SQLite depending on `stored`):
+### Choices
 
-```go
-schema.DecimalField("price_with_tax",
-    schema.GeneratedColumn("price * (1 + tax_rate)", true),
-)
-```
-
----
-
-## Database Constraints & Options
-
-Gosaz allows fine-grained control over database physical layout, indexes, defaults, and collations:
-
-```go
-schema.StringField("title",
-    schema.Required(),
-    schema.DBColumn("article_title"),      // Custom column name
-    schema.DBDefault("'Untitled'"),        // Database-level SQL default expression
-    schema.DBCollation("en_US.utf8"),       // Collation for collation-sensitive sorting
-    schema.DBComment("Public headline"),   // Column comment (PostgreSQL COMMENT ON COLUMN; ignored on SQLite)
-    schema.DBIndex(),                      // Creates idx_<table>_<column> in migrations
-)
-```
-
-`DBComment` and `schema.Meta.TableComment` emit PostgreSQL `COMMENT ON COLUMN` and `COMMENT ON TABLE` statements during `saz makemigrations` (and `IS NULL` when removed), and are ignored on SQLite.
-
-### Choices & Enums
-
-`ChoicesOpts` attaches human-friendly values at runtime. `saz generate` and `makemigrations` accept `schema.NewChoice("value", "Label")` and `schema.Choice{Value: "...", Label: "..."}` arguments with string literals or constant expressions. Runtime values still emit a diagnostic.
+Constrain a string field to a fixed list of values with `ChoicesFromPairsOpts` (passing `"value", "Label"` pairs) or `ChoicesOpts` (passing `schema.NewChoice` values):
 
 ```go
 schema.StringField("status",
-    schema.ChoicesOpts(
-        schema.NewChoice("draft", "Draft Order"),
-        schema.NewChoice("processing", "In Processing"),
-        schema.NewChoice("shipped", "Shipped & In Transit"),
-        schema.NewChoice("delivered", "Delivered"),
-    ),
-    schema.DBDefault("'draft'"),
+	schema.Required(),
+	schema.Default("draft"),
+	schema.ChoicesFromPairsOpts(
+		"draft", "Draft",
+		"published", "Published",
+		"archived", "Archived",
+	),
 )
 ```
 
-### Defaults, zero values and timestamps
+Code generation emits a `oneof=draft published archived` validation tag. Choice values can be string literals, constants, or constant expressions; a runtime value (such as a function call) is reported as a diagnostic.
 
-Gosaz follows Django: `Create` writes the value each field of the struct
-holds, and a `Default` is applied when an instance is *constructed*, not when
-it is inserted. A Go struct cannot tell an unset `bool` from `false`, so an
-explicit `false`, `0` or `""` is stored as is, even when the field declares
-`Default(true)`, `Default(5)` or `Default("draft")`.
+### Custom column types with `TypedField`
 
-To start from the declared defaults, build the instance with the manager and
-then set your values:
+Use `schema.TypedField[T, PT]` when a column needs a custom Go type backed by `driver.Valuer` (on `T`) and `sql.Scanner` (on `*T`), such as a PostgreSQL `citext` or domain type:
 
 ```go
-post, err := PostObjects.New() // applies every schema Default
-post.Title = "Hello"
-err = PostObjects.Create(ctx, post) // status is "draft", published is false
+package catalog
+
+import (
+	"database/sql/driver"
+	"fmt"
+
+	"github.com/gosaz-dev/gosaz/schema"
+)
+
+type SKUCode string
+
+func (s SKUCode) Value() (driver.Value, error) { return string(s), nil }
+func (s *SKUCode) Scan(src any) error {
+	switch v := src.(type) {
+	case string:
+		*s = SKUCode(v)
+	case []byte:
+		*s = SKUCode(v)
+	default:
+		return fmt.Errorf("unsupported SKUCode source %T", src)
+	}
+	return nil
+}
+
+type Item struct {
+	ItemGenerated
+}
+
+func (Item) Fields() []schema.Field {
+	return []schema.Field{
+		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
+		schema.TypedField[SKUCode]("sku", "citext", schema.Required()),
+		schema.TypedField[SKUCode]("legacy_sku", "citext", schema.SQLiteType("TEXT")),
+	}
+}
 ```
 
-The REST API and the admin do the same: a key missing from a create request
-gets the field's `Default`, and a key sent as `false`, `0` or `""` is
-written. The admin create form also starts each field at its `Default`.
+`TypedField` follows three rules:
 
-`Create` leaves a column out of the `INSERT`, so the database fills it, only
-when:
+- When `Required()` is set, `gen.go` emits a value field (`SKUCode`). When `Required()` is omitted (including when `Optional()` is passed or neither option is passed), `gen.go` emits a pointer field (`*SKUCode`) so `NULL` is distinct from the zero value.
+- On SQLite, `TypedField` columns lower to `TEXT` unless you pass `schema.SQLiteType(...)`.
+- In REST API and admin serialization, custom fields encode through Gosaz's custom-field codec, which emits native JSON booleans, numbers, strings, or `null` (and respects custom `json.Marshaler` implementations) while rejecting raw binary output.
 
-| Column | Omitted when |
-| :--- | :--- |
-| Auto-increment primary key, generated column | always |
-| `AutoNow` / `AutoNowAdd` timestamp | the Go value is zero (the column defaults to the current time) |
-| Field with a `DBDefault` | the Go value is zero; use a pointer type such as `*bool` to store an explicit zero |
-| Pointer, slice, map or interface | it is `nil` (`NULL`, or the column default) |
-| Struct value such as `time.Time` | it is the zero value |
-| Foreign key column | it is `0` or `""` (`NULL` instead of a reference to row 0) |
-| Unique, optional field | it is the zero value (`NULL`, so two blank rows do not collide) |
-| Optional field without a `Default` | it is the zero value (`NULL`, as the column is nullable and has no `DEFAULT`) |
-| UUID, JSON, decimal, date or time field, or one with a non-text custom `DBType` | it is `""`, which is not a valid value for the column |
+## Defaults, nullability, and insert omission
 
-Apart from the first three rows, a required field is always written, even when zero.
-So the explicit `false`, `0` or `""` that `Create` writes is the value of a
-required field or of a field with a `Default`, where omitting it would let the
-column default replace it. Use a pointer field such as `*string` to store an
-explicit `""` in an optional field without a `Default`.
+Go structs cannot distinguish an unset zero value (`0`, `false`, `""`) from an explicit one. Gosaz follows a construction-time default rule: `Manager.Create` writes the values already on the struct rather than applying `schema.Default(...)` during `INSERT`.
 
-`BulkCreate` builds one `INSERT` for all rows, so every row must write the
-same columns: rows where one has a value and another leaves the same optional
-field at its zero value fail with "bulk insert requires consistent columns".
-Give such fields a pointer type or a `Default`, or insert those rows
-separately.
+To initialize a struct with its schema defaults in Go, call `Manager.New()` or `orm.ApplyDefaults(instance)`:
 
-`AutoNow` fields are set to the current time on every `Update`, `Save` and
-`UpdateFields`, both in the database and on the struct (`time.Time`,
-`*time.Time` or `string` fields). `AutoNowAdd` fields are set once, by the
-database, on insert; an update never clears them. Like Django's
-`QuerySet.update()`, `QuerySet.Update` and `BulkUpdate` write only the
-columns you name.
+```go
+product, err := ProductObjects.New()
+if err != nil {
+	return err
+}
+product.Sku = "DESK-01"
+product.Name = "Standing Desk"
+product.Price = 499.00
+// product.IsActive is true from schema.Default(true); setting it to false persists false.
+if err := ProductObjects.Create(ctx, product); err != nil {
+	return err
+}
+```
 
----
+`New()` and `orm.ApplyDefaults` evaluate compatible literals and zero-argument Go callables (such as `time.Now`) and skip recognized SQL function defaults; see [Field and schema reference](./reference/fields.md#field-options) for the full list.
 
-## Relationships & Cascade Behaviors
+Default application across entry points:
 
-Declare each `ForeignKeyField` and `OneToOneField` column in `Fields()` with
-the same name and the target primary key's type. For example, use
-`schema.Int64Field("customer_id")` for an `int64` key or
-`schema.UUIDField("customer_id")` for a UUID key. `saz generate` and
-`saz makemigrations --auto` both report missing columns.
+- REST API `Create` fills missing request keys with literal defaults and skips recognized database functions.
+- Admin writes call `orm.ApplyDefaults`, which also evaluates zero-argument Go callables.
+- Admin UI forms pre-populate writable fields that have non-null defaults.
 
-`ManyToManyField` needs no column in the source model. `makemigrations`
-synthesizes its join table using `schema.Through(...)` when specified, or
-`<source_table>_<rel_name>` otherwise. Declare a model for that table to
-manage it explicitly.
+### When `Create` omits a zero-valued column
+
+`Create` omits a column from the `INSERT` statement (so PostgreSQL or SQLite applies its `DEFAULT` or stores `NULL`) when the field value is zero and any of the following holds:
+
+- The field is a primary key, generated column, `AutoNow`, `AutoNowAdd`, has `DBDefault`, or has a recognized SQL-function `Default`.
+- The field is a `TypedField` holding a nil pointer.
+- The field is non-required and holds a nil pointer, slice, map, interface, or zero struct (such as a zero `time.Time`).
+- The field is non-required and is a foreign-key or one-to-one column (writes `NULL` instead of referencing row `0`).
+- The field is non-required and either `Unique()` or has no `Default`.
+- The field is non-required, holds `""`, and its SQL column is not a text type (for example `UUID`, `JSON`, `Decimal`, date/time, or a non-text `DBType`).
+
+Required fields (other than primary keys, `AutoNow`/`AutoNowAdd`, `DBDefault`, and recognized SQL-function defaults) are always included in the `INSERT`. Optional fields with a literal `Default` also write explicit `false`, `0`, or `""` values so the database `DEFAULT` clause does not overwrite them.
+
+### Timestamps (`AutoNowAdd` and `AutoNow`)
+
+`AutoNowAdd()` and `AutoNow()` set a SQL creation default (`now()` on PostgreSQL, `CURRENT_TIMESTAMP` on SQLite); `Manager.Update` and `Manager.UpdateFields` also refresh `AutoNow` columns while `QuerySet.Update` leaves them untouched. See [Field and schema reference](./reference/fields.md#field-options) for exact option rules.
+
+## Visibility and write protection
+
+Use `schema.Editable(false)`, `schema.Serialize(false)` / `schema.WriteOnly()`, and `schema.OperationOnly()` (or `Meta.OperationOnlyFields`) to control read-only, write-only, and operation-only fields in generated ViewSets and the admin UI. See [Field and schema reference](./reference/fields.md#field-options) for full semantics.
 
 ```go
 func (Order) Fields() []schema.Field {
-    return []schema.Field{
-        schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
-        schema.Int64Field("customer_id", schema.Required()),
-        schema.Int64Field("profile_id", schema.Unique()),
-    }
-}
-
-func (Order) Relations() []schema.Relation {
-    return []schema.Relation{
-        // Many-to-One: Foreign Key with cascade protection
-        schema.ForeignKeyField("customer_id", "Customer", schema.OnDelete(schema.CascadePROTECT), schema.RelatedName("orders")),
-
-        // One-to-One: Profile linked to User with cascade deletion
-        schema.OneToOneField("profile_id", "CustomerProfile", schema.OnDelete(schema.CascadeCASCADE), schema.RelatedName("customer")),
-
-        // Many-to-Many: Order items linked via through table
-        schema.ManyToManyField("tags", "Tag", schema.Through("order_tags"), schema.RelatedName("orders")),
-    }
+	return []schema.Field{
+		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
+		schema.StringField("status", schema.Required(), schema.Default("pending"), schema.OperationOnly()),
+		schema.StringField("internal_token", schema.WriteOnly()),
+	}
 }
 ```
 
-A relation target can be one of your app models or a framework model such as the identity `User` (table `users`); `makemigrations` resolves both. If a target cannot be resolved, `makemigrations` fails with a diagnostic naming the field and the target instead of silently omitting the constraint.
+## Table metadata (`Meta`)
 
-### Supported Cascade Actions
-- `schema.CascadeCASCADE`: Automatically delete child rows when the referenced parent is deleted.
-- `schema.CascadePROTECT`: Prevent deletion of the parent if any child row references it (raises integrity error).
-- `schema.CascadeSET_NULL`: Set the foreign key column to `NULL` when the referenced parent is deleted.
-- `schema.CascadeSET_DEFAULT`: Set the foreign key column to its SQL default value.
-- `schema.CascadeDO_NOTHING`: Take no action at database level.
+Implement `Meta() schema.Meta` to configure table names, default ordering, indexes, constraints, and comments. When `TableName` is omitted, code generation uses `<snake_case_name>s` (for example, `Product` becomes `products`).
 
----
-
-## Lifecycle Hooks
-
-Execute business logic, audit recording, or validation during ORM lifecycle events:
+### Common Meta helpers
 
 ```go
-func (Order) Hooks() *schema.ModelHooks {
-    return schema.NewModelHooks().
-        WithBeforeCreate(func(ctx context.Context, instance interface{}) error {
-            order := instance.(*Order)
-            // Assign sequential invoice number
-            return nil
-        }).
-        WithBeforeSave(func(ctx context.Context, instance interface{}) error {
-            order := instance.(*Order)
-            // Compute total amount
-            order.Total = order.Subtotal + order.TaxAmount + order.ShippingAmount
-            return nil
-        }).
-        WithAfterCreate(func(ctx context.Context, instance interface{}) error {
-            // Trigger asynchronous transactional email
-            return nil
-        })
+// Specify custom table name, ordering, indexes, and constraints
+func (Product) Meta() schema.Meta {
+	return schema.Meta{
+		TableName: "inventory_products",
+		OrderBy:   []string{"-created_at", "name"},
+		Indexes: []schema.Index{
+			schema.IndexOn("idx_product_sku", "sku"),
+			schema.UniqueIndexOn("idx_product_slug", "slug"),
+			schema.GINIndex("idx_product_metadata", "metadata"), // runtime-only; write manual SQL for migrations
+		},
+		Constraints: []schema.Constraint{
+			{Name: "chk_product_price", Type: schema.ConstraintTypeCheck, Condition: "price >= 0"},
+		},
+	}
 }
 ```
 
-Available hooks:
-- `BeforeCreate` / `AfterCreate`
-- `BeforeUpdate` / `AfterUpdate`
-- `BeforeSave` / `AfterSave`
-- `BeforeDelete` / `AfterDelete`
-- `Clean` (for model-level multi-field validation)
+`saz makemigrations` extracts literal `schema.Index`, `schema.IndexOn`, `schema.UniqueIndexOn`, `UniqueTogether`, and literal `schema.Constraint` entries; runtime-only helpers such as `schema.GINIndex`, `schema.GiSTIndex`, `schema.Check`, `schema.UniqueOn`, and `schema.BuildMeta` are ignored by the migration extractor. See [Field and schema reference](./reference/fields.md#schemameta-reference) for the complete `Meta` and helper table.
 
----
+## Validation and `Clean`
 
-## Code Generation
+Validation runs in two layers:
 
-After defining models, run:
+1. **Struct and schema constraints**: `saz generate` emits `func (m *Product) Validate() error`, which calls `validate.ValidateModel` on the struct tags. During `Manager.Create` and `Manager.Update`, the ORM runs `Validate()` and schema constraint checks (`MaxLength`, `MinValue`, `Choices`, and so on).
+2. **Domain validation (`Clean`)**: Define `func (p *Product) Clean() error` on the model struct or register `WithClean(...)` in `Hooks()`. `Clean` does not run inside `Validate()`; it runs during ORM persistence and during REST API prevalidation. See [Model lifecycle and hooks](./lifecycle.md) for the exact execution order.
 
-```bash
-saz generate
-```
-
-This compiles your schema into high-performance Go types with zero runtime reflection overhead in your query execution paths.
-
-### What generation can read
-
-Generation reads direct schema constructor calls in a returned slice, a `var` slice literal, an assignment, or an individual `append`. It cannot evaluate helper calls, values computed by functions, loops, conditional (`if` or `switch`) assembly, or appending computed slices. These constructs usually produce warnings, which `saz generate --strict` treats as errors. A runtime value passed to `Default` is an error in every mode.
-
-### Supported schema DSL
-
-Two fixture packages in the repository define the supported subset, and tests check both:
-
-- [`codegen/testdata/dsl/supported/models.go`](https://github.com/gosaz-dev/gosaz/blob/master/codegen/testdata/dsl/supported/models.go)
-  covers every form listed below. Generating it twice gives byte-identical `gen.go` and
-  `api.go`, the generated package passes `go build` and `go vet`, and its
-  `makemigrations` output is pinned column by column.
-- [`codegen/testdata/dsl/unsupported/models.go`](https://github.com/gosaz-dev/gosaz/blob/master/codegen/testdata/dsl/unsupported/models.go)
-  holds a helper call, a helper option, a loop, a conditional, a computed `append`, and a
-  computed `Meta` value. Each one produces exactly one diagnostic at its own line.
-
-Supported forms:
-
-- **Fields:** `Int64Field`, `Int32Field`, `StringField`, `TextField`, `EmailField`,
-  `URLField`, `UUIDField`, `BoolField`, `Float64Field`, `Float32Field`, `DecimalField`,
-  `JSONField`, `BytesField`, `DateField`, `TimeField`, and `DateTimeField`. Each takes
-  options such as `Primary`, `AutoIncrement`, `Required`, `Optional`, `Unique`,
-  `Default`, `MaxLength`, `MinLength`, `MinValue`, `MaxValue`, `MaxDigits`,
-  `DecimalPlaces`, `HelpText`, `VerboseName`, `AutoNow`, and `AutoNowAdd`.
-  Scalar option arguments can use literals, constants in the model package,
-  and constant expressions such as `Default(BasePriority + 1)`.
-- **Relations:** `ForeignKeyField` and `OneToOneField` with `OnDelete(schema.Cascade...)`
-  and `RelatedName`. Also declare the key column (for example `author_id`) in `Fields()`,
-  or no foreign key is created.
-- **Meta:** literal `TableName`, `TableComment` (PostgreSQL `COMMENT ON TABLE`; ignored on SQLite), `VerboseName`, `VerboseNamePlural`, `OrderBy`, `Indexes`
-  as `schema.Index{...}` literals or `schema.IndexOn` / `schema.UniqueIndexOn` with
-  literal name/field arguments, and `Constraints` as `schema.Constraint{...}` literals,
-  either `CHECK` with a `Condition` or `UNIQUE` with `Fields`.
-- **Hooks:** `schema.NewModelHooks().With...(...)`.
-
-`makemigrations` automatically creates indexes for `DBIndex()`, unique indexes for
-`UniqueTogether`, and join tables for `ManyToManyField` (unless an explicit
-`Through` model is already defined). `MaxLength` controls
-`VARCHAR(n)` for `StringField`, `EmailField`, and `URLField` columns. Literal `schema.ChoicesOpts(schema.NewChoice(...))` / `schema.Choice{...}` is supported; computed expressions inside `ChoicesOpts` and arbitrary metadata expressions
-still produce diagnostics. Automatic migration generation refuses any reported
-unsupported expression rather than diffing a partial schema.
-
-Functional constructors map to their declared schema type. Existing databases created
-with the older Go-type fallback need an explicit migration before relying on the new types.
-
-### Strict mode
-
-`saz generate --strict` parses the models before writing anything. If any expression
-cannot be evaluated, it prints each one as `file:line:column: Model.Method: message`, exits
-with an error, and leaves the existing `gen.go` untouched. Use `--strict` in CI so a model
-that generation would silently misread fails the build.
-
-### Regeneration and upgrades
-
-- `gen.go` starts with `// Code generated by gosaz. DO NOT EDIT.` and is
-  rewritten in full each time. Generation leaves every other file in the directory alone
-  (including an existing `api.go`), so keep your own code in separate files.
-- Gosaz refuses to replace an existing file without that generated header; rename or delete
-  the file, or move handwritten code into a separate non-generated file.
-- Identical models produce identical output, so a diff in a generated file comes from the
-  models or from a Gosaz upgrade. After upgrading Gosaz, run `saz generate` and
-  `saz makemigrations <name> --auto`, then review both diffs before you commit.
-- Running `makemigrations` on unchanged models writes no migration. When an upgrade makes
-  Gosaz emit DDL that an older release skipped, the first `makemigrations` afterwards adds
-  it. For example, foreign keys declared with `ForeignKeyField` and table constraints were
-  not emitted before, so that migration can fail on existing rows that violate them. Review
-  and test it like any other migration (see [safe changes](/docs/migrations/#safe-schema-changes)).
-
-### Generating a REST API
-
-```bash
-saz generate --api
-```
-
-With `--api`, generation also writes an editable `api.go` next to `gen.go` when `api.go` does not already exist. For each model it contains a serializer, a ViewSet, and a `Register<Model>Routes` function, plus `RegisterAPIRoutes` for the whole package. Existing `api.go` files are never overwritten, so you can customize them directly.
-
-During server setup, register the routes. Generated managers use the default
-database set by `server.NewServer` when you pass `server.WithDatabase(database)`.
-In a standalone program, call `orm.SetDefaultDB(database)` at startup.
+To run schema validation outside a manager write, use `github.com/gosaz-dev/gosaz/validate` (which declares `package validation`):
 
 ```go
-import blog "myapp/app/blog"
-
-blog.RegisterAPIRoutes(router) // serves /api/v1/posts/, /api/v1/categories/, ...
+validator := validation.FromSchema[Product](Product{})
+if err := validator.Validate(&product); err != nil {
+	return err
+}
 ```
 
-For tests, read replicas, or multi-tenant code, use an explicitly bound copy such as
-`posts := blog.PostObjects.WithDB(database)`. Use `SetDB(database)` to
-override the database for future operations on the shared manager.
-`SetDB(nil)` clears the override, and `WithDB(nil)` creates a copy that uses
-the default. Calling `WithTx(tx)` binds operations to that transaction.
+For custom rule chains on typed fields, build a validator with `validation.For[Product]()` and `validation.FieldFor(...)`.
 
-Each model is served under `/api/v1/<kebab-case plural of the model name>/`. The collection
-routes are registered with a trailing slash, so the list and create URL is `/api/v1/posts/`,
-and the slashless `/api/v1/posts` returns 404. Detail routes are `/api/v1/posts/{id}`, without
-a trailing slash. Use the exact forms above in clients.
+## Next
 
-:::warning Secure the generated endpoints before registering them
-Generated ViewSets declare no authentication or permission classes, and
-`api.DefaultSettings()` starts with both lists empty, which permits anonymous
-requests. Registering them as-is exposes unauthenticated list, create, update, and
-delete for every model. Call `api.SetDefaultAuthentication(...)` and
-`api.SetDefaultPermissions(...)` at startup, or set `Authentication` and `Permissions`
-on each ViewSet, before mounting the routes.
-:::
-
-Running without `--api` (or re-running `--api` after `api.go` already exists) leaves an existing `api.go` untouched, so it keeps compiling and keeps your edits.
-Delete the file if you want to remove or regenerate the API scaffold from scratch.
-
-Each model with API generation needs:
-
-- exactly one primary key, named `id`, declared as an auto-increment `int64` field in `Fields()`;
-- a writable `int64` ID: a declared `ID`/`Id` field, an embedded `<Model>Generated`, or
-  `GetID`/`SetID` methods declared on or promoted into the model. Pointer-embedded helpers
-  are not detected.
-
-Generation stops with an error naming the model when either is missing.
-
-Generated endpoints follow the schema:
-
-- Fields marked `Serialize(false)` never appear in responses under any of their names (schema name, column, or JSON tag), and cannot be used to filter, order, or search.
-- Non-editable fields are ignored in create and update bodies.
-- A list request without `ordering` uses the model's `Meta().OrderBy`, or the primary key when
-  none is set. Ordering fields that are hidden (`Serialize(false)`) are dropped, so a
-  `Meta().OrderBy` built only from hidden fields falls back to the primary key.
-- The request body must be a JSON object; `null` or any other value returns 400.
-- `Time` and `DateTime` fields are returned as RFC 3339 timestamps (`2006-01-02T15:04:05Z07:00`) and `Date` fields as `2006-01-02`, the layouts requests accept.
-
-When creating `api.go`, both files are rendered and staged before either is replaced, and the previous `gen.go` is
-backed up first. If writing `api.go` fails, the generator restores `gen.go` on a
-best-effort basis. A failure during that restore, or a crash between the two renames, can
-still leave one file new and the other old; rerun the generator after such a failure.
-
----
-
-## Next Steps
-
-- **[Type-Safe ORM & QuerySet](/docs/orm/)**: Learn how to query, filter with `orm.Q`, and aggregate data.
-- **[AST Migrations](/docs/migrations/)**: Automatically generate and apply schema migrations.
-- **[Admin Console](/docs/admin/overview/)**: Expose your models with zero frontend code.
+- [Relations](./relations.md) to connect models with foreign keys, one-to-one, and many-to-many relations.
+- [Code generation](./codegen.md) for `saz generate` flags, output files, and unsupported DSL diagnostics.
+- [Model lifecycle and hooks](./lifecycle.md) for hook signatures and exact execution order.
+- [Field and schema reference](./reference/fields.md) for the full list of field constructors and options.

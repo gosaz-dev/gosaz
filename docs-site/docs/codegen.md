@@ -1,44 +1,121 @@
 ---
-title: Go ORM code generation
-sidebar_label: Code Generation
-description: How saz generate parses Go ASTs to emit typed models, managers, fields, and REST APIs.
-image: /social-card.png
+title: Code generation
+description: Run saz generate to build gen.go and optional api.go files from Go model schemas, including CLI flags, writable-ID rules, file ownership, and unsupported DSL diagnostics.
 ---
 
-# Code Generation
+`saz generate` parses your Go model source files using Go's AST parser and writes `gen.go` with struct fields, typed `orm.Field[T]` query accessors, `Validate()`, and an `orm.Manager[T]` per model. With `--api`, it can also scaffold an editable `api.go` file for REST endpoints.
 
-`saz generate` parses your model `.go` files using Go's AST (`codegen/ast_parser.go`) and writes deterministic, type-safe Go code without runtime reflection.
-
-## Running `saz generate`
+## Run `saz generate`
 
 ```bash
-# Default: scans ./app (if present) or ./models, writes to ./models
 saz generate
-
-# Recommended for `saz new` apps: pass both --models and --output
-`saz generate --models ./app/blog --output ./app/blog
-
-# Generate editable REST ViewSets, serializers, and routes (api.go) if missing
-saz generate --models ./app/blog --output ./app/blog --api
-
-# Fail immediately on unsupported schema expressions
-`saz generate --models ./app/blog --output ./app/blog --strict
 ```
 
-## What Gets Generated
+With no flags, `saz generate` looks for `./app` first; if `./app` does not exist, it falls back to `./models`.
 
-### `gen.go`
-- **`<Model>Generated`**: Struct embedding `schema.BaseSchema` with all schema fields and `json`, `db`, and `validate` tags. Embed this in your model struct.
-- **`Validate()`**: Generated validation method on your model.
-- **`<Model>Objects`** is a package-level `*orm.Manager[Model]` for `Meta().TableName` (or the snake_case plural of the model name). It uses the process-wide ORM default database. Use `WithDB(database)` for a copy bound to a test database, replica, or tenant database. Use `SetDB(database)` to override the binding on the shared manager.
-- **`<Model>Fields` & `<Model>FieldsInstance`**: Typed `orm.Field[T]` accessors for compile-time-checked queries.
+| Flag | Default | Description |
+|---|---|---|
+| `--models` | `./app` if it exists, else `./models` | Directory containing schema definitions. |
+| `--output` | Same as `--models` | Destination directory for generated files. |
+| `--api` | `false` | Scaffold REST serializers, ViewSets, and route helpers in `api.go`. |
+| `--strict` | `false` | Fail before writing any file if the parser reports unsupported model expressions. |
 
-### `api.go` (with `--api`)
-- Generated editable REST serializers, `ViewSet` wiring (with `RejectUnknownRequestFields: true`), and route registration helpers. Created only when `api.go` does not already exist; existing `api.go` files are never overwritten so you can edit them directly.
+Examples:
 
-## Rules & Caveats
+```bash
+saz generate --models ./app/catalog --output ./app/catalog
+saz generate --api
+saz generate --strict
+```
 
-- **Same-file requirement**: The AST parser inspects each `.go` file independently. `Fields()`, `Meta()`, `Relations()`, and `Hooks()` must live in the same file as the model struct.
-- **`--api` primary key requirement**: When creating `api.go`, `saz generate --api` refuses any model whose primary key is not a single auto-increment `int64` named `id`, plus a writable `int64` ID (declared `ID`/`Id`, embedded `<Model>Generated`, or `GetID`/`SetID` on the model itself). Once `api.go` exists, `--api` skips it and leaves it untouched.
-- **Never hand-edit `gen.go`**: Changes to `gen.go` are overwritten on the next `saz generate` run. Always regenerate after model edits or Gosaz upgrades. `api.go` is user-editable and is skipped once created.
-- **`saz auth` + `--api`**: `saz auth` scaffolds `app/auth/api.go`; subsequent `saz generate --api` runs preserve existing `api.go` files untouched.
+### Directory discovery and file rules
+
+When `--models` is `app` (or ends with `/app`), `saz generate` scans immediate subdirectories of `app/` for a `models.go` file and generates each qualifying app into its own output subdirectory. If no immediate subdirectory contains `models.go`, it falls back to scanning the directory directly.
+
+Inside a scanned directory, the AST parser:
+
+- Walks subdirectories recursively.
+- Honors Go build constraints, including `-tags` from `GOFLAGS`.
+- Skips `*_test.go`, `gen.go`, and `*.gen.go`.
+- Looks up `Fields()`, `Relations()`, `Meta()`, and `Hooks()` in the same file as the model struct declaration. Each method is individually optional (defaults come from `schema.BaseSchema`), and runtime hooks still execute regardless of which file declares them.
+
+If no model definitions are found, `saz generate` prints `No schema definitions found` and writes nothing.
+
+## What `gen.go` contains
+
+For each parsed model (for example `Product` in package `catalog`), `gen.go` defines:
+
+- `ProductGenerated`: embeds `schema.BaseSchema` and declares one exported PascalCase field per entry in `Fields()`, with `json` and `db` struct tags (and a `validate` tag on all built-in fields; `TypedField` columns omit `validate`).
+- `(ProductGenerated) Fields()`, `Relations()`, and `Meta()`: return the parsed schema metadata (`Meta()` carries `TableName`). `gen.go` does not emit a `Hooks()` override.
+- `(*Product) Validate() error`: runs `validate.ValidateModel` against the struct tags.
+- `var ProductObjects = orm.MustNewManager[Product]("<table_name>")`: package-level manager using `Meta.TableName`, or `<snake_case_name>s` when `TableName` is empty. It uses the ORM's default database (see [Choosing a database](./models.md#choosing-a-database)).
+- `ProductFields` and `var ProductFieldsInstance`: typed `orm.Field[T]` accessors for every field in `Fields()`.
+
+Code generation avoids runtime reflection during parsing, while ORM query scanning still uses reflection to scan rows into model structs.
+
+## Regenerate-don't-edit contract
+
+`gen.go` starts with `// Code generated by gosaz. DO NOT EDIT.` and is owned by `saz generate`. Put custom methods, business logic, and hooks in your own `.go` files (such as `models.go`), not in `gen.go`.
+
+Before replacing `gen.go`, the writer checks for that generated header. If an existing `gen.go` does not start with a recognized generated header, `saz generate` refuses to overwrite it and returns an error. Writes go to a temporary file and replace `gen.go` via rename (atomic on Unix).
+
+## REST API scaffolding (`--api`) and the writable-ID rule
+
+`saz generate --api` scaffolds `api.go` with `<Model>Serializer`, `New<Model>Serializer`, `<Model>ViewSet`, `New<Model>ViewSet`, `Register<Model>Routes`, and `RegisterAPIRoutes`.
+
+Generated ViewSets wire:
+
+- `vs.ExcludeResponseFields = api.NonSerializableFields(&<Model>{})`
+- `vs.ReadOnlyRequestFields = api.NonEditableFields(&<Model>{})`
+- `vs.Filterable = api.FilterableFields(&<Model>{})`
+- `vs.RejectUnknownRequestFields = true`
+
+Default authentication and permissions are not set by the generated scaffold; configure them on your ViewSet or API router for protected endpoints.
+
+### Writable-ID requirements
+
+Before writing `api.go`, `ValidateAPIModels` verifies that every model in the package meets two rules:
+
+1. **Primary key schema**: `Fields()` declares exactly one primary key field, named `id`, of type `int64`, with `schema.AutoIncrement()`.
+2. **Writable Go ID**: the model struct can store the generated `int64` ID via one of:
+   - Embedding `<Model>Generated`.
+   - Declaring a concrete `ID int64` or `Id int64` field.
+   - Implementing `orm.ModelWithID` (`GetID() int64` and `SetID(int64)`), either directly on the model or promoted unambiguously through an in-package non-pointer embedded struct.
+
+If any model violates these rules, `saz generate --api` fails before writing either `gen.go` or `api.go`.
+
+### How `api.go` is preserved
+
+Unlike `gen.go`, `api.go` is editable application code:
+
+- If `api.go` already exists, `saz generate --api` leaves it untouched and only regenerates `gen.go`. If you rename or remove a model in `models.go`, update `api.go` manually so it continues to compile.
+- If `api.go` does not exist, the generator scans the package for existing handwritten API declarations (`<Model>Serializer`, `New<Model>Serializer`, `<Model>ViewSet`, `New<Model>ViewSet`, `Register<Model>Routes`, `RegisterAPIRoutes`) and emits only the missing ones. If all declarations already exist elsewhere in the package, no `api.go` is written. Declaring a handwritten `<Model>Serializer` or `<Model>ViewSet` without its matching `New...` constructor returns an error.
+- When both files are written in one run, `gen.go` is replaced by rename and `api.go` is created via an exclusive hard link so an existing `api.go` cannot be overwritten; if installing `api.go` fails, `gen.go` is restored from backup.
+
+## Unsupported DSL forms and `--strict`
+
+Because `saz generate` evaluates your models statically from Go source without compiling or running them, dynamic expressions in `Fields()`, `Relations()`, and `Meta()` cannot be resolved.
+
+| Expression in model source | Diagnostic reported |
+|---|---|
+| Helper call in `Fields()` or `Meta()` (e.g. `titleField()`, `lengthOption()`, `tableName()`) | `helper call <name>` |
+| Runtime value in `ChoicesOpts(...)` (e.g. a function call) | `helper call ChoicesOpts` |
+| `schema.Validators(...)` | `schema.Validators(...) accepts runtime Validator values and cannot be evaluated during static generation` |
+| `schema.TypedField[T](name, constOrVar)` | `TypedField SQL type must be a string literal` |
+| `schema.TypedField[T](name)` (missing SQL type) | `TypedField SQL type argument is required` |
+| `schema.TypedField[pkg.T]`, `[*T]`, or generic type that cannot be resolved | `TypedField type argument <T> cannot be resolved` |
+| `for` loop in `Fields()` or `Relations()` | `loops cannot be evaluated` |
+| `if` statement in `Fields()` or `Relations()` | `conditional assembly cannot be evaluated` |
+| `append(fields, helper()...)` | `append of a computed slice` |
+
+Without `--strict`, `saz generate` prints each diagnostic to `stderr` as `warning: ...` and writes `gen.go` using what it could parse. With `--strict`, `saz generate` runs a diagnostic pass before writing and exits with an error if any diagnostic is found, leaving existing generated files untouched.
+
+Option arguments can be literals, constants (from the model's package or an imported package), and constant expressions such as `schema.Default(BasePriority + 1)`; generation evaluates them. A runtime value in `schema.Default(...)` is an error even without `--strict`: generation stops with `<file>:<line>:<col>: Default(<expr>) requires a static string, boolean, real number, or nil`.
+
+The diagnostic pass covers `Fields()`, `Relations()`, and `Meta()`; it does not inspect `Hooks()`. Keep schema declarations to direct `schema.*` calls with literal or constant arguments.
+
+## Next
+
+- [Define models](./models.md) for the schema DSL and field options.
+- [Migrations](./migrations.md) to generate SQL migrations from your models.
+- [REST API overview](./api/overview.md) to customize generated ViewSets and serializers.

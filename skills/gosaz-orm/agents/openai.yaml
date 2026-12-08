@@ -1,4 +1,0 @@
-interface:
-  display_name: "Gosaz ORM"
-  short_description: "Type-safe ORM queries, Managers, relations, transactions, and filters."
-  default_prompt: "Help me write type-safe Gosaz ORM queries, transactions, relation loading, or filters."

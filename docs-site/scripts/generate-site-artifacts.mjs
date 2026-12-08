@@ -101,11 +101,22 @@ function collectDocsFromSidebar() {
   return entries;
 }
 
+function readReleaseVersion() {
+  const versionPath = path.resolve(siteDir, '..', 'cli', 'core', 'version.go');
+  const raw = fs.readFileSync(versionPath, 'utf8');
+  const match = raw.match(/const\s+fallbackVersion\s*=\s*"([^"]+)"/);
+  if (!match) {
+    throw new Error(`fallbackVersion not found in ${versionPath}`);
+  }
+  return match[1];
+}
+
 function buildLlmsTxt(entries) {
+  const version = readReleaseVersion();
   const lines = [
     '# Gosaz Documentation',
     '',
-    '> Gosaz is a schema-first, batteries-included web framework for Go (v0.2.x): typed ORM queries, AST-driven SQL migrations, a DRF-style REST API, identity, and an embedded React admin panel.',
+    `> Gosaz is a Go web framework that turns Go structs into a database schema, typed queries, a REST API and an admin panel. (${version})`,
     '',
     'Canonical support tiers and platform matrix: ' + `${BASE_URL}/docs/status/`,
     '',

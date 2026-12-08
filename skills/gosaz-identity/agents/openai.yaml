@@ -1,4 +1,0 @@
-interface:
-  display_name: "Gosaz Identity"
-  short_description: "Users, password hashing, sessions, tokens, and permissions."
-  default_prompt: "Help me set up Gosaz authentication, password hashing, sessions, tokens, or permissions."

@@ -1,6 +1,6 @@
 interface:
-  display_name: "Gosaz"
-  short_description: "Repo-specific patterns and workflows for gosaz"
-  default_prompt: "Use the gosaz repo skill to follow existing architecture, testing, and workflow conventions."
+  display_name: "Gosaz Contributor"
+  short_description: "Contributor workflows, CI checks, and pitfalls for the Gosaz repo"
+  default_prompt: "Use the gosaz contributor skill to follow repository workflows, CI checks, and pitfalls when modifying Gosaz internals."
 policy:
   allow_implicit_invocation: true

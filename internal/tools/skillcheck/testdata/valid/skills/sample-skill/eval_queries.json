@@ -1,0 +1,10 @@
+[
+  {
+    "query": "How do I use sample-skill?",
+    "expected_trigger": true
+  },
+  {
+    "query": "How do I bake sourdough bread?",
+    "expected_trigger": false
+  }
+]

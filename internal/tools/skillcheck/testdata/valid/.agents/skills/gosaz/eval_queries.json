@@ -1,0 +1,10 @@
+[
+  {
+    "query": "How do I run tests inside the gosaz repo?",
+    "expected_trigger": true
+  },
+  {
+    "query": "How do I scaffold a new app with saz new?",
+    "expected_trigger": false
+  }
+]

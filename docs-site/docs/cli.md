@@ -1,85 +1,122 @@
 ---
-title: Gosaz CLI reference
-sidebar_label: CLI Reference
-description: Complete command and flag reference for the saz CLI.
-image: /social-card.png
+title: Using the saz CLI
+description: Install saz and run the project scaffolding, code generation, migration, and local development workflows.
 ---
 
-# CLI reference
+# Using the saz CLI
 
-Install the `saz` CLI:
+`saz` is the command-line tool for scaffolding Gosaz projects, generating model and API code, managing migrations, and running local checks. This page walks through the everyday workflows. For every subcommand, usage line, and flag default, see the [CLI reference](./reference/cli.md).
+
+## Install `saz`
+
+Install the CLI with Go 1.26.11 or later:
 
 ```bash
 go install github.com/gosaz-dev/gosaz/cmd/saz@latest
 saz version
 ```
 
-## Projects and scaffolding
-
-| Command | Description | Key Flags |
-|---|---|---|
-| `saz new <name>` | Scaffold a new Gosaz project | `--database` (`postgres`/`sqlite`), `--template` (`simple`/`advanced`), `--docker` |
-| `saz add app <name>` | Add `app/<name>/` (`models.go`, `admin.go`) | `--example` |
-| `saz add model <name>` | Add a model to an app (prompts interactively for fields only on a TTY; non-TTY runs require `--field`) | `--app <name>`, `--table <name>`, `--field name:type[:opt,...]` (repeatable), `--dry-run` |
-| `saz add api <name>` | Add an API ViewSet/serializer file | `--app <name>` |
-| `saz add handler <name>` | Add an HTTP handler | `--app <name>` |
-| `saz add service <name>` | Add a service interface and implementation | `--app <name>`, `--inject` |
-| `saz auth` | Scaffold `app/auth` and wire auth routes in `main.go` at project root (silently skipped if root `main.go` does not exist) | None |
-
-Non-interactive model scaffolding example:
+Inside an existing project, pin `saz` to the same version as the `github.com/gosaz-dev/gosaz` module in `go.mod` so code generation and migrations match the library:
 
 ```bash
-saz add model Post --app blog \
-  --field title:string:required,max_length=200 \
-  --field slug:string:required,unique,max_length=120 \
-  --field published:bool:default=false
+go install github.com/gosaz-dev/gosaz/cmd/saz@$(go list -m -f '{{.Version}}' github.com/gosaz-dev/gosaz)
 ```
 
-Supported `--field` types are `string`, `int64` (`int`), `bool`, `time`, and `float64` (`float`), with optional comma-separated options `required`, `unique`, `max_length=N` (string only), and `default=V`. When no `--field` flag is passed, `saz add model` prompts interactively only if stdin is a TTY; otherwise it exits with an error instructing you to pass `--field`.
+## Create a project and scaffold apps
 
-## Code generation
+`saz new` creates a project directory with `cmd/server/main.go`, `config/config.yaml`, a local `.env`, `go.mod`, and `migrations/registry.go`. Without flags, it prompts for template (`simple` or `advanced`), database (`postgres` or `sqlite`), and whether to include Docker files (`Dockerfile` and `compose.yaml`). Pass flags to skip the prompts:
 
 ```bash
-`saz generate --models ./app/blog --output ./app/blog
-`saz generate --models ./app/blog --output ./app/blog --api --strict
+saz new shop --template simple --database postgres --docker=false
+cd shop
+go mod tidy
 ```
 
-| Flag | Default | Description |
-|---|---|---|
-| `--models` | `./app` (if exists) else `./models` | Directory containing model `.go` files |
-| `--output` | Same as `--models` | Output directory for `gen.go` and `api.go` |
-| `--api` | `false` | Generate editable REST serializers, ViewSets, and route registration (`api.go`, skipped if it already exists) |
-| `--strict` | `false` | Fail on any schema expression the AST parser cannot evaluate |
+Run `go mod tidy` before your first build because the scaffold writes `go.mod` without a `go.sum`.
 
-See [Code Generation](/docs/codegen/) for full details and caveats.
+Add an app directory under `app/<name>/` with `saz add app`, then append models with `saz add model`:
 
-## Migrations
+```bash
+saz add app catalog
+saz add model Product --app catalog \
+  --field sku:string:required,unique,max_length=64 \
+  --field name:string:required,max_length=200 \
+  --field price:float64:required \
+  --field in_stock:bool:default=true
+```
 
-| Command | Description |
-|---|---|
-| `saz makemigrations <name> --auto --models <dir>` | Diff models vs migration SQL history and write a single `000001_name.sql` file (use `--with-down` for `-- gosaz:down`; use `--rename table.old:new` for each confirmed column rename, or `--no-rename` to keep destructive add/drop SQL; use `--go` for a Go data migration) |
-| `saz migrate up [--identity[=false]] [--dry-run]` | Apply all pending migrations, framework store tables, and audit tables; also applies built-in identity migrations (`gosaz_identity_migrations`) when `identity.enabled` is `true` in config. Pass `--identity` or `--identity=false` to override `identity.enabled` for a single run |
-| `saz migrate to <version>` | Apply application migrations through a target version |
-| `saz migrate identity` | Apply embedded migrations for the built-in identity tables (`gosaz_identity_migrations`) |
-| `saz migrate rollback` | Roll back the last applied migration |
-| `saz migrate status` | Show applied, pending, and `DIRTY` versions |
-| `saz migrate show [--sql] [--verbose]` | Preview planned migration changes from current models |
-| `saz migrate lint [--verbose]` | Lint migration files and report state-loader warnings |
-| `saz migrate fake [version]` | Legacy command; returns unavailable error with `gosaz_migrations` |
-| `saz migrate force <version>` | Legacy command; returns unavailable error with `gosaz_migrations` |
-| `saz migrate recover [--verify \| --version <n> --mark-applied \| --version <n> --delete-failed]` | Inspect/resolve incomplete state and verify SHA-256 up checksums |
-| `saz migrate baseline` | Verify recorded migration up checksums (`--adopt` is unavailable) |
-| `saz migrate squash <start_version> <end_version> <name>` | Registered command; returns `NotImplemented` |
+`saz add model` accepts repeatable `--field name:type[:opt,...]` flags with types `string`, `int64` (`int`), `bool`, `time`, and `float64` (`float`), and options `required`, `unique`, `max_length=N` (strings only), and `default=V`. Without `--field`, it prompts interactively on a TTY and returns an error on non-TTY stdin unless you pass `--dry-run`.
 
-> For a multi-package project, pass the package directory containing the models, such as `--models ./app/blog`. Use `--models ./app` only when the models are directly in that package. Passing one subpackage when other apps already have migrations can make `makemigrations` emit `DROP TABLE` statements for sibling tables.
+The model is appended to `app/<name>/models.go`, which is created if missing, with the `schema` import added. The struct embeds `<Model>Generated`, and the table name defaults to the snake_case model name plus `s` (`OrderItem` becomes `order_items`) unless you pass `--table`. The scaffold always adds an `int64` auto-increment `id` primary key (passing `--field id:...` is an error) and empty `Relations()` and `Hooks()` methods. It then inserts a commented registration hint into `app/<name>/admin.go`, which you enable yourself; if `admin.go` is missing the command fails after `models.go` has been written ([#621](https://github.com/gosaz-dev/gosaz/issues/621)). Run `saz generate` next to create `gen.go`; the model does not compile until `<Model>Generated` exists.
 
-## Server, admin, and development
+Other scaffolding commands under `saz add` and `saz auth`:
 
-| Command | Description |
-|---|---|
-| `saz runserver` | Run `cmd/server/main.go` |
-| `saz createsuperuser` | Create an admin/superuser account |
-| `saz check` | Run `go vet` and optional Go linters (`--staticcheck`, `--golangci-lint`) |
-| `saz test` | Run project Go tests |
-| `saz shell` | Interactive shell with `help`, `history`, `clear`, `models` (lists project models from AST), `dbinfo` (shows database config) |
-| `saz version` | Print CLI version |
+- `saz add api <name>`: adds a ViewSet and serializer scaffold to `app/<app>/api.go`.
+- `saz add handler <name>`: adds an HTTP handler to `app/<app>/handlers.go` (`--method`, `--path`).
+- `saz add service <name>`: adds a service interface and implementation under an app (`--app`) or domain (`--domain`).
+- `saz auth`: scaffolds `app/auth` and wires auth routes into `cmd/server/main.go` if that file exists (skipped without error if `cmd/server/main.go` is absent).
+
+## Generate model and API code
+
+After editing a model's `Fields()` or `Meta()`, run `saz generate`:
+
+```bash
+saz generate --models ./app/catalog --output ./app/catalog
+```
+
+When `--models` is omitted, `saz generate` inspects `./app` if it exists and falls back to `./models`. When `--output` is omitted, it writes into the same directory as `--models`.
+
+Pass `--api` to write an editable `api.go` with serializers, a ViewSet, and route registration. `saz generate` always rewrites `gen.go`, and preserves an existing `api.go` so your edits stay intact. Pass `--strict` to fail if the AST parser encounters a schema expression it cannot evaluate. See [Code generation](./codegen.md) for the full contract.
+
+## Create and apply migrations
+
+Generate a sequential SQL migration from your models with `saz makemigrations`, then preview and apply pending streams with `saz migrate`:
+
+```bash
+saz makemigrations initial --auto --models ./app/catalog --with-down
+saz migrate status
+saz migrate up --dry-run
+saz migrate up
+```
+
+For a multi-app project, pass the parent `--models` directory that covers all apps so sibling tables are not diffed as removals. See [Migrations](./migrations.md) for all `makemigrations` modes, `saz migrate` subcommands (`to`, `rollback`, `show`, `lint`, `recover`, `baseline`, `identity`), ledger streams, and flags, and [CLI reference](./reference/cli.md) for every flag signature.
+
+## Superusers, dev server, and local checks
+
+Create a staff superuser in the identity tables with `saz createsuperuser`:
+
+```bash
+saz createsuperuser
+```
+
+`saz createsuperuser` writes a superuser through `identity.SetupIdentitySystem`. Admin login uses that account only when your app wires an identity-backed login authenticator; the default `saz new` scaffold uses `GOSAZ_ADMIN_USERNAME` and `GOSAZ_ADMIN_PASSWORD` instead.
+
+Run the local server from the project root:
+
+```bash
+saz runserver --port 8080
+```
+
+`saz runserver` executes `go run cmd/server/main.go` and passes `--port` via `GOSAZ_SERVER_PORT`. It does not watch files or auto-reload.
+
+Other development commands:
+
+- `saz test [dir]`: runs `go test ./...` with optional `--verbose` and `--coverage`.
+- `saz check`: runs `go vet` by default, with optional `--staticcheck`, `--golangci-lint`, or `--all`.
+- `saz shell`: starts an interactive prompt with `help`, `history`, `clear`, `models` (parses project models from AST), and `dbinfo` (prints database config).
+- `--as <username>`: persistent root flag that resolves an existing identity user into the command context for CLI commands built on `cli/core.OperationCommand`.
+
+## Stubs and unavailable commands
+
+These commands and flags are registered on the CLI tree, but do not perform the work their names suggest:
+
+- Migration stubs (`saz migrate squash`, `fake`, `force`, and `baseline --adopt`): return unavailable or not-implemented errors; see [Migrations](./migrations.md#cli-subcommands).
+- `saz add api --graphql`: writes a placeholder comment only; GraphQL is not supported.
+- `saz add service --inject`: writes a manual wiring placeholder comment only; there is no automatic dependency injection.
+- `saz makemigrations --verbose`: reserved flag with no effect.
+
+## Next
+
+- [CLI reference](./reference/cli.md): generated list of every command, subcommand, and flag
+- [Code generation](./codegen.md): what `saz generate` writes and how `--api` behaves
+- [Migrations](./migrations.md): SQL format, Go data migrations, and recovery

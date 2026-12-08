@@ -1,4 +1,0 @@
-interface:
-  display_name: "Gosaz Models"
-  short_description: "Define Gosaz models, fields, and relationships."
-  default_prompt: "Help me define or update Gosaz models, fields, relations, or hooks."

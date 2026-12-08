@@ -1,4 +1,4 @@
 interface:
   display_name: "Gosaz Admin"
-  short_description: "Register and customize Gosaz admin interfaces."
-  default_prompt: "Help me configure Gosaz admin for my models."
+  short_description: "Configure Gosaz admin sites, model views, actions, filters, login, and UI extensions."
+  default_prompt: "Help me register models or customize the Gosaz admin panel."

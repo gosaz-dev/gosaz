@@ -1,33 +1,18 @@
-# Docs Index
+# Contributor Documentation
 
-Docs describe intent and current understanding, not proof.
-A feature listed in `PRD.md`, `DESIGN.md`, or `ROADMAP.md`
-is a target until verified against code, schema, tests,
-and running behavior.
+This directory holds maintainer and contributor documentation for the Gosaz repository. User documentation lives on the [Gosaz docs site](https://gosaz-dev.github.io/gosaz/docs/introduction) (source in `docs-site/docs/`).
 
-## Public product docs
+## Maintainer docs
 
-- [Product requirements](PRD.md) — product requirements and scope.
-- [Design](DESIGN.md) — architecture, invariants, subsystem design.
-- [Roadmap](ROADMAP.md) — proposed sequence and future direction.
-- [Technical debt](TECH-DEBT.md) — recorded maintenance concerns.
-- [Known bugs](BUGS.md) — recorded defects; verify status against current code.
-- [Review standard](REVIEWING.md) — flow, architecture, naming, and test evidence.
-- [Releasing](RELEASING.md) — tags, changelog, release evidence, upgrade rehearsal, retraction.
-- [Documentation policy](DOCUMENTATION-POLICY.md) — public/local ownership and maintenance.
+- [Architecture](ARCHITECTURE.md): package map, HTTP request path, model-to-migration pipeline and runtime extension contracts.
+- [Documentation style](DOCS-STYLE.md): voice, banned patterns, frontmatter, sample testing and how to run `docs-site/scripts/check-style.sh`.
+- [Releasing](RELEASING.md): tagging, changelog, release-evidence jobs, upgrade rehearsal and retraction.
+- [Reviewing](REVIEWING.md): seven-pass system review and acceptance review standard.
+- [Admin UI design system](design/admin-ui-system.md): visual tokens and component conventions for `admin/ui/web/`.
 
-## Admin design
+## Repository guides
 
-- [Admin design system](design/admin-ui-system.md) — durable admin UI system source.
-
-## User docs and skills
-
-- [User documentation](../docs-site/docs/) — user-facing site source.
-- [Skills](../skills/) — reusable contributor guidance.
-- [Project overview](../README.md) — project entry point.
-- [Contributing](../CONTRIBUTING.md) — contribution baseline.
-
-## Local working notes (not public)
-
-Session-local drafts stay local and untracked:
-`.codex/`, `.claude/`, `CLAUDE.md`, `design/tasks/`. <!-- doclinks:ignore -->
+- [README](../README.md): project overview, install and minimal example.
+- [Contributing](../CONTRIBUTING.md): local setup, CI gate commands and PR conventions.
+- [Security](../SECURITY.md): supported versions and private vulnerability reporting.
+- [Support status](https://gosaz-dev.github.io/gosaz/docs/status): capability tiers, tested platforms and stability policy.

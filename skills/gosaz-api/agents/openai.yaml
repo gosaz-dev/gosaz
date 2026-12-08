@@ -1,4 +1,4 @@
 interface:
   display_name: "Gosaz API"
-  short_description: "Build Gosaz REST APIs with serializers and viewsets."
-  default_prompt: "Help me build or update a Gosaz REST API."
+  short_description: "Build and test Gosaz REST APIs with viewsets, serializers, auth, permissions, and throttling."
+  default_prompt: "Help me build, secure, or test a Gosaz REST API endpoint."

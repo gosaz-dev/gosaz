@@ -1,75 +1,42 @@
-# Gosaz Admin Extension Example
+# Admin extension example
 
-This example demonstrates how to build and register a custom admin UI extension for Gosaz Admin.
+Minimal example of a Gosaz Admin UI extension embedded in a Go binary and registered with `admin.Site.RegisterExtension`.
 
-Extensions allow applications to register custom dashboard widgets, full-screen pages, field editors, and action forms without forking or rebuilding the core Gosaz Admin SPA bundle.
+## What this example shows
 
-## Project Structure
+- `main.go`: embeds `web/dist/*` with `//go:embed`, creates an `admin.Extension` named `"analytics"` targeting `admin.ExtensionAPIVersion` (`1`), registers it on `admin.DefaultSite`, and serves `site.Handler()` on `:8080` under `/admin/`.
+- `web/src/index.tsx`: exports a default function that receives `GosazAdminAPI`, reads `api.react` and `api.ui` (`Card`, `CardHeader`, `CardTitle`, `CardContent`, `Button`), registers the `analytics-summary` widget with `api.registerWidget`, and registers the `/ext/analytics/analytics` page with `api.registerPage`.
+- `web/vite.config.ts`: builds `src/index.tsx` as an ES module (`dist/index.js`) with `react` and `react-dom` externalized so the extension uses the host admin's React 19 instance.
 
-```text
-examples/admin-extension/
-├── main.go               # Go entry point embedding assets and registering extension
-├── README.md             # This document
-└── web/
-    ├── package.json      # Frontend package configuration (Vite, React devDependencies)
-    ├── vite.config.ts    # Library mode build configuration (ES format, index.js output)
-    ├── dist/
-    │   └── index.js      # Compiled ES module bundle embedded into Go binary
-    └── src/
-        └── index.tsx     # Extension registration code (registerWidget, registerPage)
-```
+`main.go` does not attach a database or configure login credentials; it demonstrates extension registration and asset serving under `/admin/ext/analytics/`. For a full database-backed admin setup, see `examples/ecommerce/`.
 
-## How It Works
+## Run the example
 
-1. **Go Registration (`main.go`):**
-   The Go backend embeds compiled assets using `embed.FS` and registers an `admin.Extension` on the admin site:
-   ```go
-   ext := admin.Extension{
-       Name:    "analytics",
-       Assets:  distFS,
-       Version: admin.ExtensionAPIVersion, // 1
-   }
-   site.RegisterExtension(ext)
-   ```
-   Assets are served automatically at `<admin-prefix>/ext/<name>/` (e.g. `/admin/ext/analytics/index.js`).
-
-2. **Frontend Build Helper (`web/vite.config.ts`):**
-   The extension is built in Vite library mode as an ES module (`es` format) with entry point `index.js`.
-   Crucially, `react` and `react-dom` are externalized and mapped to the host admin's `GosazAdmin.react` instance to prevent duplicate React runtime errors.
-
-3. **Extension Entry Point (`web/src/index.tsx`):**
-   The extension exports a default function that receives the `GosazAdminAPI` object (`api`):
-   ```tsx
-   export default function (api: any) {
-     const React = api.react;
-     const { Card, CardHeader, CardTitle, CardContent, Button } = api.ui;
-
-     api.registerWidget("analytics-summary", AnalyticsWidget);
-     api.registerPage({ path: "analytics", title: "Analytics", nav: { label: "Analytics" } }, AnalyticsPage);
-   }
-   ```
-
-## Building & Running
-
-### 1. Build the Frontend Extension
+A pre-built `web/dist/index.js` is checked in. From the repository root:
 
 ```bash
-cd web
-npm run build
+go run ./examples/admin-extension
 ```
 
-This compiles `web/src/index.tsx` into `web/dist/index.js`. A pre-compiled bundle is included so the example can run immediately.
-
-### 2. Run the Go Application
+Or from this directory:
 
 ```bash
 go run .
 ```
 
-Open `http://localhost:8080/admin/` in your browser. The admin console will boot, discover the registered extension, dynamically import `/admin/ext/analytics/index.js`, and mount the custom widget and page.
+The server listens on `http://localhost:8080/admin/` and serves the extension bundle at `http://localhost:8080/admin/ext/analytics/index.js`.
 
-## Security Considerations
+## Rebuild the frontend bundle
 
-- **Same-Origin Trust:** Extensions execute in the same origin as the admin user's active session and are equivalent to code shipped by the application owner.
-- **Embedded Assets:** Assets must be served from Go `fs.FS` filesystems only. External script URLs and CDNs are not permitted, keeping Content Security Policy (`script-src 'self'`) intact.
-- **REST Permissions:** Extensions only provide frontend UI. Backend data fetching and actions continue through standard Gosaz REST APIs subject to all existing permission and authentication checks.
+If you edit `web/src/index.tsx`, install dependencies and rebuild `web/dist/index.js` before running Go:
+
+```bash
+cd web
+npm install
+npm run build
+```
+
+## See also
+
+- [Admin UI extensions](../../docs-site/docs/admin/extensions.md)
+- [Admin overview](../../docs-site/docs/admin/overview.md)

@@ -1,22 +1,34 @@
 [
   {
-    "query": "How do I define a custom Serializer with ReadOnlyFields and register a ViewSet on api.Router?",
+    "query": "How do I configure BaseViewSet with ReadOnlyRequestFields, RejectUnknownRequestFields, and OperationOnlyFields?",
     "expected_trigger": true
   },
   {
-    "query": "Why did Router.Register panic with a queryset mismatch on my ViewSet?",
+    "query": "Why did apiRouter.Register panic in CheckConfiguration on my ViewSet?",
     "expected_trigger": true
   },
   {
-    "query": "How do I configure TokenAuthentication, IsAuthenticated, and throttling on a Gosaz ViewSet?",
+    "query": "How do I implement a custom Permission with ObjectRuleReporter so List does not scan the whole table?",
     "expected_trigger": true
   },
   {
-    "query": "How do I configure ListDisplay and Fieldsets in the Gosaz admin UI?",
+    "query": "Why does my ViewSet return 403 instead of 401 for unauthenticated requests with SessionAuthentication?",
+    "expected_trigger": true
+  },
+  {
+    "query": "How do I populate paths and schemas in docs.NewOpenAPIGenerator using api.DocsRoutes?",
+    "expected_trigger": true
+  },
+  {
+    "query": "How do I test a ViewSet in-process with apitest.NewApp and AsPrincipal?",
+    "expected_trigger": true
+  },
+  {
+    "query": "How do I define a ManyToManyField relation and generate a SQL migration in Gosaz?",
     "expected_trigger": false
   },
   {
-    "query": "How do I write a BeforeCreate hook on a Gosaz schema model?",
+    "query": "How do I register an embedded React UI extension on admin.Site?",
     "expected_trigger": false
   }
 ]

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Gosaz"
+  short_description: "Route Gosaz v0.5.x tasks, CLI workflows, hard rules, and known gaps."
+  default_prompt: "Help me start or structure a Gosaz application and pick the right workflow."
