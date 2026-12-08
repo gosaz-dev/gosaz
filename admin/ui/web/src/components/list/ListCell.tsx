@@ -4,6 +4,7 @@ import {
   fieldTypeKind,
   isDateFieldType,
   isNumericFieldType,
+  isUnsetForeignKey,
 } from "../../lib/field-types";
 import { TableCell } from "../ui/table";
 import { EmptyValue } from "../ui/empty-state";
@@ -188,7 +189,8 @@ export function ListCell({
     val === null ||
     val === undefined ||
     val === "" ||
-    isZeroTimeValue(val, isDate);
+    isZeroTimeValue(val, isDate) ||
+    (relation !== undefined && isUnsetForeignKey(val));
   const isObjectValue =
     !isEmpty && typeof val === "object" && !(val instanceof Date);
 

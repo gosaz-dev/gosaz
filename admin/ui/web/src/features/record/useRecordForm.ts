@@ -221,8 +221,9 @@ export function useRecordForm({
             form.getValues(),
             metadata?.fields ?? []
           );
-          const hasLocalEdits =
-            Object.keys(currentChanges).length > 0 || inlineChangeCount > 0;
+          // Inline rows live outside the parent form, so only unsaved parent
+          // fields decide whether adopting the server copy would lose input.
+          const hasLocalEdits = Object.keys(currentChanges).length > 0;
           if (hasLocalEdits) {
             // Keep unsaved user input intact and notify the user.
             setServerUpdateAvailable(true);
@@ -250,7 +251,6 @@ export function useRecordForm({
     objectData,
     metadata,
     baselineData,
-    inlineChangeCount,
     initialFormErrors,
     form,
   ]);
@@ -413,15 +413,27 @@ export function useRecordForm({
         const created = await createMutation.mutateAsync(values);
         const createdId =
           created?.id ?? created?.ID ?? created?.Id ?? created?.pk;
-        if (createdId !== undefined && createdId !== null && createdId !== "") {
+        const hasCreatedId =
+          createdId !== undefined && createdId !== null && createdId !== "";
+        if (hasCreatedId) {
           createdIdInThisSave = createdId;
           createdParentIdRef.current = createdId;
           await persistInlineRelations(createdId);
         }
-        toast({
-          title: "Success",
-          description: `${metadata?.verbose_name} created successfully`,
-        });
+        if (!hasCreatedId && inlineChangeCount > 0) {
+          // Without the new id the inline rows cannot be linked to the parent.
+          toast({
+            title: `${metadata?.verbose_name} created, but inline items were not saved`,
+            description:
+              "The server response did not include the new record's id. Open the record and add the inline items again.",
+            variant: "destructive",
+          });
+        } else {
+          toast({
+            title: "Success",
+            description: `${metadata?.verbose_name} created successfully`,
+          });
+        }
       } else if (mode === "create" && createdIdInThisSave !== null) {
         // Parent already created in an earlier attempt where inline failed;
         // update only changed fields if any, then retry inline persistence.
@@ -435,6 +447,8 @@ export function useRecordForm({
             id: createdIdInThisSave,
             data: changes,
           });
+          // The parent is saved; a retry after an inline failure must not resend it.
+          setBaselineData(values);
         }
         await persistInlineRelations(createdIdInThisSave);
         toast({
@@ -449,6 +463,8 @@ export function useRecordForm({
         );
         if (Object.keys(changes).length > 0) {
           await updateMutation.mutateAsync({ id: objectId, data: changes });
+          // The parent is saved; a retry after an inline failure must not resend it.
+          setBaselineData(values);
         }
         await persistInlineRelations(objectId);
         toast({

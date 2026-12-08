@@ -163,6 +163,89 @@ describe("useRecordForm (R4 & R5)", () => {
     expect(result.current.displayedFormErrors.length).toBeGreaterThan(0);
   });
 
+  it("does not resend saved parent changes when an edit save is retried after inline items failed", async () => {
+    const wrapper = makeWrapper();
+    updateMutateAsyncMock.mockResolvedValue({ id: 1, name: "Renamed" });
+    const persistInline = vi
+      .fn()
+      .mockRejectedValueOnce(new InlinePersistError("Inline row failed", {}, {}, {}))
+      .mockResolvedValueOnce(undefined);
+    const onNavigateList = vi.fn();
+
+    const { result } = renderHook(
+      () =>
+        useRecordForm({
+          modelName: "products",
+          objectId: "1",
+          mode: "edit",
+          isExisting: true,
+          readOnly: false,
+          metadata: testMetadata,
+          objectData: { id: 1, name: "Jacket" },
+          inlineChangeCount: 1,
+          resetInlineData: vi.fn(),
+          persistInlineRelations: persistInline,
+          onNavigateList,
+        }),
+      { wrapper }
+    );
+
+    act(() => {
+      result.current.handleFieldChange("name", "Renamed");
+    });
+    await act(async () => {
+      await result.current.submitForm();
+    });
+    expect(updateMutateAsyncMock).toHaveBeenCalledTimes(1);
+    expect(onNavigateList).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await result.current.submitForm();
+    });
+    expect(updateMutateAsyncMock).toHaveBeenCalledTimes(1);
+    expect(persistInline).toHaveBeenCalledTimes(2);
+    expect(onNavigateList).toHaveBeenCalledTimes(1);
+  });
+
+  it("warns loudly when a create response has no id and inline items could not be saved", async () => {
+    const wrapper = makeWrapper();
+    createMutateAsyncMock.mockResolvedValueOnce({ name: "No id" });
+    const persistInline = vi.fn().mockResolvedValue(undefined);
+
+    const { result } = renderHook(
+      () =>
+        useRecordForm({
+          modelName: "products",
+          objectId: "",
+          mode: "create",
+          isExisting: false,
+          readOnly: false,
+          metadata: testMetadata,
+          objectData: undefined,
+          inlineChangeCount: 2,
+          resetInlineData: vi.fn(),
+          persistInlineRelations: persistInline,
+          onNavigateList: vi.fn(),
+        }),
+      { wrapper }
+    );
+
+    act(() => {
+      result.current.handleFieldChange("name", "No id");
+    });
+    await act(async () => {
+      await result.current.submitForm();
+    });
+
+    expect(persistInline).not.toHaveBeenCalled();
+    expect(toastMock).toHaveBeenCalledWith(
+      expect.objectContaining({ variant: "destructive" })
+    );
+    expect(toastMock).not.toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Success" })
+    );
+  });
+
   it("R5(b): covers parent save + inline persistence with a single isSubmitting state and prevents double submit", async () => {
     const wrapper = makeWrapper();
     let resolveInline!: () => void;

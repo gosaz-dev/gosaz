@@ -272,16 +272,15 @@ export function SearchableSelect({
       return;
     }
 
-    if (
-      e.key === "Enter" &&
-      open &&
-      options &&
-      effectiveActiveIndex >= 0 &&
-      e.target !== clearRef.current
-    ) {
-      const option = options[effectiveActiveIndex];
+    if (e.key === "Enter" && open && e.target !== clearRef.current) {
+      // Enter inside the open popup never submits the surrounding form; it
+      // selects the highlighted option when there is one.
+      e.preventDefault();
+      const option =
+        options && effectiveActiveIndex >= 0
+          ? options[effectiveActiveIndex]
+          : undefined;
       if (option) {
-        e.preventDefault();
         selectOption(option);
       }
     }

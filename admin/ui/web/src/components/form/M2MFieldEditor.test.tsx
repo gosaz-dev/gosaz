@@ -141,4 +141,27 @@ describe("M2MFieldEditor", () => {
       expect(onChange).not.toHaveBeenCalled();
     });
   });
+
+  it("retries a chip label lookup that failed once the selection changes", async () => {
+    const getObjectSpy = vi
+      .spyOn(adminAPI, "getObject")
+      .mockRejectedValueOnce(new Error("network"))
+      .mockImplementation(async (_model: string, id: string | number) => ({
+        id,
+        name: `Tag ${id}`,
+      }));
+
+    const { rerender } = render(
+      <M2MFieldEditor label="Tags" relatedModel="tags" value={[7]} onChange={vi.fn()} />
+    );
+    await waitFor(() => expect(getObjectSpy).toHaveBeenCalledTimes(1));
+    expect(screen.getByText("#7")).toBeInTheDocument();
+
+    rerender(
+      <M2MFieldEditor label="Tags" relatedModel="tags" value={[7, 8]} onChange={vi.fn()} />
+    );
+
+    expect(await screen.findByText("Tag 7")).toBeInTheDocument();
+    expect(await screen.findByText("Tag 8")).toBeInTheDocument();
+  });
 });

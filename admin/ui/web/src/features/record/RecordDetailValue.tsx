@@ -6,6 +6,7 @@ import { EmptyValue } from "../../components/ui/empty-state";
 import { StatusBadge } from "../../components/ui/status-badge";
 import { isZeroTime, toDateInput } from "../../components/form/datetime";
 import { resolveFieldKind } from "../../components/form/resolve-field-kind";
+import { isUnsetForeignKey } from "../../lib/field-types";
 
 function extractObjectLabel(obj: any): string | undefined {
   if (!obj || typeof obj !== "object") return undefined;
@@ -206,8 +207,7 @@ export function RecordDetailValue({
         typeof value === "object" && value !== null
           ? (value as any).id
           : value;
-      // Go models store an unset integer foreign key as 0.
-      if (fkId === null || fkId === undefined || fkId === "" || fkId === 0 || fkId === "0") {
+      if (isUnsetForeignKey(fkId)) {
         return <EmptyValue />;
       }
       const siblingDisplay = record?.[`${field.name}__display`];

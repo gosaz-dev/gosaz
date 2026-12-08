@@ -1,3 +1,4 @@
+import type React from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SearchableSelect } from "./searchable-select";
@@ -155,6 +156,32 @@ describe("SearchableSelect", () => {
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent("Service unavailable");
     expect(screen.queryByText(/No items found/i)).not.toBeInTheDocument();
+  });
+
+  it("does not let Enter in the open search box submit the surrounding form", async () => {
+    vi.useFakeTimers();
+    const onChange = vi.fn();
+    const onSubmit = vi.fn((e: React.FormEvent) => e.preventDefault());
+    autocompleteMock.mockResolvedValue({ results: [] });
+
+    render(
+      <form onSubmit={onSubmit}>
+        <SearchableSelect model="categories" value={null} onChange={onChange} />
+      </form>
+    );
+
+    fireEvent.click(screen.getByRole("combobox"));
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+      await Promise.resolve();
+    });
+
+    const input = screen.getByPlaceholderText("Search...");
+    fireEvent.change(input, { target: { value: "cat" } });
+    // No option is highlighted: Enter must be swallowed, not submit the form.
+    const notCancelled = fireEvent.keyDown(input, { key: "Enter" });
+    expect(notCancelled).toBe(false);
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("exposes combobox ARIA attributes and supports ArrowDown, ArrowUp, Enter, and Escape", async () => {

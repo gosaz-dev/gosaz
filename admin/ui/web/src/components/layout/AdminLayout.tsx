@@ -113,6 +113,9 @@ export function deriveUserRole(
   return undefined;
 }
 
+// Matches Tailwind's `lg` breakpoint, where the sidebar stops being a drawer.
+const DESKTOP_SIDEBAR_QUERY = "(min-width: 1024px)";
+
 export default function AdminLayout({
   children,
 }: {
@@ -120,8 +123,10 @@ export default function AdminLayout({
 }) {
   const { data: modelsData } = useModels();
   const { data: configData } = useConfig();
-  const logoutMutation = useLogout();
   const navigate = useNavigate();
+  const logoutMutation = useLogout({
+    onSettled: () => navigate({ to: "/login" }),
+  });
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const mobileNavButtonRef = useRef<HTMLButtonElement>(null);
@@ -158,6 +163,24 @@ export default function AdminLayout({
     setSidebarOpen(false);
   }, [location.pathname]);
 
+  // The drawer is hidden with CSS at the lg breakpoint, but a Radix dialog
+  // left open keeps its scroll lock and focus trap. Close it on widening.
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return;
+    }
+    const mql = window.matchMedia(DESKTOP_SIDEBAR_QUERY);
+    const onChange = (e: { matches: boolean }) => {
+      if (e.matches) setSidebarOpen(false);
+    };
+    if (typeof mql.addEventListener === "function") {
+      mql.addEventListener("change", onChange);
+      return () => mql.removeEventListener("change", onChange);
+    }
+    mql.addListener(onChange);
+    return () => mql.removeListener(onChange);
+  }, []);
+
   const handleReturnMobileNavFocus = useCallback(() => {
     mobileNavButtonRef.current?.focus();
   }, []);
@@ -177,10 +200,8 @@ export default function AdminLayout({
   }, [modelsData]);
 
   const handleLogout = useCallback(() => {
-    logoutMutation.mutate(undefined, {
-      onSettled: () => navigate({ to: "/login" }),
-    });
-  }, [logoutMutation, navigate]);
+    logoutMutation.mutate();
+  }, [logoutMutation]);
 
   const models = useMemo(() => modelsData?.models || [], [modelsData?.models]);
   const plugins = useMemo(

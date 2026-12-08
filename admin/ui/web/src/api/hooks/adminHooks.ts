@@ -149,17 +149,26 @@ function invalidateModelMutationQueries(
   void queryClient.invalidateQueries({ queryKey: adminKeys.activities() });
 }
 
-// Logout mutation (clears local token and query cache even if the request fails)
+// Logout mutation (clears local token and query cache even if the request fails).
+// The caller's onSettled (typically navigating to /login) runs first and is
+// awaited, so mounted queries are gone before the cache is cleared and cannot
+// refetch without a token.
 export function useLogout(options?: UseMutationOptions<{ message?: string }, Error, void>) {
   const queryClient = useQueryClient();
   const { onSettled, ...rest } = options ?? {};
 
   return useMutation({
-    mutationFn: () => adminAPI.logout(),
+    mutationFn: async () => {
+      await queryClient.cancelQueries();
+      return adminAPI.logout();
+    },
     ...rest,
-    onSettled: (data, error, variables, onMutateResult, context) => {
-      queryClient.clear();
-      onSettled?.(data, error, variables, onMutateResult, context);
+    onSettled: async (data, error, variables, onMutateResult, context) => {
+      try {
+        await onSettled?.(data, error, variables, onMutateResult, context);
+      } finally {
+        queryClient.clear();
+      }
     },
   });
 }

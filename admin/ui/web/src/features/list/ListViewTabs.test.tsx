@@ -93,4 +93,38 @@ describe("ListViewTabs", () => {
     expect(viewMenuBtn).toBeInTheDocument();
     expect(tablist).not.toContainElement(viewMenuBtn);
   });
+
+  it("keeps one tab stop and moves focus between tabs with arrow, Home and End keys", () => {
+    const onSelectView = vi.fn();
+    render(
+      <ListViewTabs
+        savedViews={VIEWS}
+        selectedSavedView="v1"
+        onSelectView={onSelectView}
+        onOpenSaveView={vi.fn()}
+        onDeleteView={vi.fn()}
+      />
+    );
+
+    const all = screen.getByTestId("view-tab-all");
+    const v1 = screen.getByTestId("view-tab-v1");
+    const v2 = screen.getByTestId("view-tab-v2");
+    expect(v1).toHaveAttribute("tabindex", "0");
+    expect(all).toHaveAttribute("tabindex", "-1");
+    expect(v2).toHaveAttribute("tabindex", "-1");
+
+    v1.focus();
+    fireEvent.keyDown(v1, { key: "ArrowRight" });
+    expect(v2).toHaveFocus();
+    fireEvent.keyDown(v2, { key: "ArrowRight" });
+    expect(all).toHaveFocus();
+    fireEvent.keyDown(all, { key: "ArrowLeft" });
+    expect(v2).toHaveFocus();
+    fireEvent.keyDown(v2, { key: "Home" });
+    expect(all).toHaveFocus();
+    fireEvent.keyDown(all, { key: "End" });
+    expect(v2).toHaveFocus();
+    // Moving focus does not switch views; activation stays explicit.
+    expect(onSelectView).not.toHaveBeenCalled();
+  });
 });

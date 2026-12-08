@@ -176,6 +176,29 @@ describe("AdminAPIClient 401 auth redirect handling", () => {
     expect(hrefSetter).not.toHaveBeenCalled();
   });
 
+  it("does not redirect with a return path when a 401 arrives during logout", async () => {
+    setAdminPrefixMeta("/ops/admin");
+    mockLocation("/ops/admin/orders/42", "");
+
+    const client = new AdminAPIClient("/ops/admin/api");
+    const axiosInstance = (client as any).client;
+    const rejectedHandler = axiosInstance.interceptors.response.handlers[0].rejected;
+    const logoutErr = { response: { status: 401 }, config: { url: "/logout" } } as AxiosError;
+    vi.spyOn(axiosInstance, "post").mockImplementation(async () => {
+      // A refetch racing the logout also gets a 401 once the token is gone.
+      const refetchErr = { response: { status: 401 }, config: { url: "/meta" } } as AxiosError;
+      await expect(rejectedHandler(refetchErr)).rejects.toBe(refetchErr);
+      return rejectedHandler(logoutErr);
+    });
+
+    await expect(client.logout()).rejects.toBe(logoutErr);
+    const lateErr = { response: { status: 401 }, config: { url: "/config" } } as AxiosError;
+    await expect(rejectedHandler(lateErr)).rejects.toBe(lateErr);
+
+    expect(hrefSetter).not.toHaveBeenCalled();
+    expect(localStorage.getItem("admin_token")).toBeNull();
+  });
+
   it("clears token and redirects with return path when downloadExport receives 401", async () => {
     setAdminPrefixMeta("/ops/admin");
     mockLocation("/ops/admin/currencies", "?page=2");

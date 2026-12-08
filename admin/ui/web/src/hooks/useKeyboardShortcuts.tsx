@@ -7,6 +7,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Keyboard } from "lucide-react";
+import { hasOpenModalDialog } from "@/lib/modal";
 
 export interface KeyboardShortcut {
   key: string;
@@ -219,12 +220,6 @@ export function ShortcutHelpDialog({
   );
 }
 
-function hasOpenModalDialog(): boolean {
-  return (
-    typeof document !== "undefined" &&
-    document.querySelector('[role="dialog"], [role="alertdialog"]') !== null
-  );
-}
 
 // Hook for showing keyboard shortcuts dialog
 export function useShortcutHelp() {

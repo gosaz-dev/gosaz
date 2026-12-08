@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { Bookmark, MoreHorizontal, Trash2 } from "lucide-react";
 import type { SavedView } from "../../api/types";
 import { ConfirmationDialog } from "../../components/ui/confirmation-dialog";
@@ -21,6 +21,37 @@ export interface ListViewTabsProps {
 }
 
 /**
+ * Moves focus between tabs per the WAI-ARIA tabs pattern. Activation stays
+ * manual (Enter or Space) because switching views refetches the list.
+ */
+function handleTablistKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+  const tabs = Array.from(
+    event.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')
+  );
+  const current = tabs.indexOf(event.target as HTMLElement);
+  if (current === -1 || tabs.length === 0) return;
+  let next: number;
+  switch (event.key) {
+    case "ArrowRight":
+      next = (current + 1) % tabs.length;
+      break;
+    case "ArrowLeft":
+      next = (current - 1 + tabs.length) % tabs.length;
+      break;
+    case "Home":
+      next = 0;
+      break;
+    case "End":
+      next = tabs.length - 1;
+      break;
+    default:
+      return;
+  }
+  event.preventDefault();
+  tabs[next].focus();
+}
+
+/**
  * Horizontal tab strip for "All" and saved views, with a "+ Save view" trigger
  * and per-tab menu for deleting a saved view.
  */
@@ -38,6 +69,8 @@ export function ListViewTabs({
   );
   const activeSavedView =
     savedViews.find((view) => view.id === selectedSavedView) ?? null;
+  // The single tab stop; falls back to "All" when the selected view is gone.
+  const tabStopId = activeSavedView ? activeSavedView.id : "";
 
   return (
     <>
@@ -46,11 +79,13 @@ export function ListViewTabs({
         role="tablist"
         aria-label="Saved views"
         className="flex items-center gap-1"
+        onKeyDown={handleTablistKeyDown}
       >
         <button
           type="button"
           role="tab"
           aria-selected={selectedSavedView === ""}
+          tabIndex={tabStopId === "" ? 0 : -1}
           data-testid="view-tab-all"
           onClick={() => onSelectView("")}
           className={cn(
@@ -76,6 +111,7 @@ export function ListViewTabs({
               type="button"
               role="tab"
               aria-selected={isSelected}
+              tabIndex={tabStopId === view.id ? 0 : -1}
               data-testid={`view-tab-${view.id}`}
               onClick={() => onSelectView(view.id)}
               className={cn(

@@ -109,14 +109,17 @@ test.describe('workbench list', () => {
     expect(firstId).toBeTruthy();
     expect(secondId).toBeTruthy();
 
-    // j/k move a roving tabindex (the focused row is the only tabbable one).
+    // j/k move a roving tabindex and real keyboard focus together.
     await page.keyboard.press('j');
     await expect(rows.nth(0)).toHaveAttribute('tabindex', '0');
+    await expect(rows.nth(0)).toBeFocused();
     await page.keyboard.press('j');
     await expect(rows.nth(1)).toHaveAttribute('tabindex', '0');
     await expect(rows.nth(0)).toHaveAttribute('tabindex', '-1');
+    await expect(rows.nth(1)).toBeFocused();
     await page.keyboard.press('k');
     await expect(rows.nth(0)).toHaveAttribute('tabindex', '0');
+    await expect(rows.nth(0)).toBeFocused();
 
     await page.keyboard.press('x');
     const bulkToolbar = page.getByTestId('bulk-toolbar');
@@ -138,6 +141,17 @@ test.describe('workbench list', () => {
     await rows.nth(1).locator('td').nth(2).click();
     await expect(inspector).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`[?&]open=${secondId}(?:&|$)`));
+
+    await page.keyboard.press('Escape');
+    await expect(inspector).toHaveCount(0);
+
+    // After a mouse click, moving with k and pressing Enter must open the
+    // highlighted row, not the row that was clicked.
+    await page.keyboard.press('k');
+    await expect(rows.nth(0)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(inspector).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`[?&]open=${firstId}(?:&|$)`));
 
     await page.keyboard.press('Escape');
     await expect(inspector).toHaveCount(0);

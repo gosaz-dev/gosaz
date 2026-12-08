@@ -254,6 +254,58 @@ describe("deriveUserRole and AdminLayout role label", () => {
   });
 });
 
+describe("AdminLayout mobile drawer on resize", () => {
+  const originalMatchMedia = window.matchMedia;
+
+  afterEach(() => {
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      writable: true,
+      value: originalMatchMedia,
+    });
+    cleanup();
+  });
+
+  it("closes the mobile drawer when the viewport widens to the desktop sidebar", async () => {
+    const { fireEvent, act } = await import("@testing-library/react");
+    const listeners = new Set<(e: { matches: boolean }) => void>();
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      writable: true,
+      value: (query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener: (_: string, cb: (e: { matches: boolean }) => void) => listeners.add(cb),
+        removeEventListener: (_: string, cb: (e: { matches: boolean }) => void) => listeners.delete(cb),
+        addListener: (cb: (e: { matches: boolean }) => void) => listeners.add(cb),
+        removeListener: (cb: (e: { matches: boolean }) => void) => listeners.delete(cb),
+      }),
+    });
+    localStorage.setItem("admin_token", "tok");
+    locationMock.mockReturnValue({ pathname: "/", searchStr: "" });
+    useConfigMock.mockReturnValue({
+      data: { user: { username: "alice", is_superuser: true } },
+    } as any);
+    useModelsMock.mockReturnValue({ data: { models: [] } });
+
+    render(
+      <AdminLayout>
+        <div>Body</div>
+      </AdminLayout>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
+    expect(screen.getByRole("dialog", { name: "Admin navigation" })).toBeInTheDocument();
+
+    act(() => {
+      listeners.forEach((cb) => cb({ matches: true }));
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "Admin navigation" })).not.toBeInTheDocument();
+    });
+  });
+});
+
 describe("AdminLayout extension page subscription", () => {
   beforeEach(() => {
     vi.clearAllMocks();

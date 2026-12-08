@@ -37,6 +37,9 @@ export class AdminAPIClient {
   private client: AxiosInstance;
   private baseURL: string;
   private isRedirectingToLogin = false;
+  // Set while logging out: 401s from the logout call or from refetches racing
+  // it must not send the browser to /login?redirect=<previous user's page>.
+  private isLoggingOut = false;
 
   constructor(baseURL: string = withAdminPrefix("/api")) {
     this.baseURL = baseURL;
@@ -79,7 +82,11 @@ export class AdminAPIClient {
 
   private handleUnauthorized(): void {
     localStorage.removeItem("admin_token");
-    if (this.isRedirectingToLogin || typeof window === "undefined") {
+    if (
+      this.isLoggingOut ||
+      this.isRedirectingToLogin ||
+      typeof window === "undefined"
+    ) {
       return;
     }
     const currentPath = window.location.pathname;
@@ -201,10 +208,12 @@ export class AdminAPIClient {
     // Try standard auth endpoint
     const response = await this.client.post("/login", credentials);
     this.isRedirectingToLogin = false;
+    this.isLoggingOut = false;
     return response.data;
   }
 
   async logout(): Promise<{ message?: string }> {
+    this.isLoggingOut = true;
     try {
       const response = await this.client.post("/logout");
       return response.data ?? {};

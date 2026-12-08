@@ -107,6 +107,36 @@ describe("RecordInspector", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it("renders an unset foreign key stored as 0 as empty instead of #0", () => {
+    useModelDetailMock.mockReturnValue({
+      data: { id: 42, number: "ORD-42", status: "paid", customer_id: 0 },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    const metadata: Metadata = {
+      ...METADATA,
+      list_display: ["id", "number", "customer_id"],
+      fields: [
+        ...METADATA.fields,
+        { name: "customer_id", label: "Customer", type: "integer", widget: "foreign_key", required: false, read_only: false },
+      ],
+      relations: [{ name: "customer", type: "foreign_key", related_model: "customers", label: "Customer" }],
+    };
+    render(
+      <RecordInspector
+        modelName="orders"
+        recordId="42"
+        metadata={metadata}
+        navigate={vi.fn() as unknown as ReturnType<typeof useNavigate>}
+        onClose={vi.fn()}
+        onDelete={vi.fn()}
+      />
+    );
+    expect(screen.getByText("Customer")).toBeInTheDocument();
+    expect(screen.queryByText("#0")).toBeNull();
+  });
+
   it("routes 'Open full record' to the view page when permissions.change is false", () => {
     const navigate = vi.fn() as unknown as ReturnType<typeof useNavigate>;
     render(

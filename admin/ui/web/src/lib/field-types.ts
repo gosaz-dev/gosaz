@@ -91,3 +91,13 @@ export function isDateFieldType(type?: string): boolean {
   const kind = fieldTypeKind(type);
   return kind === "date" || kind === "datetime";
 }
+
+/**
+ * Reports whether a foreign-key value means "no related record". Go models
+ * store an unset integer foreign key as 0, so 0 and "0" count as unset.
+ */
+export function isUnsetForeignKey(val: unknown): boolean {
+  return (
+    val === null || val === undefined || val === "" || val === 0 || val === "0"
+  );
+}

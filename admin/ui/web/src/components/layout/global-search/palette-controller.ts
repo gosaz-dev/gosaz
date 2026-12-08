@@ -1,3 +1,5 @@
+import { hasOpenModalDialog } from "@/lib/modal";
+
 export interface PaletteController {
   isOpen: () => boolean;
   open: () => void;
@@ -42,12 +44,6 @@ function hasListSearchInput(): boolean {
   );
 }
 
-function hasOpenModalDialog(): boolean {
-  return (
-    typeof document !== "undefined" &&
-    document.querySelector('[role="dialog"], [role="alertdialog"]') !== null
-  );
-}
 
 function handleDocumentKeyDown(e: KeyboardEvent) {
   const controller = Array.from(activeControllers).pop();

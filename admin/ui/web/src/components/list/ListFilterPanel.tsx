@@ -22,6 +22,11 @@ type ListFilterPanelProps = {
   onClose?: () => void;
 };
 
+// 0 and false are real filter values; only missing or empty means "All".
+function hasFilterValue(value: unknown): boolean {
+  return value !== undefined && value !== null && value !== "";
+}
+
 export function ListFilterPanel({
   filters,
   activeFilters,
@@ -199,7 +204,11 @@ export function ListFilterPanel({
               </label>
               {isChoice ? (
                 <Select
-                  value={activeFilters[filter.name] ? String(activeFilters[filter.name]) : "__all__"}
+                  value={
+                    hasFilterValue(activeFilters[filter.name])
+                      ? String(activeFilters[filter.name])
+                      : "__all__"
+                  }
                   onValueChange={(v) =>
                     setFilterValue(filter.name, v === "__all__" ? "" : v)
                   }
@@ -222,8 +231,7 @@ export function ListFilterPanel({
               ) : isBoolean ? (
                 <Select
                   value={
-                    activeFilters[filter.name] !== undefined &&
-                    activeFilters[filter.name] !== ""
+                    hasFilterValue(activeFilters[filter.name])
                       ? String(activeFilters[filter.name])
                       : "__all__"
                   }

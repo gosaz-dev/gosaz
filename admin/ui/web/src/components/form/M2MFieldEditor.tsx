@@ -103,7 +103,9 @@ export function M2MFieldEditor({
           }));
         })
         .catch(() => {
-          // Leave fallback label in place if lookup fails.
+          // Keep the #id fallback, and forget the attempt so the next
+          // selection change retries this id instead of leaving it stuck.
+          fetchedIdsRef.current.delete(key);
         });
     }
   }, [relatedModel, missingIdsKey]);

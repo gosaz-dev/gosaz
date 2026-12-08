@@ -23,6 +23,7 @@ import {
   fieldTypeKind,
   isDateFieldType,
   isNumericFieldType,
+  isUnsetForeignKey,
 } from "../../lib/field-types";
 
 export interface RecordInspectorProps {
@@ -66,7 +67,8 @@ function renderFieldValue(
     val === null ||
     val === undefined ||
     val === "" ||
-    isZeroTimeValue(val, isDate)
+    isZeroTimeValue(val, isDate) ||
+    (relation !== undefined && isUnsetForeignKey(val))
   ) {
     return <EmptyValue />;
   }

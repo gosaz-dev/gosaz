@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fieldTypeKind } from "./field-types";
+import { fieldTypeKind, isUnsetForeignKey } from "./field-types";
 
 describe("fieldTypeKind", () => {
   it("normalizes PascalCase backend field types", () => {
@@ -76,5 +76,19 @@ describe("fieldTypeKind", () => {
     expect(fieldTypeKind("date_range")).toBe("other");
     expect(fieldTypeKind("foreign_key")).toBe("other");
     expect(fieldTypeKind("custom_unknown")).toBe("other");
+  });
+});
+
+describe("isUnsetForeignKey", () => {
+  it("treats null, empty and zero ids as unset", () => {
+    for (const v of [null, undefined, "", 0, "0"]) {
+      expect(isUnsetForeignKey(v)).toBe(true);
+    }
+  });
+
+  it("keeps real ids", () => {
+    for (const v of [1, "7", "abc", -1]) {
+      expect(isUnsetForeignKey(v)).toBe(false);
+    }
   });
 });

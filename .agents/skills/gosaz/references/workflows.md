@@ -40,7 +40,7 @@ npm run test -- --run
 ```
 
 5. Include the regenerated `admin/ui/dist/` files in your working tree so `.github/workflows/test.yml` (`frontend` job) sees a clean `git status --porcelain admin/ui/dist` after build.
-6. For end-to-end browser flows, add or update Playwright tests in `tests/e2e/admin/`.
+6. For end-to-end browser flows, add or update Playwright tests in `tests/e2e/admin/`, and update the route-by-scenario matrix in `tests/e2e/admin/COVERAGE.md` when you add a route or close a coverage gap.
 
 ## Adding a framework migration
 

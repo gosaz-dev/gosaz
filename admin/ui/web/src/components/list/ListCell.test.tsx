@@ -23,6 +23,28 @@ describe("ListCell", () => {
     widget: "foreign_key",
   };
 
+  it.each([0, "0"])("renders an unset foreign key stored as %j as empty, not a #0 link", (raw) => {
+    const obj = { id: 7, customer_id: raw };
+    render(
+      <table>
+        <tbody>
+          <tr>
+            <ListCell
+              fieldName="customer_id"
+              colIdx={1}
+              obj={obj}
+              field={customerField}
+              relation={customerRelation}
+              navigate={mockNavigate}
+            />
+          </tr>
+        </tbody>
+      </table>
+    );
+    expect(screen.queryByText("#0")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
   it("renders related-object label and muted #id when display mapping is present", () => {
     const navigate = vi.fn() as unknown as ReturnType<typeof useNavigate>;
     const obj = { id: 7, customer_id: 91 };

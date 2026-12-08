@@ -94,6 +94,10 @@ On each authenticated request, the auth middleware validates the bearer token an
 - If no identity row exists for the username, the router falls back to the configured `GOSAZ_ADMIN_USERNAME` / `GOSAZ_ADMIN_PASSWORD` credential, constructing an active staff superuser. A resolved identity row always takes precedence over environment credentials, so an inactive or non-staff database user cannot be bypassed.
 - The resolved user must have `IsStaff` or `IsSuperuser` set, otherwise the middleware returns HTTP `403` (`permission_denied`).
 
+### Return path after sign-in
+
+When an admin page loads without a valid token, or an API call returns HTTP `401`, the UI sends the browser to `<prefix>/login?redirect=<path>`, where `<path>` is the page that was open, relative to the admin prefix. After a successful login the UI navigates back to that path. The UI only follows a `redirect` value that resolves to a path inside the admin: absolute URLs, protocol-relative `//host` targets, backslashes, control characters and dot segments that would escape to another host are replaced with the dashboard (`/`).
+
 ### Login lockout
 
 Failed logins are counted per client IP (`ip:<ip>`) and per lowercase username (`user:<username>`). Five failed attempts within a 15-minute window lock that key out and return HTTP `429` (`too_many_attempts`) with a `Retry-After` header. A successful login clears the failure counts for both keys.

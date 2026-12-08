@@ -257,6 +257,42 @@ describe("adminHooks mutation callbacks", () => {
     }
   });
 
+  it("waits for the caller's onSettled before clearing the cache in useLogout", async () => {
+    const order: string[] = [];
+    vi.spyOn(queryClient, "clear").mockImplementation(() => {
+      order.push("clear");
+    });
+    let finishNavigation: () => void = () => {};
+    const onSettled = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          order.push("navigate:start");
+          finishNavigation = () => {
+            order.push("navigate:done");
+            resolve();
+          };
+        })
+    );
+    vi.mocked(adminAPI.logout).mockResolvedValueOnce({});
+
+    const { result } = renderHook(() => useLogout({ onSettled }), {
+      wrapper: createWrapper(),
+    });
+
+    let done: Promise<unknown> = Promise.resolve();
+    act(() => {
+      done = result.current.mutateAsync();
+    });
+    await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
+    expect(order).toEqual(["navigate:start"]);
+
+    await act(async () => {
+      finishNavigation();
+      await done;
+    });
+    expect(order).toEqual(["navigate:start", "navigate:done", "clear"]);
+  });
+
   it("clears QueryClient cache in useLogout even when /logout fails", async () => {
     queryClient.setQueryData(adminKeys.models(), { models: [{ name: "secret" }] });
     const clearSpy = vi.spyOn(queryClient, "clear");

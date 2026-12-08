@@ -49,6 +49,20 @@ describe("ListFilterPanel", () => {
     expect(screen.getByTestId("active-filters")).toHaveTextContent('"price__lte":"50"');
   });
 
+  it("shows an active choice whose value is 0 instead of All", () => {
+    render(
+      <ListFilterPanel
+        filters={[{ name: "priority", type: "choice", label: "Priority", choices: [
+          { value: 0, label: "Low" }, { value: 1, label: "High" },
+        ] }]}
+        activeFilters={{ priority: 0 }}
+        setActiveFilters={vi.fn()}
+        resetPage={vi.fn()}
+      />
+    );
+    expect(screen.getByTestId("filter-priority")).toHaveTextContent("Low");
+  });
+
   it("offers configured choices without inventing matching counts", () => {
     renderFilters([{ name: "status", type: "choice", label: "Status", choices: [
       { value: "open", label: "Open" }, { value: "closed", label: "Closed" },
