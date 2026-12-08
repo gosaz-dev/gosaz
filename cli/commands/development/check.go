@@ -31,6 +31,7 @@ func (c *CheckCommand) Definition() *cobra.Command {
 	cmd.Flags().Bool("golangci-lint", false, "Run golangci-lint (requires golangci-lint to be installed)")
 	cmd.Flags().Bool("all", false, "Run all available checks")
 	cmd.Flags().String("path", ".", "Path to check (default: current directory)")
+	core.MustMarkDirFlags(cmd, "path")
 	return cmd
 }
 

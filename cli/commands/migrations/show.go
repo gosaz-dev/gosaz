@@ -34,6 +34,7 @@ func (c *ShowCommand) Definition() *cobra.Command {
 	cmd.Flags().String("models", "./models", "Directory containing model definitions")
 	cmd.Flags().Bool("sql", false, "Show raw SQL (for specific migration, shows both up and down)")
 	cmd.Flags().Bool("verbose", false, "Enable verbose output including parse errors")
+	core.MustMarkDirFlags(cmd, "path", "models")
 	return cmd
 }
 

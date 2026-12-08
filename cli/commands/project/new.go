@@ -21,6 +21,11 @@ func generateHexSecret() (string, error) {
 	return hex.EncodeToString(buf[:]), nil
 }
 
+var (
+	projectTemplates = []string{"simple", "advanced"}
+	projectDatabases = []string{"postgres", "sqlite"}
+)
+
 // NewCommand creates the "new" command for creating new projects
 type NewCommand struct{}
 
@@ -41,6 +46,13 @@ func (c *NewCommand) Definition() *cobra.Command {
 	cmd.Flags().String("template", "", "Project template: simple or advanced (default: simple)")
 	cmd.Flags().String("database", "", "Database type: postgres or sqlite (default: postgres)")
 	cmd.Flags().Bool("docker", false, "Include Docker setup (Dockerfile and compose.yaml)")
+	core.MustMarkDirFlags(cmd, "path")
+	if err := cmd.RegisterFlagCompletionFunc("template", cobra.FixedCompletions(projectTemplates, cobra.ShellCompDirectiveNoFileComp)); err != nil {
+		panic(fmt.Sprintf("register --template completion on %q: %v", cmd.CommandPath(), err))
+	}
+	if err := cmd.RegisterFlagCompletionFunc("database", cobra.FixedCompletions(projectDatabases, cobra.ShellCompDirectiveNoFileComp)); err != nil {
+		panic(fmt.Sprintf("register --database completion on %q: %v", cmd.CommandPath(), err))
+	}
 	return cmd
 }
 
@@ -68,7 +80,7 @@ func (c *NewCommand) Execute(ctx *core.Context, args []string) error {
 	if templateFlag == "" {
 		prompt := &survey.Select{
 			Message: "Choose project template:",
-			Options: []string{"simple", "advanced"},
+			Options: projectTemplates,
 			Default: "simple",
 			Help:    "Simple: Django-like app structure (recommended for most projects)\nAdvanced: Includes domain/infra layers for clean architecture",
 		}
@@ -84,7 +96,7 @@ func (c *NewCommand) Execute(ctx *core.Context, args []string) error {
 	if dbFlag == "" {
 		prompt := &survey.Select{
 			Message: "Choose database type:",
-			Options: []string{"postgres", "sqlite"},
+			Options: projectDatabases,
 			Default: "postgres",
 		}
 		if err := survey.AskOne(prompt, &databaseType); err != nil {
