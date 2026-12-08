@@ -69,4 +69,32 @@ func TestNewServerMountsStaticFilesAtConfiguredURL(t *testing.T) {
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), `server.static_files_url "/"`)
 	})
+
+	// Regression for #654: route metacharacters let chi panic or produce a
+	// prefix that staticFilePath never matches, so they must be rejected.
+	t.Run("route metacharacters are errors", func(t *testing.T) {
+		tests := []struct {
+			name      string
+			staticURL string
+		}{
+			{name: "wildcard", staticURL: "/assets/*"},
+			{name: "param", staticURL: "/assets/{v}"},
+			{name: "unclosed param", staticURL: "/assets/{bad"},
+			{name: "query", staticURL: "/a?b"},
+			{name: "fragment", staticURL: "/a#b"},
+			{name: "space", staticURL: "/a b"},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				assert.NotPanics(t, func() {
+					_, err := NewServer(config.NewConfig(), &config.Settings{
+						Server: config.ServerSettings{StaticFilesPath: dir, StaticFilesURL: tt.staticURL},
+					}, nil)
+					require.Error(t, err)
+					assert.Contains(t, err.Error(), "server.static_files_url")
+					assert.Contains(t, err.Error(), "must be a literal path prefix")
+				})
+			})
+		}
+	})
 }

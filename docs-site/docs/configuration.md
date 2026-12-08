@@ -53,7 +53,7 @@ When `app.env` is `"production"`, `server.NewServer` enforces production checks,
 | `server.graceful_timeout` | `GOSAZ_SERVER_GRACEFUL_TIMEOUT` | `int` (seconds) | `30` | `Server.Shutdown` drain deadline |
 | `server.max_request_size` | `GOSAZ_SERVER_MAX_REQUEST_SIZE` | `int64` (bytes) | `10485760` (10 MiB) | `server.NewServer` (`RequestSizeLimit` when `> 0`) |
 | `server.static_files_path` | `GOSAZ_SERVER_STATIC_FILES_PATH` | `string` | `""` | `server.NewServer` (mounts `StaticFiles` at the `server.static_files_url` prefix when non-empty) |
-| `server.static_files_url` | `GOSAZ_SERVER_STATIC_FILES_URL` | `string` | `"/static"` | `server.NewServer` (mount prefix for `server.static_files_path`; empty means `"/static"`, must start with `/`, and cannot be `/`) |
+| `server.static_files_url` | `GOSAZ_SERVER_STATIC_FILES_URL` | `string` | `"/static"` | `server.NewServer` (mount prefix for `server.static_files_path`; empty means `"/static"`, must be a literal path prefix starting with `/` and cannot be `/`) |
 | `server.uploads_path` | `GOSAZ_SERVER_UPLOADS_PATH` | `string` | `""` | Populated on `ServerSettings`; not read by `server.NewServer` |
 | `server.uploads_url` | `GOSAZ_SERVER_UPLOADS_URL` | `string` | `"/media"` | Populated on `ServerSettings`; not read by `server.NewServer` |
 | `server.health_check_path` | `GOSAZ_SERVER_HEALTH_CHECK_PATH` | `string` | `"/health"` | `server.NewServer` (base path for health routes; `""` disables) |
