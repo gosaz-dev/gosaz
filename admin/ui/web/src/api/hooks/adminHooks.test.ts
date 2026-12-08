@@ -5,8 +5,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   useUpdateObject,
   useCreateObject,
+  useDeleteObject,
   useBulkDelete,
+  useExecuteAction,
+  useLogout,
   useModelList,
+  useModels,
+  useActivity,
   adminKeys,
 } from "./adminHooks";
 import { adminAPI } from "../client";
@@ -15,8 +20,13 @@ vi.mock("../client", () => ({
   adminAPI: {
     updateObject: vi.fn(),
     createObject: vi.fn(),
+    deleteObject: vi.fn(),
     bulkDelete: vi.fn(),
+    executeAction: vi.fn(),
+    logout: vi.fn(),
     listObjects: vi.fn(),
+    getMetadata: vi.fn(),
+    getActivity: vi.fn(),
   },
 }));
 
@@ -146,5 +156,128 @@ describe("adminHooks mutation callbacks", () => {
     expect(invalidateQueriesSpy).toHaveBeenCalledWith({
       queryKey: adminKeys.model("products"),
     });
+  });
+
+  it("keeps previous rows rendered in useModelList when params change while refetching", async () => {
+    const page1 = {
+      count: 2,
+      page: 1,
+      page_size: 20,
+      total_pages: 1,
+      results: [{ id: 1, title: "Laptop Pro" }],
+    };
+    const page2 = {
+      count: 1,
+      page: 1,
+      page_size: 20,
+      total_pages: 1,
+      results: [{ id: 2, title: "Wireless Mouse" }],
+    };
+    let resolveSecond!: (value: typeof page2) => void;
+    vi.mocked(adminAPI.listObjects)
+      .mockResolvedValueOnce(page1)
+      .mockImplementationOnce(
+        () => new Promise((resolve) => { resolveSecond = resolve; })
+      );
+
+    const { result, rerender } = renderHook(
+      ({ search }: { search?: string }) => useModelList("products", { page: 1, search }),
+      { initialProps: { search: undefined as string | undefined }, wrapper: createWrapper() }
+    );
+
+    await waitFor(() => expect(result.current.data).toEqual(page1));
+
+    rerender({ search: "mouse" });
+
+    // While the second request is in-flight, previous rows stay rendered.
+    await waitFor(() => expect(result.current.isFetching).toBe(true));
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.data).toEqual(page1);
+
+    await act(async () => {
+      resolveSecond(page2);
+    });
+
+    await waitFor(() => expect(result.current.data).toEqual(page2));
+  });
+
+  it("invalidates model, models (sidebar/dashboard), and activity caches on create, update, delete, bulkDelete, and executeAction", async () => {
+    vi.mocked(adminAPI.getMetadata).mockResolvedValue({ models: [], plugins: [] });
+    vi.mocked(adminAPI.getActivity).mockResolvedValue({ count: 0, limit: 8, offset: 0, results: [] });
+    vi.mocked(adminAPI.createObject).mockResolvedValue({ id: 1 });
+    vi.mocked(adminAPI.updateObject).mockResolvedValue({ id: 1 });
+    vi.mocked(adminAPI.deleteObject).mockResolvedValue(undefined);
+    vi.mocked(adminAPI.bulkDelete).mockResolvedValue({ deleted: 1 });
+    vi.mocked(adminAPI.executeAction).mockResolvedValue({ success: true, affected: 1 });
+
+    const { result } = renderHook(
+      () => ({
+        models: useModels(),
+        activity: useActivity({ limit: 8 }),
+        create: useCreateObject("products"),
+        update: useUpdateObject("products"),
+        remove: useDeleteObject("products"),
+        bulkRemove: useBulkDelete("products"),
+        action: useExecuteAction("products", "publish"),
+      }),
+      { wrapper: createWrapper() }
+    );
+
+    await waitFor(() => {
+      expect(result.current.models.isSuccess).toBe(true);
+      expect(result.current.activity.isSuccess).toBe(true);
+    });
+
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+
+    const cases: Array<() => Promise<unknown>> = [
+      () => result.current.create.mutateAsync({ title: "New" }),
+      () => result.current.update.mutateAsync({ id: 1, data: { title: "Edit" } }),
+      () => result.current.remove.mutateAsync(1),
+      () => result.current.bulkRemove.mutateAsync([1]),
+      () => result.current.action.mutateAsync({ ids: [1] }),
+    ];
+
+    for (const run of cases) {
+      invalidateSpy.mockClear();
+      vi.mocked(adminAPI.getMetadata).mockClear();
+      vi.mocked(adminAPI.getActivity).mockClear();
+
+      await act(async () => {
+        await run();
+      });
+
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: adminKeys.model("products") });
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: adminKeys.models() });
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: adminKeys.activities() });
+      await waitFor(() => {
+        expect(adminAPI.getMetadata).toHaveBeenCalledTimes(1);
+        expect(adminAPI.getActivity).toHaveBeenCalledTimes(1);
+      });
+    }
+  });
+
+  it("clears QueryClient cache in useLogout even when /logout fails", async () => {
+    queryClient.setQueryData(adminKeys.models(), { models: [{ name: "secret" }] });
+    const clearSpy = vi.spyOn(queryClient, "clear");
+    const onSettled = vi.fn();
+
+    vi.mocked(adminAPI.logout).mockRejectedValueOnce(new Error("Network error"));
+
+    const { result } = renderHook(() => useLogout({ onSettled }), {
+      wrapper: createWrapper(),
+    });
+
+    await act(async () => {
+      try {
+        await result.current.mutateAsync();
+      } catch {
+        // expected failure
+      }
+    });
+
+    expect(clearSpy).toHaveBeenCalledTimes(1);
+    expect(queryClient.getQueryData(adminKeys.models())).toBeUndefined();
+    expect(onSettled).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseApiError } from "./errors";
+import { parseApiError, getApiErrorStatus, isRetryableError } from "./errors";
 
 describe("parseApiError", () => {
   it("parses nested error shape correctly", () => {
@@ -183,5 +183,23 @@ describe("parseApiError", () => {
     const info = parseApiError(error, "Default fallback");
 
     expect(info.message).toBe("validation failed: password too short");
+  });
+});
+
+describe("getApiErrorStatus and isRetryableError", () => {
+  it("extracts status from axios response or top-level status", () => {
+    expect(getApiErrorStatus({ response: { status: 403 } })).toBe(403);
+    expect(getApiErrorStatus({ status: 404 })).toBe(404);
+    expect(getApiErrorStatus(new Error("boom"))).toBeUndefined();
+    expect(getApiErrorStatus(null)).toBeUndefined();
+  });
+
+  it("marks 4xx as non-retryable and 5xx/network errors as retryable", () => {
+    expect(isRetryableError({ response: { status: 400 } })).toBe(false);
+    expect(isRetryableError({ response: { status: 403 } })).toBe(false);
+    expect(isRetryableError({ response: { status: 404 } })).toBe(false);
+    expect(isRetryableError({ response: { status: 500 } })).toBe(true);
+    expect(isRetryableError({ response: { status: 503 } })).toBe(true);
+    expect(isRetryableError(new Error("Network Error"))).toBe(true);
   });
 });

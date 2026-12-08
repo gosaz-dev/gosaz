@@ -1,10 +1,12 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Database, Layers, Loader2, Plus } from "lucide-react";
+import { Layers, Loader2, Plus } from "lucide-react";
 import AdminLayout from "../components/layout/AdminLayout";
 import { useConfig, useMetadata } from "../api/hooks/adminHooks";
+import { getApiErrorStatus, parseApiError } from "../api/errors";
 import { SDUIRoot } from "../components/sdui/DynamicRenderer";
 import { Button } from "../components/ui/button";
+import { ErrorState } from "../components/ui/error-state";
 import { StatTile } from "../components/widgets/stat-tile";
 import { RecentActivityPanel } from "../features/dashboard/RecentActivityPanel";
 import { ModelsPanel } from "../features/dashboard/ModelsPanel";
@@ -38,6 +40,7 @@ export default function DashboardPage() {
     data: config,
     isLoading: configLoading,
     error: configError,
+    refetch: refetchConfig,
   } = useConfig();
   const { data: metadata, isLoading: metaLoading } = useMetadata();
 
@@ -56,7 +59,9 @@ export default function DashboardPage() {
         .sort(
           (a, b) =>
             (b.count || 0) - (a.count || 0) ||
-            a.verbose_name_plural.localeCompare(b.verbose_name_plural)
+            (a.verbose_name_plural || a.name || "").localeCompare(
+              b.verbose_name_plural || b.name || ""
+            )
         )
         .slice(0, 4),
     [models]
@@ -75,7 +80,11 @@ export default function DashboardPage() {
   if (configLoading || metaLoading) {
     return (
       <AdminLayout>
-        <div className="flex h-96 flex-col items-center justify-center gap-3">
+        <div
+          className="flex h-96 flex-col items-center justify-center gap-3"
+          role="status"
+          aria-label="Loading dashboard"
+        >
           <Loader2
             className="h-7 w-7 animate-spin text-primary"
             aria-hidden
@@ -89,20 +98,28 @@ export default function DashboardPage() {
   }
 
   if (configError) {
+    const parsedError = parseApiError(
+      configError,
+      "Failed to load admin system configuration. Please check backend service status."
+    );
     return (
       <AdminLayout>
-        <div className="flex h-96 flex-col items-center justify-center gap-3 text-center">
-          <div className="rounded-lg bg-danger-surface p-3 text-danger">
-            <Database className="h-6 w-6" aria-hidden />
-          </div>
-          <h1 className="font-display text-title text-foreground">
-            Configuration Error
-          </h1>
-          <p className="max-w-sm text-ui text-muted-foreground">
-            Failed to load admin system configuration. Please check backend
-            service status.
-          </p>
-        </div>
+        <ErrorState
+          status={getApiErrorStatus(configError)}
+          title="Configuration Error"
+          description={parsedError.message}
+          action={
+            typeof refetchConfig === "function" ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => refetchConfig()}
+              >
+                Retry
+              </Button>
+            ) : undefined
+          }
+        />
       </AdminLayout>
     );
   }
@@ -152,7 +169,7 @@ export default function DashboardPage() {
                 className="block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <StatTile
-                  label={model.verbose_name_plural}
+                  label={model.verbose_name_plural || model.verbose_name || model.name}
                   value={(model.count ?? 0).toLocaleString()}
                   description={model.count === 1 ? "record" : "records"}
                   className="h-full"

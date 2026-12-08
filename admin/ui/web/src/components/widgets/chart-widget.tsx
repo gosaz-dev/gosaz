@@ -12,13 +12,19 @@ import {
   ResponsiveContainer,
   Legend,
 } from "recharts";
+import { BarChart3 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
+import { EmptyState } from "../ui/empty-state";
 import {
   chartColor,
+  capChartSeries,
   axisProps,
   gridProps,
   ChartTooltip,
   CHART_MIN_HEIGHT,
+  CHART_OTHER_COLOR,
+  MAX_CHART_SERIES,
+  renderChartLegendLabel,
 } from "../../lib/chart-theme";
 
 interface SeriesConfig {
@@ -29,7 +35,7 @@ interface SeriesConfig {
 
 interface ChartWidgetProps {
   title: string;
-  data: Record<string, unknown>[];
+  data?: Record<string, unknown>[] | null;
   dataKey?: string;
   xAxisKey?: string;
   lines?: SeriesConfig[];
@@ -42,34 +48,41 @@ interface ChartWidgetProps {
   format?: "currency" | "number" | "percent" | "none";
 }
 
-const SINGLE_SERIES_COLOR = "hsl(var(--primary))";
+function resolveSeries(
+  rows: Record<string, unknown>[],
+  rawSeries: SeriesConfig[]
+): { data: Record<string, unknown>[]; series: SeriesConfig[] } {
+  if (rawSeries.length <= MAX_CHART_SERIES) {
+    return {
+      data: rows,
+      series: rawSeries.map((item, idx) => ({
+        ...item,
+        color: item.color ?? chartColor(idx),
+      })),
+    };
+  }
 
-const workbenchGridProps = {
-  ...gridProps,
-  stroke: "hsl(var(--border))",
-};
+  const capped = capChartSeries(
+    rows,
+    rawSeries.map((s) => s.key),
+    MAX_CHART_SERIES
+  );
+  const kept = rawSeries.slice(0, MAX_CHART_SERIES).map((item, idx) => ({
+    ...item,
+    color: item.color ?? chartColor(idx),
+  }));
 
-const workbenchAxisProps = {
-  ...axisProps,
-  stroke: "hsl(var(--muted-foreground))",
-  tick: {
-    fill: "hsl(var(--muted-foreground))",
-    fontSize: 12,
-    fontFamily: "var(--font-mono)",
-  },
-};
-
-function resolveSeriesColor(
-  explicitColor: string | undefined,
-  index: number,
-  isSingleSeries: boolean
-): string {
-  if (explicitColor) return explicitColor;
-  return isSingleSeries ? SINGLE_SERIES_COLOR : chartColor(index);
-}
-
-function renderLegendLabel(value: string) {
-  return <span className="text-meta text-muted-foreground">{value}</span>;
+  return {
+    data: capped.data,
+    series: [
+      ...kept,
+      {
+        key: capped.otherKey,
+        name: capped.otherKey,
+        color: CHART_OTHER_COLOR,
+      },
+    ],
+  };
 }
 
 export function ChartWidget({
@@ -86,6 +99,13 @@ export function ChartWidget({
   showGrid = true,
   format = "none",
 }: ChartWidgetProps) {
+  const safeData: Record<string, unknown>[] = Array.isArray(data)
+    ? data.filter(
+        (row): row is Record<string, unknown> =>
+          row !== null && typeof row === "object" && !Array.isArray(row)
+      )
+    : [];
+
   const formatValue = (value: number): string => {
     switch (format) {
       case "currency":
@@ -128,31 +148,31 @@ export function ChartWidget({
   };
 
   const renderChart = () => {
-    const chartProps = {
-      data,
-      margin: { top: 8, right: 16, left: 0, bottom: 0 },
-    };
-
     switch (type) {
       case "area": {
-        const series = areas ?? [{ key: dataKey, name: dataKey }];
-        const isSingleSeries = series.length === 1;
+        const { data: chartData, series } = resolveSeries(
+          safeData,
+          areas ?? [{ key: dataKey, name: dataKey }]
+        );
         const shouldShowLegend = showLegend && series.length > 1;
         return (
-          <AreaChart {...chartProps}>
-            {showGrid && <CartesianGrid {...workbenchGridProps} />}
-            <XAxis dataKey={xAxisKey} {...workbenchAxisProps} />
+          <AreaChart
+            data={chartData}
+            margin={{ top: 8, right: 16, left: 0, bottom: 0 }}
+          >
+            {showGrid && <CartesianGrid {...gridProps} />}
+            <XAxis dataKey={xAxisKey} {...axisProps} />
             <YAxis
               tickFormatter={format !== "none" ? formatValue : undefined}
-              {...workbenchAxisProps}
+              {...axisProps}
             />
             <Tooltip
               content={renderTooltip}
               cursor={{ stroke: "hsl(var(--border-strong))" }}
             />
-            {shouldShowLegend && <Legend formatter={renderLegendLabel} />}
+            {shouldShowLegend && <Legend formatter={renderChartLegendLabel} />}
             {series.map((area, idx) => {
-              const color = resolveSeriesColor(area.color, idx, isSingleSeries);
+              const color = area.color ?? chartColor(idx);
               return (
                 <Area
                   key={area.key}
@@ -171,24 +191,29 @@ export function ChartWidget({
       }
 
       case "bar": {
-        const series = bars ?? [{ key: dataKey, name: dataKey }];
-        const isSingleSeries = series.length === 1;
+        const { data: chartData, series } = resolveSeries(
+          safeData,
+          bars ?? [{ key: dataKey, name: dataKey }]
+        );
         const shouldShowLegend = showLegend && series.length > 1;
         return (
-          <BarChart {...chartProps}>
-            {showGrid && <CartesianGrid {...workbenchGridProps} />}
-            <XAxis dataKey={xAxisKey} {...workbenchAxisProps} />
+          <BarChart
+            data={chartData}
+            margin={{ top: 8, right: 16, left: 0, bottom: 0 }}
+          >
+            {showGrid && <CartesianGrid {...gridProps} />}
+            <XAxis dataKey={xAxisKey} {...axisProps} />
             <YAxis
               tickFormatter={format !== "none" ? formatValue : undefined}
-              {...workbenchAxisProps}
+              {...axisProps}
             />
             <Tooltip
               content={renderTooltip}
               cursor={{ fill: "hsl(var(--surface-sunken))" }}
             />
-            {shouldShowLegend && <Legend formatter={renderLegendLabel} />}
+            {shouldShowLegend && <Legend formatter={renderChartLegendLabel} />}
             {series.map((bar, idx) => {
-              const color = resolveSeriesColor(bar.color, idx, isSingleSeries);
+              const color = bar.color ?? chartColor(idx);
               return (
                 <Bar
                   key={bar.key}
@@ -205,24 +230,29 @@ export function ChartWidget({
 
       case "line":
       default: {
-        const series = lines ?? [{ key: dataKey, name: dataKey }];
-        const isSingleSeries = series.length === 1;
+        const { data: chartData, series } = resolveSeries(
+          safeData,
+          lines ?? [{ key: dataKey, name: dataKey }]
+        );
         const shouldShowLegend = showLegend && series.length > 1;
         return (
-          <LineChart {...chartProps}>
-            {showGrid && <CartesianGrid {...workbenchGridProps} />}
-            <XAxis dataKey={xAxisKey} {...workbenchAxisProps} />
+          <LineChart
+            data={chartData}
+            margin={{ top: 8, right: 16, left: 0, bottom: 0 }}
+          >
+            {showGrid && <CartesianGrid {...gridProps} />}
+            <XAxis dataKey={xAxisKey} {...axisProps} />
             <YAxis
               tickFormatter={format !== "none" ? formatValue : undefined}
-              {...workbenchAxisProps}
+              {...axisProps}
             />
             <Tooltip
               content={renderTooltip}
               cursor={{ stroke: "hsl(var(--border-strong))" }}
             />
-            {shouldShowLegend && <Legend formatter={renderLegendLabel} />}
+            {shouldShowLegend && <Legend formatter={renderChartLegendLabel} />}
             {series.map((line, idx) => {
-              const color = resolveSeriesColor(line.color, idx, isSingleSeries);
+              const color = line.color ?? chartColor(idx);
               return (
                 <Line
                   key={line.key}
@@ -250,11 +280,20 @@ export function ChartWidget({
         </CardTitle>
       </CardHeader>
       <CardContent className="p-4">
-        <div style={{ height: Math.max(height, CHART_MIN_HEIGHT) }}>
-          <ResponsiveContainer width="100%" height="100%">
-            {renderChart()}
-          </ResponsiveContainer>
-        </div>
+        {safeData.length === 0 ? (
+          <EmptyState
+            icon={BarChart3}
+            title="No data for this period"
+            description="Chart data will appear here once records are available."
+            className="py-10"
+          />
+        ) : (
+          <div style={{ height: Math.max(height, CHART_MIN_HEIGHT) }}>
+            <ResponsiveContainer width="100%" height="100%">
+              {renderChart()}
+            </ResponsiveContainer>
+          </div>
+        )}
       </CardContent>
     </Card>
   );
@@ -266,71 +305,78 @@ interface SalesChartProps {
 }
 
 export function SalesChart({ data, height = 300 }: SalesChartProps) {
-  const chartData = data || [
-    { date: "Mon", sales: 4000, orders: 24 },
-    { date: "Tue", sales: 3000, orders: 18 },
-    { date: "Wed", sales: 5000, orders: 32 },
-    { date: "Thu", sales: 4500, orders: 28 },
-    { date: "Fri", sales: 6000, orders: 42 },
-    { date: "Sat", sales: 5500, orders: 38 },
-    { date: "Sun", sales: 4800, orders: 31 },
-  ];
+  const safeData = Array.isArray(data) ? data : [];
+
+  if (safeData.length === 0) {
+    return (
+      <ChartWidget
+        title="Sales & Orders"
+        data={[]}
+        xAxisKey="date"
+        lines={[{ key: "sales", color: chartColor(0), name: "Sales" }]}
+        type="line"
+        height={height}
+        format="currency"
+      />
+    );
+  }
 
   return (
-    <ChartWidget
-      title="Sales & Orders"
-      data={chartData}
-      xAxisKey="date"
-      lines={[
-        { key: "sales", color: chartColor(0), name: "Sales ($)" },
-        { key: "orders", color: chartColor(1), name: "Orders" },
-      ]}
-      type="line"
-      height={height}
-      format="currency"
-    />
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <ChartWidget
+        title="Sales"
+        data={safeData}
+        xAxisKey="date"
+        lines={[{ key: "sales", color: chartColor(0), name: "Sales" }]}
+        type="line"
+        height={height}
+        format="currency"
+        showLegend={false}
+      />
+      <ChartWidget
+        title="Orders"
+        data={safeData}
+        xAxisKey="date"
+        lines={[{ key: "orders", color: chartColor(1), name: "Orders" }]}
+        type="line"
+        height={height}
+        format="number"
+        showLegend={false}
+      />
+    </div>
   );
 }
 
-export function RevenueChart({ data, height = 300 }: SalesChartProps) {
-  const chartData = data || [
-    { date: "Jan", revenue: 125000 },
-    { date: "Feb", revenue: 132000 },
-    { date: "Mar", revenue: 141000 },
-    { date: "Apr", revenue: 138000 },
-    { date: "May", revenue: 155000 },
-    { date: "Jun", revenue: 172000 },
-    { date: "Jul", revenue: 168000 },
-  ];
+interface RevenueChartProps {
+  data?: { date: string; revenue: number }[];
+  height?: number;
+}
 
+export function RevenueChart({ data, height = 300 }: RevenueChartProps) {
   return (
     <ChartWidget
       title="Revenue Trend"
-      data={chartData}
+      data={data ?? []}
       xAxisKey="date"
-      areas={[{ key: "revenue", name: "Revenue" }]}
+      areas={[{ key: "revenue", color: chartColor(0), name: "Revenue" }]}
       type="area"
       height={height}
       format="currency"
+      showLegend={false}
     />
   );
 }
 
-export function TrafficChart({ data, height = 300 }: SalesChartProps) {
-  const chartData = data || [
-    { date: "Mon", visitors: 2400, pageViews: 8400 },
-    { date: "Tue", visitors: 2100, pageViews: 7200 },
-    { date: "Wed", visitors: 2800, pageViews: 9600 },
-    { date: "Thu", visitors: 3200, pageViews: 11200 },
-    { date: "Fri", visitors: 3600, pageViews: 12800 },
-    { date: "Sat", visitors: 2900, pageViews: 9800 },
-    { date: "Sun", visitors: 2500, pageViews: 8600 },
-  ];
+interface TrafficChartProps {
+  data?: { date: string; visitors: number; pageViews: number }[];
+  height?: number;
+}
 
+export function TrafficChart({ data, height = 300 }: TrafficChartProps) {
   return (
     <ChartWidget
       title="Traffic Overview"
-      data={chartData}
+      data={data ?? []}
       xAxisKey="date"
       bars={[
         { key: "visitors", color: chartColor(0), name: "Visitors" },
@@ -338,6 +384,7 @@ export function TrafficChart({ data, height = 300 }: SalesChartProps) {
       ]}
       type="bar"
       height={height}
+      format="number"
     />
   );
 }

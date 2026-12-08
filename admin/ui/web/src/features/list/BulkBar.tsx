@@ -15,6 +15,27 @@ export interface BulkBarProps {
 }
 
 /**
+ * Checks whether the current user's model permissions allow executing a bulk
+ * action. Backend actions always require change permission plus any declared
+ * action permissions (e.g. "delete", "add", or "<model>.delete").
+ */
+export function canRunBulkAction(
+  action: ActionMetadata,
+  permissions: PermissionMetadata
+): boolean {
+  if (!permissions.change) return false;
+  if (!action.permissions || action.permissions.length === 0) return true;
+  return action.permissions.every((raw) => {
+    const perm = String(raw).trim().toLowerCase().split(".").pop();
+    if (perm === "add") return permissions.add;
+    if (perm === "change") return permissions.change;
+    if (perm === "delete") return permissions.delete;
+    if (perm === "view") return permissions.view;
+    return true;
+  });
+}
+
+/**
  * Floating bottom-center action bar displayed whenever one or more table
  * rows are selected.
  */
@@ -29,6 +50,10 @@ export function BulkBar({
   bulkDeletePending,
 }: BulkBarProps) {
   if (selectedIds.length === 0) return null;
+
+  const allowedActions = actions.filter((action) =>
+    canRunBulkAction(action, permissions)
+  );
 
   return (
     <div
@@ -53,11 +78,11 @@ export function BulkBar({
         Clear
       </Button>
 
-      {(actions.length > 0 || permissions.delete) && (
+      {(allowedActions.length > 0 || permissions.delete) && (
         <div className="h-4 w-px bg-background/20 mx-0.5" aria-hidden />
       )}
 
-      {actions.map((action) => (
+      {allowedActions.map((action) => (
         <Button
           key={action.name}
           type="button"

@@ -109,13 +109,14 @@ test.describe('workbench list', () => {
     expect(firstId).toBeTruthy();
     expect(secondId).toBeTruthy();
 
+    // j/k move a roving tabindex (the focused row is the only tabbable one).
     await page.keyboard.press('j');
-    await expect(rows.nth(0)).toHaveAttribute('aria-selected', 'true');
+    await expect(rows.nth(0)).toHaveAttribute('tabindex', '0');
     await page.keyboard.press('j');
-    await expect(rows.nth(1)).toHaveAttribute('aria-selected', 'true');
-    await expect(rows.nth(0)).toHaveAttribute('aria-selected', 'false');
+    await expect(rows.nth(1)).toHaveAttribute('tabindex', '0');
+    await expect(rows.nth(0)).toHaveAttribute('tabindex', '-1');
     await page.keyboard.press('k');
-    await expect(rows.nth(0)).toHaveAttribute('aria-selected', 'true');
+    await expect(rows.nth(0)).toHaveAttribute('tabindex', '0');
 
     await page.keyboard.press('x');
     const bulkToolbar = page.getByTestId('bulk-toolbar');
@@ -195,11 +196,13 @@ test.describe('workbench activity', () => {
     await expect(entry).toContainText(afterName);
 
     const modelFilter = page.getByTestId('activity-model-filter');
-    await modelFilter.selectOption('warehouses');
+    await modelFilter.click();
+    await page.getByRole('option', { name: 'Warehouses' }).click();
     await expect(page).toHaveURL(/[?&]model=warehouses/);
     await expect(page.locator('li', { hasText: afterName })).toHaveCount(0);
 
-    await modelFilter.selectOption('categories');
+    await modelFilter.click();
+    await page.getByRole('option', { name: 'Categories' }).click();
     await expect(page).toHaveURL(/[?&]model=categories/);
     await expect(page.locator('li', { hasText: afterName }).first()).toBeVisible();
   });

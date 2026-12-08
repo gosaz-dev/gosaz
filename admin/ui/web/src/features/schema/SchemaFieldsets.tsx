@@ -1,11 +1,13 @@
 import type { FieldsetMetadata } from "../../api/types";
+import { EmptyValue } from "../../components/ui/empty-state";
 
 interface SchemaFieldsetsProps {
-  fieldsets: FieldsetMetadata[];
+  fieldsets?: FieldsetMetadata[] | null;
 }
 
 export function SchemaFieldsets({ fieldsets }: SchemaFieldsetsProps) {
-  if (fieldsets.length === 0) return null;
+  const safeFieldsets = Array.isArray(fieldsets) ? fieldsets : [];
+  if (safeFieldsets.length === 0) return null;
 
   return (
     <section
@@ -21,35 +23,42 @@ export function SchemaFieldsets({ fieldsets }: SchemaFieldsetsProps) {
         </h2>
       </header>
       <ul className="divide-y divide-border-subtle">
-        {fieldsets.map((fs) => (
-          <li key={fs.name} className="space-y-1.5 px-4 py-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-body font-medium text-foreground">
-                {fs.name}
-              </span>
-              {fs.collapsed && (
-                <span className="rounded-sm border border-border bg-surface-1 px-1.5 py-0.5 text-meta text-subtle-foreground">
-                  collapsed
+        {safeFieldsets.map((fs, idx) => {
+          const fsFields = Array.isArray(fs?.fields) ? fs.fields : [];
+          return (
+            <li key={fs?.name || idx} className="space-y-1.5 px-4 py-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-body font-medium text-foreground">
+                  {fs?.name || <EmptyValue />}
                 </span>
+                {fs?.collapsed && (
+                  <span className="rounded-sm border border-border bg-surface-1 px-1.5 py-0.5 text-meta text-subtle-foreground">
+                    collapsed
+                  </span>
+                )}
+              </div>
+              {fs?.description && (
+                <p className="text-meta text-muted-foreground">
+                  {fs.description}
+                </p>
               )}
-            </div>
-            {fs.description && (
-              <p className="text-meta text-muted-foreground">
-                {fs.description}
-              </p>
-            )}
-            <div className="flex flex-wrap gap-1.5">
-              {fs.fields.map((fieldName) => (
-                <span
-                  key={fieldName}
-                  className="rounded-sm border border-border bg-surface-1 px-1.5 py-0.5 font-mono text-meta text-muted-foreground"
-                >
-                  {fieldName}
-                </span>
-              ))}
-            </div>
-          </li>
-        ))}
+              <div className="flex flex-wrap gap-1.5">
+                {fsFields.length > 0 ? (
+                  fsFields.map((fieldName) => (
+                    <span
+                      key={fieldName}
+                      className="rounded-sm border border-border bg-surface-1 px-1.5 py-0.5 font-mono text-meta text-muted-foreground"
+                    >
+                      {fieldName}
+                    </span>
+                  ))
+                ) : (
+                  <EmptyValue />
+                )}
+              </div>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

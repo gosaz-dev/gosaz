@@ -16,6 +16,11 @@ Gosaz is pre-1.0. See the [support contract](https://gosaz-dev.github.io/gosaz/d
 
 ### Fixed
 
+- Admin UI: API errors show an `ErrorState` with retry instead of blank or endless loading screens; 4xx responses are no longer retried. A failed plugin page, record, or list keeps the layout and explains what went wrong (#640).
+- Admin UI: signing in after a session expires returns to the requested page, and redirect targets are restricted to admin paths (#640).
+- Admin UI: list pages reset to page 1 when filters change, clamp out-of-range pages, ask before deleting a saved view, and expose rows and selects to keyboard and screen-reader users (#640).
+- Admin UI: forms and record views handle Go zero times, empty foreign keys (`0`), JSON fields, and many-to-many fields, and show server-side permission errors (#640).
+- Admin UI: the dashboard, mobile drawer, and command palette stay within the viewport, and Ctrl+K works while a page is still loading (#640).
 - `saz add model` scaffolds the schema import, embeds `<Model>Generated`, and defaults the table name to the snake_case model name plus `s` (#600).
 - Code generation and automatic migrations evaluate package constants, imported constants, and constant expressions in field options. A runtime `Default` stops generation with a source-positioned error, and wide integer defaults compile on 32-bit targets (#602).
 - `saz generate` and `saz makemigrations --auto` report an error when a `ForeignKeyField` or `OneToOneField` has no matching column in `Fields()`, and validate column types against integer and UUID primary keys (#603).

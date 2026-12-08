@@ -64,6 +64,7 @@
     --space-section: 2rem;
     --page-gutter: 1.5rem;
     --page-max: 96rem;
+    --topbar-height: 3.25rem;
 
     --radius-sm: 5px;
     --radius: 8px;
@@ -112,7 +113,9 @@
     --surface-1: 220 15.8% 7.5%;
     --surface-2: 218 15.4% 10.2%;
     --surface-3: 218 16.4% 13.1%;
-    --surface-sunken: 218 16.4% 13.1%;
+    --surface-sunken: 220 16% 5.5%;
+    --accent: 218 16% 21%;
+    --muted: 220 16% 5.5%;
     --surface-nav: 216 18.5% 5.3%;
     --foreground: 218 21.1% 92.5%;
     --muted-foreground: 218 12.3% 69.6%;
@@ -181,6 +184,14 @@
   .font-display {
     font-family: var(--font-display);
     letter-spacing: -0.01em;
+  }
+}
+
+@layer components {
+  [data-sonner-toaster] {
+    --normal-bg: hsl(var(--surface-3));
+    --normal-border: hsl(var(--border));
+    --normal-text: hsl(var(--foreground));
   }
 }
 

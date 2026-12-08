@@ -50,7 +50,9 @@ export function SaveViewDialog({
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
-                onConfirm();
+                if (!pending && name.trim()) {
+                  onConfirm();
+                }
               }
             }}
           />

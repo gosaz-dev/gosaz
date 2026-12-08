@@ -95,4 +95,27 @@ describe("RecordInspector", () => {
     fireEvent.click(screen.getByTestId("inspector-close"));
     expect(onClose).toHaveBeenCalledOnce();
   });
+
+  it("routes 'Open full record' to the view page when permissions.change is false", () => {
+    const navigate = vi.fn() as unknown as ReturnType<typeof useNavigate>;
+    render(
+      <RecordInspector
+        modelName="orders"
+        recordId="42"
+        metadata={{
+          ...METADATA,
+          permissions: { add: false, change: false, delete: false, view: true },
+        }}
+        navigate={navigate}
+        onClose={vi.fn()}
+        onDelete={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByTestId("inspector-open-full"));
+    expect(navigate).toHaveBeenCalledWith({
+      to: "/$model/$id/view",
+      params: { model: "orders", id: "42" },
+    });
+  });
 });

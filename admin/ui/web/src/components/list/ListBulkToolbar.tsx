@@ -1,4 +1,5 @@
 import type { ActionMetadata, PermissionMetadata } from "../../api/types";
+import { canRunBulkAction } from "../../features/list/BulkBar";
 import { Button } from "../ui/button";
 import { Loader2, Zap, Trash2 } from "lucide-react";
 import { cn } from "../../lib/utils";
@@ -26,6 +27,9 @@ export function ListBulkToolbar({
   setBulkDeleteConfirmOpen,
   bulkDeletePending,
 }: ListBulkToolbarProps) {
+  const allowedActions = actions.filter((action) =>
+    canRunBulkAction(action, permissions)
+  );
   return (
     <div
       data-testid="bulk-toolbar"
@@ -45,7 +49,7 @@ export function ListBulkToolbar({
         </span>
         <div className="h-4 w-px bg-border hidden sm:block" />
         <div className="flex flex-wrap items-center gap-2">
-          {actions.map((action) => (
+          {allowedActions.map((action) => (
             <Button
               key={action.name}
               data-testid={`bulk-action-${action.name}`}

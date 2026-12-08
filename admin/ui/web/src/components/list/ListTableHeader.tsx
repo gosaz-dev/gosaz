@@ -1,4 +1,5 @@
 import type { FieldMetadata } from "../../api/types";
+import { isNumericFieldType } from "../../lib/field-types";
 import { TableHeader, TableRow, TableHead } from "../ui/table";
 import { Checkbox } from "../ui/checkbox";
 import { ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
@@ -52,12 +53,7 @@ export function ListTableHeader({
           const field = fieldsByName.get(fieldName);
           const sortable = sortableBy?.includes(fieldName) ?? true;
           const active = sortable && sortField === fieldName;
-          const isNumeric =
-            colIdx > 0 &&
-            (field?.type === "integer" ||
-              field?.type === "number" ||
-              field?.type === "decimal" ||
-              field?.type === "float");
+          const isNumeric = colIdx > 0 && isNumericFieldType(field?.type);
           return (
             <TableHead
               key={fieldName}
@@ -69,7 +65,7 @@ export function ListTableHeader({
                   : sortable ? "none" : undefined
               }
               className={cn(
-                "h-9 py-0 min-w-[120px] whitespace-nowrap",
+                "h-9 py-0 min-w-[120px] whitespace-nowrap bg-surface-sunken",
                 isNumeric && "text-right",
                 colIdx === 0 &&
                   "sticky left-[var(--sticky-id-offset)] z-30 bg-surface-sunken"
@@ -100,7 +96,7 @@ export function ListTableHeader({
             </TableHead>
           );
         })}
-        <TableHead className="w-[96px] h-9 py-0 text-meta font-semibold text-muted-foreground text-right pr-4">
+        <TableHead className="w-[96px] h-9 py-0 bg-surface-sunken text-meta font-semibold text-muted-foreground text-right pr-4">
           Actions
         </TableHead>
       </TableRow>

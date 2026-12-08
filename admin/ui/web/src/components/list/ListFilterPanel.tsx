@@ -1,5 +1,6 @@
 import type React from "react";
 import type { FilterMetadata } from "../../api/types";
+import { fieldTypeKind } from "../../lib/field-types";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import {
@@ -29,10 +30,10 @@ export function ListFilterPanel({
   className,
   onClose,
 }: ListFilterPanelProps) {
-  const setDateBound = (key: string, value: string) => {
+  const setFilterValue = (key: string, value: string) => {
     setActiveFilters((previous) => {
       const next = { ...previous };
-      if (value) next[key] = value;
+      if (value !== "") next[key] = value;
       else delete next[key];
       return next;
     });
@@ -72,142 +73,189 @@ export function ListFilterPanel({
         </div>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4">
-        {filters.map((filter) => (
-          <div key={filter.name} className="space-y-1.5">
-            <label
-              htmlFor={`filter-${filter.name}`}
-              className="text-meta font-semibold text-muted-foreground"
-            >
-              {filter.label}
-            </label>
-            {filter.type === "choice" ? (
-              <Select
-                value={activeFilters[filter.name] || "__all__"}
-                onValueChange={(v) => {
-                  setActiveFilters((prev) => ({ ...prev, [filter.name]: v === "__all__" ? "" : v }));
-                  resetPage();
-                }}
+        {filters.map((filter) => {
+          const rawType = String(filter.type ?? "").toLowerCase();
+          const kind = fieldTypeKind(filter.type);
+          const isChoice = rawType === "choice";
+          const isDateRange =
+            rawType === "date_range" || kind === "date" || kind === "datetime";
+          const isBoolean = kind === "boolean";
+          const isNumber = kind === "integer" || kind === "float";
+
+          if (isDateRange) {
+            return (
+              <fieldset
+                key={filter.name}
+                className="space-y-1.5 border-0 p-0 m-0 min-w-0"
               >
-                <SelectTrigger id={`filter-${filter.name}`} data-testid={`filter-${filter.name}`}>
-                  <SelectValue placeholder="All" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__all__">All</SelectItem>
-                  {filter.choices?.map((c) => (
-                    <SelectItem key={String(c.value)} value={String(c.value)}>{c.label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ) : filter.type === "date_range" ||
-              filter.type === "date" ||
-              filter.type === "datetime" ? (
-              <div className="flex gap-2">
-                <div className="flex-1 space-y-1">
-                  <label
-                    htmlFor={`filter-${filter.name}-from`}
-                    className="text-micro text-muted-foreground"
-                  >
-                    From
-                  </label>
-                  <Input
-                    id={`filter-${filter.name}-from`}
-                    type="date"
-                    className="h-9 text-meta"
-                    value={activeFilters[`${filter.name}__gte`] || ""}
-                    onChange={(event) => setDateBound(`${filter.name}__gte`, event.target.value)}
-                  />
+                <legend className="text-meta font-semibold text-muted-foreground">
+                  {filter.label}
+                </legend>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <div className="flex-1 min-w-0 space-y-1">
+                    <label
+                      htmlFor={`filter-${filter.name}-from`}
+                      className="block text-micro text-muted-foreground"
+                    >
+                      <span className="sr-only">{filter.label} </span>From
+                    </label>
+                    <Input
+                      id={`filter-${filter.name}-from`}
+                      type="date"
+                      className="h-9 text-meta"
+                      value={activeFilters[`${filter.name}__gte`] ?? ""}
+                      onChange={(event) =>
+                        setFilterValue(`${filter.name}__gte`, event.target.value)
+                      }
+                    />
+                  </div>
+                  <div className="flex-1 min-w-0 space-y-1">
+                    <label
+                      htmlFor={`filter-${filter.name}-to`}
+                      className="block text-micro text-muted-foreground"
+                    >
+                      <span className="sr-only">{filter.label} </span>To
+                    </label>
+                    <Input
+                      id={`filter-${filter.name}-to`}
+                      type="date"
+                      className="h-9 text-meta"
+                      value={activeFilters[`${filter.name}__lte`] ?? ""}
+                      onChange={(event) =>
+                        setFilterValue(`${filter.name}__lte`, event.target.value)
+                      }
+                    />
+                  </div>
                 </div>
-                <div className="flex-1 space-y-1">
-                  <label
-                    htmlFor={`filter-${filter.name}-to`}
-                    className="text-micro text-muted-foreground"
-                  >
-                    To
-                  </label>
-                  <Input
-                    id={`filter-${filter.name}-to`}
-                    type="date"
-                    className="h-9 text-meta"
-                    value={activeFilters[`${filter.name}__lte`] || ""}
-                    onChange={(event) => setDateBound(`${filter.name}__lte`, event.target.value)}
-                  />
-                </div>
-              </div>
-            ) : filter.type === "boolean" ? (
-              <Select
-                value={activeFilters[filter.name] || "__all__"}
-                onValueChange={(v) => {
-                  setActiveFilters((prev) => ({ ...prev, [filter.name]: v === "__all__" ? "" : v }));
-                  resetPage();
-                }}
+              </fieldset>
+            );
+          }
+
+          if (isNumber) {
+            return (
+              <fieldset
+                key={filter.name}
+                className="space-y-1.5 border-0 p-0 m-0 min-w-0"
               >
-                <SelectTrigger id={`filter-${filter.name}`} data-testid={`filter-${filter.name}`}>
-                  <SelectValue placeholder="All" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__all__">All</SelectItem>
-                  <SelectItem value="true">Yes</SelectItem>
-                  <SelectItem value="false">No</SelectItem>
-                </SelectContent>
-              </Select>
-            ) : filter.type === "number" ? (
-              <div className="flex items-center gap-2">
-                <div className="flex-1">
-                  <label htmlFor={`filter-${filter.name}-min`} className="sr-only">
-                    {filter.label} minimum
-                  </label>
-                  <Input
-                    id={`filter-${filter.name}-min`}
-                    data-testid={`filter-${filter.name}-min`}
-                    type="number"
-                    inputMode="decimal"
-                    placeholder="Min"
-                    className="h-9 text-ui"
-                    value={activeFilters[`${filter.name}__gte`] || ""}
-                    onChange={(e) => {
-                      setActiveFilters((prev) => ({ ...prev, [`${filter.name}__gte`]: e.target.value }));
-                      resetPage();
-                    }}
-                  />
+                <legend className="text-meta font-semibold text-muted-foreground">
+                  {filter.label}
+                </legend>
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 min-w-0">
+                    <label
+                      htmlFor={`filter-${filter.name}-min`}
+                      className="sr-only"
+                    >
+                      {filter.label} minimum
+                    </label>
+                    <Input
+                      id={`filter-${filter.name}-min`}
+                      data-testid={`filter-${filter.name}-min`}
+                      type="number"
+                      inputMode="decimal"
+                      placeholder="Min"
+                      className="h-9 text-ui"
+                      value={activeFilters[`${filter.name}__gte`] ?? ""}
+                      onChange={(e) =>
+                        setFilterValue(`${filter.name}__gte`, e.target.value)
+                      }
+                    />
+                  </div>
+                  <span aria-hidden className="text-meta text-muted-foreground">
+                    –
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <label
+                      htmlFor={`filter-${filter.name}-max`}
+                      className="sr-only"
+                    >
+                      {filter.label} maximum
+                    </label>
+                    <Input
+                      id={`filter-${filter.name}-max`}
+                      data-testid={`filter-${filter.name}-max`}
+                      type="number"
+                      inputMode="decimal"
+                      placeholder="Max"
+                      className="h-9 text-ui"
+                      value={activeFilters[`${filter.name}__lte`] ?? ""}
+                      onChange={(e) =>
+                        setFilterValue(`${filter.name}__lte`, e.target.value)
+                      }
+                    />
+                  </div>
                 </div>
-                <span aria-hidden className="text-meta text-muted-foreground">–</span>
-                <div className="flex-1">
-                  <label htmlFor={`filter-${filter.name}-max`} className="sr-only">
-                    {filter.label} maximum
-                  </label>
-                  <Input
-                    id={`filter-${filter.name}-max`}
-                    data-testid={`filter-${filter.name}-max`}
-                    type="number"
-                    inputMode="decimal"
-                    placeholder="Max"
-                    className="h-9 text-ui"
-                    value={activeFilters[`${filter.name}__lte`] || ""}
-                    onChange={(e) => {
-                      setActiveFilters((prev) => ({ ...prev, [`${filter.name}__lte`]: e.target.value }));
-                      resetPage();
-                    }}
-                  />
-                </div>
-              </div>
-            ) : (
-              <Input
-                id={`filter-${filter.name}`}
-                data-testid={`filter-${filter.name}`}
-                placeholder={filter.label}
-                className="h-9 text-ui"
-                value={activeFilters[filter.name] || ""}
-                onChange={(e) => {
-                  setActiveFilters((prev) => ({
-                    ...prev,
-                    [filter.name]: e.target.value,
-                  }));
-                  resetPage();
-                }}
-              />
-            )}
-          </div>
-        ))}
+              </fieldset>
+            );
+          }
+
+          return (
+            <div key={filter.name} className="space-y-1.5">
+              <label
+                htmlFor={`filter-${filter.name}`}
+                className="text-meta font-semibold text-muted-foreground"
+              >
+                {filter.label}
+              </label>
+              {isChoice ? (
+                <Select
+                  value={activeFilters[filter.name] ? String(activeFilters[filter.name]) : "__all__"}
+                  onValueChange={(v) =>
+                    setFilterValue(filter.name, v === "__all__" ? "" : v)
+                  }
+                >
+                  <SelectTrigger
+                    id={`filter-${filter.name}`}
+                    data-testid={`filter-${filter.name}`}
+                  >
+                    <SelectValue placeholder="All" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__all__">All</SelectItem>
+                    {filter.choices?.map((c) => (
+                      <SelectItem key={String(c.value)} value={String(c.value)}>
+                        {c.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : isBoolean ? (
+                <Select
+                  value={
+                    activeFilters[filter.name] !== undefined &&
+                    activeFilters[filter.name] !== ""
+                      ? String(activeFilters[filter.name])
+                      : "__all__"
+                  }
+                  onValueChange={(v) =>
+                    setFilterValue(filter.name, v === "__all__" ? "" : v)
+                  }
+                >
+                  <SelectTrigger
+                    id={`filter-${filter.name}`}
+                    data-testid={`filter-${filter.name}`}
+                  >
+                    <SelectValue placeholder="All" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__all__">All</SelectItem>
+                    <SelectItem value="true">Yes</SelectItem>
+                    <SelectItem value="false">No</SelectItem>
+                  </SelectContent>
+                </Select>
+              ) : (
+                <Input
+                  id={`filter-${filter.name}`}
+                  data-testid={`filter-${filter.name}`}
+                  placeholder={filter.label}
+                  className="h-9 text-ui"
+                  value={activeFilters[filter.name] ?? ""}
+                  onChange={(e) => setFilterValue(filter.name, e.target.value)}
+                />
+              )}
+            </div>
+          );
+        })}
       </div>
     </div>
   );

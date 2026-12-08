@@ -6,6 +6,8 @@ import {
   stripAdminPrefix,
   withAdminPrefix,
   assetUrl,
+  safeRedirectPath,
+  buildLoginRedirectUrl,
 } from "./admin-prefix";
 
 describe("admin-prefix", () => {
@@ -130,6 +132,72 @@ describe("admin-prefix", () => {
     it("registers __gosazAssetUrl on window", () => {
       expect(window.__gosazAssetUrl).toBeDefined();
       expect(window.__gosazAssetUrl?.("assets/test.js")).toBe(assetUrl("assets/test.js"));
+    });
+  });
+
+  describe("safeRedirectPath", () => {
+    it("accepts single-slash admin-relative paths with query strings and hashes", () => {
+      expect(safeRedirectPath("/")).toBe("/");
+      expect(safeRedirectPath("/currencies")).toBe("/currencies");
+      expect(safeRedirectPath("/currencies?page=1&sort=-name")).toBe(
+        "/currencies?page=1&sort=-name"
+      );
+      expect(safeRedirectPath("/orders/42/view#history")).toBe(
+        "/orders/42/view#history"
+      );
+    });
+
+    it("rejects empty, null, undefined, and non-leading-slash values", () => {
+      expect(safeRedirectPath(undefined)).toBe("/");
+      expect(safeRedirectPath(null)).toBe("/");
+      expect(safeRedirectPath("")).toBe("/");
+      expect(safeRedirectPath("   ")).toBe("/");
+      expect(safeRedirectPath("currencies")).toBe("/");
+      expect(safeRedirectPath(" /currencies")).toBe("/");
+    });
+
+    it("rejects protocol-relative, backslash, absolute URLs, and javascript: URIs", () => {
+      expect(safeRedirectPath("//evil.com/phish")).toBe("/");
+      expect(safeRedirectPath("///evil.com")).toBe("/");
+      expect(safeRedirectPath("/\\evil.com")).toBe("/");
+      expect(safeRedirectPath("/foo\\bar")).toBe("/");
+      expect(safeRedirectPath("https://evil.com/admin")).toBe("/");
+      expect(safeRedirectPath("http://evil.com/admin")).toBe("/");
+      expect(safeRedirectPath("javascript:alert(1)")).toBe("/");
+      expect(safeRedirectPath("/\x00evil")).toBe("/");
+    });
+
+    it("rejects the login route itself to avoid redirect loops", () => {
+      expect(safeRedirectPath("/login")).toBe("/");
+      expect(safeRedirectPath("/login/")).toBe("/");
+      expect(safeRedirectPath("/login?redirect=/currencies")).toBe("/");
+      expect(safeRedirectPath("/login#section")).toBe("/");
+    });
+  });
+
+  describe("buildLoginRedirectUrl", () => {
+    it("strips custom admin prefix and preserves query string", () => {
+      expect(
+        buildLoginRedirectUrl(
+          "/ops/admin/currencies",
+          "?page=1&active=true",
+          "/ops/admin"
+        )
+      ).toBe(
+        "/ops/admin/login?redirect=%2Fcurrencies%3Fpage%3D1%26active%3Dtrue"
+      );
+    });
+
+    it("works when mounted at root prefix", () => {
+      expect(buildLoginRedirectUrl("/currencies", "?page=2", "")).toBe(
+        "/login?redirect=%2Fcurrencies%3Fpage%3D2"
+      );
+    });
+
+    it("falls back to root redirect when path is bare prefix", () => {
+      expect(buildLoginRedirectUrl("/ops/admin", "", "/ops/admin")).toBe(
+        "/ops/admin/login?redirect=%2F"
+      );
     });
   });
 });

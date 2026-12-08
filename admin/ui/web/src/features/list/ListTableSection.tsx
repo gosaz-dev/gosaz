@@ -86,23 +86,26 @@ export function ListTableSection({
 }: ListTableSectionProps) {
   const from = totalCount === 0 ? 0 : (page - 1) * effectivePageSize + 1;
   const to = Math.min(page * effectivePageSize, totalCount);
+  const selectedIdSet = new Set(selectedIds.map(String));
   const allSelected =
-    objects.length > 0 && objects.every((o) => selectedIds.includes(o.id));
+    objects.length > 0 && objects.every((o) => selectedIdSet.has(String(o.id)));
   const someSelected =
-    !allSelected && objects.some((o) => selectedIds.includes(o.id));
+    !allSelected && objects.some((o) => selectedIdSet.has(String(o.id)));
 
   const linkFields = metadata.list_display_links ?? displayFields.slice(0, 1);
+  const canChange = metadata.permissions.change;
+  const recordRoute = canChange ? "/$model/$id" : "/$model/$id/view";
 
   const handleRowNavigate = (id: string | number) =>
-    navigate({ to: "/$model/$id", params: { model: modelName, id: String(id) } });
+    navigate({ to: recordRoute, params: { model: modelName, id: String(id) } });
 
   return (
     <div className="rounded-lg border border-border-subtle bg-surface-2 overflow-hidden">
       <div
-        className="overflow-x-auto"
+        className="overflow-auto max-h-[70vh]"
         style={{ ["--sticky-id-offset" as string]: "3rem" }}
       >
-        <Table className="tabular-nums">
+        <Table noWrapper className="tabular-nums">
           <ListTableHeader
             allSelected={allSelected}
             someSelected={someSelected}
@@ -164,19 +167,31 @@ export function ListTableSection({
               </TableRow>
             ) : (
               objects.map((obj, idx) => {
-                const isSelected = selectedIds.includes(obj.id);
+                const isSelected = selectedIdSet.has(String(obj.id));
                 const isOpen =
                   openId !== null && String(obj.id) === String(openId);
                 const isFocused = focusedIndex === idx;
+                const rowTabIndex =
+                  isFocused || (focusedIndex < 0 && idx === 0) ? 0 : -1;
                 return (
                   <ListItem
                     key={obj.id}
                     ref={(el: HTMLTableRowElement | null) =>
                       registerRowRef(obj.id, el)
                     }
-                    tabIndex={isFocused ? 0 : -1}
+                    tabIndex={rowTabIndex}
                     data-record-id={String(obj.id)}
-                    aria-selected={isFocused}
+                    onKeyDown={(e: React.KeyboardEvent<HTMLTableRowElement>) => {
+                      if (e.target !== e.currentTarget) return;
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        if (e.ctrlKey || e.metaKey) {
+                          handleRowNavigate(obj.id);
+                        } else if (focusedIndex < 0) {
+                          onOpenInspector(obj.id, idx);
+                        }
+                      }
+                    }}
                     onClick={(e: React.MouseEvent<HTMLTableRowElement>) => {
                       if (e.ctrlKey || e.metaKey) {
                         e.preventDefault();
@@ -192,7 +207,7 @@ export function ListTableSection({
                       }
                     }}
                     className={cn(
-                      "group cursor-pointer border-b border-border-subtle transition-colors duration-fast ease-out hover:bg-surface-sunken/60 focus:outline-none",
+                      "group cursor-pointer border-b border-border-subtle transition-colors duration-fast ease-out hover:bg-surface-sunken/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                       isSelected && "bg-primary/[0.06] hover:bg-primary/10",
                       isOpen && "bg-surface-sunken",
                       isFocused && "ring-2 ring-inset ring-ring"
@@ -202,7 +217,11 @@ export function ListTableSection({
                       onClick={(e) => e.stopPropagation()}
                       className={cn(
                         "w-[48px] pl-4 py-0 sticky left-0 z-20",
-                        isSelected || isOpen ? "bg-inherit" : "bg-surface-2"
+                        isOpen
+                          ? "bg-surface-sunken"
+                          : isSelected
+                            ? "bg-primary-soft"
+                            : "bg-surface-2"
                       )}
                     >
                       <Checkbox
@@ -222,6 +241,7 @@ export function ListTableSection({
                         relation={relationByField.get(fieldName)}
                         navigate={navigate}
                         recordLinkModel={linkFields.includes(fieldName) ? modelName : undefined}
+                        canChange={canChange}
                         isSelected={isSelected}
                         isOpen={isOpen}
                         display={display}

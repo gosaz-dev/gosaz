@@ -27,7 +27,7 @@ test.describe('@core mobile layout', () => {
 
     const layout = await page.evaluate(() => {
       const table = document.querySelector('table')!;
-      const scroller = table.parentElement!.closest('[class*="overflow-x-auto"]') as HTMLElement;
+      const scroller = table.parentElement!.closest('[class*="overflow-auto"], [class*="overflow-x-auto"]') as HTMLElement;
       const content = document.querySelector('main > div.flex-1') as HTMLElement;
       const stickyCell = document.querySelector('tbody tr td') as HTMLElement;
       return {
@@ -49,7 +49,7 @@ test.describe('@core mobile layout', () => {
     expect(layout.stickyPosition).toBe('sticky');
 
     // The row stays usable: its checkbox is reachable after scrolling.
-    const scroller = page.locator('table').locator('xpath=ancestor::div[contains(@class,"overflow-x-auto")][1]');
+    const scroller = page.locator('table').locator('xpath=ancestor::div[contains(@class,"overflow-x-auto") or contains(@class,"overflow-auto")][1]');
     await scroller.evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
     await expect(page.locator('tbody tr').first().locator('input[type="checkbox"]')).toBeInViewport();
   });

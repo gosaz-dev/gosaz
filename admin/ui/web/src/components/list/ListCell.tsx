@@ -1,5 +1,10 @@
 import { Link, type useNavigate } from "@tanstack/react-router";
 import type { FieldMetadata, RelationMetadata, Metadata } from "../../api/types";
+import {
+  fieldTypeKind,
+  isDateFieldType,
+  isNumericFieldType,
+} from "../../lib/field-types";
 import { TableCell } from "../ui/table";
 import { EmptyValue } from "../ui/empty-state";
 import { StatusBadge, type StatusBadgeProps } from "../ui/status-badge";
@@ -42,6 +47,11 @@ const DANGER_CHOICES = new Set([
 
 const INFO_CHOICES = new Set(["new", "in_progress", "queued", "trial"]);
 
+const DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const ZERO_YEAR_RE = /^0001-\d{2}-\d{2}(?:$|[T\s])/;
+const GO_ZERO_TIME_RE = /^0001-01-01T00:00:00(?:\.0+)?(?:Z|[+-]\d{2}:\d{2})$/;
+const JSON_TRUNCATE_LIMIT = 80;
+
 /** Maps status-like choice values to semantic StatusBadge tones. */
 export function choiceTone(value: unknown): StatusBadgeProps["tone"] {
   const normalized = String(value ?? "").trim().toLowerCase();
@@ -52,6 +62,70 @@ export function choiceTone(value: unknown): StatusBadgeProps["tone"] {
   return "neutral";
 }
 
+export function isZeroTimeValue(val: unknown, isDateField: boolean): boolean {
+  if (typeof val === "string") {
+    const trimmed = val.trim();
+    if (isDateField && ZERO_YEAR_RE.test(trimmed)) return true;
+    if (GO_ZERO_TIME_RE.test(trimmed)) return true;
+  }
+  if (val instanceof Date && !isNaN(val.getTime())) {
+    return val.getUTCFullYear() <= 1;
+  }
+  return false;
+}
+
+export function formatCalendarOrTimestamp(val: unknown): string {
+  try {
+    if (typeof val === "string") {
+      const trimmed = val.trim();
+      const dateMatch = DATE_ONLY_RE.exec(trimmed);
+      if (dateMatch) {
+        const year = Number(dateMatch[1]);
+        const month = Number(dateMatch[2]);
+        const day = Number(dateMatch[3]);
+        const localDate = new Date(0);
+        localDate.setFullYear(year, month - 1, day);
+        localDate.setHours(0, 0, 0, 0);
+        if (!isNaN(localDate.getTime())) {
+          return localDate.toLocaleDateString(undefined, {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+          });
+        }
+      }
+    }
+    const d = val instanceof Date ? val : new Date(val as string | number);
+    return isNaN(d.getTime())
+      ? String(val)
+      : d.toLocaleDateString(undefined, {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        });
+  } catch {
+    return String(val);
+  }
+}
+
+function safeCompactJson(val: unknown): string {
+  try {
+    return JSON.stringify(val);
+  } catch {
+    return String(val);
+  }
+}
+
+function toBooleanValue(val: unknown): boolean {
+  if (typeof val === "boolean") return val;
+  if (typeof val === "string") {
+    const lower = val.trim().toLowerCase();
+    if (lower === "true" || lower === "1") return true;
+    if (lower === "false" || lower === "0") return false;
+  }
+  return Boolean(val);
+}
+
 function isNumericField(
   fieldName: string,
   field: FieldMetadata | undefined,
@@ -59,10 +133,7 @@ function isNumericField(
 ): boolean {
   return (
     fieldName === "id" ||
-    field?.type === "integer" ||
-    field?.type === "number" ||
-    field?.type === "decimal" ||
-    field?.type === "float" ||
+    isNumericFieldType(field?.type) ||
     typeof val === "number"
   );
 }
@@ -78,6 +149,7 @@ export type ListCellProps = {
   isOpen?: boolean;
   metadata?: Metadata;
   recordLinkModel?: string;
+  canChange?: boolean;
   display?: Record<string, Record<string, string>>;
 };
 
@@ -90,17 +162,20 @@ export function ListCell({
   navigate,
   isSelected = false,
   isOpen = false,
+  metadata,
   recordLinkModel,
+  canChange,
   display,
 }: ListCellProps) {
   const val = obj[fieldName];
   const isPrimary = colIdx === 0;
   const isNumeric = isNumericField(fieldName, field, val);
   const isDate =
-    field?.type === "date" ||
-    field?.type === "datetime" ||
+    isDateFieldType(field?.type) ||
     fieldName.endsWith("_at") ||
     fieldName.endsWith("_date");
+  const isBoolean =
+    typeof val === "boolean" || fieldTypeKind(field?.type) === "boolean";
   const matchedChoice = field?.choices?.find(
     (c) => String(c.value) === String(val)
   );
@@ -109,12 +184,22 @@ export function ListCell({
     : undefined;
   const label = labels?.[String(val)];
   const hasLabel = typeof label === "string" && label.trim() !== "";
-  const isEmpty = val === null || val === undefined || val === "";
+  const isEmpty =
+    val === null ||
+    val === undefined ||
+    val === "" ||
+    isZeroTimeValue(val, isDate);
+  const isObjectValue =
+    !isEmpty && typeof val === "object" && !(val instanceof Date);
 
-  const content = isEmpty ? (
-    <EmptyValue />
-  ) : fieldName === "active" || typeof val === "boolean" ? (
-    val ? (
+  const allowEditLink = canChange ?? metadata?.permissions?.change ?? true;
+
+  let content: React.ReactNode;
+  if (isEmpty) {
+    content = <EmptyValue />;
+  } else if (isBoolean) {
+    const truthy = toBooleanValue(val);
+    content = truthy ? (
       <StatusBadge tone="success">
         <CheckCircle className="h-3 w-3" aria-hidden /> Yes
       </StatusBadge>
@@ -122,32 +207,42 @@ export function ListCell({
       <StatusBadge tone="danger">
         <XCircle className="h-3 w-3" aria-hidden /> No
       </StatusBadge>
-    )
-  ) : matchedChoice ? (
-    <StatusBadge tone={choiceTone(val)} dot>
-      {matchedChoice.label}
-    </StatusBadge>
-  ) : isDate && val ? (
-    <span className="font-mono text-meta tabular-nums text-muted-foreground">
-      {(() => {
-        try {
-          const d = new Date(val);
-          return isNaN(d.getTime())
-            ? String(val)
-            : d.toLocaleDateString(undefined, {
-                month: "short",
-                day: "numeric",
-                year: "numeric",
-              });
-        } catch {
-          return String(val);
-        }
-      })()}
-    </span>
-  ) : relation && recordLinkModel ? (
-    hasLabel ? label : `#${String(val)}`
-  ) : relation ? (
-    hasLabel ? (
+    );
+  } else if (matchedChoice) {
+    content = (
+      <StatusBadge tone={choiceTone(val)} dot>
+        {matchedChoice.label}
+      </StatusBadge>
+    );
+  } else if (isDate) {
+    content = (
+      <span className="font-mono text-meta tabular-nums text-muted-foreground">
+        {formatCalendarOrTimestamp(val)}
+      </span>
+    );
+  } else if (isObjectValue) {
+    const fullJson = safeCompactJson(val);
+    const displayJson =
+      fullJson.length > JSON_TRUNCATE_LIMIT
+        ? `${fullJson.slice(0, JSON_TRUNCATE_LIMIT - 1)}…`
+        : fullJson;
+    content = (
+      <span
+        title={fullJson}
+        className="block max-w-xs truncate font-mono text-meta text-muted-foreground"
+      >
+        {displayJson}
+      </span>
+    );
+  } else if (relation && recordLinkModel) {
+    const text = hasLabel ? label : `#${String(val)}`;
+    content = (
+      <span title={text} className="block max-w-xs truncate">
+        {text}
+      </span>
+    );
+  } else if (relation) {
+    content = hasLabel ? (
       <button
         type="button"
         data-testid={`fk-${fieldName}-${obj.id}`}
@@ -162,7 +257,7 @@ export function ListCell({
           });
         }}
         title={label}
-        className="text-body truncate max-w-[16rem] transition-colors duration-fast ease-out hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+        className="text-body truncate max-w-xs transition-colors duration-fast ease-out hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
       >
         {label}
         <span className="ml-1.5 font-mono text-meta text-muted-foreground tabular-nums">
@@ -188,43 +283,59 @@ export function ListCell({
       >
         #{String(val)}
       </button>
-    )
-  ) : isPrimary ? (
-    <span
-      className={cn(
-        "font-semibold text-foreground",
-        isNumeric && "font-mono tabular-nums"
-      )}
-    >
-      {val?.toString() || `#${obj.id}`}
-    </span>
-  ) : isNumeric ? (
-    <span className="font-mono tabular-nums">{String(val)}</span>
-  ) : (
-    String(val)
-  );
+    );
+  } else if (isPrimary) {
+    const text = String(val) || `#${obj.id}`;
+    content = (
+      <span
+        title={isNumeric ? undefined : text}
+        className={cn(
+          "block max-w-xs truncate font-semibold text-foreground",
+          isNumeric && "font-mono tabular-nums"
+        )}
+      >
+        {text}
+      </span>
+    );
+  } else if (isNumeric) {
+    content = <span className="font-mono tabular-nums">{String(val)}</span>;
+  } else {
+    const text = String(val);
+    content = (
+      <span title={text} className="block max-w-xs truncate">
+        {text}
+      </span>
+    );
+  }
 
   return (
     <TableCell
       className={cn(
-        "py-0 text-body font-medium text-foreground/85 whitespace-nowrap",
+        "py-0 max-w-xs text-body font-medium text-foreground/85 whitespace-nowrap",
         isNumeric && !isPrimary && "text-right",
         isPrimary && "sticky left-[var(--sticky-id-offset)] z-20",
-        isPrimary && (isSelected || isOpen ? "bg-inherit" : "bg-surface-2")
+        isPrimary &&
+          (isOpen
+            ? "bg-surface-sunken"
+            : isSelected
+              ? "bg-primary-soft"
+              : "bg-surface-2")
       )}
     >
       {recordLinkModel ? (
         <Link
-          to="/$model/$id"
+          to={allowEditLink ? "/$model/$id" : "/$model/$id/view"}
           params={{ model: recordLinkModel, id: String(obj.id) }}
           aria-label={isEmpty ? `Open record ${obj.id}` : undefined}
           onClick={(event) => event.stopPropagation()}
           onAuxClick={(event) => event.stopPropagation()}
-          className="rounded-sm hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-block max-w-xs align-middle rounded-sm hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {content}
         </Link>
-      ) : content}
+      ) : (
+        content
+      )}
     </TableCell>
   );
 }

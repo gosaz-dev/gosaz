@@ -15,6 +15,17 @@ vi.mock("../api/hooks/adminHooks", () => ({
 
 vi.mock("@tanstack/react-router", () => ({
   useParams: useParamsMock,
+  Link: ({ children, to, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { to: string }) => (
+    <a href={to} {...props}>
+      {children}
+    </a>
+  ),
+}));
+
+vi.mock("./layout/AdminLayout", () => ({
+  default: ({ children }: { children: React.ReactNode }) => (
+    <div data-testid="admin-layout">{children}</div>
+  ),
 }));
 
 vi.mock("../pages/ModelListPage", () => ({
@@ -64,19 +75,81 @@ describe("DynamicModelPage", () => {
 
     const { container } = render(<DynamicModelPage mode="list" />);
 
+    expect(screen.getByTestId("admin-layout")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toBeInTheDocument();
     expect(container.querySelector(".animate-spin")).toBeInTheDocument();
   });
 
-  it("renders error state when metadata fails", () => {
+  it("renders AdminLayout and Model not found ErrorState when model is unknown (404)", () => {
     useModelMetadataMock.mockReturnValue({
       data: null,
       isLoading: false,
-      error: new Error("failed"),
+      error: {
+        message: "Request failed with status code 404",
+        response: { status: 404, data: { message: "model not found" } },
+      },
+      refetch: vi.fn(),
     });
 
     render(<DynamicModelPage mode="list" />);
 
-    expect(screen.getByText('Error loading metadata for "products"')).toBeInTheDocument();
+    expect(screen.getByTestId("admin-layout")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Model not found" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('No model named "products" is registered.')
+    ).toBeInTheDocument();
+    const backLink = screen.getByRole("link", { name: "Back to dashboard" });
+    expect(backLink).toHaveAttribute("href", "/");
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  });
+
+  it("renders AdminLayout and server error with Retry when metadata fails with 500", () => {
+    const refetch = vi.fn();
+    useModelMetadataMock.mockReturnValue({
+      data: null,
+      isLoading: false,
+      error: {
+        message: "Request failed with status code 500",
+        response: { status: 500, data: { error: { message: "Metadata store offline" } } },
+      },
+      refetch,
+    });
+
+    render(<DynamicModelPage mode="list" />);
+
+    expect(screen.getByTestId("admin-layout")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Could not load model" })
+    ).toBeInTheDocument();
+    expect(screen.getByText("Metadata store offline")).toBeInTheDocument();
+    expect(screen.queryByText(/Request failed with status code/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to dashboard" })).toHaveAttribute("href", "/");
+  });
+
+  it("renders AdminLayout and permission error without Retry when metadata fails with 403", () => {
+    useModelMetadataMock.mockReturnValue({
+      data: null,
+      isLoading: false,
+      error: {
+        message: "Request failed with status code 403",
+        response: { status: 403, data: { message: "Forbidden" } },
+      },
+      refetch: vi.fn(),
+    });
+
+    render(<DynamicModelPage mode="list" />);
+
+    expect(screen.getByTestId("admin-layout")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Permission denied" })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   });
 
   it("renders list mode", () => {

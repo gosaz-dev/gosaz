@@ -153,4 +153,54 @@ describe("useListKeyboard", () => {
     fireEvent.keyDown(document.body, { key: "/" });
     expect(onFocusSearch).toHaveBeenCalledOnce();
   });
+
+  it("scrolls the newly focused row into view with block: 'nearest' on j and k", () => {
+    const scrollSpies = new Map(ROWS.map((r) => [r.id, vi.fn()]));
+    function TableHarness() {
+      const [focusedIndex, setFocusedIndex] = useState(-1);
+      useListKeyboard({
+        rows: ROWS,
+        openId: null,
+        selectedIds: [],
+        focusedIndex,
+        setFocusedIndex,
+        onOpen: vi.fn(),
+        onCloseInspector: vi.fn(),
+        onToggleSelect: vi.fn(),
+        onClearSelection: vi.fn(),
+        onFocusSearch: vi.fn(),
+      });
+      return (
+        <table>
+          <tbody>
+            {ROWS.map((row) => (
+              <tr
+                key={row.id}
+                data-record-id={String(row.id)}
+                ref={(el) => {
+                  if (el) {
+                    el.scrollIntoView = scrollSpies.get(row.id)!;
+                  }
+                }}
+              >
+                <td>{row.name}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      );
+    }
+
+    render(<TableHarness />);
+
+    fireEvent.keyDown(document.body, { key: "j" });
+    expect(scrollSpies.get(10)).toHaveBeenCalledWith({ block: "nearest" });
+
+    fireEvent.keyDown(document.body, { key: "j" });
+    expect(scrollSpies.get(20)).toHaveBeenCalledWith({ block: "nearest" });
+
+    fireEvent.keyDown(document.body, { key: "k" });
+    expect(scrollSpies.get(10)).toHaveBeenCalledTimes(2);
+    expect(scrollSpies.get(10)).toHaveBeenLastCalledWith({ block: "nearest" });
+  });
 });

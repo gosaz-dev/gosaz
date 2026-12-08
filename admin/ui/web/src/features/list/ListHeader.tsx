@@ -43,7 +43,7 @@ export function ListHeader({
   return (
     <ListTitle>
       <PageHeader
-        className="border-b-0 pb-0"
+        className="border-b-0 pb-0 [&>div:first-child]:flex-col sm:[&>div:first-child]:flex-row [&>div:first-child]:items-stretch sm:[&>div:first-child]:items-start [&>div:first-child]:gap-3 [&>div:first-child>div:last-child]:w-full sm:[&>div:first-child>div:last-child]:w-auto"
         eyebrow="Records"
         title={<span className="font-display">{metadata.verbose_name_plural}</span>}
         description={metadata.description || undefined}
@@ -56,14 +56,14 @@ export function ListHeader({
           </span>
         }
         actions={
-          <ActionHeader className="flex items-center gap-2">
+          <ActionHeader className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
                   data-testid="export-select"
                   variant="outline"
                   size="sm"
-                  className="h-9 gap-1.5"
+                  className="h-9 gap-1.5 flex-1 sm:flex-none justify-center"
                   disabled={exporting}
                 >
                   {exporting ? (
@@ -98,11 +98,11 @@ export function ListHeader({
               <Button
                 data-testid="create-button"
                 size="sm"
-                className="h-9 gap-1.5"
+                className="h-9 gap-1.5 flex-1 sm:flex-none justify-center max-w-full"
                 onClick={onCreate}
               >
-                <Plus className="h-3.5 w-3.5" />
-                <span>New {metadata.verbose_name}</span>
+                <Plus className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">New {metadata.verbose_name}</span>
               </Button>
             )}
           </ActionHeader>

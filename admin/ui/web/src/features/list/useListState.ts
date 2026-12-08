@@ -1,9 +1,62 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import type { SavedView } from "../../api/types";
+import type React from "react";
+import type { ListParams, SavedView } from "../../api/types";
 import { useDensity, type Density } from "../../components/layout/DensityToggle";
 import { isSafeKey } from "../../lib/safeRecord";
 
 export type ListDensity = Density;
+
+/**
+ * Drops empty-string, null, undefined, and unsafe keys from filter maps so
+ * requests never send `?field=` (which filters `field = ''` or 500s on bools).
+ */
+export function sanitizeFilters(
+  filters: Record<string, any> | undefined | null
+): Record<string, any> {
+  if (!filters || typeof filters !== "object") return {};
+  return Object.fromEntries(
+    Object.entries(filters).filter(
+      ([key, value]) =>
+        isSafeKey(key) && value !== "" && value !== null && value !== undefined
+    )
+  );
+}
+
+/**
+ * Builds defensive list query params, omitting any empty/null/undefined keys.
+ */
+export function buildListParams(params: ListParams): ListParams {
+  const result: ListParams = {};
+  for (const [key, value] of Object.entries(params)) {
+    if (!isSafeKey(key)) continue;
+    if (value === "" || value === null || value === undefined) continue;
+    result[key] = value;
+  }
+  return result;
+}
+
+/**
+ * Clamps out-of-range page numbers back to the last valid page when the
+ * server responds with `total_pages >= 1` and `page > total_pages`.
+ * The URL sync in `useListState` writes the clamped page with `replaceState`.
+ */
+export function usePageClamp(
+  page: number,
+  totalPages: number | undefined,
+  setPage: React.Dispatch<React.SetStateAction<number>>,
+  isPlaceholderData = false
+) {
+  useEffect(() => {
+    if (
+      !isPlaceholderData &&
+      typeof totalPages === "number" &&
+      totalPages >= 1 &&
+      page > totalPages
+    ) {
+      setPage(totalPages);
+    }
+  }, [isPlaceholderData, page, totalPages, setPage]);
+}
 
 const RESERVED_PARAMS = new Set([
   "open",
@@ -94,9 +147,18 @@ export function useListState(modelName: string) {
   const [page, setPage] = useState(initial.page);
   const [pageSize, setPageSize] = useState<number | null>(initial.pageSize);
   const [selectedIds, setSelectedIds] = useState<(string | number)[]>([]);
-  const [activeFilters, setActiveFilters] = useState<Record<string, any>>(
+  const [activeFilters, setActiveFiltersState] = useState<Record<string, any>>(
     initial.activeFilters
   );
+  const setActiveFilters = useCallback<
+    React.Dispatch<React.SetStateAction<Record<string, any>>>
+  >((updater) => {
+    setActiveFiltersState((prev) => {
+      const rawNext = typeof updater === "function" ? updater(prev) : updater;
+      return sanitizeFilters(rawNext);
+    });
+    setSelectedIds([]);
+  }, []);
   const [sortField, setSortField] = useState<string | null>(initial.sortField);
   const [sortDir, setSortDir] = useState<"asc" | "desc" | null>(
     initial.sortDir
@@ -118,7 +180,7 @@ export function useListState(modelName: string) {
     setPage(next.page);
     setPageSize(next.pageSize);
     setSelectedIds([]);
-    setActiveFilters(next.activeFilters);
+    setActiveFiltersState(next.activeFilters);
     setSortField(next.sortField);
     setSortDir(next.sortDir);
     setSelectedSavedView(next.selectedSavedView);
@@ -173,6 +235,7 @@ export function useListState(modelName: string) {
   const handleSearchChange = useCallback(
     (value: string) => {
       setSearchInput(value);
+      setSelectedIds([]);
       resetPage();
     },
     [resetPage]
@@ -187,7 +250,7 @@ export function useListState(modelName: string) {
       });
       resetPage();
     },
-    [resetPage]
+    [resetPage, setActiveFilters]
   );
 
   const clearSearchAndFilters = useCallback(() => {
@@ -196,8 +259,9 @@ export function useListState(modelName: string) {
     setSortField(null);
     setSortDir(null);
     setSelectedSavedView("");
+    setSelectedIds([]);
     resetPage();
-  }, [resetPage, restoreSearch]);
+  }, [resetPage, restoreSearch, setActiveFilters]);
 
   const handleToggleSort = useCallback(
     (fieldName: string) => {
@@ -218,26 +282,31 @@ export function useListState(modelName: string) {
   const handleSelectAll = useCallback(
     (checked: boolean, pageIds: (string | number)[]) => {
       if (checked) {
-        setSelectedIds((prev) => [
-          ...prev,
-          ...pageIds.filter((id) => !prev.includes(id)),
-        ]);
+        setSelectedIds((prev) => {
+          const prevSet = new Set(prev.map(String));
+          return [...prev, ...pageIds.filter((id) => !prevSet.has(String(id)))];
+        });
       } else {
-        setSelectedIds((prev) => prev.filter((id) => !pageIds.includes(id)));
+        const pageSet = new Set(pageIds.map(String));
+        setSelectedIds((prev) => prev.filter((id) => !pageSet.has(String(id))));
       }
     },
     []
   );
 
   const toggleSelect = useCallback((id: string | number) => {
+    const target = String(id);
     setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
+      prev.some((i) => String(i) === target)
+        ? prev.filter((i) => String(i) !== target)
+        : [...prev, id]
     );
   }, []);
 
   const applySavedView = useCallback(
     (viewId: string, savedViews: SavedView[]) => {
       setSelectedSavedView(viewId);
+      setSelectedIds([]);
       const view = savedViews.find((item) => item.id === viewId);
       restoreSearch(view?.search ?? "");
       if (!view) {
@@ -258,7 +327,7 @@ export function useListState(modelName: string) {
       }
       resetPage();
     },
-    [resetPage, restoreSearch]
+    [resetPage, restoreSearch, setActiveFilters]
   );
 
   const openInspector = useCallback(

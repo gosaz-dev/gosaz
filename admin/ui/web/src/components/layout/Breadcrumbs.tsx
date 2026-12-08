@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useNavigate, useParams, useLocation } from "@tanstack/react-router";
+import { Link, useNavigate, useParams, useLocation } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { cn } from "../../lib/utils";
 import type { ModelListMetadata } from "../../api/types";
@@ -20,6 +20,9 @@ export interface BreadcrumbsProps {
   className?: string;
 }
 
+const NON_FINAL_CRUMB_CLASS =
+  "inline-flex min-w-0 max-w-[8rem] sm:max-w-[12rem] items-center gap-1.5 rounded-sm px-1 py-0.5 text-subtle-foreground transition-colors duration-fast hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
 export function Breadcrumbs({
   model: propModel,
   modelLabel: propModelLabel,
@@ -28,7 +31,6 @@ export function Breadcrumbs({
   customItems,
   className,
 }: BreadcrumbsProps) {
-  const navigate = useNavigate();
   const params = useParams({ strict: false }) as Record<string, string>;
   const location = useLocation();
 
@@ -115,7 +117,10 @@ export function Breadcrumbs({
         return (
           <div
             key={`${item.label}-${index}`}
-            className="flex min-w-0 items-center gap-1.5"
+            className={cn(
+              "flex min-w-0 items-center gap-1.5",
+              isLast ? "shrink-0" : "shrink"
+            )}
           >
             {index > 0 && (
               <ChevronRight
@@ -126,26 +131,33 @@ export function Breadcrumbs({
             {isLast || (!item.path && !item.action) ? (
               <span
                 aria-current={isLast ? "page" : undefined}
-                className="flex min-w-0 items-center gap-1.5 truncate font-medium text-foreground"
+                className={cn(
+                  "flex min-w-0 items-center gap-1.5 truncate",
+                  isLast
+                    ? "font-medium text-foreground"
+                    : "max-w-[8rem] sm:max-w-[12rem]"
+                )}
               >
                 {item.icon}
                 <span className="truncate">{item.label}</span>
               </span>
-            ) : (
+            ) : item.action ? (
               <button
                 type="button"
-                className="inline-flex items-center gap-1.5 rounded-sm px-1 py-0.5 text-subtle-foreground transition-colors duration-fast hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                onClick={() => {
-                  if (item.action) {
-                    item.action();
-                  } else if (item.path) {
-                    navigate({ to: item.path } as any);
-                  }
-                }}
+                className={NON_FINAL_CRUMB_CLASS}
+                onClick={item.action}
               >
                 {item.icon}
-                <span>{item.label}</span>
+                <span className="truncate">{item.label}</span>
               </button>
+            ) : (
+              <Link
+                to={item.path as any}
+                className={NON_FINAL_CRUMB_CLASS}
+              >
+                {item.icon}
+                <span className="truncate">{item.label}</span>
+              </Link>
             )}
           </div>
         );

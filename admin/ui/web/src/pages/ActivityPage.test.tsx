@@ -166,7 +166,7 @@ describe("ActivityPage", () => {
     expect(within(todaySection).getByText("stock")).toBeInTheDocument();
   });
 
-  it("model filter updates query args", () => {
+  it("model filter uses Radix Select, updates query args, and displays unknown URL model", () => {
     useActivityMock.mockReturnValue({
       data: { results: [], count: 0, limit: 50, offset: 0 },
       isLoading: false,
@@ -181,8 +181,9 @@ describe("ActivityPage", () => {
       model: undefined,
     });
 
-    const select = screen.getByLabelText("Model");
-    fireEvent.change(select, { target: { value: "products" } });
+    const trigger = screen.getByRole("combobox", { name: "Model" });
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole("option", { name: "Products" }));
 
     expect(useNavigateMock).toHaveBeenCalledWith({
       to: "/activity",
@@ -197,6 +198,101 @@ describe("ActivityPage", () => {
       offset: 0,
       model: "products",
     });
+
+    // D-18: unknown URL model stays visible instead of displaying "Any model"
+    useSearchMock.mockReturnValue({ model: "legacy_model" });
+    rerender(<ActivityPage />);
+    expect(screen.getByRole("combobox", { name: "Model" })).toHaveTextContent(
+      "legacy_model"
+    );
+  });
+
+  it("D-08, D-09, D-17, D-19: redirects out-of-range page, renders ErrorState with server message, offsets sticky day header, and does not link deletion/remove entries", () => {
+    // D-09: server error message via ErrorState (no raw Axios message)
+    useActivityMock.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: {
+        message: "Request failed with status code 403",
+        response: {
+          status: 403,
+          data: { error: { message: "You lack audit log permissions" } },
+        },
+      },
+      refetch: vi.fn(),
+    });
+
+    const { rerender } = render(<ActivityPage />);
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.getByText("You lack audit log permissions")).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Request failed with status code/i)
+    ).not.toBeInTheDocument();
+
+    // D-08: out-of-range ?page=5 when count=60 (2 pages) redirects to last valid page
+    useSearchMock.mockReturnValue({ page: 5 });
+    useActivityMock.mockReturnValue({
+      data: { results: [], count: 60, limit: 50, offset: 200 },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    rerender(<ActivityPage />);
+    expect(useNavigateMock).toHaveBeenCalledWith({
+      to: "/activity",
+      search: { model: undefined, page: 2 },
+      replace: true,
+    });
+    expect(screen.queryByText("No activity recorded yet")).not.toBeInTheDocument();
+
+    // D-17 & D-19: deletion/remove entries are not links, sticky header uses topbar height var
+    useSearchMock.mockReturnValue({});
+    useActivityMock.mockReturnValue({
+      data: {
+        results: [
+          {
+            id: 21,
+            timestamp: new Date().toISOString(),
+            user_name: "Admin",
+            model_name: "products",
+            object_id: "8",
+            object_repr: "Removed SKU",
+            action: "deletion",
+          },
+          {
+            id: 22,
+            timestamp: new Date().toISOString(),
+            user_name: "Admin",
+            model_name: "products",
+            object_id: "9",
+            object_repr: "Purged SKU",
+            action: "remove",
+          },
+        ],
+        count: 2,
+        limit: 50,
+        offset: 0,
+      },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    rerender(<ActivityPage />);
+    expect(
+      screen.queryByRole("link", { name: "Removed SKU" })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Purged SKU" })
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("Removed SKU")).toBeInTheDocument();
+    expect(screen.getByText("Purged SKU")).toBeInTheDocument();
+
+    const todayHeader = screen
+      .getByRole("heading", { level: 2, name: "Today" })
+      .closest("header");
+    expect(todayHeader?.className).toContain("top-[var(--topbar-height)]");
   });
 
   it("renders pagination controls and handles error state", () => {

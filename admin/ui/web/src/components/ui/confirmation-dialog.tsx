@@ -1,6 +1,8 @@
 import * as React from "react";
 import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog";
+import { Loader2 } from "lucide-react";
 
+import { parseApiError } from "../../api/errors";
 import { cn } from "../../lib/utils";
 import { buttonVariants } from "./button";
 
@@ -132,7 +134,7 @@ interface ConfirmationDialogProps {
   description: React.ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
-  onConfirm: () => void;
+  onConfirm: () => void | Promise<unknown>;
   variant?: "default" | "destructive";
   /** Base test id. Confirm/cancel buttons get `${testId}-confirm` / `${testId}-cancel`. */
   testId?: string;
@@ -149,31 +151,103 @@ export function ConfirmationDialog({
   variant = "default",
   testId,
 }: ConfirmationDialogProps) {
+  const [pending, setPending] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const [prevOpen, setPrevOpen] = React.useState(open);
+  const pendingRef = React.useRef(false);
+  const mountedRef = React.useRef(true);
+
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (!open) {
+      setPending(false);
+      setError(null);
+    }
+  }
+
+  React.useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  React.useEffect(() => {
+    if (!open) {
+      pendingRef.current = false;
+    }
+  }, [open]);
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (pendingRef.current && !nextOpen) return;
+    onOpenChange(nextOpen);
+  };
+
+  const handleConfirm = async (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    if (pendingRef.current) return;
+    setError(null);
+    try {
+      const result = onConfirm();
+      if (result != null && typeof (result as Promise<unknown>).then === "function") {
+        pendingRef.current = true;
+        setPending(true);
+        await result;
+        if (!mountedRef.current) return;
+        pendingRef.current = false;
+        setPending(false);
+        onOpenChange(false);
+      } else {
+        onOpenChange(false);
+      }
+    } catch (err) {
+      if (!mountedRef.current) return;
+      pendingRef.current = false;
+      setPending(false);
+      setError(parseApiError(err, "Action failed. Please try again.").message);
+    }
+  };
+
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
+    <AlertDialog open={open} onOpenChange={handleOpenChange}>
       <AlertDialogContent data-testid={testId}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
+        {error && (
+          <div
+            role="alert"
+            className="rounded border border-danger/20 bg-danger-surface px-3 py-2 text-meta text-danger"
+          >
+            {error}
+          </div>
+        )}
         <AlertDialogFooter>
-          <AlertDialogCancel data-testid={testId ? `${testId}-cancel` : undefined}>
+          <AlertDialogCancel
+            data-testid={testId ? `${testId}-cancel` : undefined}
+            disabled={pending}
+          >
             {cancelLabel}
           </AlertDialogCancel>
           <AlertDialogAction
             data-testid={testId ? `${testId}-confirm` : undefined}
-            onClick={(e) => {
-              e.preventDefault();
-              onConfirm();
-              onOpenChange(false);
-            }}
+            disabled={pending}
+            onClick={handleConfirm}
             className={
               variant === "destructive"
                 ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
                 : ""
             }
           >
-            {confirmLabel}
+            {pending ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />
+                Working…
+              </>
+            ) : (
+              confirmLabel
+            )}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

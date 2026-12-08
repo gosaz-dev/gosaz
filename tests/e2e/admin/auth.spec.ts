@@ -10,13 +10,13 @@ test.describe('@core authentication', () => {
     await page.getByTestId('login-button').click();
 
     await expect(page.getByText(/invalid/i)).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`${adminURL('/login')}$`));
+    await expect(page).toHaveURL(new RegExp(`${adminURL('/login')}(\\?redirect=[^&]+)?$`));
     expect(await page.evaluate(() => localStorage.getItem('admin_token'))).toBeNull();
   });
 
   test('redirects a signed-out deep link to the login page', async ({ page }) => {
     await page.goto(adminURL('/categories'));
-    await expect(page).toHaveURL(new RegExp(`${adminURL('/login')}$`));
+    await expect(page).toHaveURL(new RegExp(`${adminURL('/login')}(\\?redirect=[^&]+)?$`));
     await expect(page.getByTestId('login-button')).toBeVisible();
   });
 
@@ -35,7 +35,7 @@ test.describe('@core authentication', () => {
     expect((await signedIn.raw('GET', '/meta')).status()).toBe(200);
 
     await page.getByTestId('logout-button').click();
-    await expect(page).toHaveURL(new RegExp(`${adminURL('/login')}$`));
+    await expect(page).toHaveURL(new RegExp(`${adminURL('/login')}(\\?redirect=[^&]+)?$`));
 
     // The server revoked the token, not only the browser copy of it.
     const afterLogout = await request.get(apiURL('/meta'), {
@@ -45,6 +45,6 @@ test.describe('@core authentication', () => {
 
     // Protected pages are no longer reachable.
     await page.goto(adminURL('/categories'));
-    await expect(page).toHaveURL(new RegExp(`${adminURL('/login')}$`));
+    await expect(page).toHaveURL(new RegExp(`${adminURL('/login')}(\\?redirect=[^&]+)?$`));
   });
 });

@@ -290,6 +290,127 @@ describe("ModelListPage", () => {
     expect(screen.getByTestId("list-retry")).toBeInTheDocument();
   });
 
+  it("renders server error message instead of axios status text and keeps retry for 5xx", () => {
+    useModelListMock.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: {
+        message: "Request failed with status code 500",
+        response: { status: 500, data: { error: { message: "Database timeout" } } },
+      },
+      refetch: vi.fn(),
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ModelListPage />
+      </QueryClientProvider>
+    );
+
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Could not load records" })
+    ).toBeInTheDocument();
+    expect(screen.getByText("Database timeout")).toBeInTheDocument();
+    expect(screen.queryByText(/Request failed with status code/)).not.toBeInTheDocument();
+    expect(screen.getByTestId("list-retry")).toBeInTheDocument();
+  });
+
+  it("renders permission denied without retry for 403 list error", () => {
+    useModelListMock.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: {
+        message: "Request failed with status code 403",
+        response: { status: 403, data: { code: "forbidden", message: "Forbidden" } },
+      },
+      refetch: vi.fn(),
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ModelListPage />
+      </QueryClientProvider>
+    );
+
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(
+      screen.getByText("You don't have permission to view Products.")
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("list-retry")).not.toBeInTheDocument();
+  });
+
+  it("renders not-found error state without retry for 404 list error", () => {
+    useModelListMock.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: {
+        message: "Request failed with status code 404",
+        response: { status: 404, data: { message: "Model endpoint not found" } },
+      },
+      refetch: vi.fn(),
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ModelListPage />
+      </QueryClientProvider>
+    );
+
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
+    expect(screen.getByText("Model endpoint not found")).toBeInTheDocument();
+    expect(screen.queryByTestId("list-retry")).not.toBeInTheDocument();
+  });
+
+  it("renders ErrorState inside AdminLayout instead of a blank page when metadata fails", () => {
+    useModelMetadataMock.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: {
+        message: "Request failed with status code 404",
+        response: { status: 404, data: { message: "Not found" } },
+      },
+      refetch: vi.fn(),
+    });
+    useModelListMock.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ModelListPage />
+      </QueryClientProvider>
+    );
+
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Model not found" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('No model named "products" is registered.')
+    ).toBeInTheDocument();
+  });
+
+  it("keeps previous rows and search input mounted with aria-busy while refetching", () => {
+    useModelListMock.mockReturnValue({
+      data: mockListData,
+      isLoading: false,
+      isFetching: true,
+      error: null,
+      refetch: vi.fn(),
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ModelListPage />
+      </QueryClientProvider>
+    );
+
+    expect(screen.getByTestId("search-input")).toBeInTheDocument();
+    expect(screen.getByText("Laptop Pro")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Loading records")).not.toBeInTheDocument();
+    expect(screen.getByTestId("list-table-region")).toHaveAttribute("aria-busy", "true");
+  });
+
   it("offers to clear search and filters when nothing matches", () => {
     vi.useFakeTimers();
     try {

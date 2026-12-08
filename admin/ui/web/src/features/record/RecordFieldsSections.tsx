@@ -1,10 +1,12 @@
 import type { FormEventHandler, RefObject } from "react";
 import type { FieldMetadata, Metadata, RelationMetadata } from "../../api/types";
+import { Button } from "../../components/ui/button";
 import { FieldRenderer } from "../../components/form/FieldRenderer";
 import { InlineRelations } from "../../components/form/InlineRelations";
 import { formField } from "../../components/form/create-defaults";
 import type { InlineRelationDetail } from "../../components/form/types";
 import { useUIComponent } from "../../hooks/useUIComponent";
+import type { InlineErrorsByRelation } from "./useInlineRelations";
 import { RecordSaveBar } from "./RecordSaveBar";
 import { RecordSectionCard } from "./RecordSectionCard";
 import type { FieldSection } from "./sections";
@@ -14,7 +16,9 @@ interface RecordFieldsSectionsProps {
   onSubmit: FormEventHandler<HTMLFormElement>;
   metadata: Metadata;
   mode: "create" | "edit" | "detail";
+  objectId?: string;
   readOnly: boolean;
+  isDetailView?: boolean;
   sections: FieldSection[];
   collapsedOverrides: Record<string, boolean>;
   onToggleCollapse: (sectionId: string, defaultCollapsed: boolean) => void;
@@ -22,11 +26,16 @@ interface RecordFieldsSectionsProps {
   changedFieldNames: Set<string>;
   fieldErrors: Record<string, string[]>;
   displayedFormErrors: string[];
+  serverUpdateAvailable?: boolean;
+  onReloadFromServer?: () => void;
   relationsByName: Map<string, RelationMetadata>;
   onFieldChange: (name: string, value: any) => void;
   inlineRelationDetails: InlineRelationDetail[];
   inlineMetadataQueries: any[];
   inlineData: Record<string, any[]>;
+  inlineRowKeys?: Record<string, string[]>;
+  inlineRowErrors?: InlineErrorsByRelation;
+  inlineTotalCounts?: Record<string, number>;
   onUpdateInlineRow: (
     relationName: string,
     rowIndex: number,
@@ -49,7 +58,9 @@ export function RecordFieldsSections({
   onSubmit,
   metadata,
   mode,
+  objectId,
   readOnly,
+  isDetailView = false,
   sections,
   collapsedOverrides,
   onToggleCollapse,
@@ -57,11 +68,16 @@ export function RecordFieldsSections({
   changedFieldNames,
   fieldErrors,
   displayedFormErrors,
+  serverUpdateAvailable = false,
+  onReloadFromServer,
   relationsByName,
   onFieldChange,
   inlineRelationDetails,
   inlineMetadataQueries,
   inlineData,
+  inlineRowKeys,
+  inlineRowErrors,
+  inlineTotalCounts,
   onUpdateInlineRow,
   onAddInlineRow,
   onRemoveInlineRow,
@@ -79,21 +95,48 @@ export function RecordFieldsSections({
     null as any
   );
 
-  const renderOverrideField = (field: FieldMetadata) => (
-    <FieldRenderer
-      field={formField(field, mode)}
-      value={values[field.name] ?? ""}
-      onChange={(val: any) => onFieldChange(field.name, val)}
-      relation={relationsByName.get(field.name)}
-      mode={mode}
-      overrideKey={metadata.ui_overrides?.[`field.${field.name}`]}
-      metadata={metadata}
-      readOnly={readOnly}
-    />
-  );
+  const renderOverrideField = (field: FieldMetadata) => {
+    const errors = fieldErrors[field.name];
+    const errorId = errors?.length ? `${field.name}-error` : undefined;
+    const helpId = field.help_text ? `${field.name}-help` : undefined;
+    const describedBy = [errorId, helpId].filter(Boolean).join(" ") || undefined;
+
+    return (
+      <FieldRenderer
+        field={formField(field, mode)}
+        value={values[field.name]}
+        onChange={(val: any) => onFieldChange(field.name, val)}
+        relation={relationsByName.get(field.name)}
+        mode={mode}
+        overrideKey={metadata.ui_overrides?.[`field.${field.name}`]}
+        metadata={metadata}
+        readOnly={readOnly}
+        invalid={Boolean(errors?.length)}
+        describedBy={describedBy}
+      />
+    );
+  };
 
   return (
     <form ref={formRef} onSubmit={onSubmit} className="space-y-5">
+      {serverUpdateAvailable && onReloadFromServer && (
+        <div
+          role="status"
+          data-testid="server-update-notice"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-warning/30 bg-warning-surface px-4 py-2.5 text-body text-foreground"
+        >
+          <span>This record changed on the server.</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onReloadFromServer}
+          >
+            Reload
+          </Button>
+        </div>
+      )}
+
       {displayedFormErrors.length > 0 && (
         <div
           role="alert"
@@ -151,6 +194,7 @@ export function RecordFieldsSections({
               metadata={metadata}
               mode={mode}
               readOnly={readOnly}
+              isDetailView={isDetailView}
               onChange={onFieldChange}
             />
           );
@@ -162,6 +206,10 @@ export function RecordFieldsSections({
           details={inlineRelationDetails}
           metaQueries={inlineMetadataQueries}
           inlineData={inlineData}
+          inlineRowKeys={inlineRowKeys}
+          inlineRowErrors={inlineRowErrors}
+          inlineTotalCounts={inlineTotalCounts}
+          objectId={objectId}
           mode={mode}
           readOnly={readOnly}
           onUpdateRow={onUpdateInlineRow}

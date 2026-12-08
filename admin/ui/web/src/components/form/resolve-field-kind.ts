@@ -6,6 +6,7 @@ const INT_TYPES = new Set([
   "integer", "int", "int8", "int16", "int32", "int64",
   "uint", "uint8", "uint16", "uint32", "uint64",
 ]);
+const DECIMAL_TYPES = new Set(["decimal", "numeric"]);
 const FLOAT_TYPES = new Set([
   "float", "float32", "float64", "double", "decimal", "numeric", "number",
 ]);
@@ -46,9 +47,57 @@ export function resolveFieldKind(field: any, relation?: any): FieldKind {
   return "text";
 }
 
+export function isDecimalField(field: any): boolean {
+  const t = String(field?.type ?? "").toLowerCase();
+  return DECIMAL_TYPES.has(t);
+}
+
 export function isIntegerField(field: any): boolean {
   const t = String(field?.type ?? "").toLowerCase();
   const w = String(field?.widget ?? "").toLowerCase();
-  if (w === "number") return INT_TYPES.has(t) || !FLOAT_TYPES.has(t);
-  return INT_TYPES.has(t);
+  if (INT_TYPES.has(t)) return true;
+  if (FLOAT_TYPES.has(t)) return false;
+  if (w === "number") return true;
+  return false;
+}
+
+const INT_STRING_RE = /^-?\d+$/;
+const FLOAT_STRING_RE = /^-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+
+/**
+ * Parses a numeric input change without ever producing NaN, keeping large
+ * int64 values (> MAX_SAFE_INTEGER) and decimals as exact strings, and
+ * returning null when an optional field is cleared.
+ */
+export function parseNumberInputValue(
+  raw: string,
+  field: any
+): number | string | null {
+  if (raw === "") {
+    return field?.required ? "" : null;
+  }
+  if (isDecimalField(field)) {
+    return raw;
+  }
+  if (isIntegerField(field)) {
+    if (INT_STRING_RE.test(raw)) {
+      const num = Number(raw);
+      try {
+        if (Number.isSafeInteger(num) && BigInt(raw) === BigInt(num)) {
+          return num;
+        }
+      } catch {
+        return raw;
+      }
+      return raw;
+    }
+    return raw;
+  }
+  if (FLOAT_STRING_RE.test(raw.trim())) {
+    const num = Number(raw);
+    if (Number.isFinite(num)) {
+      return num;
+    }
+  }
+  return raw;
 }

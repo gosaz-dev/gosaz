@@ -1,4 +1,5 @@
 import { useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { motion, LayoutGroup } from "framer-motion";
 import { Link } from "@tanstack/react-router";
 import {
@@ -17,6 +18,13 @@ import {
 } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { ModelIcon } from "../ModelIcon";
+import {
+  Dialog,
+  DialogDescription,
+  DialogOverlay,
+  DialogPortal,
+  DialogTitle,
+} from "../ui/dialog";
 import { SidebarItem } from "./SidebarItem";
 
 export interface SidebarProps {
@@ -32,8 +40,9 @@ export interface SidebarProps {
   setExpandedSections: Dispatch<SetStateAction<Record<string, boolean>>>;
   sidebarOpen: boolean;
   setSidebarOpen: Dispatch<SetStateAction<boolean>>;
+  onReturnFocus?: () => void;
   pathname: string;
-  go: (to: string, params?: Record<string, string>) => void;
+  go?: (to: string, params?: Record<string, string>) => void;
   userName?: string;
   userRole?: string;
   userInitials?: string;
@@ -42,7 +51,32 @@ export interface SidebarProps {
   prefersReducedMotion: boolean | null;
 }
 
-export function Sidebar({
+interface SidebarContentProps extends SidebarProps {
+  modelFilter: string;
+  setModelFilter: Dispatch<SetStateAction<string>>;
+  layoutGroupId: string;
+  isDrawer?: boolean;
+}
+
+function matchesModelFilter(
+  model:
+    | { name?: string; verbose_name?: string; verbose_name_plural?: string }
+    | null
+    | undefined,
+  query: string
+): boolean {
+  if (!query) return true;
+  const candidates = [
+    model?.name,
+    model?.verbose_name,
+    model?.verbose_name_plural,
+  ];
+  return candidates.some(
+    (value) => typeof value === "string" && value.toLowerCase().includes(query)
+  );
+}
+
+function SidebarContent({
   siteTitle = "Gosaz Admin",
   siteSubtitle,
   models,
@@ -53,35 +87,20 @@ export function Sidebar({
   togglePinnedModel,
   expandedSections,
   setExpandedSections,
-  sidebarOpen,
   setSidebarOpen,
   pathname,
-  go,
   userName = "Admin",
-  userRole = "Super Admin",
+  userRole,
   userInitials = "A",
   onLogout,
   logoutPending,
   prefersReducedMotion,
-}: SidebarProps) {
-  const [modelFilter, setModelFilter] = useState("");
+  modelFilter,
+  setModelFilter,
+  layoutGroupId,
+  isDrawer = false,
+}: SidebarContentProps) {
   const normalizedFilter = modelFilter.trim().toLowerCase();
-
-  const matchesModelFilter = (
-    model: { name?: string; verbose_name?: string; verbose_name_plural?: string } | null | undefined,
-    query: string
-  ): boolean => {
-    if (!query) return true;
-    const candidates = [
-      model?.name,
-      model?.verbose_name,
-      model?.verbose_name_plural,
-    ];
-    return candidates.some(
-      (value) =>
-        typeof value === "string" && value.toLowerCase().includes(query)
-    );
-  };
 
   const modelByName = useMemo(
     () => new Map(models.map((model: any) => [model.name, model])),
@@ -143,20 +162,16 @@ export function Sidebar({
   const renderActiveBar = () => (
     <motion.span
       aria-hidden
-      layoutId="admin-nav-indicator"
+      layoutId={`${layoutGroupId}-indicator`}
       className="absolute -left-2 bottom-[7px] top-[7px] w-[3px] rounded-r-sm bg-primary"
       transition={indicatorTransition}
     />
   );
 
+  const closeDrawer = () => setSidebarOpen(false);
+
   return (
-    <aside
-      aria-label="Admin navigation"
-      className={cn(
-        "fixed inset-y-0 left-0 z-50 flex h-screen w-[min(280px,86vw)] flex-col border-r border-border bg-nav transition-transform duration-base ease-out lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-[248px] lg:self-start lg:translate-x-0 lg:shadow-none",
-        sidebarOpen ? "translate-x-0 shadow-dialog" : "-translate-x-full"
-      )}
-    >
+    <>
       {/* Brand header */}
       <div className="flex shrink-0 items-center gap-2.5 px-3.5 pb-2.5 pt-3.5">
         <div
@@ -188,14 +203,16 @@ export function Sidebar({
             </div>
           )}
         </div>
-        <button
-          type="button"
-          className="grid h-7 w-7 shrink-0 place-items-center rounded-sm text-muted-foreground hover:bg-surface-sunken hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
-          onClick={() => setSidebarOpen(false)}
-          aria-label="Close navigation"
-        >
-          <X className="h-4 w-4" aria-hidden />
-        </button>
+        {isDrawer && (
+          <button
+            type="button"
+            className="grid h-7 w-7 shrink-0 place-items-center rounded-sm text-muted-foreground hover:bg-surface-sunken hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+            onClick={closeDrawer}
+            aria-label="Close navigation"
+          >
+            <X className="h-4 w-4" aria-hidden />
+          </button>
+        )}
       </div>
 
       {/* Scrollable navigation */}
@@ -203,14 +220,14 @@ export function Sidebar({
         aria-label="Primary"
         className="flex-1 overflow-y-auto px-2 pb-3 pt-1"
       >
-        <LayoutGroup id="admin-nav">
+        <LayoutGroup id={layoutGroupId}>
           {/* Core workbench links */}
           <div className="space-y-0.5">
             <Link
               to="/"
               data-testid="nav-dashboard"
               aria-current={isDashboardActive ? "page" : undefined}
-              onClick={() => setSidebarOpen(false)}
+              onClick={closeDrawer}
               className={navItemClass(isDashboardActive)}
             >
               {isDashboardActive && renderActiveBar()}
@@ -224,11 +241,11 @@ export function Sidebar({
               <span className="truncate">Dashboard</span>
             </Link>
 
-            <button
-              type="button"
+            <Link
+              to="/activity"
               data-testid="nav-activity"
               aria-current={isActivityActive ? "page" : undefined}
-              onClick={() => go("/activity")}
+              onClick={closeDrawer}
               className={navItemClass(isActivityActive)}
             >
               {isActivityActive && renderActiveBar()}
@@ -240,13 +257,13 @@ export function Sidebar({
                 aria-hidden
               />
               <span className="truncate">Activity</span>
-            </button>
+            </Link>
 
             <Link
               to="/registry"
               data-testid="nav-schema"
               aria-current={isSchemaActive ? "page" : undefined}
-              onClick={() => setSidebarOpen(false)}
+              onClick={closeDrawer}
               className={navItemClass(isSchemaActive)}
             >
               {isSchemaActive && renderActiveBar()}
@@ -306,10 +323,11 @@ export function Sidebar({
                     key={`pinned-${model.name}`}
                     className="group relative flex items-center"
                   >
-                    <button
-                      type="button"
+                    <Link
+                      to="/$model"
+                      params={{ model: model.name }}
                       data-testid={`nav-pinned-${model.name}`}
-                      onClick={() => go("/$model", { model: model.name })}
+                      onClick={closeDrawer}
                       aria-current={active ? "page" : undefined}
                       className={navItemClass(active)}
                     >
@@ -328,7 +346,7 @@ export function Sidebar({
                           {model.count.toLocaleString()}
                         </span>
                       )}
-                    </button>
+                    </Link>
                     <button
                       type="button"
                       aria-label={`Unpin ${model.verbose_name_plural}`}
@@ -417,10 +435,11 @@ export function Sidebar({
                           key={model.name}
                           className="group relative flex items-center"
                         >
-                          <button
-                            type="button"
+                          <Link
+                            to="/$model"
+                            params={{ model: model.name }}
                             data-testid={`nav-${model.name}`}
-                            onClick={() => go("/$model", { model: model.name })}
+                            onClick={closeDrawer}
                             aria-current={active ? "page" : undefined}
                             className={navItemClass(active)}
                           >
@@ -446,7 +465,7 @@ export function Sidebar({
                                 {model.count.toLocaleString()}
                               </span>
                             )}
-                          </button>
+                          </Link>
                           <button
                             type="button"
                             aria-label={
@@ -524,7 +543,7 @@ export function Sidebar({
                             item={entry}
                             depth={1}
                             pathname={pathname}
-                            onNavigate={go}
+                            onNavigate={closeDrawer}
                           />
                         ))}
                       </div>
@@ -579,7 +598,7 @@ export function Sidebar({
                             item={entry}
                             depth={1}
                             pathname={pathname}
-                            onNavigate={go}
+                            onNavigate={closeDrawer}
                           />
                         ))}
                       </div>
@@ -604,9 +623,14 @@ export function Sidebar({
           <span className="block truncate text-body font-medium text-foreground">
             {userName}
           </span>
-          <span className="block truncate text-meta text-subtle-foreground">
-            {userRole}
-          </span>
+          {userRole && (
+            <span
+              data-testid="sidebar-user-role"
+              className="block truncate text-meta text-subtle-foreground"
+            >
+              {userRole}
+            </span>
+          )}
         </div>
         <button
           type="button"
@@ -620,6 +644,61 @@ export function Sidebar({
           <LogOut className="h-4 w-4" aria-hidden />
         </button>
       </div>
-    </aside>
+    </>
+  );
+}
+
+export function Sidebar(props: SidebarProps) {
+  const [modelFilter, setModelFilter] = useState("");
+  const { sidebarOpen, setSidebarOpen, onReturnFocus } = props;
+
+  return (
+    <>
+      {/* Persistent desktop sidebar: display:none below lg so it is never tabbable on mobile */}
+      <aside
+        aria-label="Admin navigation"
+        className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[248px] lg:self-start flex-col border-r border-border bg-nav"
+      >
+        <SidebarContent
+          {...props}
+          modelFilter={modelFilter}
+          setModelFilter={setModelFilter}
+          layoutGroupId="admin-nav"
+        />
+      </aside>
+
+      {/* Mobile off-canvas drawer via Radix Dialog (portal, focus trap, Escape, focus return, scroll lock) */}
+      <Dialog open={sidebarOpen} onOpenChange={setSidebarOpen}>
+        <DialogPortal>
+          <DialogOverlay className="fixed inset-0 z-40 bg-foreground/35 backdrop-blur-xs lg:hidden" />
+          <DialogPrimitive.Content
+            onCloseAutoFocus={(event) => {
+              if (onReturnFocus) {
+                event.preventDefault();
+                onReturnFocus();
+              }
+            }}
+            className="fixed inset-y-0 left-0 z-50 flex h-screen w-[min(280px,86vw)] flex-col border-r border-border bg-nav shadow-dialog focus:outline-none lg:hidden"
+          >
+            <DialogTitle className="sr-only">Admin navigation</DialogTitle>
+            <DialogDescription className="sr-only">
+              Primary admin navigation drawer.
+            </DialogDescription>
+            <aside
+              aria-label="Admin navigation"
+              className="flex h-full w-full flex-col"
+            >
+              <SidebarContent
+                {...props}
+                modelFilter={modelFilter}
+                setModelFilter={setModelFilter}
+                layoutGroupId="admin-nav-drawer"
+                isDrawer
+              />
+            </aside>
+          </DialogPrimitive.Content>
+        </DialogPortal>
+      </Dialog>
+    </>
   );
 }

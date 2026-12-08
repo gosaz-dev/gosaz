@@ -25,6 +25,8 @@ export interface FieldRendererProps {
   overrideKey?: string;
   metadata?: any;
   readOnly?: boolean;
+  invalid?: boolean;
+  describedBy?: string;
 }
 
 export interface InlineFieldRendererProps {
@@ -32,6 +34,8 @@ export interface InlineFieldRendererProps {
   value: any;
   onChange: (val: any) => void;
   relation?: any;
+  invalid?: boolean;
+  describedBy?: string;
 }
 
 export interface InlineRelationDetail {

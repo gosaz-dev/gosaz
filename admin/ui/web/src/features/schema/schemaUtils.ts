@@ -80,12 +80,14 @@ export function groupModels(
   }
 
   const grouped = new Map<string, ModelListWithGroup[]>();
-  models.forEach((model) => {
+  (models ?? []).forEach((model) => {
+    if (!model) return;
+    const modelName = model.name ?? "";
     const explicitGroup =
-      modelGroupMap.get(model.name) || model.group || model.app;
+      modelGroupMap.get(modelName) || model.group || model.app;
     const derivedGroup = (() => {
-      if (model.name.includes(".")) return model.name.split(".")[0];
-      if (model.name.includes("__")) return model.name.split("__")[0];
+      if (modelName.includes(".")) return modelName.split(".")[0];
+      if (modelName.includes("__")) return modelName.split("__")[0];
       return "";
     })();
     const label = formatGroupLabel(explicitGroup || derivedGroup);
@@ -98,8 +100,8 @@ export function groupModels(
     .map(([label, groupItems]) => ({
       label,
       models: [...groupItems].sort((a, b) =>
-        (a.verbose_name_plural || a.name).localeCompare(
-          b.verbose_name_plural || b.name
+        (a.verbose_name_plural || a.verbose_name || a.name || "").localeCompare(
+          b.verbose_name_plural || b.verbose_name || b.name || ""
         )
       ),
     }))

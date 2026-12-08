@@ -9,6 +9,29 @@ function isObject(val: unknown): val is Record<string, unknown> {
   return typeof val === "object" && val !== null;
 }
 
+export function getApiErrorStatus(error: unknown): number | undefined {
+  if (!isObject(error)) return undefined;
+  if (
+    "response" in error &&
+    isObject(error.response) &&
+    typeof error.response.status === "number"
+  ) {
+    return error.response.status;
+  }
+  if ("status" in error && typeof error.status === "number") {
+    return error.status;
+  }
+  return undefined;
+}
+
+export function isClientErrorStatus(status: number | undefined): boolean {
+  return status !== undefined && status >= 400 && status < 500;
+}
+
+export function isRetryableError(error: unknown): boolean {
+  return !isClientErrorStatus(getApiErrorStatus(error));
+}
+
 export function parseApiError(error: unknown, fallback: string): ApiErrorInfo {
   try {
     if (!isObject(error)) {

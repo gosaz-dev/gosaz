@@ -11,7 +11,15 @@ export interface UseListKeyboardOptions<T extends { id?: string | number }> {
   onToggleSelect: (id: string | number) => void;
   onClearSelection: () => void;
   onFocusSearch: () => void;
+  getRowElement?: (id: string | number) => HTMLElement | null;
   enabled?: boolean;
+}
+
+function escapeAttrValue(val: string): string {
+  if (typeof CSS !== "undefined" && typeof CSS.escape === "function") {
+    return CSS.escape(val);
+  }
+  return val.replace(/["\\]/g, "\\$&");
 }
 
 function isEditableElement(target: EventTarget | null): boolean {
@@ -51,10 +59,24 @@ export function useListKeyboard<T extends { id?: string | number }>({
   onToggleSelect,
   onClearSelection,
   onFocusSearch,
+  getRowElement,
   enabled = true,
 }: UseListKeyboardOptions<T>) {
   useEffect(() => {
     if (!enabled) return;
+
+    const scrollRowIntoView = (index: number) => {
+      const row = rows[index];
+      if (!row || row.id === undefined) return;
+      const el =
+        getRowElement?.(row.id) ??
+        (typeof document !== "undefined"
+          ? document.querySelector<HTMLElement>(
+              `tr[data-record-id="${escapeAttrValue(String(row.id))}"]`
+            )
+          : null);
+      el?.scrollIntoView?.({ block: "nearest" });
+    };
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) {
@@ -98,6 +120,7 @@ export function useListKeyboard<T extends { id?: string | number }>({
         const next =
           focusedIndex < 0 ? 0 : Math.min(rows.length - 1, focusedIndex + 1);
         setFocusedIndex(next);
+        scrollRowIntoView(next);
         return;
       }
 
@@ -105,6 +128,7 @@ export function useListKeyboard<T extends { id?: string | number }>({
         e.preventDefault();
         const next = focusedIndex < 0 ? 0 : Math.max(0, focusedIndex - 1);
         setFocusedIndex(next);
+        scrollRowIntoView(next);
         return;
       }
 
@@ -136,5 +160,6 @@ export function useListKeyboard<T extends { id?: string | number }>({
     onToggleSelect,
     onClearSelection,
     onFocusSearch,
+    getRowElement,
   ]);
 }

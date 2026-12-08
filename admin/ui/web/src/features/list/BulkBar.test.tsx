@@ -50,4 +50,52 @@ describe("BulkBar", () => {
     fireEvent.click(screen.getByTestId("bulk-cancel"));
     expect(onClear).toHaveBeenCalledOnce();
   });
+
+  it("hides bulk delete and bulk actions when the user lacks required permissions", () => {
+    render(
+      <BulkBar
+        selectedIds={[1, 2]}
+        onClear={vi.fn()}
+        actions={[
+          { name: "publish", label: "Publish" },
+          { name: "purge", label: "Purge", permissions: ["delete"] },
+          { name: "duplicate", label: "Duplicate", permissions: ["add"] },
+        ]}
+        permissions={{ add: false, change: false, delete: false, view: true }}
+        onActionClick={vi.fn()}
+        actionLoading={false}
+        onBulkDelete={vi.fn()}
+        bulkDeletePending={false}
+      />
+    );
+
+    expect(screen.queryByTestId("bulk-delete-button")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("bulk-action-publish")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("bulk-action-purge")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("bulk-action-duplicate")).not.toBeInTheDocument();
+  });
+
+  it("shows only actions whose required permissions are granted", () => {
+    render(
+      <BulkBar
+        selectedIds={[1]}
+        onClear={vi.fn()}
+        actions={[
+          { name: "publish", label: "Publish" },
+          { name: "purge", label: "Purge", permissions: ["delete"] },
+          { name: "clone", label: "Clone", permissions: ["products.add"] },
+        ]}
+        permissions={{ add: true, change: true, delete: false, view: true }}
+        onActionClick={vi.fn()}
+        actionLoading={false}
+        onBulkDelete={vi.fn()}
+        bulkDeletePending={false}
+      />
+    );
+
+    expect(screen.getByTestId("bulk-action-publish")).toBeInTheDocument();
+    expect(screen.getByTestId("bulk-action-clone")).toBeInTheDocument();
+    expect(screen.queryByTestId("bulk-action-purge")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("bulk-delete-button")).not.toBeInTheDocument();
+  });
 });

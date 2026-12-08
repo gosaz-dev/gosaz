@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { Bookmark, MoreHorizontal, Trash2 } from "lucide-react";
 import type { SavedView } from "../../api/types";
+import { ConfirmationDialog } from "../../components/ui/confirmation-dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,7 +16,7 @@ export interface ListViewTabsProps {
   totalCount?: number;
   onSelectView: (viewId: string) => void;
   onOpenSaveView: () => void;
-  onDeleteView: (viewId: string) => void;
+  onDeleteView: (viewId: string) => void | Promise<unknown>;
   deletePending?: boolean;
 }
 
@@ -31,7 +33,12 @@ export function ListViewTabs({
   onDeleteView,
   deletePending = false,
 }: ListViewTabsProps) {
+  const [pendingDeleteView, setPendingDeleteView] = useState<SavedView | null>(
+    null
+  );
+
   return (
+    <>
     <div
       role="tablist"
       aria-label="Saved views"
@@ -98,7 +105,7 @@ export function ListViewTabs({
                 <DropdownMenuItem
                   data-testid={`delete-view-${view.id}`}
                   disabled={deletePending}
-                  onClick={() => onDeleteView(view.id)}
+                  onClick={() => setPendingDeleteView(view)}
                   className="gap-2 text-danger focus:text-danger cursor-pointer"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden />
@@ -120,5 +127,26 @@ export function ListViewTabs({
         <span>+ Save view</span>
       </button>
     </div>
+
+    <ConfirmationDialog
+      open={pendingDeleteView !== null}
+      onOpenChange={(open) => {
+        if (!open) setPendingDeleteView(null);
+      }}
+      testId="delete-view-dialog"
+      title="Delete saved view"
+      description={
+        pendingDeleteView
+          ? `Are you sure you want to delete the saved view "${pendingDeleteView.name}"? This action cannot be undone.`
+          : ""
+      }
+      confirmLabel="Delete"
+      variant="destructive"
+      onConfirm={() => {
+        if (!pendingDeleteView) return;
+        return onDeleteView(pendingDeleteView.id);
+      }}
+    />
+    </>
   );
 }

@@ -2,50 +2,18 @@ import { Link } from "@tanstack/react-router";
 import { formatDistanceToNowStrict } from "date-fns";
 import { Activity, ChevronRight } from "lucide-react";
 import { useActivity } from "../../api/hooks/adminHooks";
+import { getApiErrorStatus, parseApiError } from "../../api/errors";
 import type { HistoryEntry } from "../../api/types";
+import { parseChangeStats } from "../../components/history/AuditHistoryViewer";
+import { Button } from "../../components/ui/button";
 import { EmptyState } from "../../components/ui/empty-state";
+import { ErrorState } from "../../components/ui/error-state";
 import { Skeleton } from "../../components/ui/skeleton";
 import { cn } from "../../lib/utils";
+import { formatActionVerb, getInitials } from "../activity/activityGrouping";
 
 function getActorName(entry: HistoryEntry): string {
   return entry.user_name?.trim() || entry.user_id?.trim() || "System";
-}
-
-function getInitials(name: string): string {
-  const parts = name
-    .trim()
-    .split(/[\s_.-]+/)
-    .filter(Boolean);
-  if (parts.length === 0) return "SY";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-}
-
-function formatAction(action?: string): string {
-  if (!action) return "updated";
-  const normalized = action.trim().toLowerCase();
-  if (
-    normalized === "create" ||
-    normalized === "add" ||
-    normalized === "addition"
-  ) {
-    return "created";
-  }
-  if (
-    normalized === "update" ||
-    normalized === "change" ||
-    normalized === "edit"
-  ) {
-    return "updated";
-  }
-  if (
-    normalized === "delete" ||
-    normalized === "deletion" ||
-    normalized === "remove"
-  ) {
-    return "deleted";
-  }
-  return action.trim();
 }
 
 function formatRelativeTime(timestamp?: string): string {
@@ -55,10 +23,49 @@ function formatRelativeTime(timestamp?: string): string {
   return formatDistanceToNowStrict(parsed, { addSuffix: true });
 }
 
+function summarizeChangeStats(changeStats?: string): string | null {
+  if (!changeStats || !changeStats.trim()) return null;
+  const parsed = parseChangeStats(changeStats);
+  if (parsed.length === 0) return null;
+
+  if (parsed.length === 1) {
+    const single = parsed[0];
+    if (single.rawText) {
+      return single.rawText;
+    }
+    if (single.oldValue !== undefined && single.newValue !== undefined) {
+      return `${single.field}: ${single.oldValue} -> ${single.newValue}`;
+    }
+    if (single.newValue !== undefined) {
+      return `${single.field}: ${single.newValue}`;
+    }
+    if (single.oldValue !== undefined) {
+      return `${single.field}: ${single.oldValue}`;
+    }
+    return `1 field changed (${single.field})`;
+  }
+
+  const fieldNames = parsed.map((item) => item.field).filter(Boolean);
+  const preview = fieldNames.slice(0, 3).join(", ");
+  const suffix = fieldNames.length > 3 ? ", …" : "";
+  return `${parsed.length} fields changed${preview ? ` (${preview}${suffix})` : ""}`;
+}
+
+function isNotFoundError(error: unknown): boolean {
+  const status = getApiErrorStatus(error);
+  if (status === 404) return true;
+  if (status === undefined && error instanceof Error) {
+    return /\b404\b/.test(error.message);
+  }
+  return false;
+}
+
 export function RecentActivityPanel() {
-  const { data, isLoading, isError, error } = useActivity({ limit: 8 });
+  const { data, isLoading, isError, error, refetch } = useActivity({ limit: 8 });
   const entries = data?.results ?? [];
   const hasError = Boolean(isError || error);
+  const treatAsEmpty = hasError && isNotFoundError(error);
+  const showError = hasError && !treatAsEmpty;
 
   return (
     <section
@@ -84,6 +91,7 @@ export function RecentActivityPanel() {
       {isLoading && !hasError ? (
         <ul
           className="divide-y divide-border"
+          role="status"
           aria-label="Loading recent activity"
         >
           {Array.from({ length: 4 }).map((_, index) => (
@@ -91,7 +99,7 @@ export function RecentActivityPanel() {
               key={index}
               className="grid grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-2.5 px-4 py-3"
             >
-              <Skeleton className="h-6 w-6 rounded-full" />
+              <Skeleton variant="circular" className="h-6 w-6" />
               <div className="space-y-1.5">
                 <Skeleton className="h-3.5 w-3/4" />
                 <Skeleton className="h-3 w-1/3" />
@@ -100,7 +108,24 @@ export function RecentActivityPanel() {
             </li>
           ))}
         </ul>
-      ) : hasError || entries.length === 0 ? (
+      ) : showError ? (
+        <ErrorState
+          headingLevel="h2"
+          status={getApiErrorStatus(error)}
+          title="Could not load recent activity"
+          description={
+            parseApiError(error, "Unable to load recent activity.").message
+          }
+          className="min-h-0 py-8"
+          action={
+            typeof refetch === "function" ? (
+              <Button variant="outline" size="sm" onClick={() => refetch()}>
+                Retry
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : treatAsEmpty || entries.length === 0 ? (
         <EmptyState
           icon={Activity}
           title="No recent activity"
@@ -113,12 +138,13 @@ export function RecentActivityPanel() {
             const actor = getActorName(entry);
             const isSystem = actor.toLowerCase() === "system";
             const initials = getInitials(actor);
-            const actionText = formatAction(entry.action);
+            const actionText = formatActionVerb(entry.action);
             const modelText = entry.model_name?.trim() || "";
             const objectText =
               entry.object_repr?.trim() ||
               (entry.object_id ? `#${entry.object_id}` : "");
             const relativeTime = formatRelativeTime(entry.timestamp);
+            const changeSummary = summarizeChangeStats(entry.change_stats);
 
             return (
               <li
@@ -155,9 +181,9 @@ export function RecentActivityPanel() {
                       </>
                     )}
                   </p>
-                  {entry.change_stats && (
-                    <p className="mt-0.5 truncate text-meta text-subtle-foreground">
-                      {entry.change_stats}
+                  {changeSummary && (
+                    <p className="mt-0.5 break-words text-meta text-subtle-foreground">
+                      {changeSummary}
                     </p>
                   )}
                 </div>

@@ -6,7 +6,16 @@ import { useModelDetail, useModelHistory } from "../../api/hooks/adminHooks";
 import { Button } from "../../components/ui/button";
 import { EmptyValue } from "../../components/ui/empty-state";
 import { StatusBadge } from "../../components/ui/status-badge";
-import { choiceTone } from "../../components/list/ListCell";
+import {
+  choiceTone,
+  formatCalendarOrTimestamp,
+  isZeroTimeValue,
+} from "../../components/list/ListCell";
+import {
+  fieldTypeKind,
+  isDateFieldType,
+  isNumericFieldType,
+} from "../../lib/field-types";
 
 export interface RecordInspectorProps {
   modelName: string;
@@ -41,10 +50,19 @@ function renderFieldValue(
   relation?: RelationMetadata,
   display?: Record<string, Record<string, string>>
 ) {
-  if (val === null || val === undefined || val === "") {
+  const isDate =
+    isDateFieldType(field.type) ||
+    field.name.endsWith("_at") ||
+    field.name.endsWith("_date");
+  if (
+    val === null ||
+    val === undefined ||
+    val === "" ||
+    isZeroTimeValue(val, isDate)
+  ) {
     return <EmptyValue />;
   }
-  if (field.type === "boolean" || typeof val === "boolean") {
+  if (fieldTypeKind(field.type) === "boolean" || typeof val === "boolean") {
     return (
       <StatusBadge tone={val ? "success" : "danger"} dot>
         {val ? "Yes" : "No"}
@@ -61,15 +79,12 @@ function renderFieldValue(
       </StatusBadge>
     );
   }
-  if (
-    field.type === "date" ||
-    field.type === "datetime" ||
-    field.name.endsWith("_at") ||
-    field.name.endsWith("_date")
-  ) {
+  if (isDate) {
     return (
       <span className="font-mono text-meta tabular-nums text-muted-foreground">
-        {formatInspectorDate(val)}
+        {fieldTypeKind(field.type) === "date"
+          ? formatCalendarOrTimestamp(val)
+          : formatInspectorDate(val)}
       </span>
     );
   }
@@ -94,10 +109,7 @@ function renderFieldValue(
   }
   if (
     field.name === "id" ||
-    field.type === "integer" ||
-    field.type === "number" ||
-    field.type === "decimal" ||
-    field.type === "float" ||
+    isNumericFieldType(field.type) ||
     typeof val === "number"
   ) {
     return <span className="font-mono tabular-nums">{String(val)}</span>;
@@ -210,7 +222,7 @@ export function RecordInspector({
               data-testid="inspector-open-full"
               onClick={() =>
                 navigate({
-                  to: "/$model/$id",
+                  to: metadata.permissions.change ? "/$model/$id" : "/$model/$id/view",
                   params: { model: modelName, id: String(recordId) },
                 })
               }

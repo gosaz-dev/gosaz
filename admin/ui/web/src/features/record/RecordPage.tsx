@@ -1,9 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { ArrowLeft, Loader2, XCircle } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import AdminLayout from "../../components/layout/AdminLayout";
 import { Button } from "../../components/ui/button";
 import { ConfirmationDialog } from "../../components/ui/confirmation-dialog";
+import { ErrorState } from "../../components/ui/error-state";
+import {
+  getApiErrorStatus,
+  isRetryableError,
+  parseApiError,
+} from "../../api/errors";
 import {
   useModelDetail,
   useModelHistory,
@@ -22,7 +28,11 @@ import { RecordHistorySection } from "./RecordHistorySection";
 import { RecordJsonSection } from "./RecordJsonSection";
 import { NavigationBlocker } from "./NavigationBlocker";
 import { useRecordPermissions } from "./useRecordPermissions";
-import { useInlineRelations } from "./useInlineRelations";
+import {
+  consumePendingInlineRecovery,
+  setPendingInlineRecovery,
+  useInlineRelations,
+} from "./useInlineRelations";
 import { useRecordForm } from "./useRecordForm";
 import { useRecordActions } from "./useRecordActions";
 
@@ -58,27 +68,36 @@ function RecordPageContent({
   const navigate = useNavigate();
 
   const [activeSectionId, setActiveSectionId] = useState<string>("");
-
-  const { data: metadata, isLoading: metaLoading } =
-    useModelMetadata(modelName);
-  const { isExisting, canEdit, readOnly } = useRecordPermissions(
-    metadata,
-    mode
+  const [deletingOrDeleted, setDeletingOrDeleted] = useState(false);
+  const [initialRecovery] = useState(() =>
+    mode === "edit" && objectId
+      ? consumePendingInlineRecovery(modelName, objectId)
+      : undefined
   );
+
+  const {
+    data: metadata,
+    isLoading: metaLoading,
+    error: metaError,
+    refetch: refetchMeta,
+  } = useModelMetadata(modelName);
+  const { isExisting, canAdd, canEdit, isReadOnlyUser, isDetailView, readOnly } =
+    useRecordPermissions(metadata, mode);
 
   const {
     data: objectData,
     isLoading: objectLoading,
     error: objectError,
+    refetch: refetchObject,
   } = useModelDetail(modelName, objectId, {
-    enabled: isExisting && Boolean(objectId),
+    enabled: isExisting && Boolean(objectId) && !deletingOrDeleted,
   } as any);
 
   const { data: historyData, isLoading: historyLoading } = useModelHistory(
     modelName,
     objectId,
     {
-      enabled: isExisting && Boolean(objectId),
+      enabled: isExisting && Boolean(objectId) && !deletingOrDeleted,
     } as any
   );
 
@@ -91,6 +110,7 @@ function RecordPageContent({
     objectId,
     isExisting,
     readOnly,
+    initialRecovery,
   });
 
   const recordForm = useRecordForm({
@@ -105,6 +125,21 @@ function RecordPageContent({
     resetInlineData: inline.resetInlineData,
     persistInlineRelations: inline.persistInlineRelations,
     onNavigateList: navigateToList,
+    onNavigateEdit: (createdId) =>
+      navigate({
+        to: "/$model/$id",
+        params: { model: modelName, id: String(createdId) },
+        replace: true,
+      }),
+    onBeforeCreateInlineFailRedirect: (createdId, formErrors) => {
+      setPendingInlineRecovery(modelName, createdId, {
+        inlineData: inline.inlineData,
+        inlineRowKeys: inline.inlineRowKeys,
+        inlineRowErrors: inline.inlineRowErrors,
+        formErrors,
+      });
+    },
+    initialFormErrors: initialRecovery?.formErrors,
   });
 
   const actions = useRecordActions({
@@ -113,6 +148,7 @@ function RecordPageContent({
     metadata,
     bypassBlockRef: recordForm.bypassBlockRef,
     onNavigateList: navigateToList,
+    onDeleteStateChange: setDeletingOrDeleted,
   });
 
   const outlineItems = useMemo(
@@ -184,34 +220,158 @@ function RecordPageContent({
   if (metaLoading || (isExisting && objectLoading)) {
     return (
       <AdminLayout>
-        <div className="flex h-96 items-center justify-center">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <div
+          className="flex h-96 items-center justify-center"
+          role="status"
+          aria-label="Loading record"
+        >
+          <Loader2 className="h-8 w-8 animate-spin text-primary" aria-hidden />
         </div>
       </AdminLayout>
     );
   }
 
-  if (!metadata || (isExisting && (objectError || !objectData))) {
+  if (!metadata) {
+    const metaStatus = getApiErrorStatus(metaError);
+    const backToDashboard = (
+      <Button variant="outline" onClick={() => navigate({ to: "/" })}>
+        <ArrowLeft className="h-4 w-4" aria-hidden />
+        Back to dashboard
+      </Button>
+    );
+
+    if (metaStatus === 404 || !metaError) {
+      return (
+        <AdminLayout>
+          <ErrorState
+            status={404}
+            title="Model not found"
+            description={`No model named "${modelName}" is registered.`}
+            action={backToDashboard}
+          />
+        </AdminLayout>
+      );
+    }
+
+    if (metaStatus === 403) {
+      return (
+        <AdminLayout>
+          <ErrorState
+            status={403}
+            title="Permission denied"
+            description={`You don't have permission to view ${modelName}.`}
+            action={backToDashboard}
+          />
+        </AdminLayout>
+      );
+    }
+
+    const parsedMeta = parseApiError(
+      metaError,
+      `Could not load metadata for ${modelName}.`
+    );
     return (
       <AdminLayout>
-        <div className="flex h-96 flex-col items-center justify-center gap-4 text-center">
-          <div className="rounded-full bg-danger-surface p-3.5 text-danger">
-            <XCircle className="h-7 w-7" />
-          </div>
-          <div className="space-y-1">
-            <h2 className="font-display text-title text-foreground">
-              Unable to load record
-            </h2>
-            <p className="max-w-md text-body text-muted-foreground">
-              Could not retrieve {metadata?.verbose_name || modelName}{" "}
-              {objectId ? `#${objectId}` : ""}.
-            </p>
-          </div>
-          <Button variant="outline" onClick={navigateToList}>
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to {metadata?.verbose_name_plural || "records"}
-          </Button>
-        </div>
+        <ErrorState
+          status={metaStatus}
+          title="Unable to load record"
+          description={parsedMeta.message}
+          action={
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {isRetryableError(metaError) && (
+                <Button variant="outline" onClick={() => refetchMeta?.()}>
+                  Retry
+                </Button>
+              )}
+              {backToDashboard}
+            </div>
+          }
+        />
+      </AdminLayout>
+    );
+  }
+
+  if (isExisting && (objectError || !objectData)) {
+    const status = getApiErrorStatus(objectError);
+    const modelLabel = metadata.verbose_name || modelName;
+    const backButton = (
+      <Button variant="outline" onClick={navigateToList}>
+        <ArrowLeft className="h-4 w-4" aria-hidden />
+        Back to {metadata.verbose_name_plural || "records"}
+      </Button>
+    );
+
+    if (status === 404 || (!objectError && !objectData)) {
+      return (
+        <AdminLayout>
+          <ErrorState
+            status={404}
+            title="Record not found"
+            description={
+              objectId
+                ? `${modelLabel} #${objectId} does not exist or was deleted.`
+                : `${modelLabel} does not exist or was deleted.`
+            }
+            action={backButton}
+          />
+        </AdminLayout>
+      );
+    }
+
+    if (status === 403) {
+      return (
+        <AdminLayout>
+          <ErrorState
+            status={403}
+            title="Permission denied"
+            description={`You don't have permission to view this ${modelLabel}.`}
+            action={backButton}
+          />
+        </AdminLayout>
+      );
+    }
+
+    const parsed = parseApiError(
+      objectError,
+      `Could not retrieve ${modelLabel}${objectId ? ` #${objectId}` : ""}.`
+    );
+    return (
+      <AdminLayout>
+        <ErrorState
+          status={status}
+          title="Unable to load record"
+          description={parsed.message}
+          action={
+            isRetryableError(objectError) ? (
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <Button variant="outline" onClick={() => refetchObject?.()}>
+                  Retry
+                </Button>
+                {backButton}
+              </div>
+            ) : (
+              backButton
+            )
+          }
+        />
+      </AdminLayout>
+    );
+  }
+
+  if (mode === "create" && !canAdd) {
+    return (
+      <AdminLayout>
+        <ErrorState
+          status={403}
+          title="Permission denied"
+          description={`You don't have permission to create ${metadata.verbose_name_plural || modelName}.`}
+          action={
+            <Button variant="outline" onClick={navigateToList}>
+              <ArrowLeft className="h-4 w-4" aria-hidden />
+              Back to {metadata.verbose_name_plural || "records"}
+            </Button>
+          }
+        />
       </AdminLayout>
     );
   }
@@ -239,11 +399,12 @@ function RecordPageContent({
             mode={mode}
             objectId={objectId}
             title={title}
-            readOnly={readOnly}
+            readOnly={isReadOnlyUser}
             canEdit={canEdit}
             statusInfo={statusInfo}
             actions={metadata.actions ?? []}
             actionPending={actions.actionPending}
+            deletePending={actions.isDeleting}
             onBack={navigateToList}
             onEdit={() =>
               navigate({
@@ -278,7 +439,9 @@ function RecordPageContent({
               onSubmit={recordForm.submitForm}
               metadata={metadata}
               mode={mode}
+              objectId={objectId}
               readOnly={readOnly}
+              isDetailView={isDetailView}
               sections={recordForm.sections}
               collapsedOverrides={recordForm.collapsedOverrides}
               onToggleCollapse={recordForm.toggleSectionCollapse}
@@ -286,11 +449,16 @@ function RecordPageContent({
               changedFieldNames={recordForm.changedFieldNames}
               fieldErrors={recordForm.mergedFieldErrors}
               displayedFormErrors={recordForm.displayedFormErrors}
+              serverUpdateAvailable={recordForm.serverUpdateAvailable}
+              onReloadFromServer={recordForm.reloadFromServer}
               relationsByName={recordForm.relationsByName}
               onFieldChange={recordForm.handleFieldChange}
               inlineRelationDetails={inline.inlineRelationDetails}
               inlineMetadataQueries={inline.inlineMetadataQueries}
               inlineData={inline.inlineData}
+              inlineRowKeys={inline.inlineRowKeys}
+              inlineRowErrors={inline.inlineRowErrors}
+              inlineTotalCounts={inline.inlineTotalCounts}
               onUpdateInlineRow={inline.updateInlineRow}
               onAddInlineRow={inline.addInlineRow}
               onRemoveInlineRow={inline.removeInlineRow}

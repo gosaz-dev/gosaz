@@ -44,6 +44,7 @@ test.describe('admin saved views, export, and inline relations', () => {
     // Delete the saved view and verify removal
     await page.getByTestId(`view-tab-menu-${viewId}`).click();
     await page.getByTestId(`delete-view-${viewId}`).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
     await expect(page.getByTestId(`view-tab-${viewId}`)).toHaveCount(0);
 
     await page.reload();

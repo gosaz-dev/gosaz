@@ -1,4 +1,5 @@
 import type { Metadata } from "../../api/types";
+import { isZeroTime } from "../../components/form/datetime";
 import { cn } from "../../lib/utils";
 import type { OutlineSectionItem } from "./sections";
 
@@ -13,7 +14,7 @@ interface RecordOutlineProps {
 }
 
 function formatMetaDate(val: unknown): string {
-  if (!val) return "—";
+  if (!val || isZeroTime(val)) return "—";
   const d = new Date(String(val));
   if (Number.isNaN(d.getTime())) return String(val);
   return d.toLocaleString(undefined, {

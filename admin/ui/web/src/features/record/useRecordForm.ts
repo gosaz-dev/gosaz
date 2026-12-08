@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -7,9 +7,18 @@ import { useCreateObject, useUpdateObject } from "../../api/hooks/adminHooks";
 import type { FieldMetadata, Metadata, RelationMetadata } from "../../api/types";
 import { changedFields } from "../../components/form/changed-fields";
 import { createDefaults } from "../../components/form/create-defaults";
-import { resolveFieldKind } from "../../components/form/resolve-field-kind";
+import { isInvalidJsonDraft } from "../../components/form/JsonFieldEditor";
+import {
+  isDecimalField,
+  isIntegerField,
+  resolveFieldKind,
+} from "../../components/form/resolve-field-kind";
 import { useToast } from "../../hooks/use-toast";
+import { InlinePersistError } from "./useInlineRelations";
 import { buildFieldSections } from "./sections";
+
+const INT_RE = /^-?\d+$/;
+const DEC_RE = /^-?(?:\d+\.?\d*|\.\d+)$/;
 
 function buildRecordSchema(
   fields: FieldMetadata[],
@@ -21,22 +30,69 @@ function buildRecordSchema(
     if (field.name === "id" || (field.read_only && mode === "create")) {
       continue;
     }
-    if (resolveFieldKind(field, relationsByName.get(field.name)) === "json") {
+    const kind = resolveFieldKind(field, relationsByName.get(field.name));
+    if (kind === "json") {
       shape[field.name] = z
         .any()
-        .refine(
-          (val) => {
-            if (val === undefined || val === null || val === "") return true;
-            if (typeof val !== "string") return true;
-            try {
-              JSON.parse(val);
-              return true;
-            } catch {
-              return false;
+        .superRefine((val, ctx) => {
+          if (isInvalidJsonDraft(val)) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: `Must be valid JSON (${val.error})`,
+            });
+          }
+        })
+        .optional();
+    } else if (kind === "number") {
+      const isInt = isIntegerField(field);
+      const isDec = isDecimalField(field);
+      shape[field.name] = z
+        .any()
+        .superRefine((val, ctx) => {
+          if (val === undefined || val === null || val === "") return;
+          if (typeof val === "number") {
+            if (!Number.isFinite(val)) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: "Must be a valid number",
+              });
+            } else if (isInt && !Number.isInteger(val)) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: "Must be an integer",
+              });
             }
-          },
-          { message: "Must be valid JSON" }
-        )
+            return;
+          }
+          if (typeof val === "string") {
+            const trimmed = val.trim();
+            if (isInt) {
+              if (!INT_RE.test(trimmed)) {
+                ctx.addIssue({
+                  code: z.ZodIssueCode.custom,
+                  message: "Must be an integer",
+                });
+              }
+              return;
+            }
+            if (isDec) {
+              if (!DEC_RE.test(trimmed)) {
+                ctx.addIssue({
+                  code: z.ZodIssueCode.custom,
+                  message: "Must be a valid decimal number",
+                });
+              }
+              return;
+            }
+            const parsed = Number(trimmed);
+            if (!Number.isFinite(parsed)) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: "Must be a valid number",
+              });
+            }
+          }
+        })
         .optional();
     } else {
       shape[field.name] = z.any().optional();
@@ -57,6 +113,12 @@ interface UseRecordFormParams {
   resetInlineData: () => void;
   persistInlineRelations: (parentId: string | number) => Promise<void>;
   onNavigateList: () => void;
+  onNavigateEdit?: (createdId: string | number) => void;
+  onBeforeCreateInlineFailRedirect?: (
+    createdId: string | number,
+    formErrors: string[]
+  ) => void;
+  initialFormErrors?: string[];
 }
 
 /**
@@ -74,18 +136,30 @@ export function useRecordForm({
   resetInlineData,
   persistInlineRelations,
   onNavigateList,
+  onNavigateEdit,
+  onBeforeCreateInlineFailRedirect,
+  initialFormErrors,
 }: UseRecordFormParams) {
   const { toast } = useToast();
   const formRef = useRef<HTMLFormElement>(null);
   const bypassBlockRef = useRef(false);
-  const initializedSourceRef = useRef<unknown>(null);
+  const savingRef = useRef(false);
+  const createdParentIdRef = useRef<string | number | null>(null);
+  const initializedKeyRef = useRef<string | null>(null);
   const recordKey = `${modelName}:${mode}:${objectId}`;
   const prevRecordKeyRef = useRef(recordKey);
 
+  const [baselineData, setBaselineData] = useState<
+    Record<string, any> | undefined
+  >(undefined);
+  const [serverUpdateAvailable, setServerUpdateAvailable] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [serverFieldErrors, setServerFieldErrors] = useState<
     Record<string, string[]>
   >({});
-  const [formErrors, setFormErrors] = useState<string[]>([]);
+  const [formErrors, setFormErrors] = useState<string[]>(
+    () => initialFormErrors ?? []
+  );
   const [collapsedOverrides, setCollapsedOverrides] = useState<
     Record<string, boolean>
   >({});
@@ -115,52 +189,89 @@ export function useRecordForm({
   useEffect(() => {
     if (prevRecordKeyRef.current !== recordKey) {
       prevRecordKeyRef.current = recordKey;
-      initializedSourceRef.current = null;
+      initializedKeyRef.current = null;
+      createdParentIdRef.current = null;
       bypassBlockRef.current = false;
+      setBaselineData(undefined);
+      setServerUpdateAvailable(false);
       setServerFieldErrors({});
-      setFormErrors([]);
+      setFormErrors(initialFormErrors ?? []);
       setCollapsedOverrides({});
       setShowExitDialog(false);
       form.clearErrors();
       form.reset({});
     }
-    if (isExisting && objectData && initializedSourceRef.current !== objectData) {
-      initializedSourceRef.current = objectData;
-      form.reset(objectData);
+
+    if (isExisting && objectData) {
+      if (initializedKeyRef.current !== recordKey) {
+        initializedKeyRef.current = recordKey;
+        setBaselineData(objectData);
+        setServerUpdateAvailable(false);
+        form.reset(objectData);
+      } else if (baselineData !== undefined && objectData !== baselineData) {
+        // Background refetch: check whether the server copy actually changed.
+        const serverDiffers =
+          JSON.stringify(objectData) !== JSON.stringify(baselineData);
+        if (serverDiffers) {
+          const currentChanges = changedFields(
+            baselineData,
+            form.getValues(),
+            metadata?.fields ?? []
+          );
+          const hasLocalEdits =
+            Object.keys(currentChanges).length > 0 || inlineChangeCount > 0;
+          if (hasLocalEdits) {
+            // Keep unsaved user input intact and notify the user.
+            setServerUpdateAvailable(true);
+          } else {
+            setBaselineData(objectData);
+            setServerUpdateAvailable(false);
+            form.reset(objectData);
+          }
+        }
+      }
     } else if (
       mode === "create" &&
       metadata &&
-      initializedSourceRef.current !== metadata
+      initializedKeyRef.current !== recordKey
     ) {
-      initializedSourceRef.current = metadata;
-      form.reset({ ...createDefaults(metadata.fields) });
+      initializedKeyRef.current = recordKey;
+      const defaults = createDefaults(metadata.fields);
+      setBaselineData(defaults);
+      form.reset({ ...defaults });
     }
-  }, [recordKey, isExisting, mode, objectData, metadata, form]);
+  }, [
+    recordKey,
+    isExisting,
+    mode,
+    objectData,
+    metadata,
+    baselineData,
+    inlineChangeCount,
+    initialFormErrors,
+    form,
+  ]);
 
   const watchedValues = form.watch();
 
+  const effectiveBaseline = baselineData ?? (isExisting ? objectData : {});
+
   const changedMap = useMemo(() => {
-    if (!isExisting || !metadata) return {};
+    if (!metadata) return {};
     return changedFields(
-      objectData,
+      effectiveBaseline,
       watchedValues,
       metadata.fields ?? []
     );
-  }, [isExisting, metadata, objectData, watchedValues]);
+  }, [metadata, effectiveBaseline, watchedValues]);
 
   const changedFieldNames = useMemo(
     () => new Set(Object.keys(changedMap)),
     [changedMap]
   );
 
-  const dirtyCount = isExisting
-    ? changedFieldNames.size + inlineChangeCount
-    : (form.formState.isDirty ? Object.keys(form.formState.dirtyFields).length : 0) +
-      inlineChangeCount;
-
-  const isDirty = isExisting
-    ? dirtyCount > 0
-    : form.formState.isDirty || inlineChangeCount > 0;
+  const dirtyCount = changedFieldNames.size + inlineChangeCount;
+  const isDirty = dirtyCount > 0;
 
   const mergedFieldErrors = useMemo(() => {
     const out: Record<string, string[]> = { ...serverFieldErrors };
@@ -201,7 +312,7 @@ export function useRecordForm({
   );
 
   const isSubmitting =
-    createMutation.isPending || updateMutation.isPending;
+    isSaving || createMutation.isPending || updateMutation.isPending;
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -210,7 +321,7 @@ export function useRecordForm({
         if (document.querySelector('[role="dialog"], [role="alertdialog"]')) {
           return;
         }
-        if (readOnly || isSubmitting) return;
+        if (readOnly || isSubmitting || savingRef.current) return;
         if (isExisting && dirtyCount === 0) return;
         e.preventDefault();
         formRef.current?.requestSubmit();
@@ -220,20 +331,64 @@ export function useRecordForm({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [readOnly, isSubmitting, isExisting, dirtyCount]);
 
-  const expandSectionsWithErrors = (errorKeys: string[]) => {
-    const keySet = new Set(errorKeys);
-    const toExpand: Record<string, boolean> = {};
-    for (const sec of sections) {
-      if (sec.fields.some((f) => keySet.has(f.name))) {
-        toExpand[sec.id] = false;
+  const expandSectionsWithErrors = useCallback(
+    (errorKeys: string[]) => {
+      const keySet = new Set(errorKeys);
+      const toExpand: Record<string, boolean> = {};
+      for (const sec of sections) {
+        if (sec.fields.some((f) => keySet.has(f.name))) {
+          toExpand[sec.id] = false;
+        }
       }
-    }
-    if (Object.keys(toExpand).length > 0) {
-      setCollapsedOverrides((prev) => ({ ...prev, ...toExpand }));
-    }
-  };
+      if (Object.keys(toExpand).length > 0) {
+        setCollapsedOverrides((prev) => ({ ...prev, ...toExpand }));
+      }
+    },
+    [sections]
+  );
 
-  const toggleSectionCollapse = (sectionId: string, defaultCollapsed: boolean) => {
+  const focusFirstInvalidField = useCallback(
+    (errorKeys: string[]) => {
+      if (errorKeys.length === 0) return;
+      const keySet = new Set(errorKeys);
+      let firstKey: string | undefined;
+      for (const sec of sections) {
+        const match = sec.fields.find((f) => keySet.has(f.name));
+        if (match) {
+          firstKey = match.name;
+          break;
+        }
+      }
+      firstKey = firstKey ?? errorKeys[0];
+      if (!firstKey) return;
+
+      const focusTarget = () => {
+        const byId = document.getElementById(firstKey!);
+        const target =
+          byId ??
+          (document.querySelector(
+            `[data-testid="field-${firstKey}"] input, [data-testid="field-${firstKey}"] textarea, [data-testid="field-${firstKey}"] select, [data-testid="field-${firstKey}"] button`
+          ) as HTMLElement | null);
+        if (target) {
+          if (typeof target.scrollIntoView === "function") {
+            target.scrollIntoView({ behavior: "smooth", block: "center" });
+          }
+          if (typeof target.focus === "function") {
+            target.focus();
+          }
+        }
+      };
+
+      // Defer one tick so newly expanded collapsed sections are in the DOM.
+      setTimeout(focusTarget, 0);
+    },
+    [sections]
+  );
+
+  const toggleSectionCollapse = (
+    sectionId: string,
+    defaultCollapsed: boolean
+  ) => {
     setCollapsedOverrides((prev) => ({
       ...prev,
       [sectionId]: !(prev[sectionId] ?? defaultCollapsed),
@@ -241,25 +396,51 @@ export function useRecordForm({
   };
 
   const onValidSubmit = async (values: Record<string, any>) => {
-    if (readOnly) return;
+    if (readOnly || savingRef.current) return;
+    savingRef.current = true;
+    setIsSaving(true);
     setServerFieldErrors({});
     setFormErrors([]);
 
+    let createdIdInThisSave: string | number | null =
+      createdParentIdRef.current;
+
     try {
-      if (mode === "create") {
+      if (mode === "create" && createdIdInThisSave === null) {
         const created = await createMutation.mutateAsync(values);
         const createdId =
           created?.id ?? created?.ID ?? created?.Id ?? created?.pk;
-        if (createdId) {
+        if (createdId !== undefined && createdId !== null && createdId !== "") {
+          createdIdInThisSave = createdId;
+          createdParentIdRef.current = createdId;
           await persistInlineRelations(createdId);
         }
         toast({
           title: "Success",
           description: `${metadata?.verbose_name} created successfully`,
         });
+      } else if (mode === "create" && createdIdInThisSave !== null) {
+        // Parent already created in an earlier attempt where inline failed;
+        // update only changed fields if any, then retry inline persistence.
+        const changes = changedFields(
+          effectiveBaseline,
+          values,
+          metadata?.fields ?? []
+        );
+        if (Object.keys(changes).length > 0) {
+          await updateMutation.mutateAsync({
+            id: createdIdInThisSave,
+            data: changes,
+          });
+        }
+        await persistInlineRelations(createdIdInThisSave);
+        toast({
+          title: "Success",
+          description: `${metadata?.verbose_name} updated successfully`,
+        });
       } else {
         const changes = changedFields(
-          objectData,
+          effectiveBaseline,
           values,
           metadata?.fields ?? []
         );
@@ -273,29 +454,66 @@ export function useRecordForm({
         });
       }
       bypassBlockRef.current = true;
+      createdParentIdRef.current = null;
+      setBaselineData(values);
+      setServerUpdateAvailable(false);
       form.reset(values);
       onNavigateList();
     } catch (error) {
-      const info = parseApiError(
-        error,
-        "Failed to save changes. Please try again."
-      );
-      setServerFieldErrors(info.fieldErrors);
-      setFormErrors(info.formErrors);
-      for (const [key, msgs] of Object.entries(info.fieldErrors)) {
-        form.setError(key, { type: "server", message: msgs.join(", ") });
+      if (error instanceof InlinePersistError) {
+        const inlineErrors = [error.message];
+        setFormErrors(inlineErrors);
+        toast({
+          title:
+            mode === "create" && createdIdInThisSave !== null
+              ? "Record created, but inline items failed"
+              : "Could not save inline items",
+          description: error.message,
+          variant: "destructive",
+        });
+
+        if (mode === "create" && createdIdInThisSave !== null) {
+          bypassBlockRef.current = true;
+          onBeforeCreateInlineFailRedirect?.(createdIdInThisSave, inlineErrors);
+          onNavigateEdit?.(createdIdInThisSave);
+        }
+      } else {
+        const info = parseApiError(
+          error,
+          "Failed to save changes. Please try again."
+        );
+        const fieldErrorKeys = Object.keys(info.fieldErrors);
+        setServerFieldErrors(info.fieldErrors);
+        const nextFormErrors =
+          info.formErrors.length > 0
+            ? info.formErrors
+            : fieldErrorKeys.length === 0
+              ? [info.message]
+              : [];
+        setFormErrors(nextFormErrors);
+        for (const [key, msgs] of Object.entries(info.fieldErrors)) {
+          form.setError(key, { type: "server", message: msgs.join(", ") });
+        }
+        if (fieldErrorKeys.length > 0) {
+          expandSectionsWithErrors(fieldErrorKeys);
+          focusFirstInvalidField(fieldErrorKeys);
+        }
+        toast({
+          title: "Could not save",
+          description: info.message,
+          variant: "destructive",
+        });
       }
-      expandSectionsWithErrors(Object.keys(info.fieldErrors));
-      toast({
-        title: "Could not save",
-        description: info.message,
-        variant: "destructive",
-      });
+    } finally {
+      savingRef.current = false;
+      setIsSaving(false);
     }
   };
 
   const onInvalidSubmit = (errors: Record<string, any>) => {
-    expandSectionsWithErrors(Object.keys(errors));
+    const errorKeys = Object.keys(errors);
+    expandSectionsWithErrors(errorKeys);
+    focusFirstInvalidField(errorKeys);
     toast({
       title: "Invalid form input",
       description: "Please fix the highlighted fields.",
@@ -317,7 +535,17 @@ export function useRecordForm({
   };
 
   const handleDiscard = () => {
-    form.reset(objectData ?? {});
+    form.reset(effectiveBaseline ?? {});
+    resetInlineData();
+    setServerFieldErrors({});
+    setFormErrors([]);
+  };
+
+  const reloadFromServer = () => {
+    if (!objectData) return;
+    setBaselineData(objectData);
+    setServerUpdateAvailable(false);
+    form.reset(objectData);
     resetInlineData();
     setServerFieldErrors({});
     setFormErrors([]);
@@ -350,6 +578,8 @@ export function useRecordForm({
     dirtyCount,
     isDirty,
     isSubmitting,
+    serverUpdateAvailable,
+    reloadFromServer,
     mergedFieldErrors,
     displayedFormErrors,
     showExitDialog,
