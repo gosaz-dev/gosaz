@@ -100,7 +100,7 @@ Generated REST APIs need an auto-increment `int64` primary key named `id`, so bo
 ```bash
 saz generate --api --models ./app/catalog --output ./app/catalog
 go mod tidy
-saz makemigrations initial --auto --models ./app/catalog
+saz makemigrations initial --auto --models ./app
 saz migrate up
 ```
 
