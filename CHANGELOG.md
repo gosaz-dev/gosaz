@@ -16,8 +16,6 @@ Gosaz is pre-1.0. See the [support contract](https://gosaz-dev.github.io/gosaz/d
 
 ### Fixed
 
-- Admin UI: an extension whose setup never settles no longer blocks the admin; setup times out after 10 s and is recorded as `execution_failed` (#645). Number range filters apply 350 ms after typing stops, or on blur or Enter, instead of on every keystroke (#644). JSON fields keep the JSON string `""` distinct from `null` when loading and saving (#646).
-
 - `saz` commands no longer create `logs/app.log` in the current directory; the CLI built a production logger for every command that nothing used (#623).
 - Admin API requests are logged once, by the server's structured request log, instead of also through chi's standard-library logger; the request log no longer attaches the logging middleware's own stack trace to 5xx entries. Panics in admin API routes now reach the server's `ErrorHandler`, so they are logged with the request id and returned as RFC 7807 JSON instead of chi's plain-text 500 (#626).
 - Admin UI: API errors show an `ErrorState` with retry instead of blank or endless loading screens; 4xx responses are no longer retried. A failed plugin page, record, or list keeps the layout and explains what went wrong (#640).
