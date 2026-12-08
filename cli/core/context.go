@@ -8,14 +8,12 @@ import (
 	"github.com/gosaz-dev/gosaz/db"
 	"github.com/gosaz-dev/gosaz/identity/principal"
 	"github.com/gosaz-dev/gosaz/identity/repository"
-	"github.com/gosaz-dev/gosaz/log"
 	"github.com/spf13/cobra"
 )
 
 // Context provides command execution context with shared dependencies
 type Context struct {
 	Config    *config.Config
-	Logger    *log.Logger
 	Database  *db.DB
 	Cmd       *cobra.Command
 	Principal *principal.Principal
@@ -58,12 +56,6 @@ func (c *Context) AssumeUser(ctx context.Context, users repository.UserRepositor
 	}
 	c.Principal = &p
 	return nil
-}
-
-// WithLogger sets the logger in the context
-func (c *Context) WithLogger(logger *log.Logger) *Context {
-	c.Logger = logger
-	return c
 }
 
 // WithDatabase sets the database in the context
