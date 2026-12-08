@@ -1,17 +1,63 @@
 package project
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"github.com/AlecAivazis/survey/v2"
 	"github.com/gosaz-dev/gosaz/cli/core"
 	"github.com/gosaz-dev/gosaz/cli/templates"
 	"github.com/spf13/cobra"
 )
+
+// runGoModTidy resolves the generated project's dependencies. It is a variable
+// so tests can stub it instead of reaching the network.
+var runGoModTidy = tidyModule
+
+// tidyError carries the combined output of a failed `go mod tidy` so the
+// command can show the user the actual failure reason.
+type tidyError struct {
+	err    error
+	output string
+}
+
+func (e *tidyError) Error() string { return e.err.Error() }
+func (e *tidyError) Unwrap() error { return e.err }
+
+// tidyModule runs `go mod tidy` inside dir and writes go.sum. Combined output
+// is captured rather than streamed so the command can report it on failure.
+func tidyModule(ctx context.Context, dir string) error {
+	cmd := exec.CommandContext(ctx, "go", "mod", "tidy")
+	cmd.Dir = dir
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return &tidyError{err: err, output: string(output)}
+	}
+	return nil
+}
+
+// tidyFailureDetail returns the first lines of the go command output, or the
+// error text when a stubbed error carries no output.
+func tidyFailureDetail(err error) string {
+	output := err.Error()
+	var te *tidyError
+	if errors.As(err, &te) && strings.TrimSpace(te.output) != "" {
+		output = te.output
+	}
+	lines := strings.Split(strings.TrimSpace(output), "\n")
+	const maxLines = 5
+	if len(lines) > maxLines {
+		lines = lines[:maxLines]
+	}
+	return strings.Join(lines, "\n")
+}
 
 func generateHexSecret() (string, error) {
 	var buf [32]byte
@@ -41,6 +87,7 @@ func (c *NewCommand) Definition() *cobra.Command {
 	cmd.Flags().String("template", "", "Project template: simple or advanced (default: simple)")
 	cmd.Flags().String("database", "", "Database type: postgres or sqlite (default: postgres)")
 	cmd.Flags().Bool("docker", false, "Include Docker setup (Dockerfile and compose.yaml)")
+	cmd.Flags().Bool("skip-tidy", false, "Don't run go mod tidy (for offline use); run it yourself before building")
 	return cmd
 }
 
@@ -119,6 +166,17 @@ func (c *NewCommand) Execute(ctx *core.Context, args []string) error {
 		return fmt.Errorf("failed to create project structure: %w", err)
 	}
 
+	// Resolve dependencies so the generated go.sum exists and `go build ./...`
+	// (and the Dockerfile's `COPY go.mod go.sum ./`) works out of the box.
+	skipTidy, err := ctx.Cmd.Flags().GetBool("skip-tidy")
+	if err != nil {
+		return fmt.Errorf("failed to get skip-tidy flag: %w", err)
+	}
+	var tidyErr error
+	if !skipTidy {
+		tidyErr = runGoModTidy(ctx.Cmd.Context(), projectPath)
+	}
+
 	fmt.Printf("✓ Created new Gosaz project: %s\n", projectName)
 	fmt.Printf("  Directory: %s\n", projectPath)
 	fmt.Printf("  Template: %s\n", templateChoice)
@@ -128,10 +186,20 @@ func (c *NewCommand) Execute(ctx *core.Context, args []string) error {
 	fmt.Printf("  from the environment or a secrets manager.\n")
 	fmt.Printf("\nNext steps:\n")
 	fmt.Printf("  cd %s\n", projectPath)
+	if skipTidy || tidyErr != nil {
+		fmt.Printf("  go mod tidy\n")
+	}
 	fmt.Printf("  saz generate\n")
-	fmt.Printf("  saz makemigrations\n")
+	fmt.Printf("  saz makemigrations initial --auto --models ./app\n")
 	fmt.Printf("  saz migrate up\n")
 	fmt.Printf("  saz runserver\n")
+
+	if tidyErr != nil {
+		fmt.Fprintf(os.Stderr, "\nWarning: the project was created, but its dependencies could not be resolved.\n")
+		fmt.Fprintf(os.Stderr, "%s\n", tidyFailureDetail(tidyErr))
+		fmt.Fprintf(os.Stderr, "Run: cd %s && go mod tidy\n", projectPath)
+		return fmt.Errorf("project %s created at %s, but its dependencies could not be resolved: %w (run: cd %s && go mod tidy)", projectName, projectPath, tidyErr, projectPath)
+	}
 
 	return nil
 }

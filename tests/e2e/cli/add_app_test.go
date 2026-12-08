@@ -21,7 +21,7 @@ func TestCLIAddModelCompiles(t *testing.T) {
 	workdir := t.TempDir()
 	projectDir := filepath.Join(workdir, "todo")
 	stdout, _, err := testhelpers.RunCLI(ctx, workdir, nil, []string{
-		"new", "todo", "--path", projectDir, "--template", "simple", "--database", "sqlite", "--docker=false",
+		"new", "todo", "--path", projectDir, "--template", "simple", "--database", "sqlite", "--docker=false", "--skip-tidy",
 	}, 30*time.Second)
 	require.NoError(t, err, "saz new output: %s", stdout)
 
@@ -61,6 +61,7 @@ func TestCLIAddAppExampleCompiles(t *testing.T) {
 		"--template", "simple",
 		"--database", "sqlite",
 		"--docker=false",
+		"--skip-tidy",
 	}, 30*time.Second)
 	require.NoError(t, err, "saz new output: %s", stdout)
 	require.NoError(t, patchGeneratedProject(projectDir))
