@@ -77,7 +77,7 @@ Follow `docs/RELEASING.md` for the full release procedure. Summary of required r
 
 1. Update `fallbackVersion` in `cli/core/version.go` to `vX.Y.Z`.
 2. Update `metadata.version` to `"X.Y.Z"` in `.agents/skills/gosaz/SKILL.md` and every `skills/*/SKILL.md`, then verify with `go run ./internal/tools/skillcheck -root .`.
-3. Move `CHANGELOG.md` entries from `Unreleased` into `vX.Y.Z (YYYY-MM-DD)` and start an empty `Unreleased` section.
-4. Update `docs-site/docs/upgrading.md` if there are breaking changes, and `docs-site/docs/status.md` if support tiers or platform versions changed.
+3. The maintainer writes the `## [X.Y.Z] - YYYY-MM-DD` section of `CHANGELOG.md`, the upgrade steps in `docs-site/docs/upgrading.md` for breaking changes, and the GitHub release notes by hand. Feature and fix PRs never edit these files.
+4. Update `docs-site/docs/status.md` if support tiers or platform versions changed.
 5. Run `go run ./internal/tools/capcheck`, collect release-evidence shards on PostgreSQL 15 with `GOSAZ_REQUIRE_DB=1`, and run the upgrade rehearsal for minor or major releases.
 6. After merge, tag the commit (`git tag -a vX.Y.Z -m "Gosaz vX.Y.Z" <merge-commit>`) only with explicit authorization, then verify `.github/workflows/install-smoke.yml`.

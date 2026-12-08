@@ -141,7 +141,8 @@ go test ./codegen/ -run TestPublished
 1. Create a branch from `master` with focused commits (conventional prefixes such as `feat(orm):`, `fix(admin):`, `docs:`, `test:`).
 2. Update tests for behavior changes and add a regression test for bug fixes.
 3. Update user docs in `docs-site/docs/` when public behavior, CLI flags or configuration keys change. Update `docs-site/docs/status.md` when a capability changes support tier.
-4. Keep PR descriptions factual: what changed, why, and the exact verification commands you ran.
+4. Keep PR descriptions factual: what changed, why, and the exact verification commands you ran. Call out user-visible and breaking changes there.
+5. Don't edit `CHANGELOG.md` or `docs-site/docs/upgrading.md`. The maintainer writes the changelog, upgrade notes and release notes by hand when cutting a release (see [docs/RELEASING.md](docs/RELEASING.md)).
 
 Reviews follow [docs/REVIEWING.md](docs/REVIEWING.md), which traces affected flows end to end and separates implementation from acceptance review.
 
