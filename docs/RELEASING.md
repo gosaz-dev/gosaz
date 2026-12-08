@@ -14,8 +14,8 @@ This guide covers how a Gosaz release is cut, which CI workflows and evidence it
 Prepare steps 1 through 6 in a release pull request so the tag lands on a reviewed commit.
 
 1. Version constant: update `fallbackVersion` in `cli/core/version.go` to the new tag. Binaries installed via `go install ...@vX.Y.Z` read the version from build info; `fallbackVersion` applies to local `go build` binaries without module metadata. In the same pull request, set `metadata.version` in every `skills/*/SKILL.md` and `.agents/skills/gosaz/SKILL.md` to the new version; `go run ./internal/tools/skillcheck -root .` fails until they match.
-2. Changelog: in the root `CHANGELOG.md`, move entries from `Unreleased` into `vX.Y.Z (YYYY-MM-DD)` and start a new empty `Unreleased` section. Build the list from `git log --oneline vPREVIOUS..HEAD` and group entries under Breaking, Added, Fixed and Known issues.
-3. Upgrade instructions: if the release has any entry under Breaking, include upgrade steps in `CHANGELOG.md` and update `docs-site/docs/upgrading.md`.
+2. Changelog: the maintainer writes the `## [X.Y.Z] - YYYY-MM-DD` section of the root `CHANGELOG.md` by hand. Feature and fix PRs don't edit `CHANGELOG.md`, so the release PR is the only place it changes. Build the list from `git log --oneline vPREVIOUS..HEAD` and group entries under Breaking, Added, Fixed and Known issues.
+3. Upgrade instructions: if the release has any breaking change, the maintainer writes the upgrade steps in `CHANGELOG.md` and `docs-site/docs/upgrading.md` in the release PR.
 4. Support status: if a capability changed tier or a supported Go or PostgreSQL version changed, update `docs-site/docs/status.md` in the same pull request.
 5. Retractions: if the release withdraws an earlier version, add it to the `retract` block in `go.mod`.
 6. Evidence and review: verify the CI workflows below, run the upgrade rehearsal for minor and major releases, and get an independent acceptance review per [REVIEWING.md](REVIEWING.md).
@@ -33,7 +33,7 @@ git push origin vX.Y.Z
 GOPROXY=https://proxy.golang.org go list -m github.com/gosaz-dev/gosaz@vX.Y.Z
 ```
 
-9. GitHub release: create the GitHub release for `vX.Y.Z` by copying that version's section from the root `CHANGELOG.md` as the release body, and link the release-gate and install-smoke workflow runs.
+9. GitHub release: create the GitHub release for `vX.Y.Z` with release notes the maintainer writes by hand (the version's `CHANGELOG.md` section is a starting point), and link the release-gate and install-smoke workflow runs.
 
 ## Release evidence
 

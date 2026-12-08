@@ -40,7 +40,8 @@ Run the gates that match every area you touch:
 - Read the source before claiming an API, flag, default, or behavior exists.
 - Run the build, test, and doc gates for every touched area and report the exact results.
 - Write a failing regression test first for reproducible bugs.
-- Update user docs and the `Unreleased` section of `CHANGELOG.md` in the same change when public behavior changes.
+- Update user docs in the same change when public behavior changes.
+- Don't edit `CHANGELOG.md` or `docs-site/docs/upgrading.md` in feature or fix PRs. The maintainer writes the changelog, upgrade notes and GitHub release notes by hand when cutting a release; describe user-visible and breaking changes in the PR description instead.
 - Keep `docs-site/docs/status.md` honest whenever a capability's support tier or tested platform changes.
 - File a GitHub issue for any framework bug or unimplemented gap discovered while working.
 

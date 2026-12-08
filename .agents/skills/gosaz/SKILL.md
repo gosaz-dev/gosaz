@@ -21,7 +21,7 @@ Pick the workflow that matches your change, then follow the full checklist in [r
 3. Adding an admin feature: update `admin/core/` or `admin/api/rest/` for Go behavior and `admin/ui/web/` for UI (follow `docs/design/admin-ui-system.md`), rebuild `admin/ui/dist/` with `npm run build`, and add Playwright coverage in `tests/e2e/admin/`.
 4. Adding a framework migration: add paired SQL files under `stores/migrations/`, `identity/migrations/`, or `audit/migrations/` in both `postgres/` and `sqlite3/` subdirectories with `-- gosaz:down` sections, and test against PostgreSQL 15 and SQLite.
 5. Adding a docs page with a docsamples test: create the Markdown page under `docs-site/docs/` with `title` and `description` frontmatter, register it in `docs-site/sidebars.js`, add an anchored extract case in `tests/docsamples/docsamples_test.go` (or `codegen/docs_code_samples_test.go` for generated model samples), and run the style, link, sample, and site-build checks.
-6. Cutting a release: update `fallbackVersion` in `cli/core/version.go`, bump `metadata.version` across all skills, move `CHANGELOG.md` `Unreleased` entries, verify release evidence and upgrade rehearsal per `docs/RELEASING.md`, and tag the merged commit.
+6. Cutting a release: update `fallbackVersion` in `cli/core/version.go`, bump `metadata.version` across all skills, have the maintainer write the `CHANGELOG.md` section, upgrade notes and release notes, verify release evidence and upgrade rehearsal per `docs/RELEASING.md`, and tag the merged commit.
 
 ## Pitfalls that break CI or mislead users
 
