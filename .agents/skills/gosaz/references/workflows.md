@@ -23,7 +23,7 @@ go run ./internal/tools/clidocs
 go test ./internal/tools/clidocs/
 ```
 
-5. Add an end-to-end test in `tests/e2e/cli/` and run it with a freshly built `saz` binary on `PATH` (see [ci-checklist.md](ci-checklist.md)).
+5. Add an end-to-end test in `tests/e2e/cli/` and run it (the helper builds `saz` from the working tree; set `GOSAZ_TEST_SAZ_BIN` to test another binary; see [ci-checklist.md](ci-checklist.md)).
 
 ## Adding an admin feature
 

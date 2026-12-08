@@ -38,6 +38,31 @@ func RunCLI(ctx context.Context, workdir string, env map[string]string, args []s
 	return string(output), "", err
 }
 
+// SazBinEnv names an environment variable that overrides the saz binary used
+// by CLI end-to-end tests. When set, it must point at an existing regular file.
+const SazBinEnv = "GOSAZ_TEST_SAZ_BIN"
+
+// explicitSazBinary reports the binary configured through SazBinEnv, if any.
+// It is deliberately separate from resolveSazCommand so the override can be
+// tested without triggering a build.
+func explicitSazBinary() (path string, ok bool, err error) {
+	path = os.Getenv(SazBinEnv)
+	if path == "" {
+		return "", false, nil
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return "", false, fmt.Errorf("%s=%q: %w", SazBinEnv, path, err)
+	}
+	if !info.Mode().IsRegular() {
+		if info.IsDir() {
+			return "", false, fmt.Errorf("%s=%q: is a directory", SazBinEnv, path)
+		}
+		return "", false, fmt.Errorf("%s=%q: not a regular file", SazBinEnv, path)
+	}
+	return path, true, nil
+}
+
 var (
 	sazCmdOnce sync.Once
 	sazCmdPath string
@@ -45,7 +70,9 @@ var (
 )
 
 func resolveSazCommand(args []string) (string, []string, error) {
-	if path, err := exec.LookPath("saz"); err == nil {
+	if path, ok, err := explicitSazBinary(); err != nil {
+		return "", nil, err
+	} else if ok {
 		return path, args, nil
 	}
 
