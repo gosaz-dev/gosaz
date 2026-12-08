@@ -10,6 +10,7 @@ on:
       - 'skills/**'
       - '.agents/skills/gosaz/**'
       - 'cli/core/version.go'
+      - 'docs-site/docusaurus.config.js'
       - '.github/workflows/docs-links.yml'
   push:
     branches: [main, master]
@@ -20,6 +21,7 @@ on:
       - 'skills/**'
       - '.agents/skills/gosaz/**'
       - 'cli/core/version.go'
+      - 'docs-site/docusaurus.config.js'
       - '.github/workflows/docs-links.yml'
 
 permissions:

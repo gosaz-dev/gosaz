@@ -1,8 +1,10 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -28,6 +30,7 @@ var (
 	referenceDefRe = regexp.MustCompile(`^\s*\[[^^\]][^\]]*\]:\s*(<[^>]+>|\S+)`)
 	tickRe         = regexp.MustCompile(`\x60([^\x60]+)\x60`)
 	uriSchemeRe    = regexp.MustCompile(`^([a-zA-Z][a-zA-Z0-9+.-]*):`)
+	configToRe     = regexp.MustCompile(`\bto:\s*['"]([^'"]+)['"]`)
 )
 
 var backtickSuffixes = []string{".md", ".go", ".yml", ".yaml", ".json"}
@@ -141,12 +144,16 @@ func targetExists(path string) bool {
 	return err == nil
 }
 
-// cleanLinkTarget normalizes a markdown link target. It reports false for
+// siteBaseURL is the Docusaurus baseUrl configured in docs-site/docusaurus.config.js.
+const siteBaseURL = "/gosaz"
+
+// cleanLinkTarget normalizes a markdown link target. absolute reports a
+// site-absolute route that the site index must check. It reports false for
 // targets the checker must skip (external URLs, anchors, empty targets).
-func cleanLinkTarget(raw string) (string, bool) {
+func cleanLinkTarget(raw string) (target string, absolute bool, ok bool) {
 	t := strings.TrimSpace(raw)
 	if t == "" {
-		return "", false
+		return "", false, false
 	}
 	if strings.HasPrefix(t, "<") {
 		if i := strings.Index(t, ">"); i >= 0 {
@@ -158,32 +165,30 @@ func cleanLinkTarget(raw string) (string, bool) {
 	if m := uriSchemeRe.FindStringSubmatch(t); m != nil {
 		scheme := strings.ToLower(m[1])
 		if scheme != "file" {
-			return "", false
+			return "", false, false
 		}
 		t = t[len(m[0]):]
 		t = strings.TrimPrefix(t, "//")
 	}
-	if strings.HasPrefix(t, "/") || strings.HasPrefix(t, "#") {
-		return "", false
+	if strings.HasPrefix(t, "//") || strings.HasPrefix(t, "#") {
+		return "", false, false
 	}
-	if i := strings.Index(t, "#"); i >= 0 {
-		t = t[:i]
-	}
-	if i := strings.Index(t, "?"); i >= 0 {
+	absolute = strings.HasPrefix(t, "/")
+	if i := strings.IndexAny(t, "#?"); i >= 0 {
 		t = t[:i]
 	}
 	t = strings.TrimSpace(t)
 	if t == "" {
-		return "", false
+		return "", false, false
 	}
 	if decoded, err := url.PathUnescape(t); err == nil {
 		t = decoded
 	}
 	t = strings.TrimSpace(t)
 	if t == "" {
-		return "", false
+		return "", false, false
 	}
-	return t, true
+	return t, absolute, true
 }
 
 // backtickCandidate reports whether a backticked token looks like a
@@ -363,8 +368,18 @@ func extractLinks(line string) []string {
 	return links
 }
 
+// resolveTarget reports whether a cleaned markdown target exists. Site
+// absolute routes resolve against the built site index; relative targets
+// resolve against the containing directory.
+func resolveTarget(idx *siteIndex, dir, target string, absolute bool) bool {
+	if absolute {
+		return idx.resolve(target)
+	}
+	return targetExists(filepath.Join(dir, filepath.FromSlash(target)))
+}
+
 // checkFile scans a single file for missing link targets.
-func checkFile(absRoot, absPath string) ([]problem, error) {
+func checkFile(absRoot string, idx *siteIndex, absPath string) ([]problem, error) {
 	data, err := safepath.ReadFile(absRoot, absPath)
 	if err != nil {
 		return nil, err
@@ -397,17 +412,17 @@ func checkFile(absRoot, absPath string) ([]problem, error) {
 		lineno := i + 1
 		lineForLinks := maskCodeSpans(line)
 		for _, raw := range extractLinks(lineForLinks) {
-			target, ok := cleanLinkTarget(raw)
+			target, absolute, ok := cleanLinkTarget(raw)
 			if !ok {
 				continue
 			}
-			if !targetExists(filepath.Join(dir, filepath.FromSlash(target))) {
+			if !resolveTarget(idx, dir, target, absolute) {
 				problems = append(problems, problem{file: rel, line: lineno, target: target})
 			}
 		}
 		if m := referenceDefRe.FindStringSubmatch(line); m != nil {
-			target, ok := cleanLinkTarget(m[1])
-			if ok && !targetExists(filepath.Join(dir, filepath.FromSlash(target))) {
+			target, absolute, ok := cleanLinkTarget(m[1])
+			if ok && !resolveTarget(idx, dir, target, absolute) {
 				problems = append(problems, problem{file: rel, line: lineno, target: target})
 			}
 		}
@@ -420,6 +435,44 @@ func checkFile(absRoot, absPath string) ([]problem, error) {
 			// backticked repository paths conventionally start at repository root.
 			if !targetExists(filepath.Join(absRoot, filepath.FromSlash(tok))) {
 				problems = append(problems, problem{file: rel, line: lineno, target: tok})
+			}
+		}
+	}
+	return problems, nil
+}
+
+// checkDocusaurusConfig checks the `to:` route targets in the Docusaurus
+// config (navbar, footer, and redirects). `from:` and `href:` values are not
+// site routes and are skipped.
+func checkDocusaurusConfig(absRoot string, idx *siteIndex) ([]problem, error) {
+	absPath := filepath.Join(absRoot, "docs-site", "docusaurus.config.js")
+	info, err := os.Stat(absPath)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	if info.IsDir() {
+		return nil, nil
+	}
+	data, err := safepath.ReadFile(absRoot, absPath)
+	if err != nil {
+		return nil, err
+	}
+	const rel = "docs-site/docusaurus.config.js"
+	var problems []problem
+	for i, line := range strings.Split(string(data), "\n") {
+		if strings.Contains(line, "doclinks:ignore") {
+			continue
+		}
+		for _, m := range configToRe.FindAllStringSubmatch(line, -1) {
+			route := m[1]
+			if !strings.HasPrefix(route, "/") || strings.HasPrefix(route, "//") {
+				continue
+			}
+			if !idx.resolve(route) {
+				problems = append(problems, problem{file: rel, line: i + 1, target: route})
 			}
 		}
 	}
@@ -440,14 +493,23 @@ func check(root string) (int, []problem, error) {
 	if len(files) == 0 {
 		return 0, nil, fmt.Errorf("doclinks: no documentation files found under %s", root)
 	}
+	idx, err := buildSiteIndex(absRoot)
+	if err != nil {
+		return 0, nil, err
+	}
 	var problems []problem
 	for _, f := range files {
-		found, err := checkFile(absRoot, f)
+		found, err := checkFile(absRoot, idx, f)
 		if err != nil {
 			return 0, nil, err
 		}
 		problems = append(problems, found...)
 	}
+	configProblems, err := checkDocusaurusConfig(absRoot, idx)
+	if err != nil {
+		return 0, nil, err
+	}
+	problems = append(problems, configProblems...)
 	sort.Slice(problems, func(i, j int) bool {
 		if problems[i].file != problems[j].file {
 			return problems[i].file < problems[j].file
