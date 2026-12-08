@@ -1,90 +1,138 @@
 ---
-sidebar_position: 24
 title: Business operations
+description: Defining and running transactional, authorized, audited business operations and HTTP idempotency in Gosaz.
 ---
 
 # Business operations
 
-The `operation` package runs multi-step business actions through one authorized,
-audited database transaction. It is intended for actions whose invariants do not
-fit a single CRUD request. Admin, REST, and CLI adapters can call the same
-operation runner.
+Package `operation` runs multi-step business writes inside one authorized, audited database transaction, with post-commit effects that execute only after the commit succeeds. Use it for actions whose invariants span multiple tables or require explicit authorization and audit trails beyond single-model CRUD.
 
-Each operation declares a stable name, one required permission, and a callback.
-The runner resolves an actor from the invocation context by default. Put an
-implementation of `operation.Actor` in context with `operation.WithActor`; an
-application can instead supply an `operation.ActorResolver` that adapts its
-identity principal. An actor must implement `HasPermission`, and an empty
-permission, missing actor, permission lookup error, or negative result is denied.
+## Defining and running an operation
+
+Construct a `*operation.Runner` with your database and an `audit.Sink`, declare a typed `operation.Operation[In, Out]`, attach an `operation.Actor` to the context, and call `operation.Run`:
 
 ```go
-op := operation.Operation[Input, Result]{
-    Name:       "orders.approve",
-    Permission: "orders.approve_order",
-    Run: func(ctx context.Context, tx operation.Transaction, actor operation.Actor, in Input) (Result, []operation.Effect, error) {
-        // Read and write through tx; the runner controls commit and rollback.
-        result, err := approveOrder(ctx, tx, in.OrderID)
-        if err != nil {
-            return Result{}, nil, err
-        }
-        effect := func(ctx context.Context) error { return sendApprovalNotice(ctx, result) }
-        return result, []operation.Effect{effect}, nil
-    },
+package orders
+
+import (
+	"context"
+
+	"github.com/gosaz-dev/gosaz/audit"
+	"github.com/gosaz-dev/gosaz/db"
+	"github.com/gosaz-dev/gosaz/operation"
+)
+
+type ApproveInput struct {
+	OrderID int64 `json:"order_id"`
 }
 
-result, err := operation.Run(ctx, runner, op, input)
+type ApprovalResult struct {
+	OrderID int64  `json:"order_id"`
+	Status  string `json:"status"`
+}
+
+func NewRunner(database *db.DB) *operation.Runner {
+	return operation.NewRunner(database, audit.NewSQLSink(database))
+}
+
+func ApproveOrderOp() operation.Operation[ApproveInput, ApprovalResult] {
+	return operation.Operation[ApproveInput, ApprovalResult]{
+		Name:       "orders.approve",
+		Permission: "orders.approve_order",
+		Audit: operation.AuditDetails{
+			Model:  "orders",
+			Source: "api",
+		},
+		Run: func(ctx context.Context, tx operation.Transaction, actor operation.Actor, in ApproveInput) (ApprovalResult, []operation.Effect, error) {
+			if _, err := tx.ExecContext(ctx, "UPDATE orders SET status = 'approved' WHERE id = $1", in.OrderID); err != nil {
+				return ApprovalResult{}, nil, err
+			}
+			result := ApprovalResult{OrderID: in.OrderID, Status: "approved"}
+			effect := func(ctx context.Context) error {
+				return notifyOrderApproved(ctx, result.OrderID)
+			}
+			return result, []operation.Effect{effect}, nil
+		},
+	}
+}
 ```
 
-The order is authorization, transaction begin, callback, success audit, commit,
-then effects. Success audit records share the business transaction. On denial,
-callback error, or panic, business writes roll back; a `denied` or `failed`
-event is attempted in its own short transaction. Audit writes fail closed by
-default. Select `audit.FailOpen` explicitly only when losing an audit event is
-acceptable. Post-commit effect errors are logged and never undo the committed
-business operation.
-
-The runner guarantees transaction boundaries, but the callback owns its
-domain-specific validation, state checks, and any required target-row locking.
-Use the database's appropriate locking strategy where concurrent updates could
-violate an invariant.
-
-## Admin action adapter
-
-`admin/core.OperationAction[In, Out]` connects a typed operation to an admin
-request. Supply the runner and operation once, then pass the decoded parameters
-and confirmation flag on each `Execute` call. Each call returns its own typed
-result; the adapter does not retain request data or results.
+Execute the operation with an actor in context:
 
 ```go
-action := core.OperationAction[ApproveInput, ApprovalResult]{
-    Runner: runner,
-    Operation: approveOperation,
-    RequiresConfirmation: true,
-}
-
-result, err := action.Execute(request.Context(), input, request.Confirmed)
+ctx = operation.WithActor(ctx, actor)
+result, err := operation.Run(ctx, runner, ApproveOrderOp(), ApproveInput{OrderID: 42})
 ```
 
-The adapter reads the request principal with `api/core.PrincipalFromContext`
-and exposes its ID, kind, and permission snapshot as the operation actor. The
-runner checks the operation's required permission against that snapshot. A
-denied invocation returns `*core.ActionHTTPError` with status 403; a required
-but missing confirmation returns status 400 before the runner is called.
-Operation callback errors remain wrapped and discoverable with `errors.Is`.
+`operation.NewRunner(database, sink, opts...)` accepts four options:
 
-## REST adapter
+- `WithActorResolver(resolver)`: replaces the default context resolver (`operation.WithActor`) with a custom `operation.ActorResolver`.
+- `WithAuditPolicy(policy)`: selects `audit.FailClosed` (default) or `audit.FailOpen`.
+- `WithLogger(logger)`: sets the `*log.Logger` used when a post-commit effect fails (defaults to `log.QuickLogger()`).
+- `WithBeginner(beginner)`: replaces the database transaction provider (`operation.Beginner`), useful in tests or custom transaction wrappers.
 
-`api.OperationAction` provides a JSON `POST` handler for an operation. Supply
-an `OperationActorResolver` that reads the authenticated principal from the
-request context and adapts it to `operation.Actor`; a missing principal must
-resolve to no actor so the runner denies the call. Register the returned
-handler with `Router.Action`. Invalid JSON, denied calls, and execution errors
-use the API's problem error response format. Successful calls return the
-operation result as JSON.
+`operation.Actor` requires three methods: `ID() string`, `Kind() string`, and `HasPermission(context.Context, string) (bool, error)`. Authorization fails closed: an empty `Operation.Permission`, missing actor, error from `ResolveActor` or `HasPermission`, or `false` permission result returns `operation.ErrDenied`.
 
-## CLI adapter
+## Execution order and failure handling
 
-`cli/core.OperationCommand` decodes one JSON value from stdin, adapts the
-principal in the CLI context (defaulting to `System("cli")`), and writes
-successful results as JSON to stdout. Errors carry a stable category and exit
-code.
+`operation.Run` follows this sequence:
+
+1. Validates that the runner (`beginner`, `sink`, `resolver`) and operation (`Name`, `Run`) are configured; otherwise returns `operation.ErrInvalidOperation`.
+2. Resolves the actor and checks `op.Permission`. On denial, attempts to record an `audit.OutcomeDenied` event in its own short transaction and returns `operation.ErrDenied` (joined with any audit error under `audit.FailClosed`).
+3. Begins a transaction. The callback receives `operation.Transaction` (only `ExecContext`), so transaction ownership stays with the runner and the callback cannot commit or roll back early.
+4. Calls `op.Run(ctx, tx, actor, input)`. If it returns an error or panics, the runner rolls back the transaction, attempts an `audit.OutcomeFailed` event in a separate short transaction, and returns the error (or re-panics after rollback and audit).
+5. Records an `audit.OutcomeSuccess` event inside the business transaction via `audit.Record`. Under `audit.FailClosed`, a sink failure rolls back the business transaction and attempts a `failed` event outside it.
+6. Commits the transaction. A commit error triggers a `failed` audit event outside the transaction.
+7. Runs each non-nil `operation.Effect` sequentially. Effect errors are logged and never undo the committed transaction.
+
+Sentinel errors exported by `operation`:
+
+- `operation.ErrDenied`: authorization failed.
+- `operation.ErrConflict`: optimistic-concurrency or state conflict; wrap this error inside `Run` so adapters map it to HTTP 409 or CLI exit code 4.
+- `operation.ErrInvalidOperation`: missing runner dependencies, empty `Name`, or nil `Run`.
+
+The runner manages transaction boundaries, while your `Run` callback owns domain validation, state checks, and row locking (such as `SELECT ... FOR UPDATE`) when concurrent writes can conflict.
+
+## Admin, REST, and CLI adapters
+
+Three adapters expose the same `operation.Operation[In, Out]` across entry points:
+
+- `admin/core.OperationAction[In, Out]`: holds `Runner`, `Operation`, and `RequiresConfirmation`. `Execute(ctx, params, confirmed)` reads the request principal with `api/core.PrincipalFromContext(ctx)` and adapts it via `principal.Actor`. Missing required confirmation returns `*core.ActionHTTPError` with status `400` before calling the runner; `ErrDenied` maps to `403`, `ErrConflict` maps to `409`, and callback errors stay wrapped for `errors.Is`.
+- `api.OperationAction(runner, op, resolve)`: returns a JSON `POST` `http.HandlerFunc` that decodes a single JSON value (1 MiB body limit), resolves the actor via `resolve(r)` (which must fail closed when no principal is present), runs the operation, and writes the result as JSON. Invalid JSON or `ErrInvalidOperation` returns HTTP `400`, `ErrDenied` returns `403`, and `ErrConflict` returns `409` in RFC 7807 Problem Details format. Register the handler on `api.Router` with `Router.Action`.
+- `cli/core.OperationCommand[In, Out]`: decodes one JSON value from `Input` (typically `os.Stdin`), adapts `cli.Principal`, and encodes the result as JSON to `Output`. Failures return `*core.OperationError` with stable categories and exit codes: `denied` (`2`), `invalid_input` (`3`), `conflict` (`4`), and `failed` (`5`).
+
+## Idempotency
+
+`operation.Run` does not deduplicate retried calls on its own. For HTTP endpoints such as `api.OperationAction` routes, mount `server.IdempotencyMiddlewareFromSettings` on the route or group after authentication and authorization:
+
+```go
+idempotencyMW, err := server.IdempotencyMiddlewareFromSettings(settings.Errors.Idempotency, database)
+if err != nil {
+	return err
+}
+
+srv.RegisterRoutes(func(r *server.Router) {
+	r.Route("/api/v1/orders", func(r *server.Router) {
+		r.Use(authMiddleware)
+		r.Use(idempotencyMW)
+		r.Post("/approve", api.OperationAction(runner, ApproveOrderOp(), resolveActor))
+	})
+})
+```
+
+`IdempotencyMiddlewareFromSettings` wraps `api/errors.IdempotencyMiddleware` and behaves as follows:
+
+- Applies to `POST`, `PUT`, `PATCH`, and `DELETE` requests that include the configured header (default `Idempotency-Key`, max 255 characters). Requests without the header pass through.
+- Computes the cache key from HTTP method, request URI, SHA-256 of the request body, SHA-256 of the `Authorization` header, and SHA-256 of the idempotency key. For cookie-authenticated routes without an `Authorization` header, isolate the store per principal.
+- Rejects JSON bodies deeper than `errors.idempotency.max_nesting_depth` (default `10`) with HTTP `400`.
+- Coalesces concurrent retries with the same scoped key within the same process instance.
+- Caches responses with status `< 500` for `errors.idempotency.cache_ttl` seconds (default `3600`), stripping `Set-Cookie` and the request ID header before caching and replaying.
+
+`errors.idempotency.store_type` supports `"memory"` (default, `errors.NewInMemoryStore()`) and `"database"` (`errors.NewDatabaseStore(database, "")`, default table `idempotency_keys`). Framework migrations (`saz migrate up` or `stores.Migrate`) create `idempotency_keys` automatically; call `EnsureSchema(ctx)` only if you construct a standalone `errors.NewDatabaseStore` without running framework migrations. `errors.RedisStore` is a stub and returns an error.
+
+## See also
+
+- [Audit log](./audit-log.md): `gosaz_audit_events` schema, `SQLSink`, and failure policies
+- [Transactions](./transactions.md): ORM and database transaction helpers
+- [Middleware](./server/middleware.md): mounting opt-in middleware on server routes
+- [Configuration](./configuration.md#errors): `errors.idempotency.*` keys and defaults

@@ -1,75 +1,83 @@
 ---
-sidebar_position: 7
-title: Go REST API pagination
-sidebar_label: API Pagination
-description: "Page-number pagination for viewset list responses."
-image: /social-card.png
+title: Pagination
+description: Configure page-number pagination, page-size limits, response links, and paginated custom handlers in Gosaz REST APIs.
 ---
 
-# API Pagination
+# Pagination
 
-Viewset `list` responses are always paginated by page number. It is the only
-pagination scheme: there is no limit/offset or cursor pagination, and it cannot
-be switched off or replaced per viewset.
+`BaseViewSet.List` paginates every list response by page number. Page-number pagination is the only built-in paginator in `api`: there is no limit/offset or cursor pagination, and pagination cannot be disabled or swapped per viewset.
 
-## Query parameters
+## Query parameters and defaults
 
-| Parameter | Default | Notes |
-| --- | --- | --- |
-| `page` | `1` | 1-indexed. A missing, non-numeric or smaller than 1 value means page 1. |
-| `page_size` | `api.Settings.PageSize` (20) | A missing, non-numeric or smaller than 1 value uses the default. Values above `api.Settings.MaxPageSize` (100) are capped. |
+| Parameter | Default | Limits and behavior |
+| :--- | :--- | :--- |
+| `page` | `1` | 1-indexed. Missing, non-numeric, or `< 1` values default to `1`. |
+| `page_size` | `BaseViewSet.PerPage`, else `Settings.PageSize` (`20`) | Missing, non-numeric, or `< 1` values use the default. Values above `Settings.MaxPageSize` (`100`) are clamped to `MaxPageSize`. |
 
 ```http
 GET /api/v1/products/?page=3&page_size=25
 ```
 
-A page past the end answers 200 with no results, not an error. The
-queryset is counted and then sliced with `Offset` and `Limit`, so an
-`orm.Manager[T]` paginates in SQL (see [data access](/docs/api/data-access/)).
+Requesting a page past the end returns `200` with an empty `results` array.
 
-## Response format
+## Response format and links
+
+`BaseViewSet.List` returns an `*api.PaginatedResponse`:
 
 ```json
 {
   "count": 1420,
   "next": "http://localhost:8000/api/v1/products/?page=4&page_size=25",
   "previous": "http://localhost:8000/api/v1/products/?page=2&page_size=25",
-  "results": [ ... ]
+  "results": []
 }
 ```
 
-- `count` is the total number of matching rows after filtering and object permission checks. Rows denied by object permissions are omitted before pagination, so they do not create gaps in pages or contribute to `count`, `next`, or `previous`.
-- When a permission has object rules for the request, the viewset loads the filtered, ordered rows and checks each one before slicing the authorized page. Permissions without object rules use database pagination. Custom permissions are treated as having object rules unless they implement `permissions.ObjectRuleReporter`. The full scan can cost more than database pagination; apply queryset filters as well for large collections.
-- `next` and `previous` are absolute URLs that keep the request's other query
-  parameters (filters, `ordering`, `search`). They are omitted on the last and
-  first page.
+- `count`: total number of matching rows after filtering and object-permission checks.
+- `next` and `previous`: absolute URLs built from the request scheme (`https` when `r.TLS != nil`, else `http`), `r.Host`, `r.URL.Path`, and all existing query parameters with `page` and `page_size` updated. `previous` is omitted on page 1; `next` is omitted on the last page.
+- `results`: serialized items for the requested page.
+
+When no configured permission has object rules for the request, `List` paginates in SQL with `Count`, `Offset`, and `Limit`. Otherwise, `List` filters rows in memory before slicing so `count`, `next`, and `previous` only reflect authorized rows; see [Object-level permissions and List](./permissions.md#object-level-permissions-and-list).
 
 ## Configuring page sizes
 
-Page sizes are global API settings:
+Set global defaults through `api.Settings`:
 
 ```go
 settings := api.DefaultSettings()
-settings.PageSize = 50     // default page_size
-settings.MaxPageSize = 200 // upper bound for page_size
+settings.PageSize = 50
+settings.MaxPageSize = 200
 api.SetSettings(settings)
 ```
 
+To override the default page size for a single viewset, set `PerPage` on `BaseViewSet` or `ViewSetConfig`:
+
+```go
+viewset := api.NewBaseViewSet(NewProductSerializer, ProductObjects, &Product{})
+viewset.PerPage = 50
+```
+
+`PerPage` is still capped by `Settings.MaxPageSize`.
+
 ## Paginating custom handlers
 
-Custom actions and hand-written handlers can use the same format:
+Use `api.ParsePaginationParams` and `api.SendPaginatedResponse` to return the same envelope from custom actions or hand-written handlers:
 
 ```go
 page, pageSize, offset := api.ParsePaginationParams(r, 20)
-rows, total := loadRows(offset, pageSize) // your query
+rows, total := loadRows(offset, pageSize)
 _ = api.SendPaginatedResponse(w, r, rows, total, page, pageSize)
 ```
 
-`api.BuildPaginatedResponse` returns the envelope without writing it, and
-`api.NewPagination(page, pageSize, total)` computes page counts and
-next/previous page numbers.
+Two lower-level helpers are also exported:
 
-## Next Steps
+- `api.BuildPaginatedResponse(r, results, totalCount, page, pageSize) *api.PaginatedResponse`: builds the envelope without writing it.
+- `api.NewPagination(page, pageSize, totalCount) *api.Pagination`: computes `TotalPages`, `HasNext`, `HasPrev`, `NextPage`, and `PrevPage`.
 
-- **[Throttling](/docs/api/throttling/)**: Prevent denial-of-service abuse.
-- **[Filters](/docs/filters/)**: Narrow list results with query parameters.
+`api.GetPaginationParams` is a deprecated alias for `api.ParsePaginationParams`.
+
+## Next
+
+- [ViewSets](./viewsets.md): configure `PerPage`, filtering, and queryset scoping
+- [Filtering](../filtering.md): combine query filters with pagination
+- [Permissions](./permissions.md): implement `ObjectRuleReporter` to avoid full-table scans on `List`

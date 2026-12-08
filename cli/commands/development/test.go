@@ -19,7 +19,7 @@ func NewTestCommand() *TestCommand {
 // Definition returns the cobra command definition
 func (c *TestCommand) Definition() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "test",
+		Use:   "test [dir]",
 		Short: "Run tests",
 		Long:  "Run all tests in the project using go test",
 	}

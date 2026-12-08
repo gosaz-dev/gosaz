@@ -1,402 +1,160 @@
 ---
-sidebar_position: 3
-title: Install Gosaz for Go
-sidebar_label: Installation
-description: Complete installation guide for Gosaz framework.
-image: /social-card.png
+title: Installation
+description: Install the Gosaz CLI and Go module, configure PostgreSQL or SQLite, and build binaries with or without the embedded admin UI.
 ---
 
 # Installation
 
-This guide covers everything you need to install and set up Gosaz for development.
+Install the `saz` CLI and set up a database before creating a Gosaz project. Gosaz is pre-1.0 (`v0.5.0`) and requires Go `1.26.11` or newer, as declared in `go.mod`.
 
-## System Requirements
+## Prerequisites
 
-### Go Version
+- Go `1.26.11` or newer ([go.dev/dl](https://go.dev/dl/)). CI tests Go `1.26.11` and `1.27.4`.
+- PostgreSQL 15 for the primary database path (Supported; PostgreSQL 16 is Partially tested; see [Support contract](./status.md)).
+- A C compiler (`gcc` or `clang`) with cgo enabled if you use SQLite (`github.com/mattn/go-sqlite3`).
 
-Gosaz requires Go 1.26.11 or higher (Go 1.26.11+ or 1.27.4+ are tested in CI). Check your version:
+Check your Go version:
 
 ```bash
 go version
 ```
 
-If you need to install or upgrade Go, download it from [go.dev/dl](https://go.dev/dl/).
+## Install the `saz` CLI
 
-### Database
-
-PostgreSQL 15 is the primary CI-tested database; PostgreSQL 16+ and SQLite are partially tested, and applying generated migrations to SQLite is experimental. The [support contract](/docs/status/) has the details. Install
-PostgreSQL:
-
-- **macOS**: `brew install postgresql`
-- **Ubuntu/Debian**: `sudo apt-get install postgresql postgresql-contrib`
-- **Windows**: Download from [postgresql.org/download/windows](https://www.postgresql.org/download/windows/)
-
-Verify PostgreSQL is running:
-
-```bash
-psql --version
-```
-
-### Operating System
-
-Gosaz works on:
-- Linux (any distribution)
-- macOS (10.15+)
-- Windows (with WSL recommended)
-
-## Install Gosaz CLI
-
-The Gosaz CLI provides commands for project creation, code generation, migrations, and more.
-
-### Global Installation
-
-Install the `saz` command globally:
+Install `saz` from the Go module proxy:
 
 ```bash
 go install github.com/gosaz-dev/gosaz/cmd/saz@latest
 ```
 
-This installs the binary to `$GOPATH/bin` or `$GOBIN`.
-
-### Verify Installation
-
-Check that `saz` is available:
+Confirm that the binary is on your `PATH`:
 
 ```bash
 saz version
 ```
 
-It prints the module version the binary was installed from, for example:
+Expected output for a `v0.5.0` release build:
 
+```text
+Gosaz v0.5.0
 ```
-Gosaz v0.3.0
-```
 
-Binaries built from v0.1.1 or earlier print `v0.1.0` whatever their real
-version; upgrade to get the correct output and the correct version pinned in
-new projects.
+`saz version` reads the module version from Go build metadata when installed from a release tag, and falls back to its embedded release string (`v0.5.0`) for local or dirty builds.
 
-### Add to PATH
-
-If the `saz` command isn't found, add Go's bin directory to your PATH.
-
-**Bash/Zsh** (add to `~/.bashrc` or `~/.zshrc`):
+If your shell reports that `saz` is not found, add `$(go env GOPATH)/bin` (or `$(go env GOBIN)` if set) to your `PATH`:
 
 ```bash
 export PATH="$PATH:$(go env GOPATH)/bin"
 ```
 
-**Fish** (add to `~/.config/fish/config.fish`):
+### Add Gosaz to an existing module
 
-```fish
-set -gx PATH $PATH (go env GOPATH)/bin
-```
-
-Reload your shell:
-
-```bash
-source ~/.bashrc  # or ~/.zshrc
-```
-
-## Install as a Library
-
-If you want to use Gosaz in an existing Go project without the CLI:
+To import Gosaz packages in an existing Go project without running `saz new`:
 
 ```bash
 go get github.com/gosaz-dev/gosaz@latest
 ```
 
-Then import packages as needed:
+## Database setup
 
-```go
-import (
-    "github.com/gosaz-dev/gosaz/schema"
-    "github.com/gosaz-dev/gosaz/orm"
-    "github.com/gosaz-dev/gosaz/server"
-)
-```
+Gosaz supports PostgreSQL and SQLite through `db.NewDBFromConfig` and `db.NewDBWithDriver`. Other SQL drivers are rejected. See [Support contract](./status.md) for the test tiers and limits of each backend.
 
-## Database Setup
+### PostgreSQL
 
-### Create Database
+PostgreSQL 15 is the primary CI-tested database. PostgreSQL 16 is also exercised by the admin browser E2E suite.
 
-Create a PostgreSQL database for your project:
+Verify that a PostgreSQL server is reachable (checking `psql --version` only reports the local client):
 
 ```bash
-createdb myproject_db
+pg_isready
+psql -c "SELECT version();"
 ```
 
-Or using SQL:
-
-```sql
-CREATE DATABASE myproject_db;
-```
-
-### Database User
-
-It's recommended to create a dedicated user for your application:
+Create a database and role for local development:
 
 ```bash
-psql -c "CREATE USER myapp WITH PASSWORD 'secure_password';"
-psql -c "GRANT ALL PRIVILEGES ON DATABASE myproject_db TO myapp;"
+createdb shop_db
+psql -c "CREATE USER shop WITH PASSWORD 'shop_dev_password';"
+psql -c "GRANT ALL PRIVILEGES ON DATABASE shop_db TO shop;"
 ```
 
-### Connection String
-
-Your connection details will go in `config/config.yaml`:
-
-```yaml
-database:
-  host: localhost
-  port: 5432
-  name: myproject_db
-  user: myapp
-  password: secure_password
-  sslmode: disable
-```
-
-## Development Tools (Optional)
-
-### PostgreSQL GUI Tools
-
-- **pgAdmin** - [pgadmin.org](https://www.pgadmin.org/)
-- **DBeaver** - [dbeaver.io](https://dbeaver.io/)
-- **Postico** (macOS) - [eggerapps.at/postico](https://eggerapps.at/postico/)
-
-### Code Editor Extensions
-
-#### VS Code
-
-Install these extensions for the best experience:
-
-- **Go** by Go Team at Google
-- **Go Test Explorer** for test discovery
-- **PostgreSQL** for database management
-- **YAML** for config file syntax
-
-#### GoLand
-
-GoLand has built-in Go support. Enable these:
-
-- Go modules integration
-- Database tools and SQL
-- Code completion and refactoring
-
-### Git
-
-Gosaz projects use Git for version control:
+To run PostgreSQL 15 in Docker instead:
 
 ```bash
-git --version
-```
-
-Install Git if needed: [git-scm.com/downloads](https://git-scm.com/downloads)
-
-## Create Your First Project
-
-Once everything is installed, create a project:
-
-```bash
-`saz new myproject
-cd myproject
-```
-
-Configure your database in `config/config.yaml`, add an app, then generate and migrate:
-
-```bash
-`saz add app blog --example
-`saz generate --models ./app/blog --output ./app/blog
-saz makemigrations initial --auto --models ./app/blog
-saz migrate up
-saz runserver
-```
-
-Visit http://localhost:8000/admin/ to see the admin interface.
-
-## Upgrading Gosaz
-
-### Upgrade CLI
-
-To upgrade to the latest version:
-
-```bash
-go install github.com/gosaz-dev/gosaz/cmd/saz@latest
-```
-
-### Upgrade Library
-
-In your project:
-
-```bash
-go get -u github.com/gosaz-dev/gosaz@latest
-go mod tidy
-```
-
-### Check Version
-
-```bash
-saz version
-```
-
-## Troubleshooting
-
-### Command not found: saz
-
-**Problem**: Shell can't find the `saz` command.
-
-**Solution**: Make sure `$GOPATH/bin` is in your PATH:
-
-```bash
-echo 'export PATH="$PATH:$(go env GOPATH)/bin"' >> ~/.bashrc
-source ~/.bashrc
-```
-
-### Cannot connect to database
-
-**Problem**: Database connection errors.
-
-**Solutions**:
-
-1. Check PostgreSQL is running:
-   ```bash
-   pg_isready
-   ```
-
-2. Verify connection details in `config/config.yaml`
-
-3. Test connection manually:
-   ```bash
-   psql -h localhost -U myapp -d myproject_db
-   ```
-
-4. Check PostgreSQL logs:
-   ```bash
-   tail -f /usr/local/var/log/postgresql.log  # macOS
-   sudo tail -f /var/log/postgresql/postgresql-*.log  # Linux
-   ```
-
-### go.mod not found
-
-**Problem**: Go module errors.
-
-**Solution**: Make sure you're in the project directory and `go.mod` exists:
-
-```bash
-go mod init myproject  # if starting from scratch
-go mod tidy
-```
-
-### Permission denied
-
-**Problem**: Can't create database or access files.
-
-**Solutions**:
-
-1. For database: Grant permissions to your user
-2. For files: Check file ownership and permissions
-
-### Port 8000 already in use
-
-**Problem**: Development server can't start.
-
-**Solution**: Change port in `config/config.yaml` or kill the process:
-
-```bash
-# Find process
-lsof -ti:8000
-
-# Kill process (macOS/Linux)
-kill $(lsof -ti:8000)
-```
-
-### Module download issues
-
-**Problem**: Can't download Gosaz or dependencies.
-
-**Solutions**:
-
-1. Enable Go modules:
-   ```bash
-   export GO111MODULE=on
-   ```
-
-2. Clear module cache:
-   ```bash
-   go clean -modcache
-   ```
-
-3. Set Go proxy:
-   ```bash
-   export GOPROXY=https://proxy.golang.org,direct
-   ```
-
-## Environment Setup
-
-Every configuration key can be set from the environment as `GOSAZ_` plus the
-key in upper case with dots replaced by underscores. `saz new` writes
-development secrets to a local `.env` file, which Gosaz loads without
-overriding variables that are already set.
-
-### Development Environment
-
-```bash
-export GOSAZ_APP_ENV=development
-export GOSAZ_DATABASE_HOST=localhost
-export GOSAZ_DATABASE_NAME=myproject_db
-export GOSAZ_DATABASE_USER=myapp
-export GOSAZ_DATABASE_PASSWORD=secure_password
-```
-
-### Production Environment
-
-```bash
-export GOSAZ_APP_ENV=production
-export GOSAZ_APP_DEBUG=false
-export GOSAZ_DATABASE_HOST=prod-host
-export GOSAZ_DATABASE_PASSWORD=...          # from your secrets manager
-export GOSAZ_DATABASE_SSLMODE=require
-export GOSAZ_SECURITY_SECRET_KEY=...        # from your secrets manager
-export GOSAZ_SECURITY_SESSION_SECRET=...
-```
-
-There is no `DATABASE_URL` setting; set the individual `GOSAZ_DATABASE_*`
-variables. With `GOSAZ_APP_ENV=production` the server refuses to start unless
-both security secrets are set explicitly. The
-[deployment guide](/docs/deployment/) covers the rest.
-
-## Docker Setup (Optional)
-
-You can run PostgreSQL in Docker:
-
-```bash
-docker run --name postgres \
+docker run --name gosaz-postgres \
+  -e POSTGRES_USER=postgres \
   -e POSTGRES_PASSWORD=postgres \
-  -e POSTGRES_DB=myproject_db \
+  -e POSTGRES_DB=shop_db \
   -p 5432:5432 \
   -d postgres:15
 ```
 
-Then use these connection details:
+Gosaz reads connection fields from `config/config.yaml` or `GOSAZ_DATABASE_*` environment variables (`GOSAZ_DATABASE_HOST`, `GOSAZ_DATABASE_PORT`, `GOSAZ_DATABASE_USER`, `GOSAZ_DATABASE_PASSWORD`, `GOSAZ_DATABASE_NAME`, `GOSAZ_DATABASE_SSLMODE`). There is no `DATABASE_URL` setting.
 
-```yaml
+```yaml title="config/config.yaml"
 database:
+  driver: postgres
   host: localhost
   port: 5432
-  name: myproject_db
-  user: postgres
-  password: postgres
+  user: shop
+  password: shop_dev_password
+  name: shop_db
+  sslmode: disable
 ```
 
-## Next Steps
+### SQLite
 
-Now that Gosaz is installed:
+:::warning
+SQLite is partially tested, and applying generated migrations to SQLite is experimental. See [Support contract](./status.md) before choosing SQLite outside local development or tests.
+:::
 
-1. [Quick Start](/docs/quickstart) - Build your first app
-2. [Models Guide](/docs/models) - Define your data
-3. [Configuration](/docs/config/overview) - Learn about configuration options
+SQLite uses `github.com/mattn/go-sqlite3`, which requires cgo (`CGO_ENABLED=1`) and a local C compiler. Gosaz enables `PRAGMA foreign_keys = ON` on every pooled SQLite connection unless the DSN explicitly disables it (`_foreign_keys=0` or `_fk=0`).
 
-## Getting Help
+SQLite migrations run inside a transaction only. Migrations marked with `-- gosaz:txmode none` are rejected on SQLite.
 
-- [Documentation](/docs/) - Full documentation
-- [GitHub Issues](https://github.com/gosaz-dev/gosaz/issues) - Report issues
-- [Examples](https://github.com/gosaz-dev/gosaz/tree/master/examples) - Sample projects
+Configure SQLite in `config/config.yaml` by setting `database.driver` to `sqlite3` and `database.name` to the file path:
+
+```yaml title="config/config.yaml"
+database:
+  driver: sqlite3
+  name: ./gosaz.db
+```
+
+## Build with or without the admin UI
+
+By default, Gosaz embeds the compiled React 19 admin frontend (`admin/ui/dist`) into your Go binary via `//go:embed`. Downstream projects do not need Node.js or npm to build or serve `/admin/`.
+
+Build a normal binary with the embedded admin UI:
+
+```bash
+go build -o server ./cmd/server
+```
+
+For API-only deployments or smaller binaries, pass `-tags noadminui`:
+
+```bash
+go build -tags noadminui -o server ./cmd/server
+```
+
+With `-tags noadminui`, `admin/ui` embeds a minimal HTML placeholder (`admin/ui/stub/index.html`) instead of the React bundle. You can still serve a static admin frontend from disk by setting `UIConfig.Source = admin.UISourceStatic` and `UIConfig.StaticDir`, or disable the admin in `config/config.yaml` (`admin.enabled: false`).
+
+## Verify the installation
+
+Create a temporary project, fetch module checksums, and compile it:
+
+```bash
+saz new verifyapp --template simple --database postgres --docker=false
+cd verifyapp
+go mod tidy
+go build ./...
+go vet ./...
+```
+
+`saz new` writes `go.mod` pinned to the CLI's Gosaz version without a `go.sum`, so run `go mod tidy` before the first build. Delete the `verifyapp` directory after verifying.
+
+## Next
+
+- [Tutorial: build a catalog app](./tutorial/index.md)
+- [Project layout](./project-layout.md)
+- [Configuration](./configuration.md)
+- [Support contract](./status.md)

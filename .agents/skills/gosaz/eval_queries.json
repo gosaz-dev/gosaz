@@ -1,0 +1,30 @@
+[
+  {
+    "query": "How do I add a new schema field type across schema/, codegen/, and SQL migrations in the Gosaz repo?",
+    "expected_trigger": true
+  },
+  {
+    "query": "What steps are required to add a new saz CLI subcommand and keep docs-site/docs/reference/cli.md in sync?",
+    "expected_trigger": true
+  },
+  {
+    "query": "How do I run the PostgreSQL release-evidence tests and rebuild admin/ui/dist before opening a PR?",
+    "expected_trigger": true
+  },
+  {
+    "query": "How do I add a new docs-site page with a compile-tested docsamples entry?",
+    "expected_trigger": true
+  },
+  {
+    "query": "How do I scaffold a new Gosaz web app with saz new?",
+    "expected_trigger": false
+  },
+  {
+    "query": "How do I write a ViewSet and Serializer for my Product model?",
+    "expected_trigger": false
+  },
+  {
+    "query": "How do I configure admin.Config[Product] actions in my application?",
+    "expected_trigger": false
+  }
+]

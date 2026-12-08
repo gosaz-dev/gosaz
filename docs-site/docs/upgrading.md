@@ -1,16 +1,13 @@
 ---
 title: Upgrading Gosaz
-description: How to upgrade between Gosaz releases, regenerate code, and evolve migrations safely.
-image: /social-card.png
+description: How to upgrade between Gosaz releases, regenerate model and API code, and verify migrations.
 ---
 
 # Upgrading Gosaz
 
-Gosaz is currently pre-1.0 (`v0.4.x`). Follow this checklist whenever you upgrade the framework or CLI.
+Gosaz is pre-1.0 (`v0.5.0`). Minor releases can break the public API, generated code, CLI flags, configuration keys, or migration bookkeeping. Follow the standard checklist on every upgrade, then apply the version-specific notes for each minor release you cross.
 
-## Upgrade Steps
-
-### 1. Update the CLI and Library Together
+## Standard upgrade checklist
 
 Keep the `saz` CLI at the same version as `github.com/gosaz-dev/gosaz` in `go.mod`:
 
@@ -21,19 +18,13 @@ go install github.com/gosaz-dev/gosaz/cmd/saz@$(go list -m -f '{{.Version}}' git
 saz version
 ```
 
-### 2. Regenerate Model & API Code
-
-Hand edits to `gen.go` are not preserved (`api.go` is user-editable and skipped if it already exists). If you are upgrading from an older release that generated `api_gen.go` or an empty `api.go` stub from `saz add app`, remove the old `api_gen.go` / unused stub `api.go` before running `saz generate --api` so Gosaz creates a fresh editable `api.go`. Re-run `saz generate` for every app package:
+Regenerate code for every app package. `saz generate` overwrites `gen.go` on every run and leaves an existing `api.go` untouched:
 
 ```bash
-saz generate --models ./app/blog --output ./app/blog
-# Or with REST API generation:
-saz generate --models ./app/blog --output ./app/blog --api
+saz generate --models ./app/catalog --output ./app/catalog
 ```
 
-### 3. Check Migrations & Bookkeeping
-
-Applied migrations are never rewritten by Gosaz. After upgrading:
+Applied migrations are never rewritten by Gosaz. Verify your migration history and ledger before and after deploying:
 
 ```bash
 saz migrate status
@@ -41,28 +32,40 @@ saz migrate lint --verbose
 saz migrate recover --verify
 ```
 
-`saz migrate up` automatically applies any new framework store migrations (`gosaz_framework_migrations`) before your application migrations.
+`saz migrate up` applies new framework store migrations (`gosaz_framework_migrations`), optional identity and audit migrations, and your application migrations in order.
 
-## Version-Specific Notes
+## Upgrading from `v0.5.0` to the next release (unreleased)
 
-### Upgrading from `v0.4.x` to `v0.5.0`
+These notes cover changes on `master` that are not yet in a tagged release.
 
-`v0.5.0` has breaking changes in routing, SQLite and `makemigrations`:
+1. Regenerate every app package with `saz generate`. Date, time, and datetime fields declared with `Optional()` now generate `*time.Time` instead of `time.Time`. Update callers to handle `nil` (SQL `NULL`); the REST API now returns JSON `null` for these values.
+2. If `saz generate` or `saz makemigrations --auto` reports that a `ForeignKeyField` or `OneToOneField` has no column, add the column to `Fields()` with the target primary key's type, for example `schema.Int64Field("customer_id")`. Earlier releases silently skipped the column and its foreign key, so also run `saz makemigrations --auto` to add them.
+3. If `saz generate` stops with `Default(...) requires a static string, boolean, real number, or nil`, replace the runtime value with a literal or constant.
+4. Optional cleanup: generated managers and admin sites now use the ORM default database set by `server.WithDatabase(database)`. Calls such as `ProductObjects.SetDB(database)` and `site.SetDB(database)` still work but are no longer needed when they pass the server's database.
 
-1. **Update the CLI and library together** (`saz@v0.5.0` and `go get github.com/gosaz-dev/gosaz@v0.5.0`), then regenerate with `saz generate`. An existing `api.go` is no longer overwritten; delete an unedited generated `api.go` and rerun `saz generate --api` to get the new editable file.
-2. **Collection routes need the trailing slash:** `GET /api/v1/posts/` works, `GET /api/v1/posts` returns `404`.
-3. **SQLite enforces foreign keys:** run `PRAGMA foreign_key_check;` before upgrading and fix every row it lists.
-4. **`makemigrations --auto` stops on probable renames** and on custom column type changes. Pass `--rename table.old:new` or `--no-rename`, and write a migration with a `USING` cast for custom type changes.
-5. **The admin UI is embedded by default.** Drop `-tags embed`; use `-tags noadminui` to leave it out.
+## Upgrading from `v0.4.x` to `v0.5.0`
 
-See the [v0.5.0 changelog entry](/docs/changelog/#v050-2026-12-07) for the full list.
+1. Update both the CLI and the Go module to `v0.5.0`:
 
-### Upgrading from `v0.3.x` to `v0.4.0`
+   ```bash
+   go get github.com/gosaz-dev/gosaz@v0.5.0
+   go mod tidy
+   go install github.com/gosaz-dev/gosaz/cmd/saz@v0.5.0
+   ```
 
-`v0.4.0` renames the project from Forge to Gosaz with no compatibility layer. Follow these steps in order:
+2. Regenerate each app package with `saz generate`. In `v0.4.0`, `saz generate --api` wrote `api_gen.go`. In `v0.5.0`, `saz generate --api` creates an editable `api.go` when absent and leaves an existing `api.go` untouched. Delete any legacy `api_gen.go` (or unedited `api.go` stub from `saz add app`) before running `saz generate --api` so Gosaz writes the new editable `api.go`.
+3. Update API clients calling collection endpoints to include the trailing slash. `GET /api/v1/products/` works; `GET /api/v1/products` now returns `404`.
+4. If you use SQLite, Gosaz now enforces foreign keys on pooled connections (`_foreign_keys=1`). Run `sqlite3 app.db 'PRAGMA foreign_key_check;'` before upgrading and fix or remove any rows it reports.
+5. `saz makemigrations --auto` stops on probable column renames and on custom column type changes. Pass `--rename table.old:new` or `--no-rename` for renames, and write a handwritten migration with a `USING` cast for custom column type changes.
+6. The compiled admin UI (`admin/ui/dist`) is embedded by default. Remove `-tags embed` from build scripts, or pass `-tags noadminui` to omit the embedded UI.
+7. Replace deprecated `schema.RegisterFieldType` calls with `schema.TypedField[T]` when convenient.
 
-1. **Back up the database** (for example `pg_dump -Fc`).
-2. **Switch the CLI and module path:** install `saz`, replace `github.com/forgego/forge` with `github.com/gosaz-dev/gosaz` across `go.mod` and `.go` files (and update any `//go:generate forge generate` comments to `saz generate`), then run `go get github.com/gosaz-dev/gosaz@v0.4.0 && go mod tidy`:
+## Upgrading from `v0.3.x` to `v0.4.0`
+
+`v0.4.0` renamed the project from Forge to Gosaz with no compatibility layer.
+
+1. Back up the database (for example with `pg_dump -Fc`).
+2. Install `saz`, replace `github.com/forgego/forge` with `github.com/gosaz-dev/gosaz` in `go.mod` and `.go` files, update any `//go:generate forge generate` directives to `saz generate`, and tidy dependencies:
 
    ```bash
    go install github.com/gosaz-dev/gosaz/cmd/saz@v0.4.0
@@ -71,36 +74,49 @@ See the [v0.5.0 changelog entry](/docs/changelog/#v050-2026-12-07) for the full 
    go get github.com/gosaz-dev/gosaz@v0.4.0 && go mod tidy
    ```
 
-3. **Rename environment variables and state directory:** rename `FORGE_*` environment variables to `GOSAZ_*` in `.env`, CI, and deployment configs (`FORGE_*` is ignored), and rename `.forge/` to `.gosaz/`. Existing browser sessions end because the session cookie is now `gosaz_session`.
-4. **Regenerate model and API code:** generated `gen.go` files now start with `// Code generated by gosaz. DO NOT EDIT.` and are formatted with `gofmt` (`go/format`). If an old `gen.go` still carries the `forge` header, `saz generate` treats it as handwritten and fails with:
+3. Rename `FORGE_*` environment variables to `GOSAZ_*` (`FORGE_*` is ignored) and rename `.forge/` to `.gosaz/`. Existing browser sessions expire because the session cookie is now `gosaz_session`.
+4. Delete each old `gen.go` (which carries the `forge` generated header) and regenerate with `saz generate`. `saz generate` refuses to overwrite a `gen.go` that lacks the `// Code generated by gosaz. DO NOT EDIT.` header.
+5. Replace `-- forge:` migration directives (`-- forge:up`, `-- forge:down`, `-- forge:txmode`) with `-- gosaz:`. Changing only the directive prefix preserves the SHA-256 checksum as long as the parsed up SQL and transaction mode stay unchanged; confirm with `saz migrate recover --verify`.
+6. Rename `forge_*` framework tables, indexes, and sequences in PostgreSQL to `gosaz_*` before starting `v0.4.0`:
 
-   ```text
-   refusing to overwrite handwritten file .../gen.go: rename or delete it, or move your code to a non-generated file
+   ```sql
+   DO $$
+   DECLARE r record;
+   BEGIN
+     FOR r IN SELECT c.relname, c.relkind FROM pg_class c
+              JOIN pg_namespace n ON n.oid = c.relnamespace
+              WHERE n.nspname = current_schema() AND c.relname LIKE 'forge\_%'
+                AND c.relkind IN ('r', 'i', 'S')
+     LOOP
+       EXECUTE format('ALTER %s %I RENAME TO %I',
+         CASE r.relkind WHEN 'r' THEN 'TABLE' WHEN 'i' THEN 'INDEX' ELSE 'SEQUENCE' END,
+         r.relname, 'gosaz_' || substr(r.relname, 7));
+     END LOOP;
+   END $$;
    ```
 
-   Resolve this by deleting each old `gen.go` (after moving any custom code to another file) and re-running `saz generate --models ./app/<app> --output ./app/<app>`. For REST APIs, `saz generate --api` now writes an editable `api.go` once and leaves existing `api.go` files untouched, while `gen.go` continues to be regenerated on every run. Remove any legacy `api_gen.go` or unused stub `api.go` before running `saz generate --api` if you want a fresh editable `api.go`.
-5. **Update migration directives and framework tables:** replace `-- forge:` directives (`-- forge:up`, `-- forge:down`, `-- forge:txmode`) with `-- gosaz:` (note that editing an applied file changes its checksum). Before starting `v0.4.0`, rename `forge_*` framework tables, indexes, and sequences in PostgreSQL to `gosaz_*` using the SQL block in the changelog.
-6. **Verify:** run `go build ./... && go vet ./...`, `saz migrate recover --verify`, and `saz migrate status`.
+7. Run `go build ./... && go vet ./...`, `saz migrate recover --verify`, and `saz migrate status`.
 
-See the [v0.4.0 changelog entry](/docs/changelog/#v040-2026-12-04) for the full breaking-change list and PostgreSQL rename SQL.
+## Upgrading from `v0.2.x` to `v0.3.0`
 
-### Upgrading from `v0.2.x` to `v0.3.0`
+1. Upgrade Go to `1.26.11` or newer (CI tests `1.26.11` and `1.27.4`). Update `go.mod` and any Dockerfile base images.
+2. Convert each `.up.sql` and `.down.sql` pair into one `.sql` file with the up SQL first, a `-- gosaz:down` marker, and the down SQL below it. The native migration engine rejects legacy `.up.sql`/`.down.sql` files and legacy `schema_migrations` or `gosaz_migration_checksums` ledgers. Back up application data, recreate the database or schema, run `saz migrate up`, restore data for application tables, and reset their `id` sequences.
+3. Apply embedded identity migrations with `saz migrate identity` or `identity.Migrate(ctx, database)` before calling `identity.SetupIdentitySystem`.
+4. Remove `security.csrf_secret_key`, `GOSAZ_SECURITY_CSRF_SECRET_KEY`, and CSRF token helpers. `server.NewServer` uses Go's `net/http.CrossOriginProtection`; list allowed cross-origin browser origins in `security.csrf_trusted_origins`.
+5. Remove any viewset references to the XML or YAML renderers or the XML parser, which were removed.
+6. Update sign-up validation if needed: `identity.HashPassword` and `identity.HashPasswordWithCost` now reject passwords over 72 bytes with `identity.ErrPasswordTooLong`.
 
-- **Go toolchain:** Gosaz `v0.3.0` requires Go `1.26.11+` (`1.26.11` and `1.27.4` are tested in CI).
-- **Migrations:** the migration engine is new. Convert each `.up.sql`/`.down.sql` pair into one `.sql` file with a `-- gosaz:down` section, back up your data, recreate the database, and run `saz migrate up`. The engine stops if it finds the old `schema_migrations` ledger.
-- **Identity:** apply the identity tables with `saz migrate identity` or `identity.Migrate`.
-- **CSRF:** remove `security.csrf_secret_key` and the CSRF token helpers. Gosaz now checks the request origin; list other browser origins in `security.csrf_trusted_origins`.
-- **API formats:** the XML and YAML renderers and the XML parser are removed.
-- **Passwords:** passwords over 72 bytes are rejected.
+## Upgrading from `v0.1.x` to `v0.2.0`
 
-See the [v0.3.0 changelog entry](/docs/changelog/#v030-2026-12-03) for every step.
+1. Upgrade Go to `1.26.10` or newer.
+2. Remove `server.stores` from configuration. Framework state always lives in the database: pass `server.WithDatabase(database)` to `server.NewServer` and run `saz migrate up`.
+3. Update production defaults: `app.debug` now defaults to `false`, `/info` is disabled unless `server.info_endpoint: true`, and `server.trusted_proxies` must list your reverse proxy so `RealIP` and admin login lockout resolve client IPs.
+4. Regenerate each app package so models embed `<Model>Generated` and generated viewsets enable `RejectUnknownRequestFields`.
+5. Remove `//go:embed static templates` from `cmd/server/main.go` if present from a `v0.1.x` scaffold.
+6. Replace non-function SQL expression defaults in `schema.Default(...)` with `schema.DBDefault(...)`, and construct structs with `manager.New()` or `orm.ApplyDefaults` if code relied on Go-side defaults filling zero values.
 
-### Upgrading from `v0.1.x` to `v0.2.0`
+## See also
 
-- **Go toolchain:** Gosaz `v0.2.0` requires Go `1.26.10+`.
-- **Framework stores:** `server.stores` is removed; framework state always lives in the database. Pass `server.WithDatabase(database)` to `server.NewServer` and run `saz migrate up`.
-- **Production defaults:** `app.debug` now defaults to `false`, `/info` is off unless `server.info_endpoint: true`, and `server.trusted_proxies` must list your reverse proxy.
-- **Codegen & models:** Run `saz generate --models ./app/<app> --output ./app/<app>` (plus `--api` if used) so models embed `<Model>Generated` and generated viewsets pick up `RejectUnknownRequestFields`.
-- **Migrations:** `makemigrations` now emits indexes for `DBIndex()`, unique indexes for `Meta.UniqueTogether`, and join tables for `ManyToManyField` (skipping synthesis when an explicit `Through` model exists).
-
-See the [Changelog](/docs/changelog/) for the full `v0.1.1 -> v0.2.0` checklist and breaking-change details.
+- [Changelog](./changelog.md)
+- [Support contract](./status.md)
+- [Migrations](./migrations.md)

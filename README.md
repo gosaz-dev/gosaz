@@ -1,73 +1,40 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/logo-dark.svg">
-  <img src=".github/assets/logo.svg" alt="Gosaz" width="96">
+  <source media="(prefers-color-scheme: dark)" srcset="docs-site/static/img/brand/gosaz-horizontal-dark.svg">
+  <img src="docs-site/static/img/brand/gosaz-horizontal-light.svg" alt="Gosaz" width="320">
 </picture>
 
-# Gosaz
-
-**The batteries-included web framework for Go.**
-
-*Gosaz* (pronounced go-SAZ, rhymes with jazz) comes from Persian *saz*, "maker".
-
-Define a model once. Gosaz generates typed queries, SQL migrations,<br>
-a REST API and an admin panel for it.
+Define a model once. Get migrations, a REST API and an admin panel.
 
 [![Tests](https://github.com/gosaz-dev/gosaz/actions/workflows/test.yml/badge.svg?branch=master)](https://github.com/gosaz-dev/gosaz/actions/workflows/test.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/gosaz-dev/gosaz.svg)](https://pkg.go.dev/github.com/gosaz-dev/gosaz)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-[Documentation](https://gosaz-dev.github.io/gosaz/) ·
-[Quickstart](https://gosaz-dev.github.io/gosaz/docs/quickstart/) ·
-[Example app](examples/ecommerce/) ·
-[Support contract](docs-site/docs/status.md)
+[Documentation](https://gosaz-dev.github.io/gosaz/docs/introduction) ·
+[Tutorial](https://gosaz-dev.github.io/gosaz/docs/tutorial) ·
+[Status](https://gosaz-dev.github.io/gosaz/docs/status) ·
+[Example app](examples/ecommerce/)
 
 </div>
 
-> [!WARNING]
-> **Early development / beta (`v0.3.x`):** Gosaz is under active development. APIs can still change between releases and bugs or rough edges are expected — review the [support contract](docs-site/docs/status.md) before relying on it in production.
+Gosaz is pre-1.0 (`v0.5.0`). Public APIs, generated code and CLI flags can change between minor releases. PostgreSQL 15 is the CI-gated database; SQLite is partially tested and SQLite migration apply is experimental. Check the [support status](https://gosaz-dev.github.io/gosaz/docs/status) before deploying.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/admin-products-dark.png">
-  <img src=".github/assets/admin-products.png" alt="The Gosaz admin listing products from the ecommerce example">
-</picture>
+## Install
 
-## Why Gosaz
+Gosaz requires Go 1.26.11 or later.
 
-Go gives you excellent building blocks, and then you wire the same pieces
-together for every project: models, queries, migrations, an admin, an API.
-Gosaz takes the approach Django made popular and brings it to Go. You write
-the schema, and the rest is generated or configured from it, as ordinary Go
-code you can read and change. The support matrix in [status](docs-site/docs/status.md)
-is the canonical source of truth for capability tiers and verification evidence.
+```bash
+go install github.com/gosaz-dev/gosaz/cmd/saz@latest
+```
 
-- **Schema-first models.** Fields, indexes, relations and hooks live in one Go
-  definition per model.
-- **Typed queries.** `saz generate` writes a manager and typed field accessors
-  for each model, so a misspelled column is a compile error.
-- **Migrations from your models.** `saz makemigrations --auto` compares your
-  models with the migration history and writes the SQL. Each file applies in
-  one transaction, and data changes can be written as Go migrations.
-- **Built-in admin.** ([partially tested](docs-site/docs/status.md)) A React admin with search, filters, saved views, bulk
-  actions, change history and per-object permission hooks. Saved views, change
-  history, admin tokens and sessions always live in the database, so several
-  instances can share them.
-- **REST API layer.** ([partially tested](docs-site/docs/status.md)) ViewSets, serializers, pagination, throttling and an
-  OpenAPI document, modelled on Django REST Framework.
-- **Secure defaults.** Password hashing, sessions, CSRF protection, secure
-  cookies in production and a rate-limited admin login. CORS and request
-  rate-limiting middleware are available to add.
+Add the library to an existing Go module:
 
-> [!NOTE]
-> Gosaz is pre-1.0 (v0.3.x) and its API may still change between minor
-> releases. PostgreSQL 15 is supported; SQLite is [partially tested](docs-site/docs/status.md)
-> (migration apply is [experimental](docs-site/docs/status.md)). The
-> [support contract](docs-site/docs/status.md) lists what
-> is verified in CI, what is partial, what is excluded, and the stability
-> policy.
+```bash
+go get github.com/gosaz-dev/gosaz@latest
+```
 
-## A quick look
+## Example
 
 A model:
 
@@ -77,7 +44,7 @@ package catalog
 import "github.com/gosaz-dev/gosaz/schema"
 
 type Product struct {
-	schema.BaseSchema
+	ProductGenerated
 }
 
 func (Product) Fields() []schema.Field {
@@ -94,6 +61,8 @@ func (Product) Meta() schema.Meta {
 }
 ```
 
+Run `saz generate` to write `gen.go` with `ProductGenerated`, `ProductObjects` and typed field accessors, and add `--api` on the first run to generate an editable `api.go`.
+
 A typed query, using the code `saz generate` writes for it:
 
 ```go
@@ -106,7 +75,7 @@ if err != nil {
 products, err := qs.OrderBy(p.Price.Desc()).Limit(20).All(ctx)
 ```
 
-An admin page for it:
+Register the model with the admin site:
 
 ```go
 admin.Register(&admin.Config[catalog.Product]{
@@ -115,73 +84,40 @@ admin.Register(&admin.Config[catalog.Product]{
 })
 ```
 
-## Try the example app
-
-The [ecommerce example](examples/ecommerce/) has 57 models across 10 apps,
-with the admin and REST API wired up. Docker runs it with PostgreSQL:
+Generate and apply SQL migrations from the model:
 
 ```bash
-git clone https://github.com/gosaz-dev/gosaz.git
-cd gosaz/examples/ecommerce
-docker compose up --build
+saz makemigrations initial --auto --models ./app/catalog
+saz migrate up
 ```
-
-Then open <http://localhost:8020/admin/> and sign in as `admin` / `admin123`.
-Those demo credentials are set in the example's `main.go`; do not reuse them.
-
-## Install
-
-Install the `saz` command:
-
-```bash
-go install github.com/gosaz-dev/gosaz/cmd/saz@latest
-```
-
-Add the framework to an existing module:
-
-```bash
-go get github.com/gosaz-dev/gosaz@latest
-```
-
-Gosaz needs Go 1.26.11 or later.
 
 ## Start a project
 
-Applying migrations to SQLite is [experimental](docs-site/docs/status.md). Use `--database postgres` for
-anything you deploy; see the [deployment guide](https://gosaz-dev.github.io/gosaz/docs/deployment/)
-before going to production.
-
 ```bash
-saz new myapp --database sqlite --template simple --docker=false
+saz new myapp --database postgres --template simple --docker=false
 cd myapp
 saz add app blog --example
 saz generate --models ./app/blog --output ./app/blog
+go mod tidy
 saz makemigrations initial --auto --models ./app/blog
 saz migrate up
 ```
 
-SQLite keeps this example self-contained. The
-[quickstart](https://gosaz-dev.github.io/gosaz/docs/quickstart/) covers the next
-steps, and `saz --help` lists every command.
+To try a larger application first, run the [ecommerce example](examples/ecommerce/) (57 models across 10 apps with REST endpoints and the embedded React admin).
 
 ## Documentation
 
-- [User documentation](https://gosaz-dev.github.io/gosaz/): models, ORM,
-  migrations, admin, REST API, configuration.
-- [AI Agent Skills](skills/) and [llms.txt](https://gosaz-dev.github.io/gosaz/llms.txt) for coding agents (Claude Code, Codex, Cursor, OpenCode, Gemini CLI).
-- [Design](docs/DESIGN.md), [product requirements](docs/PRD.md) and
-  [roadmap](docs/ROADMAP.md) for how Gosaz is built and where it is going.
-- [Contributor docs index](docs/README.md).
+- [Introduction](https://gosaz-dev.github.io/gosaz/docs/introduction) and [Installation](https://gosaz-dev.github.io/gosaz/docs/installation)
+- [Tutorial](https://gosaz-dev.github.io/gosaz/docs/tutorial): models, REST API and admin panel
+- [Models](https://gosaz-dev.github.io/gosaz/docs/models), [Querying](https://gosaz-dev.github.io/gosaz/docs/querying) and [Migrations](https://gosaz-dev.github.io/gosaz/docs/migrations)
+- [REST API](https://gosaz-dev.github.io/gosaz/docs/api/overview), [Admin](https://gosaz-dev.github.io/gosaz/docs/admin/overview) and [Identity](https://gosaz-dev.github.io/gosaz/docs/identity)
+- [Deployment](https://gosaz-dev.github.io/gosaz/docs/deployment) and [Support status](https://gosaz-dev.github.io/gosaz/docs/status)
+- [Architecture and contributor docs](docs/README.md)
 
-## Contributing
+## Contributing and security
 
-Bug reports, questions and pull requests are welcome. Read
-[CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. For release
-lifecycle and compatibility guarantees, see
-[versioning and support](docs-site/docs/contributing/versioning-and-support.md).
-To report a vulnerability, follow [SECURITY.md](SECURITY.md) instead of opening
-an issue.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) for local setup, test gates and pull request expectations. Report security vulnerabilities privately by following [SECURITY.md](SECURITY.md).
 
 ## License
 
-Gosaz is released under the [MIT License](LICENSE).
+MIT. See [LICENSE](LICENSE).

@@ -36,7 +36,7 @@ func fencedGoSample(t *testing.T, path, after string) string {
 
 func TestPublishedModelSamplesGenerate(t *testing.T) {
 	cases := []struct{ name, path, anchor, pkg string }{
-		{"quickstart article", "docs-site/docs/quickstart.md", "Replace the example with your own model", "blog"},
+		{"tutorial catalog", "docs-site/docs/tutorial/models.md", "## Define Category and Product", "catalog"},
 		{"introduction article", "docs-site/docs/introduction.md", "## Schema and generated queries", "models"},
 		{"readme product", "README.md", "A model:", "catalog"},
 	}
@@ -60,7 +60,7 @@ func TestModelFieldsCompileAndRun(t *testing.T) {
 
 func TestPublishedTypedQuerySamplesRun(t *testing.T) {
 	cases := []struct{ name, modelPath, modelAnchor, queryPath, queryAnchor, pkg, table, fields, insert string }{
-		{"quickstart article", "docs-site/docs/quickstart.md", "Replace the example with your own model", "docs-site/docs/quickstart.md", "With the generated code, queries are typed", "blog", "articles", "id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, body TEXT, published BOOLEAN", "INSERT INTO articles (title, body, published) VALUES ('Go', 'body', 1)"},
+		{"tutorial catalog", "docs-site/docs/tutorial/models.md", "## Define Category and Product", "docs-site/docs/tutorial/models.md", "## Query with the generated manager", "catalog", "products", "id INTEGER PRIMARY KEY AUTOINCREMENT, category_id INTEGER, sku TEXT, name TEXT, price REAL, is_active BOOLEAN", "INSERT INTO products (category_id, sku, name, price, is_active) VALUES (1, 'DESK-01', 'Desk', 199.99, 1)"},
 		{"introduction article", "docs-site/docs/introduction.md", "## Schema and generated queries", "docs-site/docs/introduction.md", "A generated field expression checks the value type at compile time", "models", "articles", "id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, content TEXT, published_at TIMESTAMP", "INSERT INTO articles (title, content) VALUES ('Go', 'body')"},
 		{"readme product", "README.md", "A model:", "README.md", "A typed query, using the code", "catalog", "products", "id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, price REAL, is_active BOOLEAN", "INSERT INTO products (name, price, is_active) VALUES ('Desk', 100, 1)"},
 	}

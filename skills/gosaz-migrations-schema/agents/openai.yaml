@@ -1,4 +1,0 @@
-interface:
-  display_name: "Gosaz Migrations & Schema"
-  short_description: "Gosaz schema primitives and migration workflows."
-  default_prompt: "Help me work with Gosaz schema primitives or migrations."

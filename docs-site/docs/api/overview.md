@@ -1,91 +1,105 @@
 ---
-sidebar_position: 1
-title: Go REST API framework overview
-sidebar_label: REST API Framework Overview
-description: REST API framework with viewsets, serializers, pagination, filtering, and rate throttling.
-image: /social-card.png
+title: REST API overview
+description: Build HTTP CRUD endpoints in Gosaz with BaseViewSet, serializers, and api.Router mounted on a server router.
 ---
 
-# REST API framework overview
+# REST API overview
 
-In Gosaz, a viewset serves the CRUD routes for one model, a serializer controls request and response fields, and an API router mounts the routes on the application's server router.
-
-## Main components
-
-`api.BaseViewSet` serves list, create, retrieve, update, partial-update, and destroy routes from a manager such as generated `<Model>Objects`. A factory returns an `api.Serializer`; optional `Fields()`, `Exclude()`, `ReadonlyFields()`, and `WriteOnlyFields()` methods control request and response fields. Model validation through `validate` tags and `Clean()` runs on create and update.
-
-List routes support page-number pagination through `page` and `page_size`, field filters such as `?price__gte=10`, and ordering through `?ordering=-price`. Per-user and anonymous throttles from `api/throttling` return `429` when the configured rate is exceeded.
-
-The `api/docs` package generates an OpenAPI 3.0 document with `paths` and `components.schemas` when configured with `WithRoutes(api.DocsRoutes(apiRouter.Routes()))`. `api.DocsRoutes` copies route metadata, but callers must populate `Route.Fields` and `Route.Security` for field schemas and security schemes. Without routes, the document contains only the `info` block.
+The `github.com/gosaz-dev/gosaz/api` package provides viewsets for model CRUD, serializers for request validation and response shaping, and an API router that mounts routes on a `*server.Router`.
 
 ## Example
 
-`saz generate` writes the `Product` model's `ProductObjects` manager; `saz add api` writes a registration function like this one.
+`saz generate` emits a `<Model>Objects` manager for each model. `saz generate --api` requires each model to have a single auto-increment `int64` primary key named `id`, and writes an editable `api.go` with `New<Model>Serializer`, `New<Model>ViewSet`, `Register<Model>Routes`, and `RegisterAPIRoutes`.
+
+Because `api.go` is created once and preserved on later runs, you can customize the generated serializer and viewset directly, for example by restricting `Fields()` or adding `Throttles`:
 
 ```go
 package catalog
 
 import (
-    "github.com/gosaz-dev/gosaz/api"
-    "github.com/gosaz-dev/gosaz/api/throttling"
-    "github.com/gosaz-dev/gosaz/server"
+	"github.com/gosaz-dev/gosaz/api"
+	"github.com/gosaz-dev/gosaz/api/throttling"
+	"github.com/gosaz-dev/gosaz/server"
 )
 
-// 1. Define a serializer. Fields limits the keys in every response.
 type ProductSerializer struct {
-    *api.BaseSerializer
+	*api.BaseSerializer
 }
 
 func NewProductSerializer() api.Serializer {
-    return &ProductSerializer{BaseSerializer: api.NewBaseSerializer(nil)}
+	return &ProductSerializer{BaseSerializer: api.NewBaseSerializer(nil)}
 }
 
+// Optional customization added in api.go:
 func (s *ProductSerializer) Fields() []string {
-    return []string{"id", "sku", "name", "price", "in_stock"}
+	return []string{"id", "sku", "name", "price", "in_stock"}
 }
 
-// 2. Build the viewset and register it on the application's router.
 func RegisterProductAPI(router *server.Router) {
-    viewset := api.NewBaseViewSet(NewProductSerializer, ProductObjects, &Product{})
-    viewset.ExcludeResponseFields = api.NonSerializableFields(&Product{})
-    viewset.ReadOnlyRequestFields = api.NonEditableFields(&Product{})
-    viewset.RejectUnknownRequestFields = true
-    viewset.Throttles = []throttling.Throttle{throttling.NewUserRateThrottle("100/min")}
+	viewset := api.NewBaseViewSet(NewProductSerializer, ProductObjects, &Product{})
+	viewset.ExcludeResponseFields = api.NonSerializableFields(&Product{})
+	viewset.ReadOnlyRequestFields = api.NonEditableFields(&Product{})
+	viewset.Filterable = api.FilterableFields(&Product{})
+	viewset.RejectUnknownRequestFields = true
+	// Optional customization added in api.go:
+	viewset.Throttles = []throttling.Throttle{throttling.NewUserRateThrottle("100/min")}
 
-    apiRouter := api.NewRouter("/api/v1")
-    apiRouter.Register("products", viewset)
-    apiRouter.RegisterRoutes(router)
+	apiRouter := api.NewRouter("/api/v1")
+	apiRouter.Register("products", viewset)
+	apiRouter.RegisterRoutes(router)
 }
 ```
 
-`Register` binds the standard REST routes under the router prefix:
+## Router and mounting
 
-- `GET /api/v1/products/`: list with pagination, filters, and ordering
-- `POST /api/v1/products/`: create a record with input validation
-- `GET /api/v1/products/{id}`: retrieve one record
-- `PUT /api/v1/products/{id}`: replace the writable fields of a record
+`api.NewRouter(prefix)` groups viewsets, custom resource actions, and ad-hoc routes under a shared URL prefix. Call `apiRouter.RegisterRoutes(router)` to mount them on a `*server.Router`.
+
+`apiRouter.Register("products", viewset)` registers seven routes:
+
+- `GET /api/v1/products/`: paginated list with filtering and ordering
+- `POST /api/v1/products/`: create a record
+- `GET /api/v1/products/{id}`: retrieve one record by `int64` ID
+- `PUT /api/v1/products/{id}`: replace writable fields of a record
 - `PATCH /api/v1/products/{id}`: update supplied fields
 - `DELETE /api/v1/products/{id}`: delete a record
+- `OPTIONS /api/v1/products/`: return JSON metadata through `api/docs.OptionsHandler`
 
-Collection routes require the trailing slash (`/api/v1/products` returns `404`), and detail routes omit it (`/api/v1/products/{id}/` returns `404`).
+Collection routes require a trailing slash (`/api/v1/products` returns `404`), and detail routes omit it (`/api/v1/products/{id}/` returns `404`).
 
-`Register` and `RegisterRoutes` panic when the viewset's data access cannot serve these routes; see [ViewSet Data Access](/docs/api/data-access/).
+Both `Register` and `RegisterRoutes` call `CheckConfiguration()` on each viewset and panic if its serializer factory, model pointer, or queryset methods cannot serve the mounted routes. See [ViewSets](./viewsets.md#data-access-and-startup-checks) for what the check verifies.
 
-## Content negotiation and versioning
+For endpoints outside a viewset, `api.Router` also exposes `Get(path, handler)`, `Post(path, handler)`, `Handle(method, path, handler)`, and `Action(resource, name, cfg, handler)`. Call `apiRouter.Routes()` to inspect the resulting `[]api.RouteDescriptor` slice, or pass it to `api.DocsRoutes` when building an [OpenAPI](./openapi.md) document.
 
-`BaseViewSet` and `ViewSetConfig` support configurable request parsers, response renderers, API versioning, and per-viewset page size:
+## Request path from route to response
 
-`Parsers` and `Settings.DefaultParsers` select a parser by `Content-Type`. JSON is the default when no parsers are configured or the header is empty. An unsupported media type returns `415` with an `application/problem+json` response.
+Every `BaseViewSet` handler runs the same pipeline before touching the database:
 
-`Renderers` and `Settings.DefaultRenderers` select a renderer from `?format=<name>` (`json`, `csv`, or `html`) first and then from the `Accept` header, including `q` values and `*/*`. JSON is the default when no renderers are configured. An unmatched `Accept` header returns `406`.
+1. Version resolution: runs `Versioning` (or `Settings.DefaultVersioning`). An invalid version returns `404`. Handlers read the resolved value with `api.RequestVersion(r)`.
+2. Action context: stores the action name (`list`, `create`, `retrieve`, `update`, `partial_update`, `destroy`) in `r.Context()`. Read it with `api.GetActionFromRequest(r)` or `api.ActionFromContext(ctx)`.
+3. Authentication: runs `Authentication` (or `Settings.DefaultAuthentication`). Invalid credentials return `401` before permissions run.
+4. Permissions: runs `Permissions` (or `Settings.DefaultPermissions`). An unauthenticated failure returns `401` when the first configured authenticator returns a non-empty `WWW-Authenticate` header, and `403` otherwise.
+5. Throttling: runs `Throttles` (or `Settings.DefaultThrottles`). Exceeding a rate limit returns `429` with a `Retry-After` header.
+6. Read-only check: on write methods, `ReadOnly: true` returns `405` with `Allow: GET`.
+7. Content negotiation: `Renderers` pick a response format from `?format=` first and `Accept` second (`406` if none match). On writes, `Parsers` pick a body parser from `Content-Type`, defaulting to JSON (`415` if unsupported), and cap the body at `api.MaxRequestBodySize` (1 MiB, returning `413`).
+8. Validation and persistence: writes check operation-only fields (updates only, returning `403`), reject unknown keys when `RejectUnknownRequestFields` is `true`, run the serializer's `Validate()`, populate the model, run model validation (`Clean()`, schema `Clean` hook, `Validate()`, and schema field constraints), call the manager's `Create` or `Update`, refetch the stored row, and serialize the response. Go struct `validate:"..."` tags are not evaluated by `BaseViewSet` or `orm`.
+9. Error handling: exceptions pass through `BaseViewSet.ErrorWriter` when set, or `api/errors.WriteError` for RFC 7807 `application/problem+json` responses. One exception is `serializer.Validate()`: it writes `400` with `{"errors": ...}` directly.
 
-`Versioning` and `Settings.DefaultVersioning` resolve the version before dispatch through strategies such as `NewHeaderVersioning()`, `NewQueryParameterVersioning()`, and `NewURLPathVersioning()`. An invalid version returns `404`, and handlers can read the resolved value through `api.RequestVersion(r)`.
+## Global defaults
 
-`ViewSetConfig.PerPage` or `BaseViewSet.PerPage` overrides the list page size up to `Settings.MaxPageSize`.
+Global API settings live in `*api.Settings` (`api.DefaultSettings()`, `api.GetSettings()`, `api.SetSettings(settings)`). Helper functions update individual defaults atomically: `api.SetDefaultAuthentication`, `api.SetDefaultPermissions`, `api.SetDefaultThrottles`, `api.SetDefaultRenderers`, and `api.SetDefaultParsers`.
 
-## Related guides
+Three setup helpers configure common renderer and parser combinations:
 
-- [Model serializers](/docs/api/serializers/): field selection and validation
-- [ViewSets](/docs/api/viewsets/): custom actions and QuerySet scoping
-- [Pagination](/docs/api/pagination/): page-number pagination and page-size settings
-- [OpenAPI](/docs/api/openapi/): current document contents
+- `api.Initialize()` and `api.SetupDefaultAPI()`: JSON and HTML renderers, JSON and form parsers.
+- `api.SetupCompleteAPI()`: JSON, HTML, and CSV renderers; JSON, form, and multipart parsers.
+
+On `BaseViewSet`, a `nil` slice for `Authentication`, `Permissions`, or `Throttles` inherits the global default. A non-nil empty slice (for example `[]permissions.Permission{}`) disables that check for the viewset.
+
+For custom HTTP handlers outside a viewset, `api.APIMiddleware()` recovers panics into RFC 7807 error responses, and `api.AuthenticationMiddleware(authClasses)` runs authenticators and attaches the user to the request.
+
+## Next
+
+- [ViewSets](./viewsets.md): configure CRUD endpoints, custom actions, queryset scoping, and startup checks
+- [Serializers](./serializers.md): field visibility, read-only and write-only rules, and validation order
+- [Pagination](./pagination.md): page-number pagination, page sizes, and custom handlers
+- [Authentication](./authentication.md): built-in authenticators and `WWW-Authenticate` challenges

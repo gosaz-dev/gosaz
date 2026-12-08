@@ -6,12 +6,20 @@ on:
     paths:
       - '**/*.md'
       - 'internal/tools/doclinks/**'
+      - 'internal/tools/skillcheck/**'
+      - 'skills/**'
+      - '.agents/skills/gosaz/**'
+      - 'cli/core/version.go'
       - '.github/workflows/docs-links.yml'
   push:
     branches: [main, master]
     paths:
       - '**/*.md'
       - 'internal/tools/doclinks/**'
+      - 'internal/tools/skillcheck/**'
+      - 'skills/**'
+      - '.agents/skills/gosaz/**'
+      - 'cli/core/version.go'
       - '.github/workflows/docs-links.yml'
 
 permissions:
@@ -35,3 +43,6 @@ jobs:
 
       - name: Check documentation links
         run: go run ./internal/tools/doclinks -root .
+
+      - name: Check agent skills
+        run: go run ./internal/tools/skillcheck -root .

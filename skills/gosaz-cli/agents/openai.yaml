@@ -1,4 +1,0 @@
-interface:
-  display_name: "Gosaz CLI"
-  short_description: "Gosaz CLI commands and workflows."
-  default_prompt: "Help me use Gosaz CLI commands and workflows."

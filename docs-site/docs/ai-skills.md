@@ -1,40 +1,64 @@
 ---
-title: AI Agent Skills & llms.txt
-description: Using Gosaz with AI coding agents (Claude Code, Codex, Cursor, OpenCode, Gemini CLI) via Agent Skills and llms.txt.
-image: /social-card.png
+title: AI agent skills and llms.txt
+description: How Gosaz publishes llms.txt documentation indexes and five installable Agent Skills for coding assistants.
 ---
 
-# AI Agent Skills & `llms.txt`
+# AI agent skills and `llms.txt`
 
-Gosaz ships machine-readable documentation and modular **Agent Skills** (`agentskills.io` open standard) so AI coding assistants generate accurate, idiomatic Gosaz v0.2.x code instead of guessing APIs.
+Gosaz publishes build-time Markdown indexes (`llms.txt` and `llms-full.txt`) and five task-focused Agent Skills (`agentskills.io` format) so coding agents read verified `v0.5.0` APIs instead of guessing from training data.
 
-## `llms.txt` & `llms-full.txt`
+## `llms.txt` and `llms-full.txt`
 
-This documentation site publishes clean Markdown indexes at build time:
+When the documentation site builds (`npm run build` or `npm run generate-artifacts` in `docs-site/`), `docs-site/scripts/generate-site-artifacts.mjs` walks `docs-site/sidebars.js`, reads each Markdown file under `docs-site/docs/`, and writes three files into `docs-site/static/`:
 
-- **`/gosaz/llms.txt`**: Concise, categorized directory of every documentation page with one-line summaries.
-- **`/gosaz/llms-full.txt`**: Single-file Markdown bundle of the core Gosaz documentation for direct context loading.
+- `https://gosaz-dev.github.io/gosaz/llms.txt`: a categorized Markdown index listing every sidebar page with its title, live URL, and frontmatter `description`.
+- `https://gosaz-dev.github.io/gosaz/llms-full.txt`: a single Markdown file concatenating the body of every sidebar page in sidebar order, separated by HTML comments recording the source path and URL.
+- `search-index.json`: the client-side search index used by the docs site.
 
-Point your AI editor, MCP docs tool, or RAG pipeline at `https://gosaz-dev.github.io/gosaz/llms.txt`.
+Give your agent or docs-fetching tool `https://gosaz-dev.github.io/gosaz/llms.txt` to browse page links on demand, or `https://gosaz-dev.github.io/gosaz/llms-full.txt` when you want the full documentation in one fetch.
 
-## Agent Skills (`skills/`)
+## Installing the user skills
 
-The Gosaz repository includes 9 task-focused skills under `skills/` (compatible with Claude Code, OpenAI Codex, Cursor, OpenCode, and Gemini CLI):
+The five user skills live under `skills/` in the [Gosaz repository](https://github.com/gosaz-dev/gosaz). Each skill directory contains a `SKILL.md` file, `agents/openai.yaml`, and `eval_queries.json`.
+
+Clone the repository and copy or symlink the skill directories you need into the skills directory your agent reads:
+
+- Claude Code reads `.claude/skills/` in your project (or `~/.claude/skills/` globally).
+- OpenAI Codex reads `.agents/skills/` in your project (or `~/.agents/skills/` globally).
+
+Copy all five user skills into a project for Claude Code:
+
+```bash
+git clone --depth 1 https://github.com/gosaz-dev/gosaz.git /tmp/gosaz
+mkdir -p .claude/skills
+cp -r /tmp/gosaz/skills/gosaz* .claude/skills/
+```
+
+Or symlink them into a project for Codex so pulling updates keeps the skills current:
+
+```bash
+mkdir -p .agents/skills
+for skill in gosaz gosaz-data gosaz-api gosaz-admin gosaz-server; do
+  ln -s /path/to/gosaz/skills/"$skill" .agents/skills/"$skill"
+done
+```
+
+## What each user skill covers
 
 | Skill | Covers |
-|---|---|
-| `gosaz-cli` | `saz new`, `add`, `auth`, `generate`, `makemigrations`, `migrate`, `runserver` |
-| `gosaz-models` | Schema DSL (`schema.*Field`), `Meta`, relations, and `ModelHooks` |
-| `gosaz-orm` | `Manager[T]`, `QuerySet[T]`, `SelectRelated`/`PrefetchRelated`, transactions, `filter/` |
-| `gosaz-migrations-schema` | Migration generation, apply, status, lint, rollback, and dirty-state recovery |
-| `gosaz-admin` | `admin.Register`, `admin.Config[T]`, actions, permissions, React SPA, `UseDatabaseStores` |
-| `gosaz-api` | `ViewSet`, `Serializer`, `api.Router`, auth, permissions, throttling, RFC 7807 errors |
-| `gosaz-identity` | `saz auth`, `identity.SetupIdentitySystem`, password hashing, sessions, tokens |
-| `gosaz-server` | `server.NewServer`, middleware, Viper config, `GOSAZ_*` env vars, `server.WithDatabase` |
-| `gosaz-contributor` | Contributing to the Gosaz repository itself (Go tests, Playwright, docs, CI) |
+| --- | --- |
+| `skills/gosaz` | Project scaffolding (`saz new`, `saz add`), CLI workflow, configuration, and routing to the other Gosaz skills |
+| `skills/gosaz-data` | Functional schema DSL, AST codegen (`saz generate`), typed `orm.Manager` and `QuerySet`, relations, transactions, filters, and migrations |
+| `skills/gosaz-api` | `api.Router`, ViewSets, serializers, authentication, permissions, throttling, pagination, RFC 7807 errors, and OpenAPI |
+| `skills/gosaz-admin` | `admin.Site`, `admin.Config[T]`, custom actions, object permissions, database-backed stores, and UI extensions |
+| `skills/gosaz-server` | `server.NewServer`, middleware, identity (`saz auth`, `identity.SetupIdentitySystem`), health checks, operations, audit log, and deployment |
 
-Each skill includes a concise `SKILL.md` (with explicit negative triggers so agents pick the right skill), pure-Markdown `references/`, `agents/openai.yaml`, and `eval_queries.json`.
+## Contributor guidance (`AGENTS.md`)
 
-## Root `AGENTS.md`
+The repository root `AGENTS.md` and `.agents/skills/gosaz/` are for contributors working on the Gosaz framework repository itself. They cover repository layout, CI gate commands, framework invariants, review rules, and release procedures. Do not install `.agents/skills/gosaz/` into an end-user application; use the five `skills/gosaz*` directories instead.
 
-For contributors working inside the Gosaz repository, the root `AGENTS.md` defines the canonical package map, verification commands, engineering guardrails, and Git collaboration rules.
+## See also
+
+- [Support contract](./status.md)
+- [CLI guide](./cli.md)
+- [Contributing](./contributing.md)

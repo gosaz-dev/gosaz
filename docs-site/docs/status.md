@@ -1,61 +1,52 @@
 ---
-sidebar_position: 21
 title: Support contract
-description: What Gosaz supports, how each capability is verified, what is excluded, and the stability policy.
-image: /social-card.png
+description: What Gosaz v0.5.0 supports, how each capability is verified in CI, what is excluded, and the versioning and stability policy.
 ---
 
 # Support contract
 
-This page is the canonical statement of what Gosaz supports. Other pages, the
-[design notes](https://github.com/gosaz-dev/gosaz/blob/master/docs/DESIGN.md) and the
-README link here instead of repeating it. When this page and another page
-disagree, this page wins, and the other page is a documentation bug.
+This page is the canonical statement of what Gosaz supports. Other pages, the [architecture notes](https://github.com/gosaz-dev/gosaz/blob/master/docs/ARCHITECTURE.md), and the README link here instead of repeating it. When this page and another page disagree, this page wins.
 
-Gosaz is pre-1.0. The current release line is **v0.3.x**. See
-[Stability and breaking changes](#stability-and-breaking-changes) for what that
-means for your code.
+Gosaz is pre-1.0 (`v0.5.0`). See [Versioning and stability](#versioning-and-stability) for what that means for upgrades and compatibility.
 
 ## Support tiers
 
 | Tier | Meaning |
 | --- | --- |
-| **Supported** | Implemented and exercised by automated tests in CI on every Go change. Where a database is involved, the tests run against PostgreSQL 15 and a missing database fails the run instead of skipping it. Defects are release blockers, and the [stability policy](#stability-and-breaking-changes) applies. |
-| **Partially tested** | Implemented and covered by unit tests, SQL-string tests, SQLite tests or mock stores, but the end-to-end path (for example a live PostgreSQL database or a real browser) is not exercised in CI. Use it, but cover it with your own tests. |
-| **Experimental** | Implemented but outside the release gate. It may change or be removed in any minor release. |
-| **Not implemented** | Either no code exists, or the API exists and returns a `NotImplemented` error before doing any work. It never silently does nothing. |
+| **Supported** | Implemented and exercised by automated tests in CI on every Go change. Where a database is involved, tests run against PostgreSQL 15 with `GOSAZ_REQUIRE_DB=1` so a missing database fails the run instead of skipping it. Defects are release blockers, and the [stability policy](#versioning-and-stability) applies. |
+| **Partially tested** | Implemented and covered by automated tests, but outside the full Supported contract (for example, tested only on SQLite or mocks, or pending independent acceptance review under [`docs/REVIEWING.md`](https://github.com/gosaz-dev/gosaz/blob/master/docs/REVIEWING.md)). Cover these paths with your own tests. |
+| **Experimental** | Implemented outside the release gate. It may change or be removed in any minor release. |
+| **Not implemented** | Either no code exists, or the API rejects calls before doing work (returning `NotImplemented`, or HTTP `415` with `unsupported_capability` for admin file uploads). |
 
-Evidence links point at the test or CI job that backs each row. The CI jobs are
-defined in [`.github/workflows/test.yml`](https://github.com/gosaz-dev/gosaz/blob/master/.github/workflows/test.yml).
-The `release-gate` job runs every package serially against PostgreSQL with
-`GOSAZ_REQUIRE_DB=1` and publishes the pass, fail and skip counts as the
-`release-test-reports` artifact.
+CI jobs referenced below are defined in [`.github/workflows/test.yml`](https://github.com/gosaz-dev/gosaz/blob/master/.github/workflows/test.yml), [`.github/workflows/admin-e2e.yml`](https://github.com/gosaz-dev/gosaz/blob/master/.github/workflows/admin-e2e.yml), [`.github/workflows/ecommerce-sample.yml`](https://github.com/gosaz-dev/gosaz/blob/master/.github/workflows/ecommerce-sample.yml), [`.github/workflows/docs-links.yml`](https://github.com/gosaz-dev/gosaz/blob/master/.github/workflows/docs-links.yml), and [`.github/workflows/install-smoke.yml`](https://github.com/gosaz-dev/gosaz/blob/master/.github/workflows/install-smoke.yml).
+
+In `test.yml`, `release-evidence-root` (3 shards) and `release-evidence-tests` (2 shards) run packages serially (`-p 1`) within each shard against PostgreSQL 15 with `GOSAZ_REQUIRE_DB=1`, enforce `--require-no-skip` on required packages, and upload shard-suffixed report artifacts (`release-test-reports-root-<shard>`, `release-test-reports-tests-<shard>`). The `release-gate` job requires both evidence jobs to succeed.
 
 ## Platforms
 
 | Component | Tier | What is tested | Evidence |
 | --- | --- | --- | --- |
-| Go 1.26.11+ and 1.27.4+ | Supported | `go.mod` requires Go 1.26.11 or newer, including standard-library security fixes. Unit tests run on Go 1.26.11 and 1.27.4. The other jobs use 1.27.4. | `unit-tests` matrix, all other jobs |
-| Go older than 1.26.11 | Not supported | `go` requires a newer toolchain to build the module. Go 1.27.0–1.27.2 are also outside the tested matrix; use 1.27.4 or newer for current security fixes. | [`go.mod`](https://github.com/gosaz-dev/gosaz/blob/master/go.mod) |
-| PostgreSQL 15 | Supported | The CI service image is `postgres:15` (major tag only). | `integration-tests`, `cli-e2e`, `release-gate`, `ecommerce-sample` |
-| PostgreSQL 16 and later | Partially tested | Nothing in Gosaz is known to depend on 15. The admin browser journeys run against `postgres:16` (on pushes to master, and on pull requests that touch the admin or the ecommerce example); the ORM, migration and CLI suites do not run against 16, and no job runs 17 or later. | `Admin browser E2E result` job |
-| PostgreSQL 14 and earlier | Not supported | Not tested. | None |
-| SQLite (`github.com/mattn/go-sqlite3`, needs cgo) | Partially tested | Foreign keys are enforced on every pooled SQLite connection (`PRAGMA foreign_keys = ON`) by default unless the DSN sets an explicit non-empty opt-out (`_foreign_keys=0` or `_fk=0`). SQLite migrations follow SQLite's ALTER procedure (`PRAGMA foreign_keys = OFF` before `BEGIN IMMEDIATE`, `PRAGMA foreign_key_check` before `COMMIT`, and restoring `PRAGMA foreign_keys = ON`). ORM queries, aggregates and some viewset paths have SQLite tests. A basic generated migration can be applied in process, and `TestMigrationApplySQLite` generates and applies a two-table migration to a file database in the release gate. | [`tests/pkg_migrations/migration_integration_test.go`](https://github.com/gosaz-dev/gosaz/blob/master/tests/pkg_migrations/migration_integration_test.go), `db/sqlite_fk_test.go`, `db/migrate` and `orm` SQLite tests |
+| Go 1.26.11 and 1.27.4 | Supported | `go.mod` declares Go `1.26.11`. `unit-tests` runs Go `1.26.11` and `1.27.4`. Other Go jobs in `test.yml` use `1.27.4`; `docs-links.yml` and `install-smoke.yml` read the Go version from `go.mod`. | `unit-tests` matrix, `test.yml`, `docs-links.yml`, `install-smoke.yml` |
+| Go older than 1.26.11 | Not supported | `go.mod` requires Go `1.26.11` or newer. Go `1.27.0`–`1.27.2` are outside the tested matrix. | [`go.mod`](https://github.com/gosaz-dev/gosaz/blob/master/go.mod) |
+| PostgreSQL 15 | Supported | CI service image `postgres:15`. | `integration-tests`, `cli-e2e`, `release-evidence-root`, `release-evidence-tests`, `ecommerce-sample.yml`, `install-smoke.yml` |
+| PostgreSQL 16 | Partially tested | `Admin browser E2E` (`admin-e2e.yml`) runs against `postgres:16` on pushes to `main`/`master`, manual dispatch, and pull requests matching its Go, admin UI, ecommerce, or browser-test path filters. The ORM, migration, and CLI suites do not run against 16. | `Admin browser E2E result` job |
+| PostgreSQL 17+ and 14 or earlier | Not supported | Not tested in CI. | None |
+| SQLite (`github.com/mattn/go-sqlite3`, requires cgo) | Partially tested | Foreign keys are enabled on pooled connections (`PRAGMA foreign_keys = ON`) unless the DSN explicitly opts out (`_foreign_keys=0` or `_fk=0`). SQLite migrations follow SQLite's table-rebuild procedure (`PRAGMA foreign_keys = OFF`, `PRAGMA foreign_key_check` before commit, restore `PRAGMA foreign_keys = ON`). ORM queries, aggregates, and some viewset paths have SQLite tests; `TestMigrationApplySQLite` generates and applies a two-table migration in the release gate. | [`tests/pkg_migrations/migration_integration_test.go`](https://github.com/gosaz-dev/gosaz/blob/master/tests/pkg_migrations/migration_integration_test.go), `db/sqlite_fk_test.go`, `db/migrate` and `orm` SQLite tests |
 | MySQL, SQL Server, other databases | Not implemented | `db.NewDBWithDriver` rejects other drivers. | [`db/db.go`](https://github.com/gosaz-dev/gosaz/blob/master/db/db.go) |
-| Linux (amd64) | Supported | All CI jobs run on `ubuntu-latest`. | All jobs |
-| macOS, Windows | Partially tested | Expected to work for development; not run in CI. | None |
-| Admin UI browsers | Partially tested | The React admin is built with Vite's default browser target. CI runs its Vitest suite in jsdom and, in the `Admin browser E2E result` job, Playwright journeys in desktop Chromium (1280x720) and a 375x812 Chromium viewport against the built ecommerce example on PostgreSQL 16. Firefox and Safari are untested. | `frontend` job, `Admin browser E2E result` job, [`tests/e2e/admin`](https://github.com/gosaz-dev/gosaz/tree/master/tests/e2e/admin) |
+| Linux (amd64) | Supported | All CI jobs run on `ubuntu-latest`. | All CI workflows |
+| macOS, Windows | Partially tested | Not run in CI. | None |
+| Admin UI browsers | Partially tested | Built with Vite's default browser target. CI runs Vitest in jsdom (`frontend` job) and Playwright journeys in desktop Chromium (`1280x720`) and a `375x812` Chromium viewport against the ecommerce example on PostgreSQL 16 (`admin-e2e.yml`). Firefox and Safari are untested. | `frontend` job, `Admin browser E2E result` job, [`tests/e2e/admin`](https://github.com/gosaz-dev/gosaz/tree/master/tests/e2e/admin) |
 
-## Models, keys and generated code
+## Models, keys, and generated code
 
 | Capability | Tier | Limits | Evidence |
 | --- | --- | --- | --- |
-| `int64` auto-increment primary key named `id` | Supported | Primary keys are restricted to int64; `Manager.Create` rejects non-integer keys and `Manager.Get` accepts int64. The generated REST API also requires this `id` shape. | `TestValidateAPIModels_AcceptsOnlyInt64IDPrimaryKey`, `TestManager_WithTx_Commit` |
-| UUID, string or composite primary keys | Not implemented | `Manager.Create` returns `NotImplemented` for non-integer keys; `Manager.Get` takes an `int64`. | [`orm/manager.go`](https://github.com/gosaz-dev/gosaz/blob/master/orm/manager.go) |
-| Schema DSL and `saz generate` | Partially tested | Generation reads your `Fields()`, `Meta()` and relation definitions from source without running them, so it understands only a subset of Go expressions and reports the ones it cannot evaluate. The [models guide](/docs/models/) lists that subset. Fixtures pin the supported subset: generation is byte-identical across runs, strict mode reports unsupported expressions with file and line, the generated fixture compiles, and its migration SQL matches the schema. | `codegen` (`TestSupportedDSL*`), `unit-tests` |
+| `int64` auto-increment primary key named `id` | Supported | Generated REST APIs (`saz generate --api`) require one auto-increment `int64` primary key named `id`. `orm.Manager` resolves the schema's integer primary key (including non-`id` integer column names) and rejects non-integer keys; `Manager.Get` takes `int64`. | `TestValidateAPIModels_AcceptsOnlyInt64IDPrimaryKey`, `TestManager_WithTx_Commit`, `orm/write_column_names_test.go` |
+| UUID, string, or composite primary keys | Not implemented | `Manager.Create` returns `NotImplemented` for non-integer keys; `Manager.Get` takes `int64`. | [`orm/manager.go`](https://github.com/gosaz-dev/gosaz/blob/master/orm/manager.go) |
+| Schema DSL and `saz generate` | Partially tested | Generation parses `Fields()`, `Meta()`, and relation definitions from Go AST without executing them, so it understands a documented subset of Go expressions (see [models](./models.md)). Fixtures pin deterministic output, strict-mode diagnostics, compilation, and migration SQL matching. | `codegen` (`TestSupportedDSL*`), `unit-tests` |
 | Typed custom fields (`schema.TypedField`) | Supported | The Go type must implement `driver.Valuer` and its pointer must implement `sql.Scanner`. PostgreSQL custom/domain types, schema-qualified spellings, optional `*T` values, SQLite storage overrides, generated code, migration replay, and explicit-cast type changes are covered. | `TestPostgresTypedFieldDomainLifecycle`, `TestManagerTypedFieldSQLiteRoundTrip`, `codegen/typed_field_test.go` |
-| Legacy custom field registry (`schema.RegisterFieldType`) | Experimental | Deprecated; registration remains runtime-only. Use `schema.TypedField` for generated models and migrations. | [`schema/registry.go`](https://github.com/gosaz-dev/gosaz/blob/master/schema/registry.go) |
-| Projects created by `saz new` | Supported | Both templates compile and vet against the current checkout. | `TestNewProjectCompiles` |
+| Legacy custom field registry (`schema.RegisterFieldType`) | Experimental | Deprecated and runtime-only. Use `schema.TypedField` for code generation and migrations. | [`schema/registry.go`](https://github.com/gosaz-dev/gosaz/blob/master/schema/registry.go) |
+| Projects created by `saz new` | Supported | Both `simple` and `advanced` templates compile and vet against the current checkout. | `TestNewProjectCompiles` |
 
 ## ORM operations
 
@@ -63,32 +54,32 @@ The `release-gate` job runs every package serially against PostgreSQL with
 | --- | --- | --- | --- |
 | `Filter`, `Exclude`, `And`/`Or`/`Not`, `OrderBy`, `Limit`, `Offset`, `All`, `Get`, `First`, `Last`, `Count` | Supported | PostgreSQL. | `TestQuerySet_Integration_*`, `TestORMCRUDWithRelations` |
 | `Manager.Create`, `BulkCreate`, `Update`, `Save`, `Delete`, `UpdateFields` | Supported | Integer primary keys only. | `TestORMCRUDWithRelations`, `TestManager_WithTx_*` |
-| `SelectRelated` (foreign key and one-to-one joins), `PrefetchRelated` (many-to-many and reverse relations) | Supported | Nothing reports access to a relation that was not loaded. | `TestSelectRelated_Integration`, `TestPrefetchRelated_Integration` |
-| Transactions: `db.WithTx`, `Manager.WithTx`, savepoints | Supported | One database. No distributed (2PC/XA) transactions. | `TestWithTx_*`, `TestManager_WithTx_*` |
-| Scalar `AggregateValues` with `Count`, `Sum`, `Avg`, `Min`, `Max` | Supported | Scalar aggregates are supported; grouped/custom aggregates and `Union`, `Intersection`, `Difference` are unsupported. Also tested on SQLite. | `TestAggregateValues*` in `orm/aggregates_test.go` |
-| `QuerySet.Update`, `BulkUpdate`, `UpdateBuilder`, `QuerySet.Delete`, `Exists` | Supported | `BulkUpdate` executes sequentially within a single transaction. | `TestUpdateBuilder_Integration`, `TestQuerySet_PG_UpdateDeleteExistsAndBulkUpdate`, `TestBulkUpdateRollsBackAtomicallyOnError` |
+| `SelectRelated` (foreign key and one-to-one joins), `PrefetchRelated` (forward foreign keys and many-to-many) | Supported | Accessing an unloaded relation is not flagged automatically. Reverse foreign-key collection prefetching is not implemented. | `TestSelectRelated_Integration`, `TestPrefetchRelated_Integration` |
+| Transactions: `db.WithTx`, `Manager.WithTx`, savepoints | Supported | Single database. No distributed (2PC/XA) transactions. | `TestWithTx_*`, `TestManager_WithTx_*` |
+| Scalar `AggregateValues` with `Count`, `Sum`, `Avg`, `Min`, `Max` | Supported | Scalar aggregates only; grouped/custom aggregates and set operations are unsupported. Also tested on SQLite. | `TestAggregateValues*` in `orm/aggregates_test.go` |
+| `QuerySet.Update`, `BulkUpdate`, `UpdateBuilder`, `QuerySet.Delete`, `Exists` | Supported | `BulkUpdate` runs sequentially inside one transaction. | `TestUpdateBuilder_Integration`, `TestQuerySet_PG_UpdateDeleteExistsAndBulkUpdate`, `TestBulkUpdateRollsBackAtomicallyOnError` |
 | `Values`, `ValuesList`, `Only`, `Defer`, `Select`, `Distinct`, `Reverse`, `Annotate` | Supported | PostgreSQL and SQLite. | `TestQuerySet_PG_ValuesAndValuesList`, `TestQuerySet_PG_OnlyDeferSelect`, `TestQuerySet_PG_DistinctReverseAnnotate` |
-| Raw SQL | Supported | `Manager.RawQuery(ctx, query, args...)` returns `*sql.Rows` and `Manager.RawExec(ctx, query, args...)` returns `sql.Result`; both use the manager's transaction when bound with `WithTx`. Pass values as `args`. You can also use the `*sql.DB` embedded in `db.DB` directly. | `orm/manager.go` |
-| Grouped/custom aggregates, `STDDEV`/`VARIANCE`, aggregates registered with `orm.RegisterAggregate`, aggregates across many-to-many paths, `Aggregate` chained into a row query | Not implemented | Scalar aggregates are supported; these cases are rejected with `NotImplemented` before any SQL runs. | `orm/aggregates_test.go` |
-| `Union`, `Intersection`, `Difference` | Not implemented | Return `NotImplemented`; these queryset set operations are unsupported. | `orm/queryset_not_implemented_test.go` |
-| Window functions, recursive CTEs, full-text search | Not implemented | Not modeled in the query DSL. Use raw SQL. | None |
+| Raw SQL | Supported | `Manager.RawQuery(ctx, query, args...)` returns `*sql.Rows` and `Manager.RawExec(ctx, query, args...)` returns `sql.Result`; both use the active transaction when bound with `WithTx`. You can also use the `*sql.DB` embedded in `db.DB`. | `orm/manager.go` |
+| Grouped/custom aggregates, `STDDEV`/`VARIANCE`, `orm.RegisterAggregate`, aggregates across many-to-many paths, `Aggregate` chained into a row query | Not implemented | Rejected with `NotImplemented` before SQL runs. | `orm/aggregates_test.go` |
+| `Union`, `Intersection`, `Difference` | Not implemented | Return `NotImplemented`. | `orm/queryset_not_implemented_test.go` |
+| Window functions, recursive CTEs, full-text search | Not implemented | Not modeled in the query DSL; use raw SQL. | None |
 
-## Migrations, API, admin and identity
+## Migrations, API, admin, and identity
 
 | Capability | Tier | Limits | Evidence |
 | --- | --- | --- | --- |
-| Migrations on PostgreSQL: generate from model diffs, single-file SQL apply, status, rollback, recovery, checksum verification, destructive and out-of-order guards | Supported | See the [migrations guide](/docs/migrations/). Framework, optional identity, and app migrations run as ordered independent streams. `--direct-dsn` targets a PostgreSQL primary directly; recovery/read-only targets are rejected. The native `gosaz_migrations` ledger does not adopt legacy ledgers; pre-v1 databases require reset and reapplication. | `db/migrate/runner`, `cli/commands/migrations`, `stores`, `identity` tests |
-| Migration apply on SQLite | Experimental | Single-file SQL migrations and transactional apply are implemented. `-- gosaz:txmode none` is unsupported; see Platforms and the [migrations guide](/docs/migrations/). | `db/migrate/runner` SQLite tests; migration CLI tests |
-| Generated REST API (`saz generate --api`) | Partially tested | Dispatch, content negotiation, pagination and error mapping are tested with an in-memory database. A freshly scaffolded `saz new` application with related models is generated with `--api --strict`, migrated and exercised over HTTP against PostgreSQL in CI (CRUD, filters, validation, protected fields, authentication and ownership denials, transaction rollback, regeneration after a schema change); the tier moves to Supported after independent review per `docs/REVIEWING.md`. Integer `id` primary keys only. The field contract is in the [API docs](/docs/api/field-contract/). | `TestCLIPostgresAppJourney` in jobs `cli-e2e` and `release-gate`, `tests/integration/api`, `api` tests |
-| Admin UI and admin REST API | Partially tested | Go handlers and the React app have unit tests. Browser journeys run in CI against PostgreSQL under a custom mount prefix: login/logout, list search/filter/sort/pagination, related-object selection, create/update/delete with field validation messages, read-only and auto-managed fields, object permission denials with stored-data checks, mixed-success bulk actions, saved views CRUD, CSV/JSON export, inline related rows, change history, view tabs, and the 375px layout. Not covered: file uploads, plugins. Change history, saved views, tokens and the login lockout are kept in the database (see [Deployment](/docs/deployment/#shared-state)). | `admin` tests, `frontend` job, `Admin browser E2E result` job |
-| Admin file uploads | Not implemented | Unsupported: admin API returns 415 `unsupported_capability`; file fields render read-only. | `admin/api/rest/upload_unsupported_test.go`, `frontend` job |
-| Identity: users, password hashing, sessions, tokens, permissions | Supported | PostgreSQL. No OAuth/OIDC, social login or field-level permissions. | `identity/...` in `release-gate` with no skips allowed |
-| API throttling | Partially tested | The default store is a shared PostgreSQL or SQLite counter in the database. | `api/throttling`, `stores` tests |
-| Shared stores (database) | Partially tested | Sessions, throttling counters and the admin's tokens, login lockout, saved views and history always live in PostgreSQL or SQLite; two instances on one PostgreSQL database are tested end to end. | `stores` tests, `tests/integration/stores` |
+| Migrations on PostgreSQL: generate from model diffs, single-file SQL apply, Go data migrations, status, rollback, recovery, checksum verification, destructive and out-of-order guards | Supported | See [migrations](./migrations.md). Framework, optional identity, audit, and app migrations run as ordered independent streams. `--direct-dsn` targets a PostgreSQL primary directly; read-only/recovery targets are rejected. The native `gosaz_migrations` ledger rejects legacy `schema_migrations` and `gosaz_migration_checksums` tables from v0.2.x and earlier; native-to-native upgrades preserve applied rows and data. | `db/migrate/runner`, `cli/commands/migrations`, `stores`, `identity` tests, `TestUpgradeFromPreviousRelease` |
+| Migration apply on SQLite | Experimental | Single-file SQL migrations and transactional apply work; `-- gosaz:txmode none` is unsupported. | `db/migrate/runner` SQLite tests, migration CLI tests |
+| Generated REST API (`saz generate --api`) | Partially tested | Dispatch, content negotiation, pagination, and error mapping are tested with an in-memory database. A freshly scaffolded `saz new` app with related models is generated with `--api --strict`, migrated, and exercised over HTTP against PostgreSQL 15 in CI (CRUD, filters, validation, protected fields, auth and ownership denials, transaction rollback, regeneration after a schema change). Moves to Supported after independent acceptance review per [`docs/REVIEWING.md`](https://github.com/gosaz-dev/gosaz/blob/master/docs/REVIEWING.md). Requires auto-increment `int64` `id` primary keys. | `TestCLIPostgresAppJourney` in `cli-e2e` and `release-evidence-tests`, `tests/integration/api`, `api` tests |
+| Admin UI and admin REST API | Partially tested | Go handlers and the React app have unit tests. Browser journeys run in CI against PostgreSQL 16 under a custom mount prefix (login/logout, list search/filter/sort/pagination, related-object selection, create/update/delete with validation errors, read-only and auto-managed fields, object permission denials, mixed-success bulk actions, saved views, CSV/JSON export, inline related rows, change history, view tabs, and 375px layout). Not covered: file uploads, plugins. Tokens, login lockout, saved views, and history live in the database. | `admin` tests, `frontend` job, `Admin browser E2E result` job |
+| Admin file uploads | Not implemented | Admin API returns HTTP `415` with `unsupported_capability`; file fields render read-only. | `admin/api/rest/upload_unsupported_test.go`, `frontend` job |
+| Identity: users, password hashing, sessions, tokens, permissions | Supported | PostgreSQL. No OAuth/OIDC, social login, or field-level permissions. | `identity/...` in `release-evidence-root` with `--require-no-skip` |
+| API throttling | Partially tested | Standalone `api/throttling` defaults to an in-process store; `server.NewServer` wires the shared PostgreSQL/SQLite counter by default, and callers can supply a custom `throttling.Store`. | `api/throttling`, `stores` tests |
+| Shared stores (database) | Partially tested | Sessions, throttling counters, and admin tokens, login lockout, saved views, and history live in PostgreSQL or SQLite; two instances on one PostgreSQL database are tested end to end. | `stores` tests, `tests/integration/stores` |
 | Caching (`api/caching`) | Partially tested | In-memory only. | `TestMemoryCache_*` |
-| Health, readiness and liveness endpoints | Supported | `/health/ready` pings the configured database automatically when wired into `server.NewServer`; `/health` and standalone `ReadinessHandler()` run only registered checks; see [Deployment](/docs/deployment/). | `TestHealthHandlers` |
-| Graceful shutdown | Supported | `Server.StartWithGracefulShutdown` on SIGINT/SIGTERM; generated projects use it. | `TestServeUntilDrainsInFlightRequests` |
-| Idempotency keys (`api/errors`) | Partially tested | `DatabaseStore` keeps keys in the `idempotency_keys` framework table (PostgreSQL or SQLite); `InMemoryStore` is for tests. | `TestDatabaseStoreFrameworkMigrationsSQLite` |
+| Health, readiness, and liveness endpoints | Supported | `/health/ready` pings the configured database automatically when wired into `server.NewServer`; `/health` and standalone `ReadinessHandler()` run only registered checks; `/health/live` returns a static success response without running checks. | `TestHealthHandlers` |
+| Graceful shutdown | Supported | `Server.StartWithGracefulShutdown` drains requests on `SIGINT`/`SIGTERM`; generated projects use it. | `TestServeUntilDrainsInFlightRequests` |
+| Idempotency keys (`api/errors`) | Partially tested | `DatabaseStore` stores keys in `idempotency_keys` (PostgreSQL or SQLite); `InMemoryStore` is for tests. `RedisStore` is an unsupported stub. In-flight deduplication in the stock middleware is process-local. | `TestDatabaseStoreFrameworkMigrationsSQLite` |
 | Log outputs `console` and `file` | Supported | The `remote` output returns `NotImplemented`. | `log` tests, `remote_output_not_implemented_test.go` |
 
 ## Extension points
@@ -99,87 +90,81 @@ The `release-gate` job runs every package serially against PostgreSQL with
 | Model lifecycle hooks (`BeforeCreate`, `AfterSave`, ...) | Supported | `orm/validation_context_test.go`, `api/viewset_validate_before_hooks_test.go` |
 | API authentication and permission classes, renderers, parsers, versioning | Supported | `api/authentication`, `api/permissions`, `api/renderers`, `api/parsers` tests |
 | Throttling store (`throttling.Store`) | Supported | `api/throttling/store_test.go` |
-| Health checks (`server.RegisterHealthCheck`) | Supported | `TestHealthCheckRegistration` |
+| Health checks (`Server.Health()`, deprecated `server.RegisterHealthCheck`) | Supported | `TestHealthCheckRegistration` |
 | Identity authentication backends (`identity/backends` registry) | Supported | `identity/backends/registry_test.go` |
 | Admin login authenticator (`SetLoginAuthenticator`) | Supported | `TestHandleLogin_Authenticator*` |
 | Admin actions and per-object permission hooks | Partially tested | `admin` tests |
-| Admin change-history store (`core.HistoryManager`) | Partially tested | Gosaz ships `stores/adminstore.History` (database); tests can supply their own `core.HistoryManager`. |
+| Admin change-history store (`core.HistoryManager`) | Partially tested | Ships `stores/adminstore.History` (database); tests can supply a custom `core.HistoryManager`. |
 | Admin UI component overrides (`UIOverrides`) | Experimental | None |
 | `orm.RegisterAnnotation`, `orm.RegisterQueryExpr` | Experimental | None end to end |
 | Admin and API plugins (`registry.RegisterPlugin`) | Not implemented | `registry/plugin_unsupported_test.go` |
 
-## Not in this release
+## Out of scope for v0.x
 
-These are out of scope for the v0.x line and for the first v1 release. Where an
-API exists, it fails with `NotImplemented`.
+These capabilities are not implemented. Where an API stub exists, it fails before doing work (returning `NotImplemented`, or HTTP `415` with `unsupported_capability` for admin uploads):
 
 - GraphQL.
-- Background jobs, task queues and schedulers.
-- Distributed caching (Redis, Memcached) or any cache shared between processes.
-- Social login, OAuth and OIDC providers.
+- Background jobs, task queues, and schedulers.
+- Distributed caching (Redis, Memcached) or any cache shared across processes.
+- Social login, OAuth, and OIDC providers.
 - Built-in multi-tenancy.
-- An advanced analytic query DSL: grouped aggregates, window functions, set operations, recursive CTEs.
-- More than one database per application, read replicas and distributed transactions.
-- Kubernetes manifests, Helm charts, service mesh integration.
+- Analytic query DSL features: grouped aggregates, window functions, set operations, recursive CTEs.
+- Multiple databases per application, read replicas, and distributed transactions.
+- Kubernetes manifests, Helm charts, and service mesh integration.
 
 ## Framework readiness and the example application
 
-The support tiers above describe the framework and are backed by the framework's
-own tests. The [ecommerce example](https://github.com/gosaz-dev/gosaz/tree/master/examples/ecommerce)
-is a separate Go module with its own CI job (`ecommerce-sample`). It shows how
-the pieces fit, and its tests protect the example, but a passing example is not
-evidence that a framework capability is supported, and a capability is not
-promoted to Supported because the example uses it.
+The tiers above describe the framework itself and are backed by framework tests. The [ecommerce example](https://github.com/gosaz-dev/gosaz/tree/master/examples/ecommerce) is a separate Go module with its own workflow (`ecommerce-sample.yml`, running `build-and-test` and `integration-test` jobs against PostgreSQL 15). It shows how the pieces connect, but a passing example does not promote a framework capability to Supported.
 
-## Stability and breaking changes
+## Versioning and stability
 
-**Public API** means the exported identifiers of packages under
-`github.com/gosaz-dev/gosaz`, except `internal/...`, the Go packages under `cli/`,
-`examples/...` and `tests/...`. The public surface also includes the `saz`
-command's commands and flags, the configuration keys and `GOSAZ_*` environment
-variables, the code `saz generate` writes, the migration file format and the
-`gosaz_migrations` bookkeeping table and the single-file migration format.
+Gosaz uses [Semantic Versioning 2.0.0](https://semver.org/) (`vMAJOR.MINOR.PATCH`). The current release line is `v0.5.x`.
 
-**While Gosaz is v0.x (now):**
+### Public API surface
 
-- A minor release (v0.2.0, v0.3.0, ...) may break the public API, the generated
-  code, CLI flags, configuration keys or migration bookkeeping. Each break is
-  listed under **Breaking** in the [changelog](/docs/changelog/) with the steps
-  to upgrade.
-- A patch release (v0.2.1, ...) contains fixes. It does not break the public
-  API on purpose; if a security fix has to, the changelog says so.
-- Regenerate code (`saz generate`) after every upgrade. Hand edits to
-  generated files are not preserved.
-- Applied migrations are never rewritten by Gosaz. The v0.3.0 native migration
-  engine change is incompatible with legacy `schema_migrations` and
-  `gosaz_migration_checksums` tables: back up required data, recreate the
-  database/schema and reapply migrations before using the native engine. It does
-  not adopt the old ledger.
+The public surface consists of:
 
-**What v1 will promise:**
+- Exported identifiers in packages under `github.com/gosaz-dev/gosaz`, excluding `internal/...`, `cli/...`, `examples/...`, and `tests/...`.
+- `saz` CLI commands, subcommands, and flags.
+- Configuration keys and `GOSAZ_*` environment variables.
+- Code emitted by `saz generate`.
+- The single-file SQL migration format and the `gosaz_migrations` ledger tables.
+- The admin extension contract (`admin.ExtensionAPIVersion`, currently `1`).
+- The REST API RFC 7807 error envelope format.
 
-- Semantic import versioning: code that compiles against v1.x compiles against
-  every later v1.y. Breaking changes wait for v2.
-- Generated code: projects regenerated with a later v1.y keep compiling without
-  changes to their own (non-generated) code.
-- Migrations: migration files and bookkeeping written by v1.x apply, report
-  status and verify with every later v1.y, and upgrading never requires
-  regenerating or editing applied migrations.
-- CLI commands, flags and configuration keys are removed only in a major
-  release, after at least one minor release in which they are deprecated.
-- Experimental and partially tested capabilities are exempt: they may change in
-  a minor release, and the changelog says so.
-- Raising the minimum Go or PostgreSQL version happens only in a minor release
-  and is announced in the changelog.
+Packages under `internal/`, unexported admin frontend internals, and test fixtures under `tests/testdata/` are private and may change without notice.
 
-The tags v1.0.0 and v1.0.1 exist but are retracted in `go.mod`: v1.0.0
-contains no Go packages and v1.0.1 points at the v0.1.0 commit. `go get github.com/gosaz-dev/gosaz@latest` ignores them. Because a
-published version can never be reused, the first real v1 release will be
-numbered above v1.0.1. The [release process](https://github.com/gosaz-dev/gosaz/blob/master/docs/RELEASING.md)
-defines how releases are cut and verified.
+### Pre-1.0 policy (`v0.x`, current)
 
-## Related pages
+- Minor releases (`v0.4.0`, `v0.5.0`, ...) may break the public API, generated code, CLI flags, configuration keys, or migration bookkeeping. Breaking changes and upgrade steps are listed in the [changelog](./changelog.md) and [upgrading guide](./upgrading.md).
+- Patch releases (`v0.5.1`, ...) contain bug and security fixes and avoid intentional breaking changes.
+- Re-run `saz generate` after every upgrade. `gen.go` is overwritten on each run; an existing `api.go` is preserved, so API changes after upgrading may require manual edits to `api.go`.
+- Applied migrations are never rewritten by Gosaz.
 
-- [Deployment](/docs/deployment/): running Gosaz in production, on one or more instances.
-- [Changelog](/docs/changelog/): what changed in each release.
-- [Installation](/docs/installation/).
+### Planned v1.x policy
+
+The commitments below describe maintainer policy for the future v1.x line (not yet reached):
+
+- Code that compiles against `v1.x` keeps compiling against later `v1.y` releases; breaking changes wait for `v2.0.0`.
+- Regenerating with a later `v1.y` keeps user code compiling without changes.
+- Migration files and ledgers written by `v1.x` apply and verify under later `v1.y` releases.
+- Deprecated APIs are marked with `// Deprecated:` in Go doc comments and remain supported for at least two minor releases before removal in the next major release.
+- Experimental and partially tested capabilities remain exempt from v1 compatibility guarantees until promoted to Supported.
+- Raising the minimum Go or PostgreSQL version happens only in a minor release and is announced in the changelog.
+
+### Supported versions and retracted tags
+
+| Version | Status | Notes |
+| --- | --- | --- |
+| `v0.5.x` | Current | Active pre-1.0 minor series. |
+| `< v0.5.0` | Unsupported | Earlier pre-1.0 releases; upgrade to `v0.5.x`. |
+| `v1.0.0`, `v1.0.1` | Retracted | Retracted in `go.mod` (`v1.0.0` has no Go packages; `v1.0.1` only retracted `v1.0.0`). `go get github.com/gosaz-dev/gosaz@latest` ignores both. The first real v1 release will be numbered above `v1.0.1`. |
+
+Maintenance and security fixes target the latest minor release (`v0.5.x`). Do not report security vulnerabilities in public issues; follow [`SECURITY.md`](https://github.com/gosaz-dev/gosaz/blob/master/SECURITY.md). The release cut and verification process is in [`docs/RELEASING.md`](https://github.com/gosaz-dev/gosaz/blob/master/docs/RELEASING.md).
+
+## See also
+
+- [Upgrading](./upgrading.md)
+- [Changelog](./changelog.md)
+- [Deployment](./deployment.md)
+- [Roadmap](./roadmap.md)

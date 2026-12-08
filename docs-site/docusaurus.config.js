@@ -2,13 +2,13 @@
 // Note: type annotations allow type checking and IDEs autocompletion
 
 const lightCodeTheme = require('prism-react-renderer').themes.github;
-const darkCodeTheme = require('prism-react-renderer').themes.dracula;
+const darkCodeTheme = require('prism-react-renderer').themes.nightOwl;
 
 /** @type {import('@docusaurus/types').Config} */
 const config = {
   title: 'Gosaz',
-  tagline: 'The batteries-included web framework for Go.',
-  favicon: 'favicon.svg',
+  tagline: 'Define a model once. Get migrations, a REST API and an admin panel.',
+  favicon: 'img/brand/gosaz-icon-light.svg',
 
   url: 'https://gosaz-dev.github.io',
   baseUrl: '/gosaz/',
@@ -61,11 +61,10 @@ const config = {
         {name: 'twitter:card', content: 'summary_large_image'},
       ],
       navbar: {
-        title: 'Gosaz',
         logo: {
           alt: 'Gosaz',
-          src: 'logo.svg',
-          srcDark: 'logo-dark.svg',
+          src: 'img/brand/gosaz-horizontal-light.svg',
+          srcDark: 'img/brand/gosaz-horizontal-dark.svg',
         },
         items: [
           {
@@ -75,18 +74,8 @@ const config = {
             label: 'Docs',
           },
           {
-            to: '/docs/features',
-            label: 'Features',
-            position: 'left',
-          },
-          {
             to: '/docs/models',
-            label: 'Models & ORM',
-            position: 'left',
-          },
-          {
-            to: '/docs/admin/overview',
-            label: 'Admin',
+            label: 'Models',
             position: 'left',
           },
           {
@@ -95,13 +84,18 @@ const config = {
             position: 'left',
           },
           {
+            to: '/docs/admin/overview',
+            label: 'Admin',
+            position: 'left',
+          },
+          {
             to: '/docs/cli',
             label: 'CLI',
             position: 'left',
           },
           {
-            to: '/docs/ai-skills',
-            label: 'AI Skills',
+            to: '/docs/status',
+            label: 'Status',
             position: 'left',
           },
           {
@@ -115,33 +109,33 @@ const config = {
         style: 'light',
         links: [
           {
-            title: 'Start Here',
+            title: 'Start here',
             items: [
               {label: 'Introduction', to: '/docs/introduction'},
-              {label: 'Quick Start', to: '/docs/quickstart'},
               {label: 'Installation', to: '/docs/installation'},
-              {label: 'Features Matrix', to: '/docs/features'},
+              {label: 'Tutorial', to: '/docs/tutorial'},
+              {label: 'Project status', to: '/docs/status'},
             ],
           },
           {
             title: 'Build',
             items: [
-              {label: 'Models & Schema DSL', to: '/docs/models'},
-              {label: 'ORM & QuerySet', to: '/docs/orm'},
-              {label: 'Migrations & Recovery', to: '/docs/migrations'},
-              {label: 'Admin Console (SPA)', to: '/docs/admin/overview'},
-              {label: 'REST API & OpenAPI', to: '/docs/api/overview'},
+              {label: 'Models and schema', to: '/docs/models'},
+              {label: 'Querying', to: '/docs/querying'},
+              {label: 'Migrations', to: '/docs/migrations'},
+              {label: 'REST API', to: '/docs/api/overview'},
+              {label: 'Admin panel', to: '/docs/admin/overview'},
             ],
           },
           {
-            title: 'Project & Community',
+            title: 'Project',
             items: [
-              {label: 'AI Skills & llms.txt', to: '/docs/ai-skills'},
+              {label: 'AI agent skills', to: '/docs/ai-skills'},
               {label: 'llms.txt', href: 'https://gosaz-dev.github.io/gosaz/llms.txt'},
               {label: 'Changelog', to: '/docs/changelog'},
-              {label: 'Community', to: '/docs/community'},
+              {label: 'Contributing', to: '/docs/contributing'},
               {label: 'Security', to: '/docs/security'},
-              {label: 'GitHub Repository', href: 'https://github.com/gosaz-dev/gosaz'},
+              {label: 'GitHub repository', href: 'https://github.com/gosaz-dev/gosaz'},
             ],
           },
         ],
@@ -159,7 +153,43 @@ const config = {
       },
     }),
 
-  plugins: [],
+  plugins: [
+    [
+      '@docusaurus/plugin-client-redirects',
+      {
+        // Pages moved in the 2026-12 docs rewrite.
+        redirects: [
+          {from: '/docs/quickstart', to: '/docs/tutorial'},
+          {from: '/docs/features', to: '/docs/introduction'},
+          {from: ['/docs/compare/django', '/docs/compare/go-frameworks'], to: '/docs/compare'},
+          {from: ['/docs/community', '/docs/contributing/development', '/docs/contributing/extension-contracts'], to: '/docs/contributing'},
+          {from: '/docs/contributing/versioning-and-support', to: '/docs/status'},
+          {from: '/docs/orm', to: '/docs/querying'},
+          {from: '/docs/filters', to: '/docs/filtering'},
+          {from: '/docs/api-reference', to: '/docs/reference/fields'},
+          {from: '/docs/api-reference/schema', to: '/docs/models'},
+          {from: '/docs/api-reference/fields', to: '/docs/reference/fields'},
+          {from: '/docs/api-reference/relations', to: '/docs/relations'},
+          {from: '/docs/api-reference/queryset', to: '/docs/reference/queryset'},
+          {from: '/docs/api-reference/manager', to: '/docs/reference/manager'},
+          {from: '/docs/api-reference/hooks', to: '/docs/lifecycle'},
+          {from: '/docs/api/data-access', to: '/docs/api/viewsets'},
+          {from: '/docs/api/field-contract', to: '/docs/api/serializers'},
+          {from: '/docs/validation-errors', to: '/docs/api/errors'},
+          {from: '/docs/config/errors', to: '/docs/api/errors'},
+          {from: '/docs/server/security', to: '/docs/security'},
+          {from: '/docs/config/security', to: '/docs/security'},
+          {from: '/docs/admin/config', to: '/docs/admin/models'},
+          {from: '/docs/audit', to: '/docs/audit-log'},
+          {from: '/docs/config/overview', to: '/docs/configuration'},
+          {from: '/docs/config/app', to: '/docs/configuration'},
+          {from: '/docs/config/database', to: '/docs/configuration'},
+          {from: '/docs/config/logging', to: '/docs/configuration'},
+          {from: '/docs/config/server', to: '/docs/configuration'},
+        ],
+      },
+    ],
+  ],
 
   staticDirectories: ['static'],
 };

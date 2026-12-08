@@ -1,4 +1,4 @@
-# Gosaz Admin — Design System Spec v3 ("Instrument")
+# Gosaz Admin: Design System Spec v3 ("Instrument")
 
 > **Status note:** The Instrument redesign is implemented in `admin/ui/web/` (dark tokens, `stat-tile.tsx`, `cmdk` `GlobalSearch`, `index.css` token updates, `SidebarItem`, and component packages). Remaining cleanup: `ModelListPage` (~805 lines vs the 800-line target) and `searchable-select.tsx` border/height tokens. Keep the rules below as the durable visual standard for all Admin UI changes.
 
@@ -9,7 +9,7 @@ file before changing any UI code, and MUST NOT invent values that are not in it.
 
 ## 1. Direction
 
-**Gosaz Instrument** — a Swiss-industrial operator console.
+**Gosaz Instrument**: a Swiss-industrial operator console.
 
 Reference frame: the discipline of a trading terminal, the typographic restraint of
 Linear, the data density of the Stripe dashboard. It is a tool for people who use it
@@ -17,7 +17,7 @@ for six hours a day, not a marketing surface.
 
 Five rules, in priority order:
 
-1. **Typography carries hierarchy — color does not.** Size and weight tell you what
+1. **Typography carries hierarchy. Color does not.** Size and weight tell you what
    matters. Color is reserved for state and action.
 2. **Density is assigned, never uniform.** Three densities exist (§4) and each surface
    is explicitly assigned one. Chrome is tight, decisions are airy, tables are dense.
@@ -47,19 +47,19 @@ Self-host both via `@fontsource`. No CDN, no external stylesheet (CSP).
 
 ### 2.1 Scale
 
-The current UI tops out around 13px. That is the core failure — there is no contrast.
+The current UI tops out around 13px. That is the core failure: there is no contrast.
 This scale introduces a real jump.
 
 ```css
---text-micro:     0.6875rem;  /* 11px — uppercase eyebrow labels, tracking +0.08em */
---text-meta:      0.75rem;    /* 12px — secondary meta, counts, helper text */
---text-body:      0.8125rem;  /* 13px — THE workhorse: table cells, form values */
---text-ui:        0.875rem;   /* 14px — buttons, inputs, nav items */
---text-lead:      1rem;       /* 16px — card titles, section leads */
---text-title:     1.375rem;   /* 22px — page titles */
---text-display:   2rem;       /* 32px — dashboard section headings */
---text-metric:    2.5rem;     /* 40px — stat tile values */
---text-metric-xl: 3.25rem;    /* 52px — hero metric, dashboard only */
+--text-micro:     0.6875rem;  /* 11px - uppercase eyebrow labels, tracking +0.08em */
+--text-meta:      0.75rem;    /* 12px - secondary meta, counts, helper text */
+--text-body:      0.8125rem;  /* 13px - THE workhorse: table cells, form values */
+--text-ui:        0.875rem;   /* 14px - buttons, inputs, nav items */
+--text-lead:      1rem;       /* 16px - card titles, section leads */
+--text-title:     1.375rem;   /* 22px - page titles */
+--text-display:   2rem;       /* 32px - dashboard section headings */
+--text-metric:    2.5rem;     /* 40px - stat tile values */
+--text-metric-xl: 3.25rem;    /* 52px - hero metric, dashboard only */
 ```
 
 ### 2.2 Weight & tracking
@@ -95,7 +95,7 @@ Iris is allowed in exactly four places: primary action buttons, the active-nav
 indicator, the focus ring, and inline links. Nowhere else. It is never a decorative
 fill, never a chart default, never a badge background for non-primary state.
 
-### 3.2 Surfaces — the dark-mode bug
+### 3.2 Surfaces: the dark-mode bug
 
 Today `--card` and `--background` are the **identical** value in `.dark`
 (`240 10% 3.9%`). Cards have zero fill separation in dark mode. This is the single
@@ -103,15 +103,15 @@ biggest cause of dark mode reading as a flat sheet. Fixed by a real 3-step surfa
 
 ```css
 /* light */
---surface-1: 40 18% 97%;    /* page ground — warm paper, not stock zinc */
+--surface-1: 40 18% 97%;    /* page ground: warm paper, not stock zinc */
 --surface-2: 0 0% 100%;     /* cards, table body */
 --surface-3: 0 0% 100%;     /* overlays: menus, dialogs, popovers */
 --surface-sunken: 40 14% 94%; /* table header, inset wells, code blocks */
 
 /* dark */
 --surface-1: 240 12% 6%;    /* page ground */
---surface-2: 240 10% 9.5%;  /* cards — MUST be lighter than surface-1 */
---surface-3: 240 9% 13%;    /* overlays — lighter still */
+--surface-2: 240 10% 9.5%;  /* cards: MUST be lighter than surface-1 */
+--surface-3: 240 9% 13%;    /* overlays: lighter still */
 --surface-sunken: 240 14% 4.5%; /* darker than the page: table headers, wells */
 ```
 
@@ -123,7 +123,7 @@ biggest cause of dark mode reading as a flat sheet. Fixed by a real 3-step surfa
 --border-subtle: /* hairlines inside a surface: table rows, list dividers */
 --border:        /* default component border */
 --border-strong: /* focused / selected / emphasized */
---grid-line:     /* table column rules — weakest of all, ~50% of --border-subtle */
+--grid-line:     /* table column rules: weakest of all, ~50% of --border-subtle */
 ```
 
 ### 3.4 Semantic state
@@ -137,7 +137,7 @@ tokens. No raw hex and no Tailwind palette color may appear in application code.
 --warning / --warning-fg / --warning-surface
 --danger  / --danger-fg  / --danger-surface    /* aliases existing --destructive */
 --info    / --info-fg    / --info-surface
---neutral / --neutral-fg / --neutral-surface   /* the DEFAULT badge — most badges */
+--neutral / --neutral-fg / --neutral-surface   /* the DEFAULT badge - most badges */
 ```
 
 Each `*-surface` is the tinted background used for badges and pills; each base is the
@@ -160,7 +160,7 @@ Three densities. Every surface is explicitly assigned one.
 |---|---|---|---|---|
 | **command** | sidebar, topbar, toolbars, filter bar | 32px | 10px | 8px |
 | **grid** | data tables, list rows, pickers | 40px (compact) / 52px (comfortable) | 12px | 0 |
-| **canvas** | dashboard, forms, detail views, cards | — | card pad 20px | 24px |
+| **canvas** | dashboard, forms, detail views, cards | - | card pad 20px | 24px |
 
 ```css
 --row-command: 2rem;      --pad-command: 0.625rem;  --gap-command: 0.5rem;
@@ -174,7 +174,7 @@ Three densities. Every surface is explicitly assigned one.
 The grid density is user-togglable (compact ↔ comfortable), persisted per user in
 `localStorage` under `gosaz.admin.density`.
 
-Radii tighten — this is an instrument, not a pill: `--radius: 0.375rem` (6px),
+Radii tighten (this is an instrument, not a pill): `--radius: 0.375rem` (6px),
 `--radius-sm: 0.25rem`, `--radius-lg: 0.5rem`. Nothing is `rounded-xl` or fully round
 except avatars and status dots.
 
@@ -190,7 +190,7 @@ Only three, and only for floating things:
 --elev-sticky:  0 1px 0 0 hsl(var(--border-subtle));  /* sticky headers: a rule, not a shadow */
 ```
 
-Cards get **no** shadow — a `1px` `--border-subtle` hairline only. Delete
+Cards get **no** shadow: a `1px` `--border-subtle` hairline only. Delete
 `premium-shadow`, `glass-lite`, and `glass-thick` from `index.css`; nothing may use
 `backdrop-blur` except the mobile nav scrim and the command palette backdrop.
 
@@ -207,7 +207,7 @@ Cards get **no** shadow — a `1px` `--border-subtle` hairline only. Delete
 Motion is allowed in exactly five places:
 
 1. Active-nav indicator gliding between items (`framer-motion` `layoutId`).
-2. Overlay enter/exit (dialog, popover, dropdown, palette) — scale `0.98 → 1` + fade.
+2. Overlay enter/exit (dialog, popover, dropdown, palette): scale `0.98 → 1` + fade.
 3. Table row hover / selection background.
 4. Skeleton shimmer while loading.
 5. Toast enter/exit.
@@ -244,10 +244,10 @@ Verified by reading the source, with locations.
 | ID | Defect | Location | Fix |
 |---|---|---|---|
 | **VB-01** | Sidebar explodes into ~25 groups plus a giant "OTHER" | `AdminLayout.tsx` `groupByModel`, the `derivedGroup` IIFE | Use `config.model_groups` when present. Fallback: only derive a group from a real `.`/`__` separator. Single-word models go into one ungrouped list with **no** heading. Suppress group headings entirely when only one group results. |
-| **VB-02** | Foreign keys render the raw id (`0`) | `ModelListPage.tsx` cell renderer, `val?.toString()` | Resolve FK display labels from `metadata.relations` via the autocomplete cache; render label + muted id. Fall back to `#id` if unresolved, `—` if null. Same fix on `ModelViewPage`. |
-| **VB-03** | Literal `null` / inconsistent empties | list + view cells | One shared `<EmptyValue/>` rendering an em-dash at `--text-meta` muted. Note `val?.toString() \|\| —` also swallows empty strings — make the null check explicit. |
+| **VB-02** | Foreign keys render the raw id (`0`) | `ModelListPage.tsx` cell renderer, `val?.toString()` | Resolve FK display labels from `metadata.relations` via the autocomplete cache; render label + muted id. Fall back to `#id` if unresolved, an em dash placeholder (`\u2014`) if null. Same fix on `ModelViewPage`. |
+| **VB-03** | Literal `null` / inconsistent empties | list + view cells | One shared `<EmptyValue/>` rendering an em-dash at `--text-meta` muted. Note `val?.toString() \|\| "\u2014"` also swallows empty strings. Make the null check explicit. |
 | **VB-04** | Chart axes cramped, dark-mode contrast poor | `chart-widget.tsx`, `ChartWidget.tsx` | Shared chart theme: `--chart-*` ramp, shared tooltip component, min-height 280px, axis tick `--text-meta`, grid lines `--grid-line`. |
-| **VB-05** | Numeric filters render as free-text inputs | `ModelListPage.tsx` filter block — everything non-choice/date/boolean falls through to `<Input>` | Branch on `filter.type === "number"` → min/max numeric pair; `"relation"` → searchable select. |
+| **VB-05** | Numeric filters render as free-text inputs | `ModelListPage.tsx` filter block (everything non-choice/date/boolean falls through to `<Input>`) | Branch on `filter.type === "number"` → min/max numeric pair; `"relation"` → searchable select. |
 | **VB-06** | `created_at`/`updated_at` editable on create | **Backend, not UI.** `ModelUpsertPage.tsx` already does `if (field.read_only && mode === "create") return null` | The Go metadata emitter is not setting `read_only` on auto timestamps. Fix in `admin` Go code. |
 | **VB-07** | Palette shows raw model keys | `GlobalSearch.tsx` | Use `verbose_name_plural` from the models cache. Resolved by the `CommandPalette` rebuild. |
 | **VB-08** | Mobile table overflows with no affordance | list page table wrapper | Sticky identity column + scroll-shadow affordance on the `overflow-x` container. |
@@ -283,9 +283,9 @@ tristate). No router migration. No `next-themes`. No virtualizer (lists are pagi
 
 A phase is not done until all of these pass:
 
-1. `npx tsc -b` — no errors.
-2. `npx vitest run` — all green, no reduction in test count.
-3. `npx eslint .` — no new errors.
+1. `npx tsc -b`: no errors.
+2. `npx vitest run`: all green, no reduction in test count.
+3. `npx eslint .`: no new errors.
 4. No raw hex colors and no Tailwind palette colors (`emerald-500`, `zinc-900`, …) in
    `src/` outside `index.css`.
 5. No arbitrary font sizes (`text-[13px]`) in `src/`.
@@ -295,7 +295,7 @@ A phase is not done until all of these pass:
 
 ---
 
-## Appendix A — Normative token values
+## Appendix A: Normative token values
 
 These are exact. Implementers copy them verbatim; they do not adjust, round, or
 substitute values. All colors are bare HSL channel triplets (no `hsl()` wrapper) so
@@ -401,11 +401,11 @@ Every token above gets a Tailwind utility. Colors follow the existing
 
 ---
 
-## Appendix B — VB-02 foreign-key labels: architecture decision
+## Appendix B: VB-02 foreign-key labels (architecture decision)
 
 **Constraint discovered during implementation.** The only relation-aware endpoint is
 `GET /{model}/autocomplete?field=&q=&limit=` (`src/api/client.ts`). It is a *text
-search* — `useAutocomplete` is even gated on `query.length > 0`. There is no way to
+search*: `useAutocomplete` is even gated on `query.length > 0`. There is no way to
 ask it "resolve these 25 ids to labels". So the frontend **cannot** fix VB-02 alone
 without an N+1 request per row, which is unacceptable.
 
@@ -413,26 +413,26 @@ Three options were considered:
 
 | Option | Verdict |
 |---|---|
-| Frontend fetches the whole related model and builds an id→label map | Rejected — unbounded, breaks on any large table |
+| Frontend fetches the whole related model and builds an id→label map | Rejected: unbounded, breaks on any large table |
 | New batch endpoint `GET /{model}/labels?ids=…` | Workable, but adds an endpoint and still costs one request per FK column |
-| **List serializer emits the related object's display value inline** | **Chosen** — one query, no N+1, and it is what Django admin does |
+| **List serializer emits the related object's display value inline** | **Chosen**: one query, no N+1, and it is what Django admin does |
 
 ### Decision: two phases, shipped independently
 
-**Phase 1 — frontend only, no backend change (task 4.2a).**
+**Phase 1: frontend only, no backend change (task 4.2a).**
 An FK cell stops rendering a bare `0`. It renders `#<id>` in the mono/tabular style as
 a link to the related record, using `metadata.relations` to find `related_model`. Null
 renders `<EmptyValue/>`. This removes the "why does it say 0" confusion and adds real
 navigation value immediately, at zero backend risk.
 
-**Phase 2 — backend (task 6.2), then frontend upgrade (task 4.2b).**
-The list serializer adds a sibling display key for each relation — `"<field>__display"`
-— carrying the related object's human label. `FieldMetadata`/`RelationMetadata` already
+**Phase 2: backend (task 6.2), then frontend upgrade (task 4.2b).**
+The list serializer adds a sibling display key for each relation (`"<field>__display"`),
+carrying the related object's human label. `FieldMetadata`/`RelationMetadata` already
 exist in `admin/core/metadata.go`; the serialization path is
 `api/serializers/typed_serializer.go` → `Serialize`. Note the blast radius:
 `core.Metadata` has 6 callers across `metadata_builder.go`, `openapi.go`,
 `admin/api/rest/router.go` and `admin/core/admin.go`, with tests in
-`registry_test.go` and `router_test.go`. The change must be **additive** — a new
+`registry_test.go` and `router_test.go`. The change must be **additive**: a new
 optional key, never a change to existing field serialization.
 
 Frontend then prefers `row["<field>__display"]` when present and falls back to the
@@ -441,7 +441,7 @@ either deployment order, which is why Phase 1 ships first.
 
 ---
 
-## Appendix C — cmdk deferral (revises §9)
+## Appendix C: cmdk deferral (revises §9)
 
 §9 lists `cmdk` as replacing the hand-rolled `GlobalSearch`. That still holds as the
 end state, but it is **deferred behind the cheaper fixes**, deliberately.
@@ -456,11 +456,11 @@ Handing a 350-line rewrite of a tested, working component to a weak model is the
 highest-risk change in this plan, and the payoff is keyboard/grouping polish rather
 than a defect fix. So:
 
-- **Now (task 3.4a):** fix VB-07 and restyle to the new tokens, in place. VB-07 is
-  precisely `GlobalSearch.tsx:146`, `sub: group.model` — the record subtitle renders
+- Now (task 3.4a): fix VB-07 and restyle to the new tokens, in place. VB-07 is
+  precisely `GlobalSearch.tsx:146`, `sub: group.model`: the record subtitle renders
   the raw model key (`order_item`) instead of the verbose name. Models themselves are
   already correct at line 156 (`verbose_name_plural`).
-- **Later (task 3.4b):** swap the internals to `cmdk`, with the four existing tests as
+- Later (task 3.4b): swap the internals to `cmdk`, with the four existing tests as
   the safety net and a hard requirement that every `data-testid` and the dialog's
   accessible name survive unchanged.
 
@@ -469,13 +469,13 @@ lands against a green, meaningful test suite rather than in place of one.
 
 ---
 
-## Appendix D — chart ramp, validated (supersedes the `--chart-*` values in A.2/A.3)
+## Appendix D: chart ramp, validated (supersedes the `--chart-*` values in A.2/A.3)
 
 The ramp originally written in Appendix A was **eyeballed and it failed**. Running the
 `dataviz` skill's `validate_palette.js` against it surfaced a genuine accessibility
 defect: the original `--chart-4` (magenta `#d7428c`) and `--chart-5` (green `#319b6a`)
-sat at **ΔE 4.0 under deuteranopia** — indistinguishable to red-green colorblind
-readers — plus the orange failed the 3:1 contrast floor against the light surface.
+sat at **ΔE 4.0 under deuteranopia** (indistinguishable to red-green colorblind
+readers), plus the orange failed the 3:1 contrast floor against the light surface.
 
 Both ramps below were re-stepped and now **pass all six checks** (lightness band,
 chroma floor, CVD separation, normal-vision floor, contrast vs surface) in their own
@@ -484,7 +484,7 @@ mode. Dark is *selected* against the dark surface, not an automatic flip of ligh
 **These values replace the `--chart-1..6` lines in A.2 and A.3.**
 
 ```
-/* light — validated against surface #fcfcfb, worst adjacent ΔE 10.9 (protan) */
+/* light: validated against surface #fcfcfb, worst adjacent ΔE 10.9 (protan) */
 --chart-1: 243 75% 58%;     /* #4c44e4 iris   */
 --chart-2:  31 94% 41%;     /* #c96a06 amber  */
 --chart-3: 192 85% 37%;     /* #0e8fae teal   */
@@ -492,7 +492,7 @@ mode. Dark is *selected* against the dark surface, not an automatic flip of ligh
 --chart-5: 264 42% 52%;     /* #7a52b8 violet */
 --chart-6: 153 51% 37%;     /* #2e8f63 green  */
 
-/* dark — validated against surface #1a1a19 */
+/* dark: validated against surface #1a1a19 */
 --chart-1: 245 80% 67%;     /* #7369ee */
 --chart-2:  34 63% 45%;     /* #bc7d2a */
 --chart-3: 193 65% 43%;     /* #2695b5 */
@@ -503,17 +503,17 @@ mode. Dark is *selected* against the dark surface, not an automatic flip of ligh
 
 ### Binding rules that come with this ramp
 
-- **Assign in fixed order, never cycled.** A 7th series is not a generated hue — it
+- Assign in fixed order, never cycled. A 7th series is not a generated hue: it
   folds into "Other", or the chart becomes small multiples.
-- **Color follows the entity, not its rank.** Filtering out a series must never
+- Color follows the entity, not its rank. Filtering out a series must never
   repaint the survivors.
-- **Never a dual-axis chart.** Two measures of different scale become two charts or
+- Never a dual-axis chart. Two measures of different scale become two charts or
   are indexed to a common base.
-- **Legend always present for ≥2 series**; ≤4 series are also directly labelled, so
+- Legend always present for ≥2 series; ≤4 series are also directly labelled, so
   identity is never carried by color alone. A single series needs no legend.
-- **Status colors (`--success`/`--warning`/`--danger`) are reserved** and must never
+- Status colors (`--success`/`--warning`/`--danger`) are reserved and must never
   be reused as "series 4". They always ship with an icon or label, never color alone.
-- **Text wears text tokens, never the series color.** Values and labels stay in
+- Text wears text tokens, never the series color. Values and labels stay in
   `--foreground` / `--muted-foreground`; the colored mark beside them carries identity.
 
 ### Re-validating after any change
@@ -523,4 +523,4 @@ cd <dataviz skill dir>
 node scripts/validate_palette.js "<hex,hex,...>" --mode light
 node scripts/validate_palette.js "<hex,hex,...>" --mode dark
 ```
-Never adjust a chart color by eye — re-run this and require ALL CHECKS PASS.
+Never adjust a chart color by eye. Re-run this and require ALL CHECKS PASS.

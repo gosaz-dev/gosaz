@@ -1,130 +1,119 @@
 ---
-sidebar_position: 5
-description: UI architecture, dashboard layout, charts, custom plugin pages, and theming.
-image: /social-card.png
+title: Admin UI, dashboard, and plugins
+description: How the React admin SPA works, its views, shortcuts, theming, server-driven dashboard, plugins, and embedding model.
 ---
 
-# Admin UI, dashboard, and custom plugins
+# Admin UI, dashboard, and plugins
 
-The Gosaz admin frontend is a React 19 single-page application named Workbench. It communicates with the Go admin handlers through a JSON API.
+The Gosaz admin frontend (`admin/ui/web`, package name `admin-ui`) is a React 19, TypeScript, and TanStack Router single-page application that talks to the Go admin REST API. Its default title is `"Gosaz Admin"`, configured via `site.Title`.
 
-## Workbench interface
+## Views and navigation
 
-### Application shell
-
-- The sidebar shows pinned models, model groups with record counts, a model filter, and links to the dashboard, activity page, schema explorer, and registered plugins.
-- The top bar contains breadcrumbs, the command-palette trigger, density and theme controls, and the user menu.
-- `Ctrl+K`, `⌘+K`, or `/` outside a text input opens the command palette for records, pages, models, and quick actions.
+- Application shell: the sidebar lists pinned models, model groups with record counts, a model search box, and links to Dashboard, Activity (`/activity`), Schema Explorer (`/registry?model=<name>`), and registered plugins or extension pages. The top bar holds breadcrumbs, the command palette trigger, density toggle, theme customizer, and user menu.
+- Dashboard (`/`): shows up to four top-model record-count tiles, a total records tile, a Recent Activity panel, and a filterable Models panel. Any layout configured with `core.SetDashboard` renders below those panels through `<SDUIRoot />`.
+- List page (`/$model`): displays saved-view tabs, active filter chips, sortable columns, a slide-over record inspector synchronized with `?open=<id>`, and a bottom bulk-action bar when rows are selected.
+- Record page (`/$model/create`, `/$model/$id`, `/$model/$id/view`): pairs a section outline (tracking form sections, inline relations, raw JSON, and history) with modified-field markers and a sticky save bar (`RecordSaveBar`). Create mode shows `Cancel` and `Create <Model>`; edit mode shows `Discard` and `Save` once fields are dirty.
+- Activity (`/activity`) and Schema Explorer (`/registry?model=<name>`): Activity groups audit-log entries by day with model filtering and pagination; Schema Explorer inspects a model's fields, relations, fieldsets, permissions, actions, and API endpoints.
 
 ### Keyboard shortcuts
 
 | Shortcut | Scope | Action |
 | :--- | :--- | :--- |
-| `Ctrl+K` / `⌘+K` or `/` | Global | Open the command palette (on the list page, `/` focuses the list search input). |
-| `j` / `k` | List page | Move row focus down / up. |
-| `x` | List page | Toggle selection on the focused row. |
-| `Enter` | List page | Open the record inspector for the focused row. |
-| `Esc` | List page / Palette | Close the command palette or record inspector, or clear row selection. |
-| `Ctrl+S` / `⌘+S` | Record page | Save changes on create or edit forms. |
+| `Ctrl+K` / `⌘+K` | Global | Open the quick-search command palette. |
+| `/` | Global (outside inputs) | Focus search (or open the command palette). |
+| `Ctrl+H` / `⌘+H` | Global | Navigate to the Dashboard. |
+| `Ctrl+Shift+N` / `⌘+Shift+N` | Inside admin | Navigate to the create route for the current path. |
+| `Ctrl+S` / `⌘+S` | Record page | Save the active form (skipped when a modal dialog is open). |
+| `?` | Global (outside inputs) | Toggle the keyboard shortcuts help dialog. |
+| `Esc` | Global / List page | Close dialogs, command palette, or inspector; clear row selection on the list page. |
+| `j` / `k` / `x` / `Enter` | List page | Move row focus down/up, toggle row selection, or open the record inspector. |
 
-### List page
+## Theming and density
 
-- View tabs switch between saved views, and filter chips show active filters above the table.
-- Opening a row displays a slide-over record inspector synchronized with the `?open=<id>` query parameter.
-- Selecting rows displays a bottom action bar with the selection count, Clear, configured bulk actions, and bulk delete when permitted.
+The UI includes client-side appearance controls persisted in `localStorage`:
 
-### Record page
+- Mode: `light`, `dark`, or `system` (`Auto`).
+- Primary color presets (`admin/ui/web/src/lib/themes.ts`): `ember` (default), `iris`, `default` (Blue), `violet`, `green`, `red`, and `orange`.
+- Corner radius: `0`, `0.3`, `0.5`, `0.625`, `0.75`, or `1.0` rem.
+- Density: `comfortable` or `compact`.
 
-- A side outline lists form sections, inline relations, JSON, and history. It tracks the active section and marks changes and errors.
-- Modified fields are marked in place. A fixed save bar shows the unsaved-change count with discard, cancel, and save actions (`Ctrl+S` or `⌘+S`).
-- Existing records include formatted raw JSON with a copy action and an audit-history section with a full-history dialog.
+There is no Go-side `SiteConfig` struct for logos, favicons, or theme overrides. In Go, you configure `site.Title` and `admin.UIConfig`.
 
-### Activity and schema explorer
+## Server-driven dashboard
 
-- `/activity` lists audit-log entries by day with a model filter and pagination.
-- `/registry?model=<name>` shows a registered model's fields, relations, static fieldsets, current permissions, configured actions, and API endpoints.
-
-### Density and themes
-
-- The density control switches between `comfortable` and `compact` and stores the choice in `localStorage`.
-- The theme controls switch among light, dark, and system modes and set a primary-color preset and border radius. The default preset is Ember.
-
-## Dashboard layout
-
-By default, the Workbench dashboard shows record-count tiles, recent activity, and a filterable models panel. A server-driven dashboard configured with `core.SetDashboard` and `components.Chart` renders below those panels. The configuration is global; model-specific widget pinning and `Site.AddWidget` are not available.
+`core.SetDashboard` sets a global `core.DashboardConfig` (`Title` and a `components.Component` tree in `Layout`). On startup, `admin/core` installs `core.DefaultDashboard()`, which renders a single `"Welcome"` card containing `"Welcome to Gosaz Admin"`.
 
 ```go
 package main
 
 import (
-    "github.com/gosaz-dev/gosaz/admin/components"
-    "github.com/gosaz-dev/gosaz/admin/core"
+	"github.com/gosaz-dev/gosaz/admin/components"
+	"github.com/gosaz-dev/gosaz/admin/core"
 )
 
 func SetupDashboard() {
-    points := []map[string]any{
-        {"name": "Mon", "orders": 4},
-        {"name": "Tue", "orders": 7},
-    }
-    core.SetDashboard(core.DashboardConfig{
-        Title: "Sales",
-        Layout: components.Grid(12).WithChildren(
-            components.Stats("Orders", "11", "+3").WithColSpan(4),
-            components.Chart("Orders by day", "line", points).WithColSpan(8),
-        ),
-    })
+	points := []map[string]any{
+		{"name": "Mon", "orders": 4},
+		{"name": "Tue", "orders": 7},
+	}
+	core.SetDashboard(core.DashboardConfig{
+		Title: "Sales",
+		Layout: components.Grid(12).WithChildren(
+			components.Stats("Orders", "11", "+3").WithColSpan(4),
+			components.Chart("Orders by day", "line", points).WithColSpan(8),
+		),
+	})
 }
 ```
 
-## Dashboard components
+The frontend `defaultRegistry` (`admin/ui/web/src/components/sdui/DynamicRenderer.tsx`) renders `page`, `card`, `grid`, `text`, `button`, `stats`, `chart` (lazy-loaded Recharts `line`, `bar`, or `area` charts), and `container`, plus any custom widget type registered by a UI extension via `api.registerWidget`.
 
-| Component | Rendering | Common Use Case |
-| :--- | :--- | :--- |
-| `components.Stats(label, value, change)` | Summary card with a value and optional change text. | Revenue or order totals. |
-| `components.Chart(title, "line", data)` | Recharts line chart with tooltips. | Time series. |
-| `components.Chart(title, "bar", data)` | Recharts bar chart with tooltips. | Category comparisons. |
-| `components.Chart(title, "area", data)` | Recharts area chart with tooltips. | Trends. |
+`components.TypeTable` and `components.TypeForm` exist as constants in `admin/components/base.go`, but the frontend `defaultRegistry` does not register renderers for them. Dashboard configuration is global; per-model widget pinning and `Site.AddWidget` do not exist.
 
-The dashboard renderer does not currently register a table component. Use the model list pages for tabular records.
+## Server-driven plugin pages
 
-## Custom plugin pages
-
-Register a plugin implementing `admin.Plugin` to add server-driven pages and sidebar items. Plugin pages are built from `admin/components` values, not custom React bundles:
+Implement `admin.Plugin` (`core.Plugin`) and register it with `site.RegisterPlugin(ctx, plugin)` to add server-driven pages and sidebar links built from `admin/components`:
 
 ```go
-type ReportsPlugin struct { core.BasePlugin }
+type ReportsPlugin struct {
+	core.BasePlugin
+}
 
-func (*ReportsPlugin) ID() string { return "reports" }
+func (*ReportsPlugin) ID() string   { return "reports" }
 func (*ReportsPlugin) Name() string { return "Reports" }
 func (*ReportsPlugin) GetPages() map[string]components.Component {
-    return map[string]components.Component{
-        "overview": components.Page("Reports").WithChildren(components.Text("Sales overview")),
-    }
+	return map[string]components.Component{
+		"overview": components.Page("Reports").WithChildren(
+			components.Text("Daily sales summary"),
+		),
+	}
 }
 func (*ReportsPlugin) GetMenuItems() []core.MenuItem {
-    return []core.MenuItem{{Label: "Reports", Path: "/plugins/reports/pages/overview"}}
+	return []core.MenuItem{
+		{Label: "Reports", Path: "/plugins/reports/pages/overview"},
+	}
 }
-
-err := site.RegisterPlugin(ctx, &ReportsPlugin{})
 ```
 
-The plugin provides menu items through `GetMenuItems`. Check `RegisterPlugin`'s error; duplicate IDs are rejected. Implement permission checks in the plugin's data operations.
+`core.Plugin` requires five methods: `ID() string`, `Name() string`, `Init(ctx context.Context, site interface{}) error`, `GetPages() map[string]components.Component`, and `GetMenuItems() []core.MenuItem`. Embed `core.BasePlugin` for default no-op implementations. Duplicate plugin IDs return an error from `RegisterPlugin`. Plugin pages are fetched through `GET /api/plugins/{plugin}/pages/{page}`.
 
-## Site title and UI source
+`site.RegisterPlugin` is outside Admin browser E2E coverage (see [Support contract](../status.md)). It is separate from `registry.RegisterPlugin`, which rejects `AdminPlugin` and `APIPlugin` registrations with `NotImplemented`.
 
-Set the site's title directly. `admin.UIConfig` controls the asset source and URL prefix. There is no `SiteConfig` with logo, favicon, or theme fields:
+## Build, embedding, and UI sources
 
-```go
-site := admin.NewSite("commerce")
-site.Title = "Acme Commerce"
-ui := admin.DefaultUIConfig()
-ui.Prefix = "/admin"
-site.WithUIConfig(ui)
-```
+`admin/ui/web` compiles into `admin/ui/dist` with `npm run build` (`tsc -b && vite build`). The Go package `admin/ui` embeds `dist/*` by default (`//go:build !noadminui`), and embeds `stub/*` when compiled with `-tags noadminui`.
 
-## Related guides
+`admin.UIConfig` controls how `Site.Handler()` serves UI assets:
 
-- [Admin overview](/docs/admin/overview/): architecture and security
-- [Model configuration](/docs/admin/config/): list-view configuration
-- [REST API overview](/docs/api/overview/): REST API framework
+| Field | Type | Default (`DefaultUIConfig`) | Effect |
+| :--- | :--- | :--- | :--- |
+| `Source` | `admin.UISource` | `admin.UISourceEmbedded` | `UISourceEmbedded` serves `EmbedFS`; `UISourceStatic` serves `StaticDir` from disk. `UISourceExternal` exists as a constant, but `Site.Handler()` mounts no UI handler when it is selected (use it when a separate server such as Vite serves the frontend). |
+| `StaticDir` | `string` | `""` | Local directory used when `Source == UISourceStatic`. |
+| `EmbedFS` | `fs.FS` | `ui.GetFS()` | Embedded filesystem used when `Source == UISourceEmbedded`. |
+| `Prefix` | `string` | `""` | Public mount path (for example `"/admin"`). `Site.Handler()` rewrites `"/admin/"` asset references in `index.html` and injects `<meta name="gosaz-admin-prefix" content="...">`. |
 
+## Next
+
+- [Admin UI extensions](./extensions.md) for custom React widgets, pages, field editors, and action forms
+- [Admin overview](./overview.md) for mounting, login, and CORS
+- [Admin model configuration](./models.md) for `UIOverrides` and form layout

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Gosaz Data"
+  short_description: "Define Gosaz models, relations, hooks, ORM queries, transactions, filters, and migrations."
+  default_prompt: "Help me define models, write ORM queries or transactions, or manage Gosaz migrations."

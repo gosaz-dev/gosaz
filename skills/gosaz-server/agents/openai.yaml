@@ -1,4 +1,4 @@
 interface:
-  display_name: "Gosaz Server & Config"
-  short_description: "HTTP server, middleware, Viper config, logging, and shared DB stores."
-  default_prompt: "Help me configure Gosaz's server, middleware, security secrets, logging, or shared database stores."
+  display_name: "Gosaz Server"
+  short_description: "Configure Gosaz servers, middleware, health probes, config, logging, identity, and deployment."
+  default_prompt: "Help me configure a Gosaz server, middleware, identity system, or production deployment."

@@ -1,49 +1,51 @@
 ---
 name: gosaz
-description: Contributor conventions, architecture map, and verification workflows for developing the Gosaz framework repository itself. Use when working inside the Gosaz repo on core Go packages, tests, admin UI, docs, or examples. Do NOT use for building end-user applications with Gosaz; use skills/gosaz-* instead.
+description: Contributor workflows, CI verification commands, and repository pitfalls for developing the Gosaz framework itself (core Go packages, codegen, migrations, CLI, admin React UI, docs, and releases). Use when modifying Gosaz internals, tests, admin UI, docs, or release files inside this repository. Do NOT use for building end-user applications with Gosaz; use skills/gosaz, skills/gosaz-data, skills/gosaz-api, skills/gosaz-admin, or skills/gosaz-server instead.
 license: MIT
-compatibility: Go 1.26.11+, PostgreSQL 15, Node 20+
+compatibility: Go 1.26.11+, PostgreSQL 15-16, Node 26.8.1
 metadata:
   author: gosaz-dev
-  version: "0.2"
+  version: "0.5.0"
 ---
 
-# Gosaz Contributor Conventions
+# Gosaz contributor workflows
 
-Gosaz (`github.com/gosaz-dev/gosaz`) is a schema-first, batteries-included Go web framework (ORM, migrations, React admin, DRF-style REST API, identity, and server).
+Read `AGENTS.md` first for the repository map, gate commands, framework invariants, review rules, and Git authorization boundaries. This skill covers the step-by-step workflows and pitfalls specific to changing Gosaz internals.
 
-## Core Directory Layout
+## Workflows at a glance
 
-- **Framework root (`github.com/gosaz-dev/gosaz`)**:
-  - `schema/`: Model schema DSL (`schema.Int64Field`, `ForeignKeyField`, `Meta`, `ModelHooks`)
-  - `codegen/`: AST-based code generation (`gen.go`, editable `api.go`)
-  - `orm/`: Generic `Manager[T]`, immutable `QuerySet[T]`, typed expressions, `SelectRelated`/`PrefetchRelated`
-  - `filter/`: Shared filter AST, parser, security whitelist, optimizer
-  - `db/`: PostgreSQL/SQLite connections, pooling, `WithTx`, savepoints, `db/migrate/`
-  - `admin/`: Admin registry, REST API (`admin/api/rest/`), and React 19 SPA (`admin/ui/web/`)
-  - `api/`: ViewSets, serializers, auth, permissions, throttling, content negotiation, OpenAPI
-  - `identity/`: Users, groups, permissions, bcrypt password hashing, sessions, tokens
-  - `server/`, `config/`, `stores/`, `log/`, `netutil/`, `validate/`, `errors/`, `registry/`, `utils/`
-  - `cli/`, `cmd/saz/`: Cobra CLI (`new`, `add`, `auth`, `generate`, `makemigrations`, `migrate`, `runserver`, `createsuperuser`, `check`, `test`, `shell`, `version`)
-- **Cross-module & Examples**:
-  - `tests/`: Integration (`tests/integration/`), CLI E2E (`tests/e2e/cli/`), doc samples (`tests/docsamples/`), Playwright admin E2E (`tests/e2e/admin/`)
-  - `examples/ecommerce/`: 57-model reference app across 10 apps
-- **Docs**:
-  - `docs/`: `DESIGN.md`, `PRD.md`, `ROADMAP.md`, `TECH-DEBT.md`, `BUGS.md`, `REVIEWING.md`, `RELEASING.md`, `DOCUMENTATION-POLICY.md`, `design/admin-ui-system.md`
-  - `docs-site/`: Docusaurus user documentation website (`docs-site/docs/status.md` is the canonical support contract)
+Pick the workflow that matches your change, then follow the full checklist in [references/workflows.md](references/workflows.md):
 
-## Verification Commands
+1. Adding a field type: update `schema/` (`field.go`, `fields_functional.go`), `codegen/` (`ast_fields.go`, `typed_field.go`), `db/migrate/sql/` (`postgres.go`, `sqlite.go`, `field_type_mapping_test.go`), and `docs-site/docs/reference/fields.md`.
+2. Adding a CLI command: implement under `cli/commands/<group>/`, register in `cli/commands/registry.go`, regenerate CLI reference docs with `go run ./internal/tools/clidocs`, verify `go test ./internal/tools/clidocs/`, and add CLI E2E coverage in `tests/e2e/cli/`.
+3. Adding an admin feature: update `admin/core/` or `admin/api/rest/` for Go behavior and `admin/ui/web/` for UI (follow `docs/design/admin-ui-system.md`), rebuild `admin/ui/dist/` with `npm run build`, and add Playwright coverage in `tests/e2e/admin/`.
+4. Adding a framework migration: add paired SQL files under `stores/migrations/`, `identity/migrations/`, or `audit/migrations/` in both `postgres/` and `sqlite3/` subdirectories with `-- gosaz:down` sections, and test against PostgreSQL 15 and SQLite.
+5. Adding a docs page with a docsamples test: create the Markdown page under `docs-site/docs/` with `title` and `description` frontmatter, register it in `docs-site/sidebars.js`, add an anchored extract case in `tests/docsamples/docsamples_test.go` (or `codegen/docs_code_samples_test.go` for generated model samples), and run the style, link, sample, and site-build checks.
+6. Cutting a release: update `fallbackVersion` in `cli/core/version.go`, bump `metadata.version` across all skills, move `CHANGELOG.md` `Unreleased` entries, verify release evidence and upgrade rehearsal per `docs/RELEASING.md`, and tag the merged commit.
 
-- Framework Go suite: `go test -race ./...`
-- Doc links check: `go run ./internal/tools/doclinks -root .`
-- Integration suite (requires PostgreSQL 15): `cd tests && go test -v -timeout 15m ./integration/...`
-- Doc samples suite: `cd tests && go test -v ./docsamples/...`
-- Admin UI: `cd admin/ui/web && npm run build && npm run lint && npm run test -- --run`
-- Docs site: `cd docs-site && npm run build`
-- Ecommerce example: `cd examples/ecommerce && go test ./...`
+## Pitfalls that break CI or mislead users
 
-## Git & Collaboration Rules
+- Three Go modules: `go test ./...` at the repo root skips `tests/` and `examples/ecommerce/`. Run the module-local test commands when your change affects integration, CLI E2E, doc samples, or the ecommerce example.
+- Stale `admin/ui/dist/`: the `frontend` job in `.github/workflows/test.yml` runs `npm run build` in `admin/ui/web/` and fails if `git status --porcelain admin/ui/dist` is non-empty. Rebuild and include `admin/ui/dist/` whenever `admin/ui/web/` changes.
+- Vitest watch mode: `npm test` in `admin/ui/web/` stays open in watch mode. Always pass `npm run test -- --run`.
+- Stale CLI docs: editing Cobra command names, flags, or help text without running `go run ./internal/tools/clidocs` fails `go test ./internal/tools/clidocs/`.
+- `docs-site/package.json` overrides: do not run `npm audit fix --force` in `docs-site/`. It downgrades Docusaurus without fixing the remaining dev-only advisory.
+- Missing DB skips: without `GOSAZ_REQUIRE_DB=1`, PostgreSQL tests can skip silently. Set `GOSAZ_REQUIRE_DB=1` when verifying database behavior.
 
-- Follow `AGENTS.md`: never run state-changing Git commands (`git add`, `git commit`, `git push`, `git reset`, `git clean`, branch creation) without current explicit user authorization.
-- Leave changes in the working tree unless explicitly asked to commit.
-- When authorized to commit, use Conventional Commits (`feat(subsystem): ...`, `fix(subsystem): ...`, `docs(subsystem): ...`, `test(subsystem): ...`) with no AI attribution trailers.
+## Known unimplemented or stubbed APIs
+
+Do not document these as working or rely on them in new tests until the linked GitHub issues are fixed:
+
+- `#609`: `server.RateLimit`, `server.Metrics`, and `server.ConditionalGet` are no-ops.
+- `#610`: identity `LockoutConfig`, `RateLimitConfig`, `SessionTimeout`, and `PasswordPolicy.MaxAge`/`HistoryCount` are not enforced.
+- `#611`: `api.ViewSetConfig` ignores `ListFields`, `DetailFields`, `Searchable`, and `Ordering`.
+- `#612`: API versioning `Reverse()` returns `""`.
+- `#613`: `api/errors.RedisStore` is a stub.
+- `#615`: `admin.Config.SaveModel` runs on create only, not on update.
+- `#617`: `admin.UISourceExternal` mounts nothing.
+- `#618`: `server.static_files_url` is ignored.
+
+## References
+
+- [Contributor workflows](references/workflows.md): detailed checklists for field types, CLI commands, admin features, framework migrations, doc pages, and releases.
+- [CI checklist and workflows](references/ci-checklist.md): exact CI commands, versions, environment variables, and workflow map.

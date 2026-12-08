@@ -1,59 +1,80 @@
-# AGENTS
+# AGENTS.md
 
-Portable repo map (relative paths only):
+Gosaz (`github.com/gosaz-dev/gosaz`, `v0.5.0`, Go `1.26.11+`) is a pre-1.0, schema-first Go web framework with AST code generation, a typed ORM, SQL migrations, a DRF-style REST API, identity management, and an embedded React admin panel. This file is the source of truth for agents and humans working on the Gosaz repository itself.
 
-- repository root — Go module `github.com/gosaz-dev/gosaz` (`go 1.26.11+`): `admin/`, `api/`, `cli/`, `cmd/saz/`, `codegen/`, `config/`, `db/`, `errors/`, `filter/`, `identity/`, `internal/`, `log/`, `netutil/`, `orm/`, `registry/`, `schema/`, `server/`, `stores/`, `utils/`, `validate/`
-- `tests/` — cross-module integration, CLI E2E, doc samples, and Playwright admin E2E; `examples/` — reference applications (`examples/ecommerce/`)
-- `docs/` — `DESIGN.md`, `PRD.md`, `ROADMAP.md`, `TECH-DEBT.md`, `BUGS.md`, `REVIEWING.md`, `RELEASING.md`, `DOCUMENTATION-POLICY.md`, `design/admin-ui-system.md`
-- `docs-site/` — user documentation website (Docusaurus); `.github/workflows/` — CI
-- `skills/` — public Agent Skills (`agentskills.io` standard); `.agents/skills/gosaz/` — repo contributor conventions skill
+## Repository map
 
-## Available Skills
+The repo contains three Go modules: the root module (`github.com/gosaz-dev/gosaz`), `tests/`, and `examples/ecommerce/`. Running `go test ./...` at the root does not test the other two modules.
 
-- `gosaz-cli`: `skills/gosaz-cli/SKILL.md`
-- `gosaz-models`: `skills/gosaz-models/SKILL.md`
-- `gosaz-orm`: `skills/gosaz-orm/SKILL.md`
-- `gosaz-migrations-schema`: `skills/gosaz-migrations-schema/SKILL.md`
-- `gosaz-admin`: `skills/gosaz-admin/SKILL.md`
-- `gosaz-api`: `skills/gosaz-api/SKILL.md`
-- `gosaz-identity`: `skills/gosaz-identity/SKILL.md`
-- `gosaz-server`: `skills/gosaz-server/SKILL.md`
-- `gosaz-contributor`: `skills/gosaz-contributor/SKILL.md`
-- `gosaz`: `.agents/skills/gosaz/SKILL.md`
+- Core Go packages: `admin/`, `api/`, `audit/`, `cli/`, `cmd/saz/`, `codegen/`, `config/`, `db/`, `errors/`, `filter/`, `identity/`, `internal/`, `log/`, `netutil/`, `operation/`, `orm/`, `registry/`, `schema/`, `server/`, `stores/`, `utils/`, `validate/`
+- `tests/`: cross-module integration, CLI E2E, Playwright admin E2E, and doc sample tests
+- `examples/ecommerce/`: 57-model reference application; `docs/design/`: design specs
+- `docs/`: `ARCHITECTURE.md`, `DOCS-STYLE.md`, `README.md`, `RELEASING.md`, `REVIEWING.md`, and `design/` (`design/admin-ui-system.md`)
+- `docs-site/`: Docusaurus user docs (`docs-site/docs/status.md` is the canonical support contract)
+- `skills/`: public user skills; `.agents/skills/gosaz/`: contributor skill; `.github/workflows/`: CI
 
-## Structure Rules
+## Build, test, and doc gates
 
-- Each public skill must live in its own directory under `skills/`.
-- Each skill directory must include a `SKILL.md` with YAML frontmatter (`name` matching the directory name, third-person trigger-rich `description` including negative `Do NOT use for ...` triggers, `license`, `compatibility`, `metadata`).
-- Place pure-Markdown supporting docs under `references/` within the skill directory (no Docusaurus frontmatter or MDX syntax).
-- Include `agents/openai.yaml` (using the top-level `interface:` block) and `eval_queries.json` (positive and negative trigger eval cases).
-- Keep `SKILL.md` concise (< 500 lines) and task-trigger focused.
+Run the gates that match every area you touch:
 
-## Engineering & Verification Guardrails
+- Root Go tests and vet: `go test -race ./...` and `go vet ./...`
+- Cross-module tests: `cd tests && go test ./...` (PostgreSQL 15 required for `integration/` and `e2e/cli/`; set `GOSAZ_REQUIRE_DB=1` to fail instead of skipping)
+- Doc links: `go run ./internal/tools/doclinks -root .`
+- Support matrix check: `go run ./internal/tools/capcheck`
+- CLI reference staleness: `go test ./internal/tools/clidocs/`
+- Docs style and site build: `bash docs-site/scripts/check-style.sh` and `cd docs-site && npm run build`
+- Admin UI: `cd admin/ui/web && npm run build && npm run lint && npm run test -- --run` (commit updated `admin/ui/dist/` when `admin/ui/web/` changes)
+- Example app: `cd examples/ecommerce && go test ./...`
 
-- **Toolchain & DB**: Go `1.26.11+`; PostgreSQL 15 is the primary CI-gated database (`GOSAZ_REQUIRE_DB=1`). SQLite is partially tested (SQLite migration apply is experimental). See `docs-site/docs/status.md` as the canonical support contract.
-- **Primary Keys**: Only `int64` auto-increment primary keys named `id` are supported by `orm.Manager` and `saz generate --api`.
-- **Schema DSL**: Use functional builders (`schema.StringField("name", schema.Required())`), not fluent `.Build()` chains. Embed `<Model>Generated` in model structs.
-- **Hook Order**: `BeforeCreate`/`BeforeUpdate` -> `BeforeSave` -> `Clean` -> SQL -> `AfterCreate`/`AfterSave` (`orm/hook_order_contract_test.go`).
-- **Fail loudly, never guess**: When code (generator, migrator, CLI, ORM, runtime) meets input it cannot resolve unambiguously — a relation without its column, a default it cannot evaluate, an unsupported type, missing configuration — return an explicit error. Never silently skip it, drop it, stringify it, or invent a fallback. The error names the exact location (model, field, file:line where known) and tells the user the concrete fix (e.g. `Task.list_id: ForeignKeyField "list_id" has no column; add schema.Int64Field("list_id") to Fields()`). Add a test that asserts the error. Silent "best effort" handling of this kind is a bug (see #602, #603).
-- **Verification**:
-  - Root Go tests: `go test -race ./...`
-  - Doc links: `go run ./internal/tools/doclinks -root .`
-  - Docs site: `cd docs-site && npm run build`
-  - Admin UI: `cd admin/ui/web && npm run build && npm run lint && npm run test -- --run`
-  - Example app: `cd examples/ecommerce && go test ./...`
+## Framework rules
 
-## Collaboration
+- Primary keys: `saz generate --api` requires a single `int64` auto-increment primary key named `id`; `orm.Manager` accepts any single integer primary key column name (`Manager.Get` takes `int64`) and rejects non-integer keys.
+- Schema DSL: use functional builders (`schema.StringField("name", schema.Required())`), not fluent `.Build()` chains. Models embed `<Model>Generated`.
+- Hook order: `BeforeCreate` or `BeforeUpdate` -> `BeforeSave` -> `Clean` -> SQL -> `AfterCreate` or `AfterUpdate` -> `AfterSave` (enforced by `orm/hook_order_contract_test.go`).
+- Fail loudly, never guess: when the generator, migrator, CLI, ORM, or runtime meets input it cannot resolve unambiguously (a relation without its column, a default it cannot evaluate, an unsupported type, missing configuration), return an explicit error. Never silently skip, drop, stringify, or invent a fallback. The error names the exact location (model, field, `file:line` where known) and the concrete fix, for example `Task.list_id: ForeignKeyField "list_id" has no column; add schema.Int64Field("list_id") to Fields()`. Add a test that asserts the error.
+- Database binding: generated managers and admin sites use the process-wide ORM default database (`orm.SetDefaultDB`, set by `server.WithDatabase`). Don't add per-manager `SetDB` calls in examples or scaffolds.
+- Generated files: `saz generate` overwrites `gen.go`; `saz generate --api` writes `api.go` once and preserves existing `api.go` files.
 
-- Shared workspace: preserve others' edits; own only what your task assigns.
-- State-changing Git operations (`git add`, `git commit`, `git push`, `git reset`, `git clean`, branch creation) require current explicit user authorization; read-only inspection is permitted. Never assume standing approval.
+## What agents must do
 
-## Code Review Rules
+- Read the source before claiming an API, flag, default, or behavior exists.
+- Run the build, test, and doc gates for every touched area and report the exact results.
+- Write a failing regression test first for reproducible bugs.
+- Update user docs and the `Unreleased` section of `CHANGELOG.md` in the same change when public behavior changes.
+- Keep `docs-site/docs/status.md` honest whenever a capability's support tier or tested platform changes.
+- File a GitHub issue for any framework bug or unimplemented gap discovered while working.
+
+## What agents must not do
+
+- Run state-changing git commands (`git add`, `git commit`, `git push`, `git reset`, `git clean`, branch creation) without explicit user authorization in this conversation.
+- Claim a feature the code does not implement, or document stubs as working.
+- Hand-edit generated `gen.go` files.
+- Add Go or npm dependencies without asking first.
+- Read, print, or commit `.env*`, key files, or credential stores.
+- Mention AI, agent names, model names, or `Co-Authored-By` trailers in commit messages or pull requests.
+
+## Code review rules
 
 - Trace affected runtime flows from entry point through authorization, validation, business operation, persistence, response, and UI. Trace schema generation and migrations separately.
-- Check auth, domain, and transaction invariants against `docs/DESIGN.md`.
-- Check compatibility: API, CLI, migration state, supported drivers.
+- Check auth, domain, and transaction invariants against [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- Check compatibility across API, CLI, migration state, and supported drivers.
 - Check naming, ownership, necessity, and duplication before adding code.
-- Cite evidence: tests run, files/lines observed, and gaps left uncovered.
-- Use [the full review passes](docs/REVIEWING.md) and [documentation index](docs/README.md).
-- For admin UI changes, read [the visual system](docs/design/admin-ui-system.md).
+- Cite evidence: tests run, files and lines observed, and gaps left uncovered.
+- Follow [docs/REVIEWING.md](docs/REVIEWING.md) and [docs/README.md](docs/README.md); read [docs/design/admin-ui-system.md](docs/design/admin-ui-system.md) before changing `admin/ui/web/`.
+
+## Skills
+
+User skills (for building end-user Gosaz apps):
+
+- `skills/gosaz`: CLI workflow, scaffolding, configuration, and subsystem routing
+- `skills/gosaz-data`: schema DSL, codegen, ORM, relations, transactions, filters, and migrations
+- `skills/gosaz-api`: REST router, ViewSets, serializers, auth, permissions, throttling, errors, and OpenAPI
+- `skills/gosaz-admin`: admin site, model config, actions, permissions, stores, and UI extensions
+- `skills/gosaz-server`: server, middleware, identity, health checks, operations, audit log, and deployment
+
+Contributor skill (for this repository): `.agents/skills/gosaz`.
+
+Skill structure rules (checked by `go run ./internal/tools/skillcheck -root .`):
+
+- Each skill directory contains `SKILL.md` (under 500 lines), `agents/openai.yaml` (top-level `interface:` block), and `eval_queries.json` (positive and negative trigger cases).
+- `SKILL.md` frontmatter requires `name` (matching the directory name), third-person `description` with `Do NOT use for ...`, `license`, `compatibility`, `metadata.author`, and `metadata.version` equal to the release version in `cli/core/version.go`.

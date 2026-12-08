@@ -1,137 +1,174 @@
 ---
-sidebar_position: 12
-title: Go database migrations and disaster recovery
-sidebar_label: Migrations & Disaster Recovery
-description: Generate, apply, inspect, and recover Gosaz SQL migrations.
-image: /social-card.png
+title: Migrations
+description: Generate, apply, inspect, lint, and recover single-file SQL and Go migrations in Gosaz.
 ---
 
-# Migrations & Disaster Recovery
+# Migrations
 
-Gosaz generates SQL migrations from Go model ASTs and reconstructs schema state from the migration files. A migration is one file named `000001_name.sql`; it can contain both the up and down SQL. `saz migrate up` executes four independent streams in this order: embedded framework migrations (`gosaz_framework_migrations`), built-in identity migrations when identity is enabled (`gosaz_identity_migrations`), audit migrations (`gosaz_audit_migrations`), and application migrations from `./migrations` (or `--path`). Each stream tracks its own ledger.
+Gosaz manages schema changes with single-file numbered migrations (`000001_name.sql`) and optional Go data migrations (`000002_backfill.go`). Automatic generation parses Go model ASTs and diffs them against schema state replayed from existing `.sql` files on disk.
 
-## Generate and apply
+## Generate migrations with `saz makemigrations`
+
+`saz makemigrations <name>` writes the next sequential file into `./migrations` (override with `--path`). Choose one mode:
+
+- Default (no mode flag) or `--empty`: creates a blank SQL migration file.
+- `--auto`: diffs model ASTs under `--models` (default `./models`, walked recursively) against replayed up SQL from `--path`. Writes nothing if no executable changes are detected.
+- `--go`: creates a Go data-migration skeleton (`00000N_<name>.go`) and generates `registry.go` in the migrations directory if absent.
+
+`--auto`, `--empty`, and `--go` are mutually exclusive. Pass `--with-down` to include a `-- gosaz:down` section (or a Go down callback); without it, the generated migration is forward-only.
+
+When `--auto` detects a dropped and added column with a matching definition, it stops before writing a file. Confirm a rename with `--rename table.old:new` (repeatable), or pass `--no-rename` to keep the add/drop SQL. For multi-package apps, point `--models` at the parent directory containing all model packages so sibling tables are not treated as removals.
 
 ```bash
-saz makemigrations initial --auto --models ./app/blog
+saz makemigrations initial --auto --models ./app --with-down
 saz migrate up --dry-run
 saz migrate up
 saz migrate status
-saz migrate rollback
 ```
 
-`makemigrations` requires a name and writes the next numbered file. `--auto` diffs models against migrations; `--empty` creates a blank SQL migration; `--go` creates a Go data-migration skeleton (and `migrations/registry.go` if absent); `--with-down` adds a rollback section or Go down callback. Without down SQL/callback, a migration is forward-only. Go migrations are **data-only** (keep DDL in `.sql` files so schema diffs stay accurate). When `--auto` finds a dropped and added column with the same definition, it stops before writing a file. Confirm the data-preserving operation with `--rename customers.name:full_name` (repeat `--rename` for more columns), or pass `--no-rename` to deliberately keep the destructive add/drop migration and its warning. When `./migrations` contains `.go` migrations, `saz migrate ...` delegates to `go run ./cmd/server migrate ...` (configurable via `--app-cmd`), while `./myapp migrate ...` runs embedded SQL and Go migrations directly in production with no Go toolchain required. A hand-written SQL file can use this form:
+## SQL file format
+
+A SQL migration is one file containing up statements and an optional rollback section after `-- gosaz:down`:
 
 ```sql
--- SQL before the down directive is applied by migrate up.
-CREATE TABLE widgets (id BIGINT PRIMARY KEY);
+CREATE TABLE widgets (
+    id BIGINT PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
+    name VARCHAR(120) NOT NULL
+);
 
 -- gosaz:down
 DROP TABLE widgets;
 ```
 
-`-- gosaz:down` separates the rollback statements. The `-- gosaz:txmode none` header opts out of the default per-file transaction; use it for PostgreSQL statements that cannot run inside a transaction, such as `CREATE INDEX CONCURRENTLY`. This mode is unsupported for SQLite. A failure in a non-transactional migration can leave partial changes, which must be inspected and repaired before recovery.
+By default, the runner executes each file inside one transaction (`txmode file`). Add `-- gosaz:txmode none` at the top of a file for PostgreSQL statements that cannot run inside a transaction, such as `CREATE INDEX CONCURRENTLY`. SQLite rejects `txmode none`.
 
-Generated and handwritten SQL is committed alongside the models. Review it before applying, especially operations that can delete data. `saz migrate up` blocks detected destructive operations unless `--allow-destructive` is supplied. When branch merges leave pending versions below the applied version, the default is to refuse; after reviewing the order, `--allow-out-of-order` permits application.
+The recorded up checksum is a SHA-256 hash of the effective transaction mode and trimmed up SQL. Do not edit an applied migration file; add a new migration instead.
 
-## Safe schema changes
+Custom PostgreSQL types (`CREATE TYPE`, `CREATE DOMAIN`, `CREATE EXTENSION`) belong in a handwritten SQL migration before the generated table migration that references them. Replay skips those setup statements and preserves the column type text. Changing an existing column to or from a custom type is not auto-generated because the cast is application-specific; write `ALTER TABLE ... ALTER COLUMN ... TYPE ... USING ...` in a manual migration. `saz migrate lint` flags `ALTER COLUMN ... TYPE` targeting a custom type without `USING`.
 
-Treat generated SQL as a proposal and review it against the live data and deployment plan. For probable column renames, use `--rename table.old:new`; unrelated field or table changes can still be represented as a drop and an add, so write an explicit data-preserving migration when the data must move. Adding constraints can fail on existing rows; clean or backfill those rows before enforcing the constraint. Take a database backup before production changes. Down SQL is not a backup and cannot restore dropped data.
+## Migration streams and execution order
 
-For multi-package applications, point `--models` at the parent directory containing the complete model tree (e.g., `--models ./app`, since AST parsing walks subdirectories recursively) rather than a single subpackage, so sibling tables are not mistaken for removals.
+`saz migrate up` and `saz migrate to <version>` run four independent streams in fixed order, each with its own ledger:
 
-### Custom PostgreSQL types
+1. Framework store tables (`gosaz_framework_migrations`)
+2. Built-in identity tables (`gosaz_identity_migrations`), included when `identity.enabled` is true in config or `--identity` is passed on the command line
+3. Audit log tables (`gosaz_audit_migrations`)
+4. Application migrations (`gosaz_migrations`)
 
-Create PostgreSQL objects that define a column type in a handwritten SQL
-migration before the generated migration that creates a table using it. This
-includes `CREATE TYPE`, `CREATE EXTENSION`, and `CREATE DOMAIN`:
+Each stream also maintains a `<ledger_table>_meta` table (for example `gosaz_migrations_meta`). On PostgreSQL, the ledger schema defaults to `current_schema()` and falls back to `public` unless `--schema` is set.
 
-```sql
--- 000001_short_code_type.sql
-CREATE DOMAIN short_code AS varchar(16);
+`saz migrate rollback` reverts only the application stream (`gosaz_migrations`). It does not roll back framework, identity, or audit migrations.
 
--- gosaz:down
-DROP DOMAIN short_code;
-```
+## CLI subcommands
 
-After that migration exists, declare the field with
-`schema.TypedField[ShortCode]("code", "short_code", ...)` and run
-`makemigrations --auto`. Migration-state replay recognizes the preceding type
-setup while the generated table migration records the column's exact SQL type.
+Every subcommand under `saz migrate` (alias `saz migrations`) as implemented in `cli/commands/migrations/`:
 
-Changing a column to or from a custom type is not auto-generated because the
-correct data conversion is application-specific. `makemigrations --auto` stops
-with an error such as:
-
-```text
-custom column type change posts.body: CITEXT -> TEXT needs a handwritten USING cast; write it in a SQL migration (saz makemigrations <name> --empty) and re-run
-```
-
-Create the migration and write the conversion explicitly:
-
-```bash
-saz makemigrations body_to_text --empty
-```
-
-```sql
-ALTER TABLE posts
-    ALTER COLUMN body TYPE text USING body::text;
-```
-
-After applying that migration, the SQL parser records the new type, so the next
-automatic run is a no-op. `saz migrate lint` also reports an error when an
-`ALTER COLUMN ... TYPE` targets a custom type without an explicit `USING`
-clause.
-
-Type comparison is case- and whitespace-insensitive outside quoted identifiers,
-preserves modifiers and array dimensions, and recognizes these builder types:
-`BIGINT`, `INTEGER`, `SMALLINT`, `TEXT`, `VARCHAR`, `CHAR`, `BOOLEAN`, `REAL`,
-`DOUBLE PRECISION`, `FLOAT`, `NUMERIC`, `DATE`, `TIMESTAMP` and its time-zone
-forms, `TIME` and its time-zone forms, `UUID`, `JSON`, `JSONB`, `BYTEA`, and
-`BLOB`. PostgreSQL aliases canonicalize as follows:
-
-| Accepted spelling | Compared as |
+| Command | Behavior |
 | --- | --- |
-| `INT8` | `BIGINT` |
-| `INT4`, `INT` | `INTEGER` |
-| `INT2` | `SMALLINT` |
-| `BOOL` | `BOOLEAN` |
-| `FLOAT8` | `DOUBLE PRECISION` |
-| `FLOAT4` | `REAL` |
-| `TIMESTAMPTZ` | `TIMESTAMP WITH TIME ZONE` |
-| `TIMETZ` | `TIME WITH TIME ZONE` |
-| `CHARACTER VARYING` | `VARCHAR` |
-| `DECIMAL` | `NUMERIC` |
+| `saz migrate up` (alias `apply`) | Applies pending framework, optional identity, audit, and app migrations. Flags: `--dry-run`, `--allow-destructive`, `--allow-out-of-order`, `--identity`, plus ledger flags. |
+| `saz migrate to <version>` | Applies framework, optional identity, audit, and app migrations through `<version>`. Fails if `<version>` is below the current applied version. |
+| `saz migrate rollback` | Reverts applied app migrations using `--steps N` (default `1`) or `--to <version>` (`0` reverts all; nonzero target must already be applied). Requires down SQL or a Go down callback for every reverted version. |
+| `saz migrate status` | Lists migration files and reports app, framework, and identity ledger status (falls back to file-only output if the DB is unavailable; does not report audit stream status). |
+| `saz migrate show [version]` | With no argument, previews the pending `--auto` diff (`--models`, `--sql`, `--verbose`). With `<version>`, prints that file's metadata, checksum, ledger status, and SQL. |
+| `saz migrate lint` | Runs offline checks on `--path` (`--verbose` prints SQL parse diagnostics) and exits non-zero on errors. |
+| `saz migrate makemigrations <name>` | Same command as top-level `saz makemigrations <name>`. |
+| `saz migrate identity` | Applies only the built-in identity stream (`gosaz_identity_migrations`). |
+| `saz migrate recover` | Inspects incomplete app ledger entries and resolves them with `--version <v>` plus `--mark-applied` or `--delete-failed`, or runs `--verify`. |
+| `saz migrate baseline` | Verifies recorded app up checksums via `Plan`. `--adopt` is unavailable and returns an error. |
+| `saz migrate force <version>` | Unavailable stub. Directs you to `saz migrate recover`. |
+| `saz migrate fake [version]` | Unavailable stub. Returns an error directing you to `saz migrate up` or `saz migrate recover`. |
+| `saz migrate squash <start> <end> <name>` | Not implemented stub. Returns a not-implemented error. |
 
-`pg_catalog` qualification is treated as the built-in type. Other
-schema-qualified names, such as `public.short_code`, remain custom types.
+Ledger flags shared by `up`, `to`, `rollback`, `status`, `recover`, and `baseline`:
 
-## Database target and safeguards
+- `--path`: migrations directory (default `./migrations`; rejected when running embedded migrations from an app binary)
+- `--schema`: PostgreSQL schema for ledger and advisory lock
+- `--direct-dsn`: PostgreSQL-only direct connection string used for all four streams (for setups where the app DSN points at a pooler or replica)
+- `--lock-wait`: advisory lock wait timeout (default `15m`)
+- `--ddl-lock-timeout`: PostgreSQL `SET LOCAL lock_timeout` per migration
+- `--statement-timeout`: PostgreSQL statement timeout per migration
+- `--app-cmd`: Go package path for delegating Go migrations (default `./cmd/server`, or `migrate.app_cmd` in config)
 
-`saz migrate up --direct-dsn "$MIGRATION_DSN"` uses the supplied PostgreSQL connection for all four migration streams. This is intended for deployments where the application's normal DSN targets a read replica or a connection pooler that should not run schema changes. The flag is PostgreSQL-only. Before PostgreSQL writes, the runner checks that the target is not in recovery and is not transaction-read-only; PostgreSQL application migrations are serialized with an advisory lock. These checks do not replace selecting the intended primary database and verifying the target. `saz migrate up` and `saz migrate to` also accept `--lock-wait`, `--ddl-lock-timeout`, and `--statement-timeout`.
+`saz migrate up --dry-run` previews at most 20 lines of SQL per pending `.sql` file and prints metadata only for `.go` migrations. `saz migrate up` blocks detected destructive SQL (and Go migrations marked with `runner.WithGoDestructive()`) unless `--allow-destructive` is set, and rejects versions lower than the highest applied version unless `--allow-out-of-order` is set.
 
-The application ledger is `gosaz_migrations` (with format metadata in `gosaz_migrations_meta`, pinned to `--schema` on PostgreSQL, defaulting to `current_schema()` or `public` when unset). It records the version, application sequence, name, direction, status, up checksum, statement progress, errors, and timing. Applied up checksums are checked before further application or rollback. Do not edit an applied migration; add a new one instead. `saz migrate status` reports files, ledger state and pending work. `saz migrate recover --verify` verifies recorded up checksums.
+## Go migrations
 
-### Pre-v1 ledger reset
+Use `--go` for data backfills that need Go logic. Keep schema DDL in `.sql` files because `--auto` replays only `.sql` files.
 
-The native engine is incompatible with the previous `schema_migrations` and `gosaz_migration_checksums` ledgers, and with a `gosaz_framework_migrations` table written by v0.2.0. **Before using this migration engine on a database migrated by the old engine, back up required data and recreate the database/schema, then reapply the single-file migrations.** The new engine stops when it finds any of these tables; it does not convert or adopt old ledger rows. Restore only your application tables' data (for example `pg_restore --data-only -t <table>`), then move each identity column's sequence past the restored rows with `SELECT setval(pg_get_serial_sequence('<table>', 'id'), (SELECT max(id) FROM <table>));`. The framework and identity streams also use their own migration state, so include their data and migrations in your recovery plan.
+```go
+package migrations
 
-## Recovery
+import (
+	"context"
 
-When a migration fails, the ledger records an incomplete entry and blocks subsequent writes until resolved. Inspect both the database and `saz migrate recover` output. If the up changes are fully present, verify the original up checksum and use `saz migrate recover --path ./migrations --version <version> --mark-applied`. If the changes are absent, use `--delete-failed` instead. Do not mark an absent migration applied or delete an entry while its changes remain. Non-transactional migrations may have partially executed, so determine their actual state before choosing either action.
+	"github.com/gosaz-dev/gosaz/db/migrate/runner"
+)
 
-```bash
-saz migrate recover
-saz migrate recover --path ./migrations --version 3 --mark-applied
-# or, only after confirming the up changes are absent:
-saz migrate recover --path ./migrations --version 3 --delete-failed
-saz migrate recover --verify
+func init() {
+	Register(runner.NewGoMigration(2, "backfill_slugs", up000002BackfillSlugs,
+		runner.WithGoDown(down000002BackfillSlugs),
+	))
+}
+
+func up000002BackfillSlugs(ctx context.Context, db runner.DBTX) error {
+	_, err := db.ExecContext(ctx, "UPDATE products SET slug = lower(sku) WHERE slug = ''")
+	return err
+}
+
+func down000002BackfillSlugs(ctx context.Context, db runner.DBTX) error {
+	return nil
+}
 ```
 
-`saz migrate rollback --steps 1` rolls back in reverse application order. `--to <version>` rolls back applied application migrations above the target. Rollback requires down SQL for every selected migration; framework and identity streams are not rolled back by this command.
+For large backfills that should commit in chunks, use `runner.NewGoBatchMigration(version, name, fn, ...)` (`txmode none`), which receives a `runner.BatchHandle` with `InTx(ctx, func(runner.DBTX) error)` and accepts `runner.WithGoBatchDown(...)` and `runner.WithGoDestructive()`.
 
-## SQLite status
+Go migration checksums hash only the migration identity (`go:v1`, version, name, txmode), not the Go function body.
 
-SQLite migration apply remains experimental. Transactions are used by default; `txmode none` is rejected. For each SQLite migration step, the runner follows SQLite's documented `ALTER TABLE` procedure on the pinned connection: it executes `PRAGMA foreign_keys = OFF` before `BEGIN IMMEDIATE`, runs the migration, validates integrity with `PRAGMA foreign_key_check` before `COMMIT` (rolling back on any violation), and restores `PRAGMA foreign_keys = ON` after commit or rollback. This keeps table-rebuild migrations from cascade-deleting child rows and allows parent/child rollbacks safely. SQLite cannot add or change many existing constraints and columns without a table rebuild, so inspect generated SQL and write rebuild migrations explicitly where needed. Run one migration process at a time for SQLite databases.
+When `./migrations` contains `.go` files (other than `registry.go` and `*_test.go`), `saz migrate` subcommands `up`, `to`, `status`, `rollback`, `recover`, and `baseline` delegate to `go run <app-cmd> migrate ...`. Your `main.go` must call `appcli.Handle(cfg, migrations.Source(), os.Args[1:])` after loading config and before starting the server so it answers the `migrate __protocol` handshake. Delegated mode rejects a custom `--path` outside `./migrations`. In production, run your compiled binary directly (`./myapp migrate up`) with no Go toolchain installed.
 
-See the [support contract](/docs/status/#migrations-api-admin-and-identity) for current test coverage and platform status.
+## Locking and bookkeeping
+
+Before writing to PostgreSQL, the runner pins a session connection, verifies `pg_is_in_recovery()` is false and `transaction_read_only` is not `on`, and acquires a session advisory lock keyed by the FNV-64a hash of `database:schema:table`.
+
+The application ledger (`gosaz_migrations`) stores `version`, `applied_seq`, `name`, `direction`, `status` (`running`, `applied`, `failed`), `up_sha256`, `applied_statements`, `total_statements`, `error_message`, `execution_ms`, and `applied_at`.
+
+If `gosaz_migrations` does not exist yet and the runner finds a legacy `schema_migrations` table with `(version, dirty)` columns (or `gosaz_migration_checksums`, or an incompatible ledger table missing the 11 required columns), it stops with `runner.ErrLegacyLedger` rather than adopting old rows.
+
+## SQLite limits
+
+:::warning
+SQLite migration apply is experimental. See [Support contract](./status.md) for current platform coverage.
+:::
+
+- `txmode none` is rejected on SQLite.
+- For each migration step on the pinned connection, the runner checks whether `PRAGMA foreign_keys` is currently enabled, sets `PRAGMA foreign_keys = OFF` before `BEGIN IMMEDIATE`, runs the migration, validates integrity with `PRAGMA foreign_key_check` before `COMMIT` (rolling back on violations), and restores `PRAGMA foreign_keys = ON` only if it was enabled beforehand.
+- SQLite cannot alter many existing columns or constraints in place; write explicit table-rebuild migrations where needed and run only one migration process at a time.
+
+## Recovery after a failed migration
+
+A failed transactional (`txmode file`) migration rolls back both its SQL and the ledger write, leaving no dirty row in `gosaz_migrations`.
+
+A failed non-transactional (`txmode none`) migration records a `running` or `failed` row in `gosaz_migrations` and blocks subsequent applies until you resolve it:
+
+1. Inspect the incomplete entry with `saz migrate recover` and inspect the database directly to see which statements actually ran.
+2. If all up changes are present and the migration file still matches its recorded up checksum, mark it applied:
+
+```bash
+saz migrate recover --path ./migrations --version 3 --mark-applied
+```
+
+3. If the up changes are absent (or you reverted partial changes manually), delete the incomplete entry:
+
+```bash
+saz migrate recover --path ./migrations --version 3 --delete-failed
+```
+
+4. Verify the ledger state with `saz migrate recover --verify`. (`--verify` runs `app.Plan`, so it fails on checksum mismatches, dirty entries, or pending destructive SQL.)
+
+Programmatic callers can preview diffs with `generate.MigrationGenerator.Plan` and gate application startup on applied migrations with `(*runner.Runner).CheckMigrated(ctx)`.
+
+## Next
+
+- [Models](./models.md): schema declarations that feed `makemigrations --auto`
+- [Support contract](./status.md): PostgreSQL vs SQLite migration guarantees
+- [CLI reference](./reference/cli.md): full `saz` command list

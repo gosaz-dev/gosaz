@@ -1,131 +1,107 @@
 ---
-sidebar_position: 6
-title: Go REST API throttling and rate limiting
-sidebar_label: API Throttling & Rate Limiting
-description: Rate limiting API requests with fixed-window throttles, shared database counters and HTTP 429 responses.
-image: /social-card.png
+title: Throttling
+description: Limit API request rates with fixed-window throttles, shared database counters, and HTTP 429 responses.
 ---
 
-# API Throttling & Rate Limiting
+# Throttling
 
-Throttles cap how many requests a client may make in a time window. They run
-after authentication and permissions, before the view, and a request over the
-limit is answered with `429 Too Many Requests`.
+Throttles cap how many requests a client can make in a fixed time window. They run on `BaseViewSet` actions after authentication and permissions, before the view executes, and answer over-limit requests with `429 Too Many Requests`.
 
----
+## Attach throttles
+
+Set throttles on one viewset or as the global default for viewsets whose `Throttles` field is `nil`:
+
+```go
+package catalog
+
+import (
+	"github.com/gosaz-dev/gosaz/api"
+	"github.com/gosaz-dev/gosaz/api/throttling"
+)
+
+func configureThrottling(vs *api.BaseViewSet) {
+	// Default for viewsets that leave Throttles nil.
+	api.SetDefaultThrottles(throttling.NewUserRateThrottle("1000/hour"))
+
+	// Override on one viewset: every throttle in the slice must allow the request.
+	vs.Throttles = []throttling.Throttle{
+		throttling.NewAnonRateThrottle("60/min"),
+		throttling.NewUserRateThrottle("1000/hour"),
+	}
+}
+```
+
+A `nil` slice on `vs.Throttles` inherits the global defaults from `api.SetDefaultThrottles`. A non-nil empty slice (`vs.Throttles = []throttling.Throttle{}`) disables throttling for that viewset even when defaults are configured.
+
+When multiple throttles are attached, `throttling.CheckThrottles` checks them in order and stops at the first denial.
 
 ## Built-in throttles
 
-Package `github.com/gosaz-dev/gosaz/api/throttling` provides two throttles:
+Package `github.com/gosaz-dev/gosaz/api/throttling` provides two fixed-window throttles:
 
-| Constructor | Counts requests per | Bucket key |
-| --- | --- | --- |
-| `throttling.NewAnonRateThrottle(rate)` | client IP, for every request | `throttle_anon_<ip>` |
-| `throttling.NewUserRateThrottle(rate)` | authenticated user ID, or client IP when there is no user | `throttle_user_<id or ip>` |
+| Constructor | Counts per | Bucket key | Default store namespace |
+|---|---|---|---|
+| `throttling.NewAnonRateThrottle(rate)` | Client IP on every request | `throttle_anon_<ip>` | `anon/<rate>` |
+| `throttling.NewUserRateThrottle(rate)` | Authenticated user ID, or client IP when unauthenticated | `throttle_user_<id or ip>` | `user/<rate>` |
 
-The client IP honors `X-Forwarded-For` and `X-Real-IP` only from peers listed
-in `server.trusted_proxies`. Behind a reverse proxy, list it there, or every
-client shares the proxy's address and its budget.
+`AnonRateThrottle` counts every request passing through it, including authenticated requests, keyed by client IP. `UserRateThrottle` extracts the user ID from `GetID()` or struct field `ID` / `Id`, falling back to the client IP when no user is attached.
 
----
-
-## Attaching throttles
-
-Set them on one viewset, or as the default for every viewset whose
-`Throttles` is `nil`:
-
-```go
-import (
-    "github.com/gosaz-dev/gosaz/api"
-    "github.com/gosaz-dev/gosaz/api/throttling"
-)
-
-// One viewset: both throttles must allow the request.
-viewSet.Throttles = []throttling.Throttle{
-    throttling.NewAnonRateThrottle("60/min"),
-    throttling.NewUserRateThrottle("1000/hour"),
-}
-
-// Every viewset that has not set Throttles.
-api.SetDefaultThrottles(throttling.NewUserRateThrottle("1000/hour"))
-```
-
-A non-nil empty slice, `viewSet.Throttles = []throttling.Throttle{}`, turns
-throttling off for that viewset even when defaults are set.
-
----
+Client IP extraction uses `netutil.ClientIP(r, netutil.TrustedProxies())`, which honors `X-Forwarded-For` and `X-Real-IP` only from peers listed in `server.trusted_proxies`. Behind a reverse proxy, add the proxy address or CIDR to `server.trusted_proxies` so clients do not share one IP bucket.
 
 ## Rate syntax
 
-A rate is `<number>/<period>`, where the period is `sec`, `min`, `hour` (or
-`hr`) or `day`; longer spellings such as `second` or `minute` also work.
+A rate string has the form `<limit>/<period>`, where `<period>` is matched case-insensitively by prefix:
 
-- `"10/sec"`: 10 requests per second
-- `"60/min"`: 60 requests per minute
-- `"1000/hour"`: 1,000 requests per hour
-- `"10000/day"`: 10,000 requests per day
+- `sec`: 1 second (`"10/sec"`, `"10/second"`)
+- `min`: 1 minute (`"60/min"`, `"60/minute"`)
+- `hour` or `hr`: 1 hour (`"1000/hour"`, `"1000/hr"`)
+- `day`: 24 hours (`"10000/day"`, `"10000/days"`)
 
-Windows are fixed: the count for a key starts at its first request and resets
-when the window ends. A rate that does not parse makes every request through
-that throttle fail with an error instead of being counted, so check rates in a
-test.
+Windows are fixed: the counter for a key starts on its first request and resets when the window ends.
 
----
+:::warning
+`NewAnonRateThrottle` and `NewUserRateThrottle` do not return an error on an unparseable rate string. Instead, the parse error is stored on the throttle and returned on every request, causing `500` responses. Validate your rate strings in tests.
+:::
 
-## Where counts are kept
+## Backing stores
 
-A throttle without a store of its own counts in the default store, which lives
-in the `gosaz_rate_limits` table in the application database. Every instance
-connected to the database shares one count. See [the deployment guide](/docs/deployment/)
-for setting it up.
+A throttle without an explicit store resolves its counter through the process-wide default store factory:
 
-If the database cannot be reached, or does not answer within two seconds
-(`stores.DefaultQueryTimeout`), the request is allowed and the error is
-logged: a database outage does not turn into refused requests. When the
-client disconnects during the check, the query stops and the request is
-refused without a log line.
+- In standalone tests or without `server.NewServer`, the default factory is `nil`, which creates an in-memory fixed-window counter per throttle.
+- When you start a server with `server.NewServer(cfg, settings, logger, server.WithDatabase(db))` (or with the ORM default database set), Gosaz calls `throttling.SetDefaultStoreFactory` so every default-store throttle uses `stores.Stores.RateLimiter("api:"+name, limit, window)` backed by the `gosaz_rate_limits` table. All instances sharing that database share the same counters. Run `saz migrate up` before startup so the framework store tables exist.
 
-The default store is process-wide, configured by `server.NewServer` using the
-database passed to `server.WithDatabase`.
+`throttling.SetDefaultStoreFactory` applies to throttles created both before and after the call (they switch on their next request). Passing `nil` restores the in-memory default.
 
-### A store of your own
+### Database timeouts and failure behavior
 
-`WithStore` gives one throttle its own store:
+`*stores.RateLimiter` enforces `stores.DefaultQueryTimeout` (2 seconds) per check; call `WithTimeout(d)` to change it, or pass `0` to rely only on the request context.
+
+If the database is unreachable or times out, the error is logged and the request is allowed so a database outage does not block API traffic. If the client disconnects while the check is in flight (`r.Context().Err() != nil`), the query is canceled and the request is refused without logging.
+
+### Custom stores
+
+Pass a custom store to one throttle with `WithStore`, `NewAnonRateThrottleWithStore(rate, store)`, or `NewUserRateThrottleWithStore(rate, store)`:
 
 ```go
-throttle := throttling.NewUserRateThrottle("100/min").WithStore(myStore)
+throttle := throttling.NewUserRateThrottle("100/min").WithStore(customStore)
 ```
 
-A store implements `throttling.Store`:
+Implement `throttling.Store` for in-memory backends, or `throttling.ContextStore` for backends that perform I/O:
 
 ```go
 type Store interface {
-    Allow(key string) (allowed bool, retryAfter time.Duration)
+	Allow(key string) (allowed bool, retryAfter time.Duration)
 }
-```
 
-A store that does I/O should also implement `throttling.ContextStore`.
-Throttles then call `AllowContext` with the request's context, so the check
-stops when the client goes away; that request is refused. Any other error
-allows the request and is logged:
-
-```go
 type ContextStore interface {
-    Store
-    AllowContext(ctx context.Context, key string) (allowed bool, retryAfter time.Duration, err error)
+	Store
+	AllowContext(ctx context.Context, key string) (allowed bool, retryAfter time.Duration, err error)
 }
 ```
-
-`*stores.RateLimiter` (from `stores.Stores.RateLimiter`) implements both.
-Its `WithTimeout` changes the two-second bound per check; zero leaves only
-the request's context to bound it.
-
----
 
 ## Rate limit response (`429`)
 
-A throttled request gets a problem response with a `Retry-After` header
-giving the seconds until the window ends:
+An over-limit request returns `429 Too Many Requests` as an RFC 7807 problem response with a `Retry-After` header containing the whole seconds until the window resets:
 
 ```http
 HTTP/1.1 429 Too Many Requests
@@ -137,18 +113,18 @@ Retry-After: 42
   "title": "Rate Limit Exceeded",
   "status": 429,
   "detail": "Request was throttled",
-  "instance": "/api/products/",
+  "instance": "/api/v1/products/",
   "code": "RATE_LIMIT_EXCEEDED",
-  "meta": {"retry_after_seconds": 42}
+  "meta": {
+    "retry_after_seconds": 42
+  }
 }
 ```
 
-The `type` base URL defaults to `https://api.example.com/problems`; set yours
-with `errors.SetTypeBaseURL` from `github.com/gosaz-dev/gosaz/api/errors`.
+Configure the problem `type` base URL with `errors.problem_details.type_base_url` (or `HandlerConfig.TypeBaseURL`), and control the `Retry-After` header with `errors.http.include_retry_after` (defaults to `true`). See [Errors](./errors.md) for error configuration.
 
----
+## See also
 
-## Next steps
-
-- **[Permissions](/docs/api/permissions/)**: role and scope checks.
-- **[Security settings](/docs/server/security/)**: CSRF and cookie protection.
+- [Permissions](./permissions.md)
+- [Errors](./errors.md)
+- [Security](../security.md)

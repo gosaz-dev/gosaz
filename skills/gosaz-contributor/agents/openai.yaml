@@ -1,4 +1,0 @@
-interface:
-  display_name: "Gosaz Contributor"
-  short_description: "Contributor workflow for Gosaz internals, tests, docs, and CI checks."
-  default_prompt: "Help me contribute to the Gosaz framework: tests, docs site, admin UI, CI/security checks, and required validations."
