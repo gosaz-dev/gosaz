@@ -13,24 +13,24 @@ type AnonRateThrottle struct {
 	Scope    string
 	store    Store // set by WithStore; nil uses the default factory
 	defaults *defaultStore
-	parseErr error
 }
 
 // NewAnonRateThrottle creates a new anonymous rate throttle.
+// It panics if rate is invalid; use ValidateRate to check rates that come from configuration.
 func NewAnonRateThrottle(rate string) *AnonRateThrottle {
 	limit, window, err := parseRate(rate)
-	throttle := &AnonRateThrottle{
+	if err != nil {
+		panic("throttling: " + err.Error())
+	}
+	return &AnonRateThrottle{
 		Rate:     rate,
 		Scope:    "anon",
-		parseErr: err,
+		defaults: &defaultStore{name: "anon/" + rate, limit: limit, window: window},
 	}
-	if err == nil {
-		throttle.defaults = &defaultStore{name: "anon/" + rate, limit: limit, window: window}
-	}
-	return throttle
 }
 
 // NewAnonRateThrottleWithStore creates a new anonymous rate throttle with a custom store.
+// It panics if rate is invalid; use ValidateRate to check rates that come from configuration.
 func NewAnonRateThrottleWithStore(rate string, store Store) *AnonRateThrottle {
 	throttle := NewAnonRateThrottle(rate)
 	throttle.store = store
@@ -45,9 +45,6 @@ func (t *AnonRateThrottle) WithStore(store Store) *AnonRateThrottle {
 
 // AllowRequest checks whether the anonymous request should be allowed.
 func (t *AnonRateThrottle) AllowRequest(r *http.Request, view interface{}) (bool, time.Duration, error) {
-	if t.parseErr != nil {
-		return true, 0, t.parseErr
-	}
 	store := t.store
 	if store == nil && t.defaults != nil {
 		store = t.defaults.get()
