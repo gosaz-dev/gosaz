@@ -132,8 +132,8 @@ func (r *Router) WithAdminPrefix(prefix string) *Router {
 // RegisterRoutes registers all admin routes
 func (r *Router) RegisterRoutes(router chi.Router) {
 	router.Route(r.prefix, func(sub chi.Router) {
-		// Middleware
-		sub.Use(middleware.Logger)
+		// Middleware. Request logging is handled once by the server's
+		// structured log.Middleware; do not add chi's stdlib logger here.
 		sub.Use(middleware.Recoverer)
 		sub.Use(cors.Handler(cors.Options{
 			// Echo back the request origin instead of "*": the Fetch spec
