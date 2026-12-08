@@ -45,13 +45,11 @@ done
 
 ## What each user skill covers
 
-| Skill | Covers |
-| --- | --- |
-| `skills/gosaz` | Project scaffolding (`saz new`, `saz add`), CLI workflow, configuration, and routing to the other Gosaz skills |
-| `skills/gosaz-data` | Functional schema DSL, AST codegen (`saz generate`), typed `orm.Manager` and `QuerySet`, relations, transactions, filters, and migrations |
-| `skills/gosaz-api` | `api.Router`, ViewSets, serializers, authentication, permissions, throttling, pagination, RFC 7807 errors, and OpenAPI |
-| `skills/gosaz-admin` | `admin.Site`, `admin.Config[T]`, custom actions, object permissions, database-backed stores, and UI extensions |
-| `skills/gosaz-server` | `server.NewServer`, middleware, identity (`saz auth`, `identity.SetupIdentitySystem`), health checks, operations, audit log, and deployment |
+- `skills/gosaz`: project scaffolding (`saz new`, `saz add`), CLI workflow, configuration, and routing to the other Gosaz skills.
+- `skills/gosaz-data`: functional schema DSL, AST codegen (`saz generate`), typed `orm.Manager` and `QuerySet`, relations, transactions, filters, and migrations.
+- `skills/gosaz-api`: `api.Router`, ViewSets, serializers, authentication, permissions, throttling, pagination, RFC 7807 errors, and OpenAPI.
+- `skills/gosaz-admin`: `admin.Site`, `admin.Config[T]`, custom actions, object permissions, database-backed stores, and UI extensions.
+- `skills/gosaz-server`: `server.NewServer`, middleware, identity (`saz auth`, `identity.SetupIdentitySystem`), health checks, operations, audit log, and deployment.
 
 ## Contributor guidance (`AGENTS.md`)
 

@@ -34,9 +34,11 @@ Projects created by `saz new` write `level: info` and `format: json` into `confi
 | YAML key | Environment variable | Type | Default | Read by |
 |---|---|---|---|---|
 | `app.name` | `GOSAZ_APP_NAME` | `string` | `"gosaz"` | `Server.Start` log, `ServerInfoHandler` (`/info`) |
-| `app.env` | `GOSAZ_APP_ENV` | `string` | `"development"` | `server.NewServer` (production checks and `Secure` session cookies when `"production"`), `/info` |
+| `app.env` | `GOSAZ_APP_ENV` | `string` | `"development"` | `server.NewServer` (prod checks, `Secure` cookies), `/info` |
 | `app.version` | `GOSAZ_APP_VERSION` | `string` | `"0.1.0"` | `Server.Start` log, `/info` |
-| `app.debug` | `GOSAZ_APP_DEBUG` | `bool` | `false` | `server.NewServer` (enables `/debug` with `server.enable_profiling`; rejected in production), `/info` |
+| `app.debug` | `GOSAZ_APP_DEBUG` | `bool` | `false` | `server.NewServer` (`/debug` with profiling), `/info` |
+
+When `app.env` is `"production"`, `server.NewServer` enforces production checks, sets `Secure` session cookies, and rejects `app.debug=true`. `app.debug` enables `/debug` when `server.enable_profiling` is also `true`.
 
 ## Server
 
@@ -54,14 +56,14 @@ Projects created by `saz new` write `level: info` and `format: json` into `confi
 | `server.static_files_url` | `GOSAZ_SERVER_STATIC_FILES_URL` | `string` | `"/static"` | Populated on `ServerSettings`; not read by `server.NewServer` |
 | `server.uploads_path` | `GOSAZ_SERVER_UPLOADS_PATH` | `string` | `""` | Populated on `ServerSettings`; not read by `server.NewServer` |
 | `server.uploads_url` | `GOSAZ_SERVER_UPLOADS_URL` | `string` | `"/media"` | Populated on `ServerSettings`; not read by `server.NewServer` |
-| `server.health_check_path` | `GOSAZ_SERVER_HEALTH_CHECK_PATH` | `string` | `"/health"` | `server.NewServer` (base path for `/health`, `/health/ready`, `/health/live`; `""` disables them) |
+| `server.health_check_path` | `GOSAZ_SERVER_HEALTH_CHECK_PATH` | `string` | `"/health"` | `server.NewServer` (base path for health routes; `""` disables) |
 | `server.metrics_enabled` | `GOSAZ_SERVER_METRICS_ENABLED` | `bool` | `false` | `server.NewServer` (mounts `MetricsHandler`) |
 | `server.metrics_path` | `GOSAZ_SERVER_METRICS_PATH` | `string` | `"/metrics"` | `server.NewServer` (route path for `MetricsHandler`) |
 | `server.enable_profiling` | `GOSAZ_SERVER_ENABLE_PROFILING` | `bool` | `false` | `server.NewServer` (mounts `/debug` pprof when `app.debug` is also `true`) |
 | `server.info_endpoint` | `GOSAZ_SERVER_INFO_ENDPOINT` | `bool` | `false` | `server.NewServer` (mounts `/info`) |
 | `server.trusted_proxies` | `GOSAZ_SERVER_TRUSTED_PROXIES` | `[]string` (YAML list or comma-separated) | `nil` | `server.NewServer` -> `netutil.SetTrustedProxies` |
 
-The deprecated `server.stores` key is ignored; sessions, API throttling counters, admin tokens, login lockouts, saved views, and admin history always use the database passed to `server.WithDatabase`.
+`server.health_check_path` sets the base path for `/health`, `/health/ready`, and `/health/live`. The deprecated `server.stores` key is ignored; sessions, API throttling counters, admin tokens, login lockouts, saved views, and admin history always use the database passed to `server.WithDatabase`.
 
 ## Database
 
@@ -104,12 +106,12 @@ For JWT rotation setup, see [API authentication](./api/authentication.md).
 | YAML key | Environment variable | Type | Default | Read by |
 |---|---|---|---|---|
 | `admin.enabled` | `GOSAZ_ADMIN_ENABLED` | `bool` | `true` | Generated projects to decide whether to mount the admin site |
-| `admin.path` | `GOSAZ_ADMIN_PATH` | `string` | `"/admin"` | Admin route mount prefix (normalized with leading `/` and no trailing `/`; `"/"` normalizes to `""`) |
+| `admin.path` | `GOSAZ_ADMIN_PATH` | `string` | `"/admin"` | Admin route mount prefix (normalized; see below) |
 | `admin.title` | `GOSAZ_ADMIN_TITLE` | `string` | `"gosaz Admin"` | Admin UI page title |
 | `admin.header_title` | `GOSAZ_ADMIN_HEADER_TITLE` | `string` | `"gosaz"` | Admin header title |
 | `admin.site_name` | `GOSAZ_ADMIN_SITE_NAME` | `string` | `"gosaz"` | Admin site name |
 
-Admin login also reads `GOSAZ_ADMIN_USERNAME` and `GOSAZ_ADMIN_PASSWORD` directly from the process environment in `admin/api/rest` when no custom `SetLoginAuthenticator` succeeds (neither key is part of `config.AdminSettings`).
+`admin.path` is normalized with a leading `/` and no trailing `/` (`"/"` normalizes to `""`). Admin login also reads `GOSAZ_ADMIN_USERNAME` and `GOSAZ_ADMIN_PASSWORD` directly from the process environment in `admin/api/rest` when no custom `SetLoginAuthenticator` succeeds (neither key is part of `config.AdminSettings`).
 
 ## Identity
 
@@ -154,7 +156,7 @@ See [Logging](./logging.md) for programmatic setup, file rotation limits, redact
 | `errors.request_id.generate_if_missing` | `GOSAZ_ERRORS_REQUEST_ID_GENERATE_IF_MISSING` | `bool` | `true` | `server.RequestIDMiddlewareFromSettings` |
 | `errors.request_id.include_in_response` | `GOSAZ_ERRORS_REQUEST_ID_INCLUDE_IN_RESPONSE` | `bool` | `true` | `server.RequestIDMiddlewareFromSettings` |
 | `errors.sanitization.hide_database_errors` | `GOSAZ_ERRORS_SANITIZATION_HIDE_DATABASE_ERRORS` | `bool` | `true` | `server.ErrorHandlerOptionsFromSettings` -> `errors.NewSanitizer` |
-| `errors.sanitization.hide_stack_traces` | `GOSAZ_ERRORS_SANITIZATION_HIDE_STACK_TRACES` | `bool` | `true` | `server.ErrorHandlerOptionsFromSettings` -> `errors.NewSanitizer` (recognized stack traces are always stripped) |
+| `errors.sanitization.hide_stack_traces` | `GOSAZ_ERRORS_SANITIZATION_HIDE_STACK_TRACES` | `bool` | `true` | `server.ErrorHandlerOptionsFromSettings` -> `errors.NewSanitizer` |
 | `errors.sanitization.redact_pii` | `GOSAZ_ERRORS_SANITIZATION_REDACT_PII` | `bool` | `true` | `server.ErrorHandlerOptionsFromSettings` -> `errors.NewSanitizer` |
 | `errors.idempotency.enabled` | `GOSAZ_ERRORS_IDEMPOTENCY_ENABLED` | `bool` | `true` | `server.IdempotencyMiddlewareFromSettings` |
 | `errors.idempotency.header_name` | `GOSAZ_ERRORS_IDEMPOTENCY_HEADER_NAME` | `string` | `"Idempotency-Key"` | `server.IdempotencyMiddlewareFromSettings` |
@@ -165,7 +167,7 @@ See [Logging](./logging.md) for programmatic setup, file rotation limits, redact
 | `errors.http.include_link_header` | `GOSAZ_ERRORS_HTTP_INCLUDE_LINK_HEADER` | `bool` | `true` | `server.ErrorHandlerOptionsFromSettings` |
 | `errors.http.problem_json_content_type` | `GOSAZ_ERRORS_HTTP_PROBLEM_JSON_CONTENT_TYPE` | `bool` | `true` | `server.ErrorHandlerOptionsFromSettings` |
 
-`ErrorSettings.Observability` and `SanitizationSettings.PIIPatterns` exist as Go struct fields in `config/logging_settings.go`, but `LoadSettings` does not read them from YAML or environment variables, and `Observability` is not wired into `ErrorHandler`.
+`errors.sanitization.hide_stack_traces` is passed to `errors.NewSanitizer`, though recognized stack traces are always stripped. `ErrorSettings.Observability` and `SanitizationSettings.PIIPatterns` exist as Go struct fields in `config/logging_settings.go`, but `LoadSettings` does not read them from YAML or environment variables, and `Observability` is not wired into `ErrorHandler`.
 
 ## Production checks
 

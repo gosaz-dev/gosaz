@@ -107,10 +107,15 @@ func (*ReportsPlugin) GetMenuItems() []core.MenuItem {
 
 | Field | Type | Default (`DefaultUIConfig`) | Effect |
 | :--- | :--- | :--- | :--- |
-| `Source` | `admin.UISource` | `admin.UISourceEmbedded` | `UISourceEmbedded` serves `EmbedFS`; `UISourceStatic` serves `StaticDir` from disk. `UISourceExternal` exists as a constant, but `Site.Handler()` mounts no UI handler when it is selected (use it when a separate server such as Vite serves the frontend). |
+| `Source` | `admin.UISource` | `admin.UISourceEmbedded` | Selects embedded (`EmbedFS`), static (`StaticDir`), or external UI. |
 | `StaticDir` | `string` | `""` | Local directory used when `Source == UISourceStatic`. |
 | `EmbedFS` | `fs.FS` | `ui.GetFS()` | Embedded filesystem used when `Source == UISourceEmbedded`. |
-| `Prefix` | `string` | `""` | Public mount path (for example `"/admin"`). `Site.Handler()` rewrites `"/admin/"` asset references in `index.html` and injects `<meta name="gosaz-admin-prefix" content="...">`. |
+| `Prefix` | `string` | `""` | Public mount path (for example `"/admin"`). |
+
+Notes:
+
+- `Source`: `UISourceEmbedded` serves `EmbedFS`; `UISourceStatic` serves `StaticDir` from disk. `UISourceExternal` exists as a constant, but `Site.Handler()` mounts no UI handler when it is selected (use it when a separate server such as Vite serves the frontend).
+- `Prefix`: `Site.Handler()` rewrites `"/admin/"` asset references in `index.html` and injects `<meta name="gosaz-admin-prefix" content="...">`.
 
 ## Next
 

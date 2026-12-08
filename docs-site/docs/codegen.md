@@ -98,15 +98,17 @@ Because `saz generate` evaluates your models statically from Go source without c
 
 | Expression in model source | Diagnostic reported |
 |---|---|
-| Helper call in `Fields()` or `Meta()` (e.g. `titleField()`, `lengthOption()`, `tableName()`) | `helper call <name>` |
+| Helper call in `Fields()` or `Meta()` (see examples below) | `helper call <name>` |
 | Runtime value in `ChoicesOpts(...)` (e.g. a function call) | `helper call ChoicesOpts` |
-| `schema.Validators(...)` | `schema.Validators(...) accepts runtime Validator values and cannot be evaluated during static generation` |
+| `schema.Validators(...)` | `schema.Validators(...) accepts runtime Validator values...` |
 | `schema.TypedField[T](name, constOrVar)` | `TypedField SQL type must be a string literal` |
 | `schema.TypedField[T](name)` (missing SQL type) | `TypedField SQL type argument is required` |
-| `schema.TypedField[pkg.T]`, `[*T]`, or generic type that cannot be resolved | `TypedField type argument <T> cannot be resolved` |
+| `schema.TypedField[pkg.T]`, `[*T]`, or unresolved generic type | `TypedField type argument <T> cannot be resolved` |
 | `for` loop in `Fields()` or `Relations()` | `loops cannot be evaluated` |
 | `if` statement in `Fields()` or `Relations()` | `conditional assembly cannot be evaluated` |
 | `append(fields, helper()...)` | `append of a computed slice` |
+
+Examples of helper calls in `Fields()` or `Meta()` include `titleField()`, `lengthOption()`, and `tableName()`. The full diagnostic for `schema.Validators(...)` is: `schema.Validators(...) accepts runtime Validator values and cannot be evaluated during static generation`.
 
 Without `--strict`, `saz generate` prints each diagnostic to `stderr` as `warning: ...` and writes `gen.go` using what it could parse. With `--strict`, `saz generate` runs a diagnostic pass before writing and exits with an error if any diagnostic is found, leaving existing generated files untouched.
 

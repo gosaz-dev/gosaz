@@ -11,12 +11,21 @@ description: Built-in health, readiness, liveness, metrics, info, and profiling 
 
 | Endpoint | Config key | Default | Behavior |
 |---|---|---|---|
-| `GET /health` | `server.health_check_path` | `"/health"` | Runs every registered health check under a 5-second timeout. Returns `200` when all pass or `503` when any fails. Does not ping the database unless you register a check. |
-| `GET /health/ready` | `server.health_check_path` + `"/ready"` | `"/health/ready"` | Pings the server's database (from `server.WithDatabase`, or the ORM default) (`database.Ping(ctx)`) and runs every registered health check under a 5-second timeout. Returns `200` when ready or `503` when the database or any check fails. |
-| `GET /health/live` | `server.health_check_path` + `"/live"` | `"/health/live"` | Returns `200` with `"status": "alive"` and uptime. Runs no checks. |
-| `GET /metrics` | `server.metrics_enabled`, `server.metrics_path` | Disabled (`"/metrics"`) | Returns `200` with `{"uptime": "..."}` only. Mount your own Prometheus or OpenTelemetry handler for application metrics. |
-| `GET /info` | `server.info_endpoint` | Disabled (`false`) | Returns `200` with `name`, `version`, `environment`, `debug`, and `uptime`. Off by default because it exposes runtime environment metadata. |
-| `/debug/*` | `server.enable_profiling` + `app.debug` | Disabled (`false`) | Serves `net/http/pprof` routes. Only mounted when both flags are `true`; `NewServer` rejects `app.debug=true` when `app.env` is `production`. |
+| `GET /health` | `server.health_check_path` | `"/health"` | Runs registered checks (5s timeout); `200` or `503`. |
+| `GET /health/ready` | `server.health_check_path` + `"/ready"` | `"/health/ready"` | Pings DB and runs registered checks (5s timeout). |
+| `GET /health/live` | `server.health_check_path` + `"/live"` | `"/health/live"` | Returns `200` with `"status": "alive"` and uptime. |
+| `GET /metrics` | `server.metrics_enabled`, `server.metrics_path` | Disabled (`"/metrics"`) | Returns `200` with `{"uptime": "..."}` only. |
+| `GET /info` | `server.info_endpoint` | Disabled (`false`) | Returns `200` with runtime metadata and uptime. |
+| `/debug/*` | `server.enable_profiling` + `app.debug` | Disabled (`false`) | Serves `net/http/pprof` routes when both are `true`. |
+
+Endpoint details:
+
+- `GET /health`: runs every registered health check under a 5-second timeout and returns `200` when all pass or `503` when any fails. Does not ping the database unless you register a check.
+- `GET /health/ready`: pings the server's database (from `server.WithDatabase`, or the ORM default) via `database.Ping(ctx)` and runs every registered health check under a 5-second timeout, returning `200` when ready or `503` when the database or any check fails.
+- `GET /health/live`: runs no checks.
+- `GET /metrics`: mount your own Prometheus or OpenTelemetry handler for application metrics.
+- `GET /info`: returns `name`, `version`, `environment`, `debug`, and `uptime`. Off by default because it exposes runtime environment metadata.
+- `/debug/*`: only mounted when both `server.enable_profiling` and `app.debug` are `true`; `NewServer` rejects `app.debug=true` when `app.env` is `production`.
 
 Set `server.health_check_path` to `""` to disable `/health`, `/health/ready`, and `/health/live`.
 

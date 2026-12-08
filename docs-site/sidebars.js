@@ -10,12 +10,12 @@ const sidebars = {
     {
       type: 'category',
       label: 'Getting Started',
-      items: ['index', 'introduction', 'tutorial/index', 'tutorial/models', 'tutorial/api', 'tutorial/admin', 'installation', 'project-layout', 'compare', 'status', 'upgrading'],
+      items: ['introduction', 'installation', 'tutorial'],
     },
     {
       type: 'category',
       label: 'Core Guides',
-      items: ['models', 'relations', 'codegen', 'lifecycle', 'querying', 'transactions', 'migrations', 'filtering', 'testing'],
+      items: ['project-layout', 'models', 'relations', 'codegen', 'lifecycle', 'querying', 'transactions', 'migrations', 'filtering', 'testing'],
     },
     {
       type: 'category',
@@ -58,8 +58,10 @@ const sidebars = {
     },
     {
       type: 'category',
-      label: 'AI & Project',
+      label: 'Project',
       items: [
+        'status',
+        'upgrading',
         'ai-skills',
         'changelog',
         'roadmap',

@@ -11,8 +11,10 @@ description: Configure page-number pagination, page-size limits, response links,
 
 | Parameter | Default | Limits and behavior |
 | :--- | :--- | :--- |
-| `page` | `1` | 1-indexed. Missing, non-numeric, or `< 1` values default to `1`. |
-| `page_size` | `BaseViewSet.PerPage`, else `Settings.PageSize` (`20`) | Missing, non-numeric, or `< 1` values use the default. Values above `Settings.MaxPageSize` (`100`) are clamped to `MaxPageSize`. |
+| `page` | `1` | 1-indexed. Missing, non-numeric, or `< 1` defaults to `1`. |
+| `page_size` | `PerPage`, else `Settings.PageSize` (`20`) | Invalid or `< 1` uses default; clamped to `MaxPageSize` (`100`). |
+
+`page_size` defaults to `BaseViewSet.PerPage`, falling back to `Settings.PageSize` (`20`). Missing, non-numeric, or `< 1` values use the default, and values above `Settings.MaxPageSize` (`100`) are clamped to `MaxPageSize`.
 
 ```http
 GET /api/v1/products/?page=3&page_size=25

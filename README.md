@@ -11,7 +11,7 @@ Define a model once. Get migrations, a REST API and an admin panel.
 [![Go Reference](https://pkg.go.dev/badge/github.com/gosaz-dev/gosaz.svg)](https://pkg.go.dev/github.com/gosaz-dev/gosaz)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-[Documentation](https://gosaz-dev.github.io/gosaz/docs/introduction) ·
+[Documentation](https://gosaz-dev.github.io/gosaz/docs/) ·
 [Tutorial](https://gosaz-dev.github.io/gosaz/docs/tutorial) ·
 [Status](https://gosaz-dev.github.io/gosaz/docs/status) ·
 [Example app](examples/ecommerce/)
@@ -107,7 +107,7 @@ To try a larger application first, run the [ecommerce example](examples/ecommerc
 
 ## Documentation
 
-- [Introduction](https://gosaz-dev.github.io/gosaz/docs/introduction) and [Installation](https://gosaz-dev.github.io/gosaz/docs/installation)
+- [Introduction](https://gosaz-dev.github.io/gosaz/docs/) and [Installation](https://gosaz-dev.github.io/gosaz/docs/installation)
 - [Tutorial](https://gosaz-dev.github.io/gosaz/docs/tutorial): models, REST API and admin panel
 - [Models](https://gosaz-dev.github.io/gosaz/docs/models), [Querying](https://gosaz-dev.github.io/gosaz/docs/querying) and [Migrations](https://gosaz-dev.github.io/gosaz/docs/migrations)
 - [REST API](https://gosaz-dev.github.io/gosaz/docs/api/overview), [Admin](https://gosaz-dev.github.io/gosaz/docs/admin/overview) and [Identity](https://gosaz-dev.github.io/gosaz/docs/identity)

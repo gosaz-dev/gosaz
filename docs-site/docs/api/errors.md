@@ -178,7 +178,9 @@ When constructing `config.ErrorSettings` in Go, start from `config.DefaultErrorS
 |---|---|---|
 | `errors.sanitization.hide_database_errors` | `true` | Replaces recognized SQL and driver error patterns with generic messages |
 | `errors.sanitization.hide_stack_traces` | `true` | Stored for compatibility; `Sanitizer` always strips recognized stack-trace patterns |
-| `errors.sanitization.redact_pii` | `true` | Redacts matching PII keys and patterns (passwords, tokens, secrets, emails, phones, SSNs, plus custom `PIIPatterns`) |
+| `errors.sanitization.redact_pii` | `true` | Redacts matching PII keys and patterns (see below) |
+
+`redact_pii` redacts passwords, tokens, secrets, emails, phones, SSNs, and any custom `PIIPatterns`.
 
 ### HTTP headers (`errors.http`)
 
@@ -209,8 +211,10 @@ router.With(idempotencyMW).Post("/api/v1/orders/", createOrder)
 | `errors.idempotency.enabled` | `true` | Enables idempotency middleware (returns pass-through when `false`) |
 | `errors.idempotency.header_name` | `"Idempotency-Key"` | Header carrying the client idempotency key (hashed with SHA-256 for storage) |
 | `errors.idempotency.cache_ttl` | `3600` | Cached response TTL in seconds |
-| `errors.idempotency.store_type` | `"memory"` | `"memory"` or `"database"` (requires a non-nil migrated database; other values return an error) |
+| `errors.idempotency.store_type` | `"memory"` | `"memory"` or `"database"` (see note below) |
 | `errors.idempotency.max_nesting_depth` | `10` | Maximum JSON nesting depth accepted on idempotent requests |
+
+`"database"` requires a non-nil migrated database; any value other than `"memory"` or `"database"` returns an error.
 
 ## See also
 

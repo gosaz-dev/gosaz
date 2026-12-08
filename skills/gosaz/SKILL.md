@@ -69,7 +69,7 @@ Do not rely on these unimplemented or ignored APIs:
 
 ## Docs
 
-- [Introduction](https://gosaz-dev.github.io/gosaz/docs/introduction)
+- [Introduction](https://gosaz-dev.github.io/gosaz/docs/)
 - [Support contract](https://gosaz-dev.github.io/gosaz/docs/status)
 - [Project layout](https://gosaz-dev.github.io/gosaz/docs/project-layout)
 - [Using the saz CLI](https://gosaz-dev.github.io/gosaz/docs/cli)

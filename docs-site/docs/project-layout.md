@@ -88,7 +88,7 @@ Do not commit these files:
 
 ## Next
 
-- [Tutorial: build a catalog app](./tutorial/index.md)
+- [Build your first app](./tutorial.md)
 - [Code generation](./codegen.md)
 - [Configuration](./configuration.md)
 - [CLI overview](./cli.md)

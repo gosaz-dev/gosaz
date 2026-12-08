@@ -205,15 +205,15 @@ if _, err := m.InStockOnly(); err != nil { t.Fatal(err) }
 `},
 		{"identity setup", "docs-site/docs/identity.md", "## Setup example", "", `var db *dbpkg.DB
 `},
-		{"tutorial models", "docs-site/docs/tutorial/models.md", "## Define Category and Product", `type CategoryGenerated struct { schema.BaseSchema }
+		{"tutorial models", "docs-site/docs/tutorial.md", "## Define Category and Product", `type CategoryGenerated struct { schema.BaseSchema }
 type ProductGenerated struct { schema.BaseSchema }
 `, `if len((Category{}).Fields()) != 3 || len((Product{}).Fields()) != 6 || len((Product{}).Relations()) != 1 { t.Fatal("unexpected tutorial model metadata") }
 `},
-		{"tutorial query", "docs-site/docs/tutorial/models.md", "## Query with the generated manager", "", `setup(t)
+		{"tutorial query", "docs-site/docs/tutorial.md", "## Query with the generated manager", "", `setup(t)
 ctx := context.Background()
 for _, p := range []Product{{Name:"desk", Price:199.99, IsActive:true},{Name:"pen", Price:5, IsActive:true},{Name:"old", Price:250, IsActive:false}} { if err := catalog.ProductObjects.Create(ctx, &p); err != nil { t.Fatal(err) } }
 `},
-		{"tutorial api", "docs-site/docs/tutorial/api.md", "## Register the API routes", `type Category struct {
+		{"tutorial api", "docs-site/docs/tutorial.md", "## Register the API routes", `type Category struct {
     schema.BaseSchema
     ID int64 ` + "`json:\"id\" db:\"id\"`" + `
     Name string ` + "`json:\"name\" db:\"name\"`" + `
@@ -248,7 +248,7 @@ if rec.Code != 200 { t.Fatalf("status=%d: %s", rec.Code, rec.Body.String()) }
 catRec := request(router, http.MethodGet, "/api/v1/categories/", "")
 if catRec.Code != 200 { t.Fatalf("categories status=%d: %s", catRec.Code, catRec.Body.String()) }
 `},
-		{"tutorial admin", "docs-site/docs/tutorial/admin.md", "## Register models with the admin", `type Category struct {
+		{"tutorial admin", "docs-site/docs/tutorial.md", "## Register models with the admin", `type Category struct {
     schema.BaseSchema
     ID int64 ` + "`json:\"id\" db:\"id\"`" + `
     Name string ` + "`json:\"name\" db:\"name\"`" + `
