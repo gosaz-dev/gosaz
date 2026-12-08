@@ -10,7 +10,6 @@ import (
 	"sync"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
 	"github.com/gosaz-dev/gosaz/admin/core"
 	apicore "github.com/gosaz-dev/gosaz/api/core"
@@ -132,9 +131,11 @@ func (r *Router) WithAdminPrefix(prefix string) *Router {
 // RegisterRoutes registers all admin routes
 func (r *Router) RegisterRoutes(router chi.Router) {
 	router.Route(r.prefix, func(sub chi.Router) {
-		// Middleware
-		sub.Use(middleware.Logger)
-		sub.Use(middleware.Recoverer)
+		// Middleware. Request logging and panic recovery are owned by the
+		// server middleware stack (log.Middleware and ErrorHandler); do not add
+		// chi's stdlib logger or Recoverer here. Standalone routers that mount
+		// the admin API without the server should add their own, for example
+		// server.DefaultMiddlewares().
 		sub.Use(cors.Handler(cors.Options{
 			// Echo back the request origin instead of "*": the Fetch spec
 			// forbids wildcard origins on credentialed requests, so browsers

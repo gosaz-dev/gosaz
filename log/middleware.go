@@ -11,6 +11,7 @@ import (
 
 	"github.com/gosaz-dev/gosaz/api/errors"
 	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
 )
 
 var sensitiveQueryParams = map[string]struct{}{
@@ -71,6 +72,10 @@ func sanitizeLogString(s string) string {
 
 // Middleware creates a logging middleware that logs HTTP requests with request ID
 func Middleware(logger *Logger) func(http.Handler) http.Handler {
+	// Request logs are access logs, not error reports: never attach the
+	// logging middleware's own stack trace to them. Stack traces belong to
+	// Recoverer/error handlers. Build the derived logger once, not per request.
+	accessLogger := logger.WithOptions(zap.AddStacktrace(zapcore.FatalLevel))
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			start := time.Now()
@@ -103,11 +108,11 @@ func Middleware(logger *Logger) func(http.Handler) http.Handler {
 
 			// Log at appropriate level
 			if ww.status() >= 500 {
-				logger.Error("HTTP request", fields...)
+				accessLogger.Error("HTTP request", fields...)
 			} else if ww.status() >= 400 {
-				logger.Warn("HTTP request", fields...)
+				accessLogger.Warn("HTTP request", fields...)
 			} else {
-				logger.Info("HTTP request", fields...)
+				accessLogger.Info("HTTP request", fields...)
 			}
 		})
 	}

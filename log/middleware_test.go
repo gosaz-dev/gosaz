@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
+	"go.uber.org/zap/zaptest/observer"
 )
 
 func TestRedactQuery(t *testing.T) {
@@ -204,6 +205,22 @@ func TestMiddleware_ResponseWriterFlusherAndHijacker(t *testing.T) {
 	assert.True(t, rec.Flushed)
 	assert.Error(t, directHijackErr)
 	assert.Error(t, rcHijackErr)
+}
+
+func TestMiddleware_500DoesNotAttachMiddlewareStacktrace(t *testing.T) {
+	core, observed := observer.New(zapcore.DebugLevel)
+	logger := &Logger{Logger: zap.New(core, zap.AddStacktrace(zapcore.ErrorLevel))}
+
+	handler := Middleware(logger)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/boom", nil))
+
+	entries := observed.All()
+	require.Len(t, entries, 1)
+	assert.Equal(t, zapcore.ErrorLevel, entries[0].Level)
+	assert.Equal(t, "HTTP request", entries[0].Message)
+	assert.Empty(t, entries[0].Stack, "request log must not carry the logging middleware's own stack trace")
 }
 
 func TestMiddleware_ForwardsWriterCapabilities(t *testing.T) {
