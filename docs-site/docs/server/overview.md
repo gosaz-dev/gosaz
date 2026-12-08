@@ -89,7 +89,7 @@ When `security.session_secret` is non-empty, `srv.SessionManager()` returns the 
 
 ## Serving static files
 
-When `server.static_files_path` is non-empty, `server.NewServer` mounts `server.StaticFiles("/static", settings.Server.StaticFilesPath)` at `/static`. `config.ServerSettings` also defines `StaticFilesURL`, `UploadsPath`, and `UploadsURL`, but `NewServer` does not read them; `/static` is fixed.
+When `server.static_files_path` is non-empty, `server.NewServer` mounts `server.StaticFiles(prefix, settings.Server.StaticFilesPath)` at `prefix`, where `prefix` is `server.static_files_url` normalized: an empty value means `/static`, surrounding spaces are trimmed, and a trailing `/` is removed. A value that does not start with `/`, or is `/`, is an error. `config.ServerSettings` also defines `UploadsPath` and `UploadsURL`, but `NewServer` does not read them.
 
 To serve files at another URL prefix or from an `embed.FS`, mount `server.StaticFiles` or `server.StaticFS` directly on the router:
 

@@ -163,7 +163,7 @@ func LoadSettings(cfg *Config) *Settings {
 			Name:            cfg.GetString("database.name", "gosaz"),
 			SSLMode:         cfg.GetString("database.sslmode", "disable"),
 			MaxOpenConns:    cfg.GetInt("database.max_open_conns", 25),
-			MaxIdleConns:    cfg.GetInt("database.max_idle_conns", 5),
+			MaxIdleConns:    cfg.GetInt("database.max_idle_conns", DefaultMaxIdleConns),
 			ConnMaxLifetime: cfg.GetDuration("database.conn_max_lifetime", 5*time.Minute),
 			ConnMaxIdleTime: cfg.GetDuration("database.conn_max_idle_time", 2*time.Minute),
 		},

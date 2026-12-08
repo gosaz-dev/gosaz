@@ -98,7 +98,7 @@ Two build and runtime alternatives exist:
 - Build with `-tags noadminui` (`go build -tags noadminui -o server ./cmd/server`) to replace the embedded bundle with the placeholder in `admin/ui/stub/index.html` when the service does not serve the admin UI.
 - Set `admin.UIConfig{Source: admin.UISourceStatic, StaticDir: "/path/to/dist", Prefix: "/admin"}` on the admin `Site` to serve prebuilt admin assets from disk instead of the embedded filesystem. (`admin.UISourceExternal` exists as a constant, but `Site.Handler()` does not mount a UI handler for it.)
 
-For general application static files, setting `server.static_files_path` mounts that directory at `/static` (`server.static_files_url` is not read by `server.NewServer`).
+For general application static files, setting `server.static_files_path` mounts that directory at `server.static_files_url` (default `/static`; it must start with `/` and cannot be `/`).
 
 ## Next
 

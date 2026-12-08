@@ -43,7 +43,7 @@ Do not document these as working or rely on them in new tests until the linked G
 - `#613`: `api/errors.RedisStore` is a stub.
 - `#615`: `admin.Config.SaveModel` runs on create only, not on update.
 - `#617`: `admin.UISourceExternal` mounts nothing.
-- `#618`: `server.static_files_url` is ignored.
+- `#618`: `server.uploads_path` and `server.uploads_url` are ignored by `server.NewServer`; `server.static_files_url` now sets the static mount prefix.
 
 ## References
 

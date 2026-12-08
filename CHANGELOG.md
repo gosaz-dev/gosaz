@@ -28,6 +28,7 @@ Gosaz is pre-1.0. See the [support contract](https://gosaz-dev.github.io/gosaz/d
 - Code generation and automatic migrations evaluate package constants, imported constants, and constant expressions in field options. A runtime `Default` stops generation with a source-positioned error, and wide integer defaults compile on 32-bit targets (#602).
 - `saz generate` and `saz makemigrations --auto` report an error when a `ForeignKeyField` or `OneToOneField` has no matching column in `Fields()`, and validate column types against integer and UUID primary keys (#603).
 - Query scans convert database timestamps into string model fields.
+- `server.static_files_url` sets the prefix `server.NewServer` mounts `server.static_files_path` at (default `/static`), and `database.max_idle_conns` defaults to 10 in both `NewConfig` and `LoadSettings` (#618).
 
 ## [0.5.0] - 2026-12-07
 

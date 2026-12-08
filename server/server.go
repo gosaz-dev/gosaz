@@ -50,6 +50,17 @@ func NewServer(cfg *config.Config, settings *config.Settings, logger *log.Logger
 		return nil, err
 	}
 
+	// Resolve the static file mount prefix before initializing shared stores so
+	// an invalid server.static_files_url fails without side effects.
+	staticPrefix := "/static"
+	if settings.Server.StaticFilesPath != "" {
+		prefix, err := normalizeStaticFilesURL(settings.Server.StaticFilesURL)
+		if err != nil {
+			return nil, err
+		}
+		staticPrefix = prefix
+	}
+
 	csrfProtect := NewCSRF()
 	for _, origin := range settings.Security.CSRFTrustedOrigins {
 		if err := csrfProtect.AddTrustedOrigin(origin); err != nil {
@@ -152,7 +163,7 @@ func NewServer(cfg *config.Config, settings *config.Settings, logger *log.Logger
 
 	// Serve static files if configured
 	if settings.Server.StaticFilesPath != "" {
-		router.Mount("/static", StaticFiles("/static", settings.Server.StaticFilesPath))
+		router.Mount(staticPrefix, StaticFiles(staticPrefix, settings.Server.StaticFilesPath))
 	}
 
 	// Create server
@@ -462,4 +473,21 @@ func isCSRFExemptPath(path string, prefixes []string) bool {
 		}
 	}
 	return false
+}
+
+// normalizeStaticFilesURL returns the mount prefix for server.static_files_url.
+// An empty value defaults to /static. The prefix must start with "/" and must
+// not be the server root, which would shadow every application route.
+func normalizeStaticFilesURL(raw string) (string, error) {
+	prefix := strings.TrimSpace(raw)
+	if prefix == "" {
+		return "/static", nil
+	}
+	if !strings.HasPrefix(prefix, "/") {
+		return "", fmt.Errorf("server.static_files_url %q must start with \"/\"", prefix)
+	}
+	if strings.Trim(prefix, "/") == "" {
+		return "", fmt.Errorf("server.static_files_url %q is invalid: mounting static files at the server root shadows application routes", prefix)
+	}
+	return strings.TrimRight(prefix, "/"), nil
 }
