@@ -74,6 +74,6 @@ Do not rely on these unimplemented or ignored APIs:
 - [Project layout](https://gosaz-dev.github.io/gosaz/docs/project-layout)
 - [Using the saz CLI](https://gosaz-dev.github.io/gosaz/docs/cli)
 - [CLI reference](https://gosaz-dev.github.io/gosaz/docs/reference/cli)
-- [Tutorial: build a catalog app](https://gosaz-dev.github.io/gosaz/docs/tutorial)
+- [Build your first app](https://gosaz-dev.github.io/gosaz/docs/tutorial)
 - [Upgrading](https://gosaz-dev.github.io/gosaz/docs/upgrading)
 - [Machine-readable index (`llms.txt`)](https://gosaz-dev.github.io/gosaz/llms.txt)
