@@ -128,19 +128,9 @@ func (User) Hooks() *schema.ModelHooks {
 	adminCode := `package auth
 
 func init() {
-	// Register User model for admin
-	// After code generation, uncomment and use:
-	// schemaInstance := &UserSchema{} // Your schema implementation
-	// manager := orm.NewManager[*User](db) // Your ORM manager
-	// config := &admin.Config[*User]{
-	//     VerboseName:       "User",
-	//     VerboseNamePlural: "Users",
-	//     ListPerPage:       20,
-	// }
-	// admin, err := admin.Register(schemaInstance, manager, config)
-	// if err != nil {
-	//     log.Fatal(err)
-	// }
+	` + adminRegistrationHint("User") + `
+	// Customise it with admin.Config fields, for example:
+	// admin.Config[User]{VerboseName: "User", VerboseNamePlural: "Users"}
 }
 `
 

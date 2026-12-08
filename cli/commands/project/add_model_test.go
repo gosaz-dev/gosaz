@@ -2,9 +2,11 @@ package project
 
 import (
 	"bytes"
+	"errors"
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -293,6 +295,59 @@ func TestAddModelNonInteractiveWithFieldFlags(t *testing.T) {
 	require.Contains(t, src, `type Post struct`)
 	require.Contains(t, src, `schema.StringField("title", schema.MaxLength(200), schema.Required())`)
 	require.Contains(t, src, `schema.BoolField("published", schema.Default(false))`)
+}
+
+func TestAddModelWithoutAdminGoSkipsRegistration(t *testing.T) {
+	root := setupTestAppForAddModel(t, "blog")
+	adminPath := filepath.Join(root, "app", "blog", "admin.go")
+	require.NoError(t, os.Remove(adminPath))
+
+	origWD, err := os.Getwd()
+	require.NoError(t, err)
+	require.NoError(t, os.Chdir(root))
+	t.Cleanup(func() { _ = os.Chdir(origWD) })
+
+	origIsTTY := isStdinTerminal
+	isStdinTerminal = func() bool { return false }
+	t.Cleanup(func() { isStdinTerminal = origIsTTY })
+
+	cmd := NewAddModelCommand().Definition()
+	var out bytes.Buffer
+	cmd.SetOut(&out)
+	require.NoError(t, cmd.ParseFlags([]string{"--app", "blog", "--field", "title:string:required"}))
+
+	require.NoError(t, NewAddModelCommand().Execute(&core.Context{Cmd: cmd}, []string{"Post"}))
+
+	models := readScaffold(t, filepath.Join(root, "app", "blog", "models.go"))
+	require.Contains(t, models, "type Post struct")
+
+	_, err = os.Stat(adminPath)
+	require.True(t, errors.Is(err, fs.ErrNotExist), "admin.go must stay absent, got err=%v", err)
+	require.Contains(t, out.String(), "skipped admin registration")
+	require.Contains(t, out.String(), "admin.Register(&admin.Config[Post]{})")
+}
+
+func TestAddModelInsertsCurrentAdminRegistrationHint(t *testing.T) {
+	root := setupTestAppForAddModel(t, "blog")
+
+	origWD, err := os.Getwd()
+	require.NoError(t, err)
+	require.NoError(t, os.Chdir(root))
+	t.Cleanup(func() { _ = os.Chdir(origWD) })
+
+	origIsTTY := isStdinTerminal
+	isStdinTerminal = func() bool { return false }
+	t.Cleanup(func() { isStdinTerminal = origIsTTY })
+
+	cmd := NewAddModelCommand().Definition()
+	require.NoError(t, cmd.ParseFlags([]string{"--app", "blog", "--field", "title:string:required"}))
+
+	require.NoError(t, NewAddModelCommand().Execute(&core.Context{Cmd: cmd}, []string{"Post"}))
+
+	admin := readScaffold(t, filepath.Join(root, "app", "blog", "admin.go"))
+	require.Contains(t, admin, "admin.Config[Post]")
+	require.NotContains(t, admin, "NewManager")
+	require.NotContains(t, admin, "schemaInstance")
 }
 
 func TestAddModelNonTTYWithoutFieldsReturnsClearError(t *testing.T) {

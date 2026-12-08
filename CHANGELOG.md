@@ -16,6 +16,7 @@ Gosaz is pre-1.0. See the [support contract](https://gosaz-dev.github.io/gosaz/d
 
 ### Fixed
 
+- `saz add model` no longer half-applies when `app/<name>/admin.go` is missing: it writes `models.go`, skips admin registration, and prints the current `admin.Register(&admin.Config[Model]{})` hint. Admin registration hints in `saz add model` and `saz auth` use the current API instead of the removed `orm.NewManager`/`schemaInstance` form (#621).
 - Admin UI: API errors show an `ErrorState` with retry instead of blank or endless loading screens; 4xx responses are no longer retried. A failed plugin page, record, or list keeps the layout and explains what went wrong (#640).
 - Admin UI: signing in after a session expires returns to the requested page, and redirect targets are restricted to admin paths, including after dot-segment normalisation; plugin page links go through the same check (#640).
 - Admin UI: list pages reset to page 1 when filters change, clamp out-of-range pages, ask before deleting a saved view, and expose rows and selects to keyboard and screen-reader users (#640).
