@@ -19,10 +19,11 @@ function renderFilter(filter: FilterMetadata) {
 }
 
 describe("List filter controls", () => {
-  it("uses a plain text field for relation filters and applies each edit immediately", () => {
+  it("uses a debounced plain text field for relation filters", () => {
     const resetPage = renderFilter({ name: "owner", type: "relation", label: "Owner" });
     const input = screen.getByRole("textbox", { name: "Owner" });
     fireEvent.change(input, { target: { value: "42" } });
+    fireEvent.blur(input);
     expect(screen.getByTestId("active-filters")).toHaveTextContent('"owner":"42"');
     expect(resetPage).toHaveBeenCalledOnce();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();

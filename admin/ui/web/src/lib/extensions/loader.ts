@@ -88,7 +88,11 @@ async function loadSingleExtension(ext: ExtensionMetadata): Promise<void> {
 
   let mod: unknown;
   try {
-    mod = await import(/* @vite-ignore */ ext.entry);
+    mod = await withTimeout(
+      import(/* @vite-ignore */ ext.entry),
+      EXTENSION_SETUP_TIMEOUT_MS,
+      `Extension "${name}" import did not finish within ${EXTENSION_SETUP_TIMEOUT_MS / 1000}s`
+    );
   } catch (err: unknown) {
     const errorObj = err instanceof Error ? err : new Error(String(err));
     console.error(`[ExtensionLoader] Failed to import extension "${name}":`, errorObj);

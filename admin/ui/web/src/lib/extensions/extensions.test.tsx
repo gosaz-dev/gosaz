@@ -326,6 +326,63 @@ describe("Admin UI Extensions", () => {
         vi.useRealTimers();
       }
     });
+
+    it("times out a hanging dynamic import, records import_failed, and resolves loadExtensions", async () => {
+      vi.useFakeTimers();
+      const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      try {
+        const hangingImportCode = `
+          await new Promise(() => {});
+          export default function() {}
+        `;
+        const fastCode = `
+          export default function(api) {
+            api.registerPage({ path: "after-hang", title: "After Hang" }, () => null);
+          }
+        `;
+        const hangingImportUrl = `data:text/javascript;base64,${Buffer.from(hangingImportCode).toString("base64")}`;
+        const fastUrl = `data:text/javascript;base64,${Buffer.from(fastCode).toString("base64")}`;
+
+        const meta = {
+          models: [],
+          plugins: [],
+          extensions: [
+            { name: "hanging-import-ext", entry: hangingImportUrl, version: 1 },
+            { name: "fast-sibling-ext", entry: fastUrl, version: 1 },
+          ],
+        };
+
+        const loadPromise = loadExtensions(meta);
+        let settled = false;
+        void loadPromise.then(() => {
+          settled = true;
+        });
+
+        await vi.advanceTimersByTimeAsync(EXTENSION_SETUP_TIMEOUT_MS);
+        expect(settled).toBe(true);
+
+        const failures = await loadPromise;
+        const importFailure = failures.find((f) => f.name === "hanging-import-ext");
+        expect(importFailure).toBeDefined();
+        expect(importFailure?.reason).toBe("import_failed");
+        expect(importFailure?.error.message).toContain("hanging-import-ext");
+
+        expect(failures.find((f) => f.name === "fast-sibling-ext")).toBeUndefined();
+        expect(
+          getRegisteredPages().some(
+            (p) => p.fullPath === "/ext/fast-sibling-ext/after-hang"
+          )
+        ).toBe(true);
+
+        // Timed-out import is marked attempted and never retried
+        await loadExtensions(meta);
+        expect(getExtensionFailures()).toHaveLength(1);
+      } finally {
+        consoleErrorSpy.mockRestore();
+        vi.useRealTimers();
+      }
+    });
   });
 
   describe("ExtensionBoundary", () => {

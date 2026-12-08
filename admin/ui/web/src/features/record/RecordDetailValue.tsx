@@ -5,6 +5,7 @@ import type { FieldMetadata, RelationMetadata } from "../../api/types";
 import { EmptyValue } from "../../components/ui/empty-state";
 import { StatusBadge } from "../../components/ui/status-badge";
 import { isZeroTime, toDateInput } from "../../components/form/datetime";
+import { formatJsonDraft } from "../../components/form/JsonFieldEditor";
 import { resolveFieldKind } from "../../components/form/resolve-field-kind";
 import { isUnsetForeignKey } from "../../lib/field-types";
 
@@ -141,7 +142,11 @@ export function RecordDetailValue({
 }: RecordDetailValueProps) {
   const kind = resolveFieldKind(field, relation);
 
-  if (value === null || value === undefined || value === "") {
+  if (
+    value === null ||
+    value === undefined ||
+    (kind !== "json" && value === "")
+  ) {
     return <EmptyValue />;
   }
 
@@ -260,23 +265,9 @@ export function RecordDetailValue({
     }
 
     case "json": {
-      let formatted: string;
-      if (typeof value === "string") {
-        try {
-          formatted = JSON.stringify(JSON.parse(value), null, 2);
-        } catch {
-          formatted = value;
-        }
-      } else {
-        try {
-          formatted = JSON.stringify(value, null, 2);
-        } catch {
-          formatted = String(value);
-        }
-      }
       return (
         <pre className="max-h-64 overflow-auto rounded border border-border-subtle bg-surface-sunken p-3 font-mono text-meta text-foreground">
-          {formatted}
+          {formatJsonDraft(value)}
         </pre>
       );
     }

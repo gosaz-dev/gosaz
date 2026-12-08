@@ -12,7 +12,7 @@ import {
 } from "../ui/select";
 
 import { cn } from "../../lib/utils";
-import { NumberFilterInput } from "./NumberFilterInput";
+import { DebouncedFilterInput } from "./DebouncedFilterInput";
 
 type ListFilterPanelProps = {
   filters: FilterMetadata[];
@@ -154,9 +154,11 @@ export function ListFilterPanel({
                     >
                       {filter.label} minimum
                     </label>
-                    <NumberFilterInput
+                    <DebouncedFilterInput
                       id={`filter-${filter.name}-min`}
                       data-testid={`filter-${filter.name}-min`}
+                      type="number"
+                      inputMode="decimal"
                       placeholder="Min"
                       className="h-9 text-ui"
                       value={String(activeFilters[`${filter.name}__gte`] ?? "")}
@@ -175,9 +177,11 @@ export function ListFilterPanel({
                     >
                       {filter.label} maximum
                     </label>
-                    <NumberFilterInput
+                    <DebouncedFilterInput
                       id={`filter-${filter.name}-max`}
                       data-testid={`filter-${filter.name}-max`}
+                      type="number"
+                      inputMode="decimal"
                       placeholder="Max"
                       className="h-9 text-ui"
                       value={String(activeFilters[`${filter.name}__lte`] ?? "")}
@@ -249,13 +253,14 @@ export function ListFilterPanel({
                   </SelectContent>
                 </Select>
               ) : (
-                <Input
+                <DebouncedFilterInput
                   id={`filter-${filter.name}`}
                   data-testid={`filter-${filter.name}`}
+                  type="text"
                   placeholder={filter.label}
                   className="h-9 text-ui"
-                  value={activeFilters[filter.name] ?? ""}
-                  onChange={(e) => setFilterValue(filter.name, e.target.value)}
+                  value={String(activeFilters[filter.name] ?? "")}
+                  onCommit={(value) => setFilterValue(filter.name, value)}
                 />
               )}
             </div>

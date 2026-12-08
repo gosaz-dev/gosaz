@@ -3,23 +3,27 @@ import type React from "react";
 import { FILTER_DEBOUNCE_MS } from "../../features/list/useListState";
 import { Input } from "../ui/input";
 
-export interface NumberFilterInputProps {
+export interface DebouncedFilterInputProps {
   id: string;
   "data-testid"?: string;
+  type?: React.HTMLInputTypeAttribute;
+  inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
   placeholder?: string;
   className?: string;
   value: string;
   onCommit: (value: string) => void;
 }
 
-export function NumberFilterInput({
+export function DebouncedFilterInput({
   id,
   "data-testid": testId,
+  type,
+  inputMode,
   placeholder,
   className,
   value,
   onCommit,
-}: NumberFilterInputProps) {
+}: DebouncedFilterInputProps) {
   const [draft, setDraft] = useState(value);
   const [prevValue, setPrevValue] = useState(value);
 
@@ -87,8 +91,8 @@ export function NumberFilterInput({
     <Input
       id={id}
       data-testid={testId}
-      type="number"
-      inputMode="decimal"
+      type={type}
+      inputMode={inputMode}
       placeholder={placeholder}
       className={className}
       value={draft}

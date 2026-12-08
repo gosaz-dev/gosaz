@@ -2,7 +2,7 @@ import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { ListFilterPanel } from "./ListFilterPanel";
-import { NumberFilterInput } from "./NumberFilterInput";
+import { DebouncedFilterInput } from "./DebouncedFilterInput";
 import { FILTER_DEBOUNCE_MS } from "../../features/list/useListState";
 import type { FilterMetadata } from "../../api/types";
 
@@ -127,9 +127,12 @@ describe("ListFilterPanel", () => {
     expect(JSON.parse(screen.getByTestId("active-filters").textContent!)).toEqual({});
 
     // Text (PascalCase "String") -> type then clear
-    fireEvent.change(screen.getByTestId("filter-sku"), { target: { value: "ABC" } });
+    const skuInput = screen.getByTestId("filter-sku");
+    fireEvent.change(skuInput, { target: { value: "ABC" } });
+    fireEvent.blur(skuInput);
     expect(JSON.parse(screen.getByTestId("active-filters").textContent!)).toEqual({ sku: "ABC" });
-    fireEvent.change(screen.getByTestId("filter-sku"), { target: { value: "" } });
+    fireEvent.change(skuInput, { target: { value: "" } });
+    fireEvent.blur(skuInput);
     expect(JSON.parse(screen.getByTestId("active-filters").textContent!)).toEqual({});
   });
 
@@ -174,7 +177,7 @@ describe("ListFilterPanel", () => {
   });
 });
 
-describe("NumberFilterInput debouncing", () => {
+describe("DebouncedFilterInput debouncing", () => {
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -183,9 +186,11 @@ describe("NumberFilterInput debouncing", () => {
     vi.useFakeTimers();
     const onCommit = vi.fn();
     render(
-      <NumberFilterInput
+      <DebouncedFilterInput
         id="filter-price-min"
         data-testid="filter-price-min"
+        type="number"
+        inputMode="decimal"
         placeholder="Min"
         value=""
         onCommit={onCommit}
@@ -218,9 +223,11 @@ describe("NumberFilterInput debouncing", () => {
     vi.useFakeTimers();
     const onCommit = vi.fn();
     render(
-      <NumberFilterInput
+      <DebouncedFilterInput
         id="filter-price-min"
         data-testid="filter-price-min"
+        type="number"
+        inputMode="decimal"
         value=""
         onCommit={onCommit}
       />
@@ -244,9 +251,11 @@ describe("NumberFilterInput debouncing", () => {
     vi.useFakeTimers();
     const onCommit = vi.fn();
     render(
-      <NumberFilterInput
+      <DebouncedFilterInput
         id="filter-price-max"
         data-testid="filter-price-max"
+        type="number"
+        inputMode="decimal"
         value=""
         onCommit={onCommit}
       />
@@ -271,9 +280,11 @@ describe("NumberFilterInput debouncing", () => {
     vi.useFakeTimers();
     const onCommit = vi.fn();
     const { rerender } = render(
-      <NumberFilterInput
+      <DebouncedFilterInput
         id="filter-price-min"
         data-testid="filter-price-min"
+        type="number"
+        inputMode="decimal"
         value="100"
         onCommit={onCommit}
       />
@@ -286,9 +297,11 @@ describe("NumberFilterInput debouncing", () => {
     expect(input.value).toBe("1000");
 
     rerender(
-      <NumberFilterInput
+      <DebouncedFilterInput
         id="filter-price-min"
         data-testid="filter-price-min"
+        type="number"
+        inputMode="decimal"
         value=""
         onCommit={onCommit}
       />
@@ -306,9 +319,11 @@ describe("NumberFilterInput debouncing", () => {
     vi.useFakeTimers();
     const onCommit = vi.fn();
     const { unmount } = render(
-      <NumberFilterInput
+      <DebouncedFilterInput
         id="filter-price-min"
         data-testid="filter-price-min"
+        type="number"
+        inputMode="decimal"
         value=""
         onCommit={onCommit}
       />
@@ -355,6 +370,38 @@ describe("NumberFilterInput debouncing", () => {
     fireEvent.click(screen.getByTestId("reset-filters"));
     expect(minInput.value).toBe("");
     expect(maxInput.value).toBe("");
+    expect(JSON.parse(screen.getByTestId("active-filters").textContent!)).toEqual({});
+  });
+
+  it("debounces free-text filter input in ListFilterPanel and resets it on Reset filters", () => {
+    vi.useFakeTimers();
+    const resetPage = renderFilters([
+      { name: "sku", type: "String", label: "SKU" },
+    ]);
+
+    const skuInput = screen.getByTestId("filter-sku") as HTMLInputElement;
+
+    for (const partial of ["A", "AB", "ABC"]) {
+      fireEvent.change(skuInput, { target: { value: partial } });
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
+    }
+
+    expect(screen.getByTestId("active-filters")).toHaveTextContent("{}");
+    expect(resetPage).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(FILTER_DEBOUNCE_MS - 100);
+    });
+
+    expect(JSON.parse(screen.getByTestId("active-filters").textContent!)).toEqual({
+      sku: "ABC",
+    });
+    expect(resetPage).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByTestId("reset-filters"));
+    expect(skuInput.value).toBe("");
     expect(JSON.parse(screen.getByTestId("active-filters").textContent!)).toEqual({});
   });
 });
