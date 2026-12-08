@@ -16,6 +16,8 @@ Do not open a public GitHub issue for security vulnerabilities.
 
 Report vulnerabilities privately through GitHub Security Advisories: open the repository [Security tab](https://github.com/gosaz-dev/gosaz/security) and select "Report a vulnerability".
 
+If you cannot use GitHub Security Advisories, email the maintainer at [hamidrezaabedi80@gmail.com](mailto:hamidrezaabedi80@gmail.com) or message [Telegram](https://t.me/hamidr_abd). Put "Gosaz security" in the subject or first line.
+
 Include enough detail to reproduce and assess the report:
 
 - Vulnerability type (such as SQL injection, authentication bypass, CSRF bypass or privilege escalation)
@@ -55,4 +57,6 @@ The repository runs automated security workflows under `.github/workflows/securi
 ## Contact
 
 - Security reports: [GitHub Security Advisories](https://github.com/gosaz-dev/gosaz/security/advisories/new)
-- Maintainer: `@hamidrabedi`
+- Maintainer: Hamidreza Abedi ([@hamidrabedi](https://github.com/hamidrabedi)), creator and maintainer of Gosaz
+- Email: [hamidrezaabedi80@gmail.com](mailto:hamidrezaabedi80@gmail.com)
+- Telegram: [t.me/hamidr_abd](https://t.me/hamidr_abd)

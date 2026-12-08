@@ -153,7 +153,7 @@ Across the REST API and exports:
 
 ## Reporting a vulnerability
 
-Do not report security vulnerabilities in public GitHub issues. Follow the disclosure process in [SECURITY.md](https://github.com/gosaz-dev/gosaz/blob/master/SECURITY.md): report privately through GitHub Security Advisories.
+Do not report security vulnerabilities in public GitHub issues. Follow the disclosure process in [SECURITY.md](https://github.com/gosaz-dev/gosaz/blob/master/SECURITY.md): report privately through GitHub Security Advisories. If you cannot use them, email [hamidrezaabedi80@gmail.com](mailto:hamidrezaabedi80@gmail.com) or message the maintainer on [Telegram](https://t.me/hamidr_abd).
 
 ## See also
 
