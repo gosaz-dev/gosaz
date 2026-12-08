@@ -99,8 +99,8 @@ srv.RegisterRoutes(func(r *server.Router) {
 
 `server.DefaultCORSOptions()` leaves `AllowedOrigins` empty and denies all cross-origin requests until you list origins explicitly.
 
-:::warning
-`admin/api/rest.Router` installs its own CORS middleware that echoes the request origin with `AllowCredentials: true` so cross-origin admin UI deployments work. Restrict cross-origin access to the admin API at your reverse proxy in production.
+:::note
+`admin.Site` does not install CORS middleware by default, so the admin API rejects cross-origin requests unless you allow specific origins. Serve the admin UI from its own origin and configure the allow-list with `site.SetCORSAllowedOrigins("https://admin.example.com")` (see [Admin overview](./admin/overview.md#cross-origin-admin)); invalid origins panic at startup.
 :::
 
 ## Secrets and production checks

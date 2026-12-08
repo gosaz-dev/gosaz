@@ -104,11 +104,17 @@ Failed logins are counted per client IP (`ip:<ip>`) and per lowercase username (
 
 Client IP extraction uses `netutil.ClientIP` with `netutil.TrustedProxies()`. `X-Forwarded-For` and `X-Real-IP` are honored only when the TCP peer is listed in `server.trusted_proxies`; otherwise the remote peer address is used. If your app sits behind a reverse proxy without `server.trusted_proxies` configured, every client shares one IP lockout bucket.
 
-## CORS on the admin REST router
+## Cross-origin admin
 
-The admin API router (`admin/api/rest/router.go`) registers `go-chi/cors` with `AllowOriginFunc` returning `true` for every origin, `AllowCredentials: true`, methods `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS`, headers `Accept`, `Authorization`, `Content-Type`, exposed header `Link`, and `MaxAge: 300`.
+By default the admin REST router installs no CORS middleware: the admin UI is served same-origin (embedded assets, or the Vite dev server proxying `/api`), so browsers already enforce the same-origin policy and cross-origin requests to the admin API are rejected.
 
-In practice, the router echoes back whatever `Origin` header the client sends. Admin authentication is bearer-token-only (not cookie-based), so cross-origin browsers do not attach credentials automatically, but echoing arbitrary origins is still broader than most deployments want. Restrict allowed origins at your reverse proxy in production.
+To serve the admin UI from a different origin, add an exact-origin allow-list; only those origins are echoed back, with credentials enabled (`*` is not a valid entry because credentials are sent):
+
+```go
+site.SetCORSAllowedOrigins("https://admin.example.com")
+```
+
+Each origin must be an absolute `http` or `https` URL with a host and no path, query, fragment, or trailing slash; invalid values panic at startup. The same allow-list is available on the standalone router as `rest.Router.SetCORSAllowedOrigins([]string)`.
 
 ## Permissions
 
