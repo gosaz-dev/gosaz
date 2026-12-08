@@ -12,6 +12,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unicode"
 
 	"github.com/gosaz-dev/gosaz/config"
 	"github.com/gosaz-dev/gosaz/db"
@@ -48,6 +49,17 @@ func NewServer(cfg *config.Config, settings *config.Settings, logger *log.Logger
 	// invalid production security configuration is the actionable error.
 	if err := (&Server{config: cfg, settings: settings}).validateProductionSecrets(); err != nil {
 		return nil, err
+	}
+
+	// Resolve the static file mount prefix before initializing shared stores so
+	// an invalid server.static_files_url fails without side effects.
+	staticPrefix := "/static"
+	if settings.Server.StaticFilesPath != "" {
+		prefix, err := normalizeStaticFilesURL(settings.Server.StaticFilesURL)
+		if err != nil {
+			return nil, err
+		}
+		staticPrefix = prefix
 	}
 
 	csrfProtect := NewCSRF()
@@ -152,7 +164,7 @@ func NewServer(cfg *config.Config, settings *config.Settings, logger *log.Logger
 
 	// Serve static files if configured
 	if settings.Server.StaticFilesPath != "" {
-		router.Mount("/static", StaticFiles("/static", settings.Server.StaticFilesPath))
+		router.Mount(staticPrefix, StaticFiles(staticPrefix, settings.Server.StaticFilesPath))
 	}
 
 	// Create server
@@ -462,4 +474,41 @@ func isCSRFExemptPath(path string, prefixes []string) bool {
 		}
 	}
 	return false
+}
+
+// normalizeStaticFilesURL returns the mount prefix for server.static_files_url.
+// An empty value defaults to /static. The prefix must start with "/", must be a
+// literal path prefix (no route metacharacters or whitespace), and must not be
+// the server root, which would shadow every application route.
+func normalizeStaticFilesURL(raw string) (string, error) {
+	prefix := strings.TrimSpace(raw)
+	if prefix == "" {
+		return "/static", nil
+	}
+	if !strings.HasPrefix(prefix, "/") {
+		return "", fmt.Errorf("server.static_files_url %q must start with \"/\"", prefix)
+	}
+	if char, ok := firstRouteMetachar(prefix); ok {
+		return "", fmt.Errorf("server.static_files_url %q must be a literal path prefix; it contains %q", prefix, char)
+	}
+	if strings.Trim(prefix, "/") == "" {
+		return "", fmt.Errorf("server.static_files_url %q is invalid: mounting static files at the server root shadows application routes", prefix)
+	}
+	return strings.TrimRight(prefix, "/"), nil
+}
+
+// firstRouteMetachar reports the first character in prefix that chi interprets
+// as route syntax or that cannot appear literally in a URL path, and whether one
+// was found.
+func firstRouteMetachar(prefix string) (rune, bool) {
+	for _, char := range prefix {
+		switch char {
+		case '*', '{', '}', '?', '#':
+			return char, true
+		}
+		if unicode.IsSpace(char) {
+			return char, true
+		}
+	}
+	return 0, false
 }

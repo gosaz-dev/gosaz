@@ -52,8 +52,8 @@ When `app.env` is `"production"`, `server.NewServer` enforces production checks,
 | `server.write_timeout` | `GOSAZ_SERVER_WRITE_TIMEOUT` | `int` (seconds) | `30` | `server.NewServer` (`http.Server.WriteTimeout`) |
 | `server.graceful_timeout` | `GOSAZ_SERVER_GRACEFUL_TIMEOUT` | `int` (seconds) | `30` | `Server.Shutdown` drain deadline |
 | `server.max_request_size` | `GOSAZ_SERVER_MAX_REQUEST_SIZE` | `int64` (bytes) | `10485760` (10 MiB) | `server.NewServer` (`RequestSizeLimit` when `> 0`) |
-| `server.static_files_path` | `GOSAZ_SERVER_STATIC_FILES_PATH` | `string` | `""` | `server.NewServer` (mounts `StaticFiles` at `/static` when non-empty) |
-| `server.static_files_url` | `GOSAZ_SERVER_STATIC_FILES_URL` | `string` | `"/static"` | Populated on `ServerSettings`; not read by `server.NewServer` |
+| `server.static_files_path` | `GOSAZ_SERVER_STATIC_FILES_PATH` | `string` | `""` | `server.NewServer` (mounts `StaticFiles` at the `server.static_files_url` prefix when non-empty) |
+| `server.static_files_url` | `GOSAZ_SERVER_STATIC_FILES_URL` | `string` | `"/static"` | `server.NewServer` (mount prefix for `server.static_files_path`; empty means `"/static"`, must be a literal path prefix starting with `/` and cannot be `/`) |
 | `server.uploads_path` | `GOSAZ_SERVER_UPLOADS_PATH` | `string` | `""` | Populated on `ServerSettings`; not read by `server.NewServer` |
 | `server.uploads_url` | `GOSAZ_SERVER_UPLOADS_URL` | `string` | `"/media"` | Populated on `ServerSettings`; not read by `server.NewServer` |
 | `server.health_check_path` | `GOSAZ_SERVER_HEALTH_CHECK_PATH` | `string` | `"/health"` | `server.NewServer` (base path for health routes; `""` disables) |
@@ -79,7 +79,7 @@ When `app.env` is `"production"`, `server.NewServer` enforces production checks,
 | `database.name` | `GOSAZ_DATABASE_NAME` | `string` | `"gosaz"` | `db.NewDBFromConfig` (database name for Postgres; file path for SQLite) |
 | `database.sslmode` | `GOSAZ_DATABASE_SSLMODE` | `string` | `"disable"` | `db.NewDBFromConfig` (PostgreSQL `sslmode`) |
 | `database.max_open_conns` | `GOSAZ_DATABASE_MAX_OPEN_CONNS` | `int` | `25` | `cfg.GetPoolConfig` -> `db.NewDBFromConfig` |
-| `database.max_idle_conns` | `GOSAZ_DATABASE_MAX_IDLE_CONNS` | `int` | `10` (`5` if `LoadSettings` runs without `NewConfig` defaults) | `cfg.GetPoolConfig` -> `db.NewDBFromConfig` |
+| `database.max_idle_conns` | `GOSAZ_DATABASE_MAX_IDLE_CONNS` | `int` | `10` | `cfg.GetPoolConfig` -> `db.NewDBFromConfig` |
 | `database.conn_max_lifetime` | `GOSAZ_DATABASE_CONN_MAX_LIFETIME` | `time.Duration` | `"5m"` | `cfg.GetPoolConfig` -> `db.NewDBFromConfig` |
 | `database.conn_max_idle_time` | `GOSAZ_DATABASE_CONN_MAX_IDLE_TIME` | `time.Duration` | `"2m"` | `cfg.GetPoolConfig` -> `db.NewDBFromConfig` |
 

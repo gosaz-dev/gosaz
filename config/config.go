@@ -58,7 +58,7 @@ func NewConfig() *Config {
 	v.SetDefault("database.sslmode", "disable")
 	// Database connection pool defaults
 	v.SetDefault("database.max_open_conns", 25)
-	v.SetDefault("database.max_idle_conns", 10)
+	v.SetDefault("database.max_idle_conns", DefaultMaxIdleConns)
 	v.SetDefault("database.conn_max_lifetime", "5m")
 	v.SetDefault("database.conn_max_idle_time", "2m")
 	v.SetDefault("security.csrf_exempt_paths", []string{})
@@ -287,6 +287,11 @@ func (c *Config) GetDuration(key string, defaultValue time.Duration) time.Durati
 	return defaultValue
 }
 
+// DefaultMaxIdleConns is the default database connection pool idle limit.
+// NewConfig, LoadSettings, and GetPoolConfig all use it so the default is
+// defined once.
+const DefaultMaxIdleConns = 10
+
 // PoolConfig represents database connection pool configuration.
 // This is a copy to avoid import cycles with the db package.
 type PoolConfig struct {
@@ -301,7 +306,7 @@ type PoolConfig struct {
 func (c *Config) GetPoolConfig() PoolConfig {
 	return PoolConfig{
 		MaxOpenConns:    c.GetInt("database.max_open_conns", 25),
-		MaxIdleConns:    c.GetInt("database.max_idle_conns", 10),
+		MaxIdleConns:    c.GetInt("database.max_idle_conns", DefaultMaxIdleConns),
 		ConnMaxLifetime: c.GetDuration("database.conn_max_lifetime", 5*time.Minute),
 		ConnMaxIdleTime: c.GetDuration("database.conn_max_idle_time", 2*time.Minute),
 	}

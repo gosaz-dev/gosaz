@@ -65,7 +65,7 @@ Do not rely on these unimplemented or ignored APIs:
 - `api/errors.RedisStore` is a stub (#613). Use `api/errors.DatabaseStore` for idempotency keys.
 - `admin.Config.SaveModel` runs on create only (#615); `UpdateObject` calls `manager.UpdateFields` directly.
 - `admin.UISourceExternal` mounts no UI handler (#617). Use `UISourceEmbedded` or `UISourceStatic`.
-- `server.static_files_url` is ignored (#618); `server.static_files_path` always mounts at `/static`.
+- `server.uploads_path` and `server.uploads_url` are ignored (#618); mount the uploads handler yourself.
 
 ## Docs
 
