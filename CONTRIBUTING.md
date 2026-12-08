@@ -50,11 +50,10 @@ POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=5432 POSTGRES_USER=postgres POSTGRES_PASSW
   go test -timeout 15m ./integration/...
 ```
 
-CLI E2E tests expect the `saz` binary built from the checkout on `PATH`:
+CLI end-to-end tests build `saz` from the working tree; set `GOSAZ_TEST_SAZ_BIN` to test another binary.
 
 ```bash
-go build -o /tmp/saz ./cmd/saz
-PATH="/tmp:$PATH" RUN_POSTGRES_TESTS=1 \
+RUN_POSTGRES_TESTS=1 \
   POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=5432 POSTGRES_USER=postgres POSTGRES_PASSWORD=123 \
   go test -C tests ./e2e/cli/...
 ```

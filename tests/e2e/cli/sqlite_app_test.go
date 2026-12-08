@@ -14,6 +14,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/gosaz-dev/gosaz/tests/testhelpers"
 )
 
 func TestSQLiteFreshUserCanManageProjectsThroughAdminAndAPI(t *testing.T) {
@@ -79,17 +81,13 @@ func TestSQLiteFreshUserCanManageProjectsThroughAdminAndAPI(t *testing.T) {
 	assert.Equal(t, http.StatusUnauthorized, status, "revoked admin token: %v", body)
 }
 
-// startSQLiteRunserver builds the CLI from this checkout and exercises its
-// runserver command. A process group lets cleanup stop go run and its server.
+// startSQLiteRunserver exercises the runserver command using the same saz
+// binary as RunCLI (GOSAZ_TEST_SAZ_BIN when set, otherwise a build from this
+// checkout). A process group lets cleanup stop the server.
 func startSQLiteRunserver(t *testing.T, app *journeyApp, port string) func() {
 	t.Helper()
-	root, err := repoRoot()
+	cliPath, err := testhelpers.SazBinary()
 	require.NoError(t, err)
-	cliPath := filepath.Join(app.dir, "bin", "saz")
-	build := exec.CommandContext(app.ctx, "go", "build", "-o", cliPath, "./cmd/saz")
-	build.Dir = root
-	out, err := build.CombinedOutput()
-	require.NoError(t, err, "build saz CLI: %s", out)
 
 	cmd := exec.Command(cliPath, "runserver")
 	cmd.Dir = app.dir

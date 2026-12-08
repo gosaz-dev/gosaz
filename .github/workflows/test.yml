@@ -272,11 +272,11 @@ jobs:
         run: |
           mkdir -p "$GITHUB_WORKSPACE/bin"
           go build -o "$GITHUB_WORKSPACE/bin/saz" ./cmd/saz
-          echo "$GITHUB_WORKSPACE/bin" >> "$GITHUB_PATH"
 
       - name: Run CLI e2e tests
         working-directory: tests
         env:
+          GOSAZ_TEST_SAZ_BIN: ${{ github.workspace }}/bin/saz
           RUN_POSTGRES_TESTS: "1"
           POSTGRES_HOST: 127.0.0.1
           POSTGRES_PORT: 5432
