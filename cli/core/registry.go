@@ -8,7 +8,6 @@ import (
 	"github.com/gosaz-dev/gosaz/config"
 	"github.com/gosaz-dev/gosaz/db"
 	"github.com/gosaz-dev/gosaz/identity/repository"
-	"github.com/gosaz-dev/gosaz/log"
 	"github.com/spf13/cobra"
 )
 
@@ -151,12 +150,6 @@ func commandRunE(cmd Command, cfg *config.Config) func(*cobra.Command, []string)
 
 		ctx := NewContextWithConfig(cfg)
 		ctx.Cmd = c
-		if ctx.Config != nil {
-			logger, err := createLogger(ctx.Config)
-			if err == nil {
-				ctx.WithLogger(logger)
-			}
-		}
 		username, err := c.Flags().GetString("as")
 		if err == nil && username != "" {
 			database, err := db.NewDBFromConfig(ctx.Config)
@@ -170,13 +163,4 @@ func commandRunE(cmd Command, cfg *config.Config) func(*cobra.Command, []string)
 		}
 		return cmd.Execute(ctx, args)
 	}
-}
-
-// Helper function to create logger
-func createLogger(cfg *config.Config) (*log.Logger, error) {
-	if cfg == nil {
-		return nil, nil
-	}
-	settings := config.LoadSettings(cfg)
-	return log.NewLogger(settings.App.Debug)
 }
