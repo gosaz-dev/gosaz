@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import AdminLayout, { deriveUserRole, groupAdminModels } from "./AdminLayout";
+import { clearRegisteredPages, registerPage } from "../../lib/extensions/api";
 
 const navigateMock = vi.hoisted(() => vi.fn());
 const locationMock = vi.hoisted(() =>
@@ -250,5 +251,48 @@ describe("deriveUserRole and AdminLayout role label", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       expect(document.activeElement).toBe(menuButton);
     });
+  });
+});
+
+describe("AdminLayout extension page subscription", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    clearRegisteredPages();
+    localStorage.setItem("admin_token", "tok");
+    locationMock.mockReturnValue({ pathname: "/", searchStr: "" });
+    useConfigMock.mockReturnValue({
+      data: { user: { username: "alice", is_superuser: true } },
+    } as any);
+    useModelsMock.mockReturnValue({ data: { models: [] } });
+  });
+
+  afterEach(() => {
+    cleanup();
+    clearRegisteredPages();
+  });
+
+  it("renders extension navigation links as soon as pages register asynchronously without route navigation", () => {
+    render(
+      <AdminLayout>
+        <div>Body</div>
+      </AdminLayout>
+    );
+
+    expect(screen.queryByText("Extensions")).not.toBeInTheDocument();
+    expect(screen.queryByText("Sales Reports")).not.toBeInTheDocument();
+
+    act(() => {
+      registerPage(
+        {
+          path: "/reports",
+          title: "Reports",
+          nav: { label: "Sales Reports", group: "Analytics" },
+        },
+        () => <div>Reports page</div>
+      );
+    });
+
+    expect(screen.getByText("Extensions")).toBeInTheDocument();
+    expect(screen.getByText("Sales Reports")).toBeInTheDocument();
   });
 });

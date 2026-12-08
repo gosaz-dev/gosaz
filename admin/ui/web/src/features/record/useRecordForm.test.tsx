@@ -94,16 +94,30 @@ describe("useRecordForm (R4 & R5)", () => {
     const wrapper = makeWrapper();
     const onNavigateEdit = vi.fn();
     const onNavigateList = vi.fn();
+    const onBeforeCreateInlineFailRedirect = vi.fn();
     createMutateAsyncMock.mockResolvedValueOnce({ id: 99, name: "Created" });
-    const inlineErr = new InlinePersistError("Inline row failed", {
+    const rowErrors = {
       items: {
-        "row-1": {
+        "row-2": {
           fieldErrors: { sku: ["SKU is required"] },
           formErrors: [],
           message: "Validation failed",
         },
       },
-    });
+    };
+    const nextInlineData = {
+      items: [
+        { id: 501, sku: "OK-1", order_id: 99 },
+        { sku: "" },
+      ],
+    };
+    const nextInlineRowKeys = { items: ["row-1", "row-2"] };
+    const inlineErr = new InlinePersistError(
+      "Inline row failed",
+      rowErrors,
+      nextInlineData,
+      nextInlineRowKeys
+    );
     const persistInline = vi.fn().mockRejectedValueOnce(inlineErr);
 
     const { result } = renderHook(
@@ -121,6 +135,7 @@ describe("useRecordForm (R4 & R5)", () => {
           persistInlineRelations: persistInline,
           onNavigateList,
           onNavigateEdit,
+          onBeforeCreateInlineFailRedirect,
         }),
       { wrapper }
     );
@@ -135,6 +150,12 @@ describe("useRecordForm (R4 & R5)", () => {
 
     expect(createMutateAsyncMock).toHaveBeenCalledTimes(1);
     expect(persistInline).toHaveBeenCalledWith(99);
+    expect(onBeforeCreateInlineFailRedirect).toHaveBeenCalledWith(99, {
+      inlineData: nextInlineData,
+      inlineRowKeys: nextInlineRowKeys,
+      inlineRowErrors: rowErrors,
+      formErrors: ["Inline row failed"],
+    });
     expect(onNavigateEdit).toHaveBeenCalledWith(99);
     expect(onNavigateList).not.toHaveBeenCalled();
     // Inline errors must NOT be mapped onto parent fields

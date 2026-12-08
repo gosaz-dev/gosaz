@@ -36,96 +36,98 @@ export function ListViewTabs({
   const [pendingDeleteView, setPendingDeleteView] = useState<SavedView | null>(
     null
   );
+  const activeSavedView =
+    savedViews.find((view) => view.id === selectedSavedView) ?? null;
 
   return (
     <>
-    <div
-      role="tablist"
-      aria-label="Saved views"
-      className="flex items-center gap-1 border-b border-border-subtle overflow-x-auto"
-    >
-      <button
-        type="button"
-        role="tab"
-        aria-selected={selectedSavedView === ""}
-        data-testid="view-tab-all"
-        onClick={() => onSelectView("")}
-        className={cn(
-          "inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 text-ui transition-colors -mb-px",
-          selectedSavedView === ""
-            ? "border-primary text-foreground font-medium"
-            : "border-transparent text-muted-foreground hover:text-foreground"
-        )}
+    <div className="flex items-center gap-1 border-b border-border-subtle overflow-x-auto">
+      <div
+        role="tablist"
+        aria-label="Saved views"
+        className="flex items-center gap-1"
       >
-        <span>All</span>
-        {typeof totalCount === "number" && (
-          <span className="font-mono text-micro text-muted-foreground tabular-nums">
-            {totalCount.toLocaleString()}
-          </span>
-        )}
-      </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={selectedSavedView === ""}
+          data-testid="view-tab-all"
+          onClick={() => onSelectView("")}
+          className={cn(
+            "inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 text-ui transition-colors -mb-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            selectedSavedView === ""
+              ? "border-primary text-foreground font-medium"
+              : "border-transparent text-muted-foreground hover:text-foreground"
+          )}
+        >
+          <span>All</span>
+          {typeof totalCount === "number" && (
+            <span className="font-mono text-micro text-muted-foreground tabular-nums">
+              {totalCount.toLocaleString()}
+            </span>
+          )}
+        </button>
 
-      {savedViews.map((view) => {
-        const isSelected = selectedSavedView === view.id;
-        return (
-          <div
-            key={view.id}
-            className={cn(
-              "inline-flex h-9 shrink-0 items-center border-b-2 -mb-px transition-colors",
-              isSelected
-                ? "border-primary text-foreground"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            )}
-          >
+        {savedViews.map((view) => {
+          const isSelected = selectedSavedView === view.id;
+          return (
             <button
+              key={view.id}
               type="button"
               role="tab"
               aria-selected={isSelected}
               data-testid={`view-tab-${view.id}`}
               onClick={() => onSelectView(view.id)}
               className={cn(
-                "inline-flex h-full items-center whitespace-nowrap pl-3 pr-1 text-ui",
-                isSelected ? "font-medium text-foreground" : "text-inherit"
+                "inline-flex h-9 shrink-0 items-center whitespace-nowrap border-b-2 px-3 text-ui transition-colors -mb-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                isSelected
+                  ? "border-primary text-foreground font-medium"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
               )}
             >
               {view.name}
             </button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  data-testid={`view-tab-menu-${view.id}`}
-                  aria-label={`Options for ${view.name}`}
-                  className="inline-flex h-6 w-6 items-center justify-center rounded-sm mr-1 text-muted-foreground hover:bg-surface-sunken hover:text-foreground"
-                >
-                  <MoreHorizontal className="h-3.5 w-3.5" aria-hidden />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  data-testid={`delete-view-${view.id}`}
-                  disabled={deletePending}
-                  onClick={() => setPendingDeleteView(view)}
-                  className="gap-2 text-danger focus:text-danger cursor-pointer"
-                >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden />
-                  <span>Delete view</span>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
 
-      <button
-        type="button"
-        data-testid="save-view-button"
-        onClick={onOpenSaveView}
-        className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-meta text-muted-foreground hover:text-foreground transition-colors"
-      >
-        <Bookmark className="h-3.5 w-3.5" aria-hidden />
-        <span>+ Save view</span>
-      </button>
+      <div className="flex shrink-0 items-center gap-1">
+        {activeSavedView && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                data-testid={`view-tab-menu-${activeSavedView.id}`}
+                aria-label={`Options for ${activeSavedView.name}`}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-sm text-muted-foreground hover:bg-surface-sunken hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <MoreHorizontal className="h-3.5 w-3.5" aria-hidden />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                data-testid={`delete-view-${activeSavedView.id}`}
+                disabled={deletePending}
+                onClick={() => setPendingDeleteView(activeSavedView)}
+                className="gap-2 text-danger focus:text-danger cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                <span>Delete view</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+
+        <button
+          type="button"
+          data-testid="save-view-button"
+          onClick={onOpenSaveView}
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-meta text-muted-foreground hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Bookmark className="h-3.5 w-3.5" aria-hidden />
+          <span>+ Save view</span>
+        </button>
+      </div>
     </div>
 
     <ConfirmationDialog

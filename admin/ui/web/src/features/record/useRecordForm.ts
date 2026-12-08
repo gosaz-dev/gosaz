@@ -14,7 +14,10 @@ import {
   resolveFieldKind,
 } from "../../components/form/resolve-field-kind";
 import { useToast } from "../../hooks/use-toast";
-import { InlinePersistError } from "./useInlineRelations";
+import {
+  InlinePersistError,
+  type PendingInlineRecovery,
+} from "./useInlineRelations";
 import { buildFieldSections } from "./sections";
 
 const INT_RE = /^-?\d+$/;
@@ -116,7 +119,7 @@ interface UseRecordFormParams {
   onNavigateEdit?: (createdId: string | number) => void;
   onBeforeCreateInlineFailRedirect?: (
     createdId: string | number,
-    formErrors: string[]
+    recovery: PendingInlineRecovery
   ) => void;
   initialFormErrors?: string[];
 }
@@ -474,7 +477,12 @@ export function useRecordForm({
 
         if (mode === "create" && createdIdInThisSave !== null) {
           bypassBlockRef.current = true;
-          onBeforeCreateInlineFailRedirect?.(createdIdInThisSave, inlineErrors);
+          onBeforeCreateInlineFailRedirect?.(createdIdInThisSave, {
+            inlineData: error.inlineData,
+            inlineRowKeys: error.inlineRowKeys,
+            inlineRowErrors: error.rowErrors,
+            formErrors: inlineErrors,
+          });
           onNavigateEdit?.(createdIdInThisSave);
         }
       } else {

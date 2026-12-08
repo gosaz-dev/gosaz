@@ -24,11 +24,20 @@ export type InlineErrorsByRelation = Record<
 
 export class InlinePersistError extends Error {
   rowErrors: InlineErrorsByRelation;
+  inlineData: Record<string, any[]>;
+  inlineRowKeys: Record<string, string[]>;
 
-  constructor(message: string, rowErrors: InlineErrorsByRelation) {
+  constructor(
+    message: string,
+    rowErrors: InlineErrorsByRelation,
+    inlineData: Record<string, any[]> = {},
+    inlineRowKeys: Record<string, string[]> = {}
+  ) {
     super(message);
     this.name = "InlinePersistError";
     this.rowErrors = rowErrors;
+    this.inlineData = inlineData;
+    this.inlineRowKeys = inlineRowKeys;
   }
 }
 
@@ -78,7 +87,7 @@ function isEmptyRowValue(val: unknown): boolean {
 // One-shot handoff across create -> edit navigation when parent POST succeeds
 // but inline persistence fails (R5a), so unsaved inline rows, created IDs,
 // and inline row errors survive route remount.
-interface PendingInlineRecovery {
+export interface PendingInlineRecovery {
   inlineData: Record<string, any[]>;
   inlineRowKeys: Record<string, string[]>;
   inlineRowErrors: InlineErrorsByRelation;
@@ -371,6 +380,11 @@ export function useInlineRelations({
     const touchedModels = new Set<string>();
     const nextInlineData = cloneRowsMap(inlineData);
     const nextOriginalMap = cloneRowsMap(inlineOriginalRef.current);
+    const nextRowKeys: Record<string, string[]> = {};
+    for (const [k, keys] of Object.entries(inlineRowKeys)) {
+      nextRowKeys[k] = [...keys];
+    }
+    let rowKeysChanged = false;
     let anyError = false;
     let firstErrorMessage = "";
 
@@ -406,7 +420,7 @@ export function useInlineRelations({
         detail.inlineConfig
       );
       const currentItems = nextInlineData[relationKey] ?? [];
-      const currentKeys = inlineRowKeys[relationKey] ?? [];
+      const currentKeys = nextRowKeys[relationKey] ?? [];
       const originalItems = nextOriginalMap[relationKey] ?? [];
       const originalById = new Map<any, any>(
         originalItems
@@ -442,7 +456,13 @@ export function useInlineRelations({
       // 2. Create or update current rows
       for (let idx = 0; idx < currentItems.length; idx++) {
         const item = currentItems[idx] ?? {};
-        const rowKey = currentKeys[idx] ?? `row-idx-${idx}`;
+        let rowKey = currentKeys[idx];
+        if (rowKey === undefined) {
+          rowKey = `row-idx-${idx}`;
+          currentKeys[idx] = rowKey;
+          nextRowKeys[relationKey] = currentKeys;
+          rowKeysChanged = true;
+        }
 
         // Validate inline JSON drafts before sending
         const jsonErrors: Record<string, string[]> = {};
@@ -566,6 +586,13 @@ export function useInlineRelations({
     inlineOriginalRef.current = nextOriginalMap;
     setInlineOriginalData(cloneRowsMap(nextOriginalMap));
     setInlineData(cloneRowsMap(nextInlineData));
+    if (rowKeysChanged) {
+      setInlineRowKeys(
+        Object.fromEntries(
+          Object.entries(nextRowKeys).map(([k, keys]) => [k, [...keys]])
+        )
+      );
+    }
 
     if (touchedModels.size > 0) {
       await Promise.all(
@@ -582,7 +609,11 @@ export function useInlineRelations({
     if (anyError) {
       throw new InlinePersistError(
         firstErrorMessage || "Some inline items could not be saved.",
-        nextRowErrors
+        nextRowErrors,
+        cloneRowsMap(nextInlineData),
+        Object.fromEntries(
+          Object.entries(nextRowKeys).map(([k, keys]) => [k, [...keys]])
+        )
       );
     }
   };

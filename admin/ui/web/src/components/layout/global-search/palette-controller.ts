@@ -42,6 +42,13 @@ function hasListSearchInput(): boolean {
   );
 }
 
+function hasOpenModalDialog(): boolean {
+  return (
+    typeof document !== "undefined" &&
+    document.querySelector('[role="dialog"], [role="alertdialog"]') !== null
+  );
+}
+
 function handleDocumentKeyDown(e: KeyboardEvent) {
   const controller = Array.from(activeControllers).pop();
   if (!controller) {
@@ -51,9 +58,15 @@ function handleDocumentKeyDown(e: KeyboardEvent) {
     }
     const isToggle = e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey);
     const isSlash =
-      e.key === "/" && !isEditableTarget(e.target) && !hasListSearchInput();
+      e.key === "/" &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      !e.altKey &&
+      !isEditableTarget(e.target) &&
+      !hasListSearchInput();
     if (
       (isToggle || isSlash) &&
+      !hasOpenModalDialog() &&
       typeof window !== "undefined" &&
       !window.location.pathname.endsWith("/login") &&
       lastUnmountedAt > 0 &&
@@ -72,15 +85,22 @@ function handleDocumentKeyDown(e: KeyboardEvent) {
     return;
   }
   if (e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey)) {
+    if (!isOpen && hasOpenModalDialog()) {
+      return;
+    }
     e.preventDefault();
     controller.toggle();
     return;
   }
   if (
     e.key === "/" &&
+    !e.ctrlKey &&
+    !e.metaKey &&
+    !e.altKey &&
     !isOpen &&
     !isEditableTarget(e.target) &&
-    !hasListSearchInput()
+    !hasListSearchInput() &&
+    !hasOpenModalDialog()
   ) {
     e.preventDefault();
     controller.open();

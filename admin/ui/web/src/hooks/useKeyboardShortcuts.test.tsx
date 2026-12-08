@@ -43,6 +43,51 @@ describe("useShortcutHelp", () => {
       }
     }
   });
+
+  it("does not open help dialog on ? or Ctrl+/ when another dialog or alertdialog is open", () => {
+    const { result } = renderHook(() => useShortcutHelp());
+
+    for (const role of ["dialog", "alertdialog"] as const) {
+      const modal = document.createElement("div");
+      modal.setAttribute("role", role);
+      document.body.appendChild(modal);
+      try {
+        act(() => {
+          window.dispatchEvent(new KeyboardEvent("keydown", { key: "?" }));
+        });
+        expect(result.current.showHelp).toBe(false);
+
+        act(() => {
+          window.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "/", ctrlKey: true })
+          );
+        });
+        expect(result.current.showHelp).toBe(false);
+      } finally {
+        modal.remove();
+      }
+    }
+  });
+
+  it("still toggles closed with ? when the help dialog itself is open", () => {
+    function Harness() {
+      const { showHelp, setShowHelp } = useShortcutHelp();
+      return <ShortcutHelpDialog open={showHelp} onOpenChange={setShowHelp} />;
+    }
+
+    render(<Harness />);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "?" }));
+    });
+    expect(screen.getByRole("dialog", { name: /Keyboard Shortcuts/i })).toBeInTheDocument();
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "?" }));
+    });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
 });
 
 describe("ShortcutHelpDialog", () => {

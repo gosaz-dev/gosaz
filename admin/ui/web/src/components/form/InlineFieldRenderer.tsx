@@ -254,6 +254,7 @@ export function InlineFieldRenderer({
           required={field.required}
           clearable={!field.required}
           disabled={isReadOnly}
+          {...ariaProps}
         />
       );
     case "m2m":

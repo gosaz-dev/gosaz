@@ -13,7 +13,7 @@ import {
 import { StatTile } from "../widgets/stat-tile";
 import { cn } from "../../lib/utils";
 import { widgetRegistry } from "../../lib/widgets";
-import { withAdminPrefix } from "../../lib/admin-prefix";
+import { safeRedirectPath, withAdminPrefix } from "../../lib/admin-prefix";
 import apiClient from "../../api/client";
 import { parseApiError } from "../../api/errors";
 
@@ -408,8 +408,11 @@ function parseSafeHref(raw: unknown): { href: string; external: boolean } | null
   if (typeof raw !== "string") return null;
   const trimmed = raw.trim();
   if (!trimmed) return null;
-  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
-    return { href: withAdminPrefix(trimmed), external: false };
+  if (trimmed.startsWith("/")) {
+    const safe = safeRedirectPath(trimmed);
+    // safeRedirectPath falls back to "/" for anything unsafe; drop those links.
+    if (safe === "/" && trimmed !== "/") return null;
+    return { href: withAdminPrefix(safe), external: false };
   }
   try {
     const parsed = new URL(trimmed);

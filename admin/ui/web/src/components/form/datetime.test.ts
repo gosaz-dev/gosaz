@@ -79,4 +79,28 @@ describe("datetime-local conversion", () => {
     expect(fromDateTimeLocal("", true)).toBeNull();
     expect(fromDateTimeLocal("", false)).toBe("");
   });
+
+  it("validates calendar and time bounds and truncates >3 fractional digits in toDateTimeLocal", () => {
+    expect(toDateTimeLocal("2026-02-31T10:00")).toBe("");
+    expect(toDateTimeLocal("2026-05-01T25:99:99")).toBe("");
+    expect(toDateTimeLocal("2026-05-01T24:00:00")).toBe("");
+    expect(toDateTimeLocal("2026-05-01T10:60:00")).toBe("");
+    expect(toDateTimeLocal("2026-05-01T10:20:60")).toBe("");
+    expect(toDateTimeLocal("2026-05-01T10:20:30.123456")).toBe("2026-05-01T10:20:30.123");
+    expect(toDateTimeLocal("2026-05-01T10:20:30.5")).toBe("2026-05-01T10:20:30.5");
+  });
+
+  it("does not silently roll over invalid calendar dates or times in fromDateTimeLocal", () => {
+    expect(fromDateTimeLocal("2026-02-31T10:00")).toBe("2026-02-31T10:00");
+    expect(fromDateTimeLocal("2026-05-01T25:00")).toBe("2026-05-01T25:00");
+    expect(fromDateTimeLocal("2026-05-01T10:60")).toBe("2026-05-01T10:60");
+    expect(fromDateTimeLocal("2026-05-01T10:20:60")).toBe("2026-05-01T10:20:60");
+  });
+
+  it("handles years 0002-0099 without mapping them to 1900-1999", () => {
+    expect(toDateInput("0050-01-01")).toBe("0050-01-01");
+    expect(toDateTimeLocal("0050-01-01T00:00")).toBe("0050-01-01T00:00");
+    const iso = fromDateTimeLocal("0050-01-01T12:00");
+    expect(iso).toMatch(/^0050-01-01T/);
+  });
 });

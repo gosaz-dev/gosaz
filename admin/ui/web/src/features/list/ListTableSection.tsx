@@ -184,10 +184,11 @@ export function ListTableSection({
                     onKeyDown={(e: React.KeyboardEvent<HTMLTableRowElement>) => {
                       if (e.target !== e.currentTarget) return;
                       if (e.key === "Enter") {
-                        e.preventDefault();
                         if (e.ctrlKey || e.metaKey) {
+                          e.preventDefault();
                           handleRowNavigate(obj.id);
-                        } else if (focusedIndex < 0) {
+                        } else if (!e.altKey) {
+                          e.preventDefault();
                           onOpenInspector(obj.id, idx);
                         }
                       }

@@ -165,6 +165,10 @@ describe("admin-prefix", () => {
       expect(safeRedirectPath("http://evil.com/admin")).toBe("/");
       expect(safeRedirectPath("javascript:alert(1)")).toBe("/");
       expect(safeRedirectPath("/\x00evil")).toBe("/");
+      expect(safeRedirectPath("/a/..//evil.com?x=1")).toBe("/");
+      expect(safeRedirectPath("/a/../..//evil.com")).toBe("/");
+      expect(safeRedirectPath("/./%2e%2e//evil.com")).toBe("/");
+      expect(safeRedirectPath("/categories?q=\x00")).toBe("/");
     });
 
     it("rejects the login route itself to avoid redirect loops", () => {

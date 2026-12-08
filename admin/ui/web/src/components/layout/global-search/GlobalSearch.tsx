@@ -224,7 +224,7 @@ export function GlobalSearch({
               e.preventDefault();
               inputRef.current?.focus();
             }}
-            className="fixed left-1/2 top-[12vh] z-50 w-[calc(100%-2rem)] max-w-[640px] -translate-x-1/2 overflow-hidden rounded-lg border border-border bg-surface-3 shadow-dialog focus:outline-none"
+            className="fixed left-1/2 top-[12vh] z-50 w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 overflow-hidden rounded-lg border border-border bg-surface-3 shadow-dialog focus:outline-none"
           >
             <DialogTitle className="sr-only">Global search</DialogTitle>
             <DialogDescription className="sr-only">
@@ -249,7 +249,7 @@ export function GlobalSearch({
                   onKeyDown={handleInputKeyDown}
                   placeholder="Search models, records and commands"
                   autoComplete="off"
-                  className="h-[52px] w-full bg-transparent text-ui text-foreground outline-none placeholder:text-subtle-foreground"
+                  className="h-grid-comfy w-full bg-transparent text-ui text-foreground outline-none placeholder:text-subtle-foreground"
                 />
                 {isLoading ? (
                   <Loader2

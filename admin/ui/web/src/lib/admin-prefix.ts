@@ -71,10 +71,10 @@ export function withAdminPrefix(path: string, prefix = getAdminPrefix()): string
   return `${p}${cleanPath}`;
 }
 
-function hasUnsafePathChars(pathOnly: string): boolean {
-  for (let i = 0; i < pathOnly.length; i++) {
-    const code = pathOnly.charCodeAt(i);
-    if (code < 0x20 || code === 0x7f || pathOnly[i] === "\\") {
+function hasControlChars(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f) {
       return true;
     }
   }
@@ -94,13 +94,16 @@ export function safeRedirectPath(raw: string | null | undefined): string {
   if (raw.startsWith("//") || raw.startsWith("/\\")) {
     return "/";
   }
-  const pathOnly = raw.split(/[?#]/, 1)[0];
-  if (hasUnsafePathChars(pathOnly)) {
+  if (hasControlChars(raw) || raw.split(/[?#]/, 1)[0].includes("\\")) {
     return "/";
   }
   try {
     const parsed = new URL(raw, "http://gosaz.local");
     if (parsed.origin !== "http://gosaz.local") {
+      return "/";
+    }
+    // Dot segments can collapse "/a/..//evil.com" into "//evil.com".
+    if (parsed.pathname.startsWith("//") || parsed.pathname.startsWith("/\\")) {
       return "/";
     }
     if (parsed.pathname === "/login" || parsed.pathname.startsWith("/login/")) {

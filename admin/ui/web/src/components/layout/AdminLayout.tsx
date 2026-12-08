@@ -1,4 +1,11 @@
-import React, { useMemo, useState, useEffect, useCallback, useRef } from "react";
+import React, {
+  useMemo,
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+  useSyncExternalStore,
+} from "react";
 import { useReducedMotion } from "framer-motion";
 import { useNavigate, useLocation } from "@tanstack/react-router";
 import { useModels, useConfig, useLogout } from "../../api/hooks/adminHooks";
@@ -10,7 +17,11 @@ import { isMenuEntryActive, findActiveMenuEntry } from "./nav-utils";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 import { ExtensionErrorBanner } from "../../lib/extensions/ExtensionErrorBanner";
-import { getRegisteredPages } from "../../lib/extensions/api";
+import {
+  getPageRegistryVersion,
+  getRegisteredPages,
+  subscribePageRegistry,
+} from "../../lib/extensions/api";
 import { loadExtensions } from "../../lib/extensions/loader";
 import { usePinsStore } from "../../store/pins";
 import { useRecentsStore } from "../../store/recents";
@@ -271,7 +282,13 @@ export default function AdminLayout({
     [plugins]
   );
 
+  const pageRegistryVersion = useSyncExternalStore(
+    subscribePageRegistry,
+    getPageRegistryVersion
+  );
+
   const extensionSections = useMemo(() => {
+    void pageRegistryVersion;
     const pages = getRegisteredPages().filter((page) => Boolean(page.nav));
     if (pages.length === 0) return [];
 
@@ -296,7 +313,7 @@ export default function AdminLayout({
         (a, b) => a.order - b.order || a.label.localeCompare(b.label)
       ),
     }));
-  }, [modelsData, location.pathname]);
+  }, [pageRegistryVersion]);
 
   const activePluginSectionId = useMemo(() => {
     const activePlugin = plugins.find((plugin: any) =>

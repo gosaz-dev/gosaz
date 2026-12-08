@@ -115,7 +115,7 @@ export default function PluginPage() {
 
   return (
     <AdminLayout>
-      <SDUIRoot component={pageComponent} />
+      <SDUIRoot component={pageComponent} headingLevel="h1" />
     </AdminLayout>
   );
 }

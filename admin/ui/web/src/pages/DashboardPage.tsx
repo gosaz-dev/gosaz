@@ -42,7 +42,12 @@ export default function DashboardPage() {
     error: configError,
     refetch: refetchConfig,
   } = useConfig();
-  const { data: metadata, isLoading: metaLoading } = useMetadata();
+  const {
+    data: metadata,
+    isLoading: metaLoading,
+    error: metaError,
+    refetch: refetchMeta,
+  } = useMetadata();
 
   const [modelSearch, setModelSearch] = useState("");
 
@@ -114,6 +119,33 @@ export default function DashboardPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => refetchConfig()}
+              >
+                Retry
+              </Button>
+            ) : undefined
+          }
+        />
+      </AdminLayout>
+    );
+  }
+
+  if (metaError && !metadata) {
+    const parsedError = parseApiError(
+      metaError,
+      "Failed to load registered models and metadata. Please check backend service status."
+    );
+    return (
+      <AdminLayout>
+        <ErrorState
+          status={getApiErrorStatus(metaError)}
+          title="Metadata Error"
+          description={parsedError.message}
+          action={
+            typeof refetchMeta === "function" ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => refetchMeta()}
               >
                 Retry
               </Button>

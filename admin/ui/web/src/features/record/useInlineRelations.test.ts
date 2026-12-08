@@ -2,7 +2,7 @@ import * as React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useInlineRelations } from "./useInlineRelations";
+import { InlinePersistError, useInlineRelations } from "./useInlineRelations";
 import { adminKeys } from "../../api/hooks/adminHooks";
 import type { Metadata } from "../../api/types";
 
@@ -249,7 +249,7 @@ describe("useInlineRelations", () => {
       }
     });
 
-    expect(caughtError).toBeDefined();
+    expect(caughtError).toBeInstanceOf(InlinePersistError);
     // Unchanged row 10 must NOT be PATCHed; row 11 PATCH must omit read_only created_at
     expect(updateObjectMock).toHaveBeenCalledTimes(1);
     expect(updateObjectMock).toHaveBeenCalledWith("order_items", 11, {
@@ -261,6 +261,13 @@ describe("useInlineRelations", () => {
     // Row 3 error is stored on that inline row
     const badRowKey = result.current.inlineRowKeys.items[3];
     expect(result.current.inlineRowErrors.items?.[badRowKey]?.fieldErrors?.sku).toEqual([
+      "SKU already exists",
+    ]);
+    // InlinePersistError carries fresh inlineData & inlineRowKeys snapshots alongside rowErrors
+    const persistErr = caughtError as InlinePersistError;
+    expect(persistErr.inlineData.items?.[2]?.id).toBe(501);
+    expect(persistErr.inlineRowKeys.items?.[3]).toBe(badRowKey);
+    expect(persistErr.rowErrors.items?.[badRowKey]?.fieldErrors?.sku).toEqual([
       "SKU already exists",
     ]);
   });

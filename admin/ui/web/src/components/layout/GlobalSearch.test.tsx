@@ -6,6 +6,10 @@ import { useListKeyboard } from "../../features/list/useListKeyboard";
 import { useRecentsStore } from "../../store/recents";
 import { useThemeStore } from "../../store/themeStore";
 import { DENSITY_STORAGE_KEY } from "./DensityToggle";
+import {
+  ShortcutHelpDialog,
+  useShortcutHelp,
+} from "../../hooks/useKeyboardShortcuts";
 
 const navigateMock = vi.hoisted(() => vi.fn());
 const globalSearchMock = vi.hoisted(() => vi.fn());
@@ -385,5 +389,51 @@ describe("GlobalSearch", () => {
     });
     // Must not re-issue the previous "laptop" search on reopen
     expect(globalSearchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not open on Ctrl+/ or Cmd+/ and does not stack over an alertdialog", () => {
+    render(<GlobalSearch models={models as any} />);
+
+    fireEvent.keyDown(document.body, { key: "/", ctrlKey: true });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    fireEvent.keyDown(document.body, { key: "/", metaKey: true });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    const alertDialog = document.createElement("div");
+    alertDialog.setAttribute("role", "alertdialog");
+    document.body.appendChild(alertDialog);
+    try {
+      fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
+      fireEvent.keyDown(document.body, { key: "/" });
+      expect(
+        screen.queryByRole("dialog", { name: "Global search" })
+      ).not.toBeInTheDocument();
+    } finally {
+      alertDialog.remove();
+    }
+  });
+
+  it("opens only ShortcutHelpDialog (not GlobalSearch) on Ctrl+/ when both are mounted", () => {
+    function ShellHarness() {
+      const { showHelp, setShowHelp } = useShortcutHelp();
+      return (
+        <>
+          <GlobalSearch models={models as any} />
+          <ShortcutHelpDialog open={showHelp} onOpenChange={setShowHelp} />
+        </>
+      );
+    }
+
+    render(<ShellHarness />);
+
+    fireEvent.keyDown(document.body, { key: "/", ctrlKey: true });
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(
+      screen.getByRole("dialog", { name: /Keyboard Shortcuts/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("dialog", { name: "Global search" })
+    ).not.toBeInTheDocument();
   });
 });

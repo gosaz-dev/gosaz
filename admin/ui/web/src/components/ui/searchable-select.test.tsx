@@ -185,20 +185,25 @@ describe("SearchableSelect", () => {
     });
 
     const input = screen.getByPlaceholderText("Search...");
+    expect(input).toHaveAttribute("role", "combobox");
+    expect(input).toHaveAttribute("aria-expanded", "true");
+    expect(input).toHaveAttribute("aria-controls", controlsId);
+    expect(screen.getAllByRole("combobox")).toHaveLength(1);
+
     const options = screen.getAllByRole("option");
     expect(options).toHaveLength(3);
 
     // ArrowDown -> option 0 ("Books")
     fireEvent.keyDown(input, { key: "ArrowDown" });
-    expect(combobox).toHaveAttribute("aria-activedescendant", options[0].id);
+    expect(input).toHaveAttribute("aria-activedescendant", options[0].id);
 
     // ArrowDown -> option 1 ("Music")
     fireEvent.keyDown(input, { key: "ArrowDown" });
-    expect(combobox).toHaveAttribute("aria-activedescendant", options[1].id);
+    expect(input).toHaveAttribute("aria-activedescendant", options[1].id);
 
     // ArrowUp -> back to option 0 ("Books")
     fireEvent.keyDown(input, { key: "ArrowUp" });
-    expect(combobox).toHaveAttribute("aria-activedescendant", options[0].id);
+    expect(input).toHaveAttribute("aria-activedescendant", options[0].id);
 
     // Enter selects option 0 and closes
     fireEvent.keyDown(input, { key: "Enter" });
@@ -212,6 +217,56 @@ describe("SearchableSelect", () => {
     fireEvent.keyDown(screen.getByPlaceholderText("Search..."), { key: "Escape" });
     expect(combobox).toHaveAttribute("aria-expanded", "false");
     expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps options out of the Tab order, handles Escape/Arrows inside container, and closes on blur outside", async () => {
+    vi.useFakeTimers();
+    autocompleteMock.mockResolvedValue({
+      results: [
+        { value: 10, label: "Books" },
+        { value: 20, label: "Music" },
+      ],
+    });
+
+    render(
+      <div>
+        <SearchableSelect model="categories" value={null} onChange={vi.fn()} />
+        <button type="button">Outside button</button>
+      </div>
+    );
+
+    const trigger = screen.getByRole("combobox");
+    fireEvent.click(trigger);
+
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+      await Promise.resolve();
+    });
+
+    const input = screen.getByPlaceholderText("Search...");
+    const options = screen.getAllByRole("option");
+    expect(options).toHaveLength(2);
+    for (const opt of options) {
+      expect(opt).toHaveAttribute("tabindex", "-1");
+    }
+
+    // Even if focus lands on an option, ArrowDown and Escape still work via container handler
+    options[0].focus();
+    fireEvent.keyDown(options[0], { key: "ArrowDown" });
+    expect(input).toHaveAttribute("aria-activedescendant", options[0].id);
+
+    fireEvent.keyDown(options[0], { key: "Escape" });
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+
+    // Re-open and blur outside container -> closes dropdown
+    fireEvent.click(trigger);
+    expect(screen.getByRole("listbox")).toBeInTheDocument();
+    const reopenedInput = screen.getByPlaceholderText("Search...");
+    const outsideButton = screen.getByRole("button", { name: "Outside button" });
+    fireEvent.blur(reopenedInput, { relatedTarget: outsideButton });
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
   });
 
   it("renders a clear button when clearable and value is set, clearing to null", async () => {

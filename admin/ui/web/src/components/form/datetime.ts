@@ -20,11 +20,23 @@ const ZERO_TIME_PREFIX_RE = /^0*1-01-01(?:$|T|\s)/;
 
 function isValidCalendarDate(year: number, month: number, day: number): boolean {
   if (year <= 1 || month < 1 || month > 12 || day < 1 || day > 31) return false;
-  const check = new Date(Date.UTC(year, month - 1, day));
+  const check = new Date(0);
+  check.setUTCFullYear(year, month - 1, day);
   return (
     check.getUTCFullYear() === year &&
     check.getUTCMonth() + 1 === month &&
     check.getUTCDate() === day
+  );
+}
+
+function isValidTimeOfDay(hours: number, minutes: number, seconds: number): boolean {
+  return (
+    hours >= 0 &&
+    hours <= 23 &&
+    minutes >= 0 &&
+    minutes <= 59 &&
+    seconds >= 0 &&
+    seconds <= 59
   );
 }
 
@@ -78,14 +90,31 @@ export function toDateTimeLocal(value: unknown): string {
   const trimmed = value.trim();
   if (trimmed === "" || isZeroTime(trimmed)) return "";
 
-  // Already a local value (no zone): validate year > 1 and preserve it.
+  // Already a local value (no zone): validate calendar date, time bounds, and
+  // clamp fractional seconds to <= 3 digits for <input type="datetime-local">.
   const localMatch = trimmed.match(LOCAL_DATETIME_RE);
   if (localMatch) {
     const year = Number(localMatch[1]);
     const month = Number(localMatch[2]);
     const day = Number(localMatch[3]);
-    if (!isValidCalendarDate(year, month, day)) return "";
-    return trimmed;
+    const hours = Number(localMatch[4]);
+    const minutes = Number(localMatch[5]);
+    const seconds = localMatch[6] !== undefined ? Number(localMatch[6]) : 0;
+    if (
+      !isValidCalendarDate(year, month, day) ||
+      !isValidTimeOfDay(hours, minutes, seconds)
+    ) {
+      return "";
+    }
+    const base = `${pad4(year)}-${pad2(month)}-${pad2(day)}T${pad2(hours)}:${pad2(minutes)}`;
+    if (localMatch[6] === undefined) {
+      return base;
+    }
+    const secPart = `:${pad2(seconds)}`;
+    if (localMatch[7] === undefined) {
+      return `${base}${secPart}`;
+    }
+    return `${base}${secPart}.${localMatch[7].slice(0, 3)}`;
   }
 
   // Date-only string: interpret as local midnight rather than UTC midnight.
@@ -127,10 +156,18 @@ export function fromDateTimeLocal(
     const hours = Number(localMatch[4]);
     const minutes = Number(localMatch[5]);
     const seconds = localMatch[6] ? Number(localMatch[6]) : 0;
+    if (
+      !isValidCalendarDate(year, month, day) ||
+      !isValidTimeOfDay(hours, minutes, seconds)
+    ) {
+      return value;
+    }
     const ms = localMatch[7]
       ? Number(localMatch[7].slice(0, 3).padEnd(3, "0"))
       : 0;
-    const date = new Date(year, month - 1, day, hours, minutes, seconds, ms);
+    const date = new Date(0);
+    date.setFullYear(year, month - 1, day);
+    date.setHours(hours, minutes, seconds, ms);
     return Number.isNaN(date.getTime()) ? value : date.toISOString();
   }
 

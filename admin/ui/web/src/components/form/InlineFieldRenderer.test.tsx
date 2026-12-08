@@ -71,4 +71,32 @@ describe("InlineFieldRenderer", () => {
     );
     expect(screen.getByText("Featured")).toBeInTheDocument();
   });
+
+  it("forwards aria-invalid, aria-describedby, and aria-required to FK SearchableSelect", () => {
+    render(
+      <InlineFieldRenderer
+        field={{
+          name: "items-row-1-product_id",
+          type: "foreign_key",
+          label: "Product",
+          required: true,
+          read_only: false,
+          widget: "autocomplete",
+        }}
+        relation={{ type: "foreign_key", related_model: "products" }}
+        value={null}
+        onChange={vi.fn()}
+        invalid={true}
+        describedBy="items-row-1-product_id-error"
+      />
+    );
+
+    const combobox = screen.getByRole("combobox");
+    expect(combobox).toHaveAttribute("aria-invalid", "true");
+    expect(combobox).toHaveAttribute(
+      "aria-describedby",
+      "items-row-1-product_id-error"
+    );
+    expect(combobox).toHaveAttribute("aria-required", "true");
+  });
 });

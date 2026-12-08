@@ -72,6 +72,7 @@ export function SearchableSelect({
 
   const containerRef = React.useRef<HTMLDivElement>(null);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
+  const clearRef = React.useRef<HTMLButtonElement>(null);
   const labelReqIdRef = React.useRef(0);
   const searchReqIdRef = React.useRef(0);
 
@@ -271,7 +272,13 @@ export function SearchableSelect({
       return;
     }
 
-    if (e.key === "Enter" && open && options && effectiveActiveIndex >= 0) {
+    if (
+      e.key === "Enter" &&
+      open &&
+      options &&
+      effectiveActiveIndex >= 0 &&
+      e.target !== clearRef.current
+    ) {
       const option = options[effectiveActiveIndex];
       if (option) {
         e.preventDefault();
@@ -286,17 +293,29 @@ export function SearchableSelect({
   const showClear = clearable && !disabled && !isEmptyValue;
 
   return (
-    <div className="relative w-full" ref={containerRef}>
+    <div
+      className="relative w-full"
+      ref={containerRef}
+      onKeyDown={handleKeyDown}
+      onBlur={(e) => {
+        if (
+          open &&
+          containerRef.current &&
+          !containerRef.current.contains(e.relatedTarget as Node | null)
+        ) {
+          setOpenState(false);
+        }
+      }}
+    >
       <div className="relative flex items-center">
         <button
           ref={triggerRef}
           id={id}
           type="button"
-          role="combobox"
+          role={open ? undefined : "combobox"}
           aria-expanded={open}
           aria-haspopup="listbox"
           aria-controls={listboxId}
-          aria-activedescendant={activeDescendantId}
           aria-invalid={ariaInvalid}
           aria-describedby={ariaDescribedBy}
           aria-required={ariaRequired ?? (required || undefined)}
@@ -304,7 +323,6 @@ export function SearchableSelect({
             if (disabled) return;
             setOpenState(!open);
           }}
-          onKeyDown={handleKeyDown}
           className={cn(
             "flex h-9 w-full items-center justify-between rounded border border-border bg-surface-2 px-3 py-1.5 text-ui text-foreground transition-colors duration-fast ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-border-strong disabled:cursor-not-allowed disabled:opacity-50",
             isEmptyValue && "text-muted-foreground",
@@ -324,6 +342,7 @@ export function SearchableSelect({
 
         {showClear && (
           <button
+            ref={clearRef}
             type="button"
             data-testid="searchable-select-clear"
             aria-label="Clear selection"
@@ -344,6 +363,10 @@ export function SearchableSelect({
             />
             <input
               autoFocus
+              role="combobox"
+              aria-expanded={open}
+              aria-haspopup="listbox"
+              aria-autocomplete="list"
               aria-label="Filter options"
               aria-controls={listboxId}
               aria-activedescendant={activeDescendantId}
@@ -354,13 +377,13 @@ export function SearchableSelect({
                 setSearch(e.target.value);
                 setActiveIndex(-1);
               }}
-              onKeyDown={handleKeyDown}
               disabled={disabled}
             />
           </div>
           <div
             id={listboxId}
             role="listbox"
+            onMouseDown={(e) => e.preventDefault()}
             className="overflow-y-auto max-h-52 p-1"
           >
             {!canSearch && (
@@ -404,6 +427,7 @@ export function SearchableSelect({
                     id={optionId(idx)}
                     role="option"
                     aria-selected={isSelected}
+                    tabIndex={-1}
                     type="button"
                     className={cn(
                       "relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-ui outline-none hover:bg-surface-sunken",

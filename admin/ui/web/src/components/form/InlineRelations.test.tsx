@@ -143,4 +143,111 @@ describe("InlineRelations (R6 & R5c)", () => {
     expect(remainingMeta).not.toBeNull();
     expect(remainingMeta.value).toBe("{draft-b");
   });
+
+  it("shows a loading status instead of 'no editable fields' while inline metadata is loading", () => {
+    const details: InlineRelationDetail[] = [
+      {
+        relation: { name: "items", label: "Items", type: "OneToMany", related_model: "order_items", related_field: "order_id" },
+        inlineConfig: { type: "one_to_many" },
+        relatedModel: "order_items",
+        relatedField: "order_id",
+      },
+    ];
+
+    render(
+      <InlineRelations
+        details={details}
+        metaQueries={[{ data: undefined, isLoading: true, error: null }]}
+        inlineData={{ items: [] }}
+        inlineRowKeys={{ items: [] }}
+        mode="edit"
+        onUpdateRow={vi.fn()}
+        onAddRow={vi.fn()}
+        onRemoveRow={vi.fn()}
+      />
+    );
+
+    expect(screen.getByRole("status")).toBeInTheDocument();
+    expect(
+      screen.queryByText(/No editable fields configured/i)
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows an error alert with Retry instead of 'no editable fields' when inline metadata fails", () => {
+    const refetch = vi.fn();
+    const details: InlineRelationDetail[] = [
+      {
+        relation: { name: "items", label: "Items", type: "OneToMany", related_model: "order_items", related_field: "order_id" },
+        inlineConfig: { type: "one_to_many" },
+        relatedModel: "order_items",
+        relatedField: "order_id",
+      },
+    ];
+
+    render(
+      <InlineRelations
+        details={details}
+        metaQueries={[
+          {
+            data: undefined,
+            isLoading: false,
+            error: {
+              message: "Request failed with status code 500",
+              response: { status: 500, data: { error: { message: "Metadata unavailable" } } },
+            },
+            refetch,
+          },
+        ]}
+        inlineData={{ items: [] }}
+        inlineRowKeys={{ items: [] }}
+        mode="edit"
+        onUpdateRow={vi.fn()}
+        onAddRow={vi.fn()}
+        onRemoveRow={vi.fn()}
+      />
+    );
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Metadata unavailable");
+    expect(
+      screen.queryByText(/No editable fields configured/i)
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not render duplicate <label htmlFor> elements for inline boolean fields", () => {
+    const boolMeta = {
+      name: "order_items",
+      fields: [
+        { name: "id", label: "ID", type: "Int64", widget: "number", required: true, read_only: true },
+        { name: "is_gift", label: "Gift Wrap", type: "Boolean", widget: "checkbox", required: false, read_only: false },
+        { name: "rush", label: "Rush Shipping", type: "Boolean", widget: "switch", required: false, read_only: false },
+      ],
+      relations: [],
+    };
+    const details: InlineRelationDetail[] = [
+      {
+        relation: { name: "items", label: "Items", type: "OneToMany", related_model: "order_items", related_field: "order_id" },
+        inlineConfig: { type: "one_to_many" },
+        relatedModel: "order_items",
+        relatedField: "order_id",
+      },
+    ];
+
+    const { container } = render(
+      <InlineRelations
+        details={details}
+        metaQueries={[{ data: boolMeta }]}
+        inlineData={{ items: [{ is_gift: false, rush: true }] }}
+        inlineRowKeys={{ items: ["row-1"] }}
+        mode="edit"
+        onUpdateRow={vi.fn()}
+        onAddRow={vi.fn()}
+        onRemoveRow={vi.fn()}
+      />
+    );
+
+    expect(container.querySelectorAll('label[for="items-row-1-is_gift"]')).toHaveLength(1);
+    expect(container.querySelectorAll('label[for="items-row-1-rush"]')).toHaveLength(1);
+  });
 });

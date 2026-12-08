@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback } from "react";
 import type React from "react";
 import type { ListParams, SavedView } from "../../api/types";
 import { useDensity, type Density } from "../../components/layout/DensityToggle";
@@ -58,6 +58,8 @@ export function usePageClamp(
   }, [isPlaceholderData, page, totalPages, setPage]);
 }
 
+const EMPTY_SELECTED_IDS: (string | number)[] = [];
+
 const RESERVED_PARAMS = new Set([
   "open",
   "search",
@@ -100,8 +102,13 @@ function parseUrlState(): ParsedUrlState {
     : null;
   const sortField = ordering ? ordering.replace(/^-/, "") : null;
   const rawPage = Number(sp.get("page"));
+  const flooredPage = Number.isFinite(rawPage) ? Math.floor(rawPage) : 0;
   const rawPageSize = sp.get("page_size");
   const parsedPageSize = rawPageSize ? Number(rawPageSize) : null;
+  const flooredPageSize =
+    parsedPageSize !== null && Number.isFinite(parsedPageSize)
+      ? Math.floor(parsedPageSize)
+      : null;
 
   const activeFilters: Record<string, any> = Object.fromEntries(
     Array.from(sp.entries()).filter(
@@ -113,10 +120,10 @@ function parseUrlState(): ParsedUrlState {
   return {
     openId: sp.get("open") || null,
     searchInput: sp.get("search") || "",
-    page: Number.isFinite(rawPage) && rawPage > 0 ? Math.floor(rawPage) : 1,
+    page: flooredPage >= 1 ? flooredPage : 1,
     pageSize:
-      parsedPageSize && Number.isFinite(parsedPageSize) && parsedPageSize > 0
-        ? parsedPageSize
+      flooredPageSize !== null && flooredPageSize > 0
+        ? flooredPageSize
         : null,
     sortField,
     sortDir,
@@ -171,29 +178,68 @@ export function useListState(modelName: string) {
   const [focusedIndex, setFocusedIndex] = useState<number>(-1);
   const [density, , setDensity] = useDensity();
 
-  const prevModelRef = useRef(modelName);
-  useEffect(() => {
-    if (prevModelRef.current === modelName) return;
-    prevModelRef.current = modelName;
-    const next = parseUrlState();
-    restoreSearch(next.searchInput);
-    setPage(next.page);
-    setPageSize(next.pageSize);
+  const [prevModelName, setPrevModelName] = useState(modelName);
+  let modelReset: ParsedUrlState | null = null;
+  if (prevModelName !== modelName) {
+    modelReset = parseUrlState();
+    setPrevModelName(modelName);
+    setSearchInput(modelReset.searchInput);
+    setDebouncedSearch(modelReset.searchInput);
+    setPage(modelReset.page);
+    setPageSize(modelReset.pageSize);
     setSelectedIds([]);
-    setActiveFiltersState(next.activeFilters);
-    setSortField(next.sortField);
-    setSortDir(next.sortDir);
-    setSelectedSavedView(next.selectedSavedView);
+    setActiveFiltersState(modelReset.activeFilters);
+    setSortField(modelReset.sortField);
+    setSortDir(modelReset.sortDir);
+    setSelectedSavedView(modelReset.selectedSavedView);
     setIsFilterOpen(false);
-    setOpenId(next.openId);
+    setOpenId(modelReset.openId);
     setFocusedIndex(-1);
-  }, [modelName, restoreSearch]);
+  }
+
+  const currentSearchInput = modelReset ? modelReset.searchInput : searchInput;
+  const currentDebouncedSearch = modelReset
+    ? modelReset.searchInput
+    : debouncedSearch;
+  const currentPage = modelReset ? modelReset.page : page;
+  const currentPageSize = modelReset ? modelReset.pageSize : pageSize;
+  const currentSelectedIds = modelReset ? EMPTY_SELECTED_IDS : selectedIds;
+  const currentActiveFilters = modelReset
+    ? modelReset.activeFilters
+    : activeFilters;
+  const currentSortField = modelReset ? modelReset.sortField : sortField;
+  const currentSortDir = modelReset ? modelReset.sortDir : sortDir;
+  const currentSelectedSavedView = modelReset
+    ? modelReset.selectedSavedView
+    : selectedSavedView;
+  const currentIsFilterOpen = modelReset ? false : isFilterOpen;
+  const currentOpenId = modelReset ? modelReset.openId : openId;
+  const currentFocusedIndex = modelReset ? -1 : focusedIndex;
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handlePopState = () => {
+      const next = parseUrlState();
+      restoreSearch(next.searchInput);
+      setPage(next.page);
+      setPageSize(next.pageSize);
+      setSelectedIds([]);
+      setActiveFiltersState(next.activeFilters);
+      setSortField(next.sortField);
+      setSortDir(next.sortDir);
+      setSelectedSavedView(next.selectedSavedView);
+      setOpenId(next.openId);
+      setFocusedIndex(-1);
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [restoreSearch]);
 
   const ordering =
-    sortField && sortDir
-      ? sortDir === "desc"
-        ? `-${sortField}`
-        : sortField
+    currentSortField && currentSortDir
+      ? currentSortDir === "desc"
+        ? `-${currentSortField}`
+        : currentSortField
       : undefined;
 
   // Sync state to URL search params without clobbering router state.
@@ -345,36 +391,36 @@ export function useListState(modelName: string) {
   }, []);
 
   return {
-    searchInput,
-    debouncedSearch,
+    searchInput: currentSearchInput,
+    debouncedSearch: currentDebouncedSearch,
     handleSearchChange,
-    page,
+    page: currentPage,
     setPage,
-    pageSize,
+    pageSize: currentPageSize,
     setPageSize,
     resetPage,
-    selectedIds,
+    selectedIds: currentSelectedIds,
     setSelectedIds,
     handleSelectAll,
     toggleSelect,
-    activeFilters,
+    activeFilters: currentActiveFilters,
     setActiveFilters,
     removeFilter,
     clearSearchAndFilters,
-    sortField,
-    sortDir,
+    sortField: currentSortField,
+    sortDir: currentSortDir,
     ordering,
     handleToggleSort,
-    selectedSavedView,
+    selectedSavedView: currentSelectedSavedView,
     setSelectedSavedView,
     applySavedView,
-    isFilterOpen,
+    isFilterOpen: currentIsFilterOpen,
     setIsFilterOpen,
-    openId,
+    openId: currentOpenId,
     setOpenId,
     openInspector,
     closeInspector,
-    focusedIndex,
+    focusedIndex: currentFocusedIndex,
     setFocusedIndex,
     density,
     setDensity,

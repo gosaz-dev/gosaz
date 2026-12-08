@@ -30,7 +30,7 @@ interface PaletteResultsProps {
 }
 
 const ITEM_CLASS =
-  "flex h-[38px] w-full cursor-pointer items-center gap-2.5 rounded px-2.5 text-left text-body text-muted-foreground transition-colors duration-fast data-[selected=true]:bg-surface-sunken data-[selected=true]:text-foreground aria-selected:bg-surface-sunken aria-selected:text-foreground";
+  "flex h-grid w-full cursor-pointer items-center gap-2.5 rounded px-2.5 text-left text-body text-muted-foreground transition-colors duration-fast data-[selected=true]:bg-surface-sunken data-[selected=true]:text-foreground aria-selected:bg-surface-sunken aria-selected:text-foreground";
 
 function renderPageIcon(pageIcon?: JumpDestination["pageIcon"]) {
   switch (pageIcon) {

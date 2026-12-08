@@ -224,4 +224,105 @@ describe("useListState", () => {
     });
     expect(result.current.selectedIds).toEqual([]);
   });
+
+  it("floors fractional page_size from the URL and ignores values that floor to zero", () => {
+    window.history.replaceState(null, "", "/products?page_size=25.9&page=1");
+
+    const { result, unmount } = renderHook(() => useListState("products"));
+
+    expect(result.current.pageSize).toBe(25);
+    expect(result.current.page).toBe(1);
+    expect(window.location.search).toBe("?page_size=25");
+    unmount();
+
+    window.history.replaceState(null, "", "/products?page_size=0.5");
+    const { result: smallResult } = renderHook(() => useListState("products"));
+    expect(smallResult.current.pageSize).toBeNull();
+  });
+
+  it("resets state synchronously when modelName changes without a stale render", () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/products?status=paid&ordering=-price&page=3&open=7&search=pro"
+    );
+
+    const renderedSnapshots: Array<{
+      modelName: string;
+      activeFilters: Record<string, unknown>;
+      ordering: string | undefined;
+      page: number;
+      openId: string | null;
+      searchInput: string;
+    }> = [];
+
+    const { result, rerender } = renderHook(
+      ({ model }: { model: string }) => {
+        const state = useListState(model);
+        renderedSnapshots.push({
+          modelName: model,
+          activeFilters: state.activeFilters,
+          ordering: state.ordering,
+          page: state.page,
+          openId: state.openId,
+          searchInput: state.searchInput,
+        });
+        return state;
+      },
+      { initialProps: { model: "products" } }
+    );
+
+    expect(result.current.activeFilters).toEqual({ status: "paid" });
+    expect(result.current.ordering).toBe("-price");
+    expect(result.current.page).toBe(3);
+    expect(result.current.openId).toBe("7");
+
+    window.history.pushState(null, "", "/orders?status=pending");
+    rerender({ model: "orders" });
+
+    const orderSnapshots = renderedSnapshots.filter(
+      (s) => s.modelName === "orders"
+    );
+    expect(orderSnapshots.length).toBeGreaterThan(0);
+    for (const snap of orderSnapshots) {
+      expect(snap.activeFilters).toEqual({ status: "pending" });
+      expect(snap.ordering).toBeUndefined();
+      expect(snap.page).toBe(1);
+      expect(snap.openId).toBeNull();
+      expect(snap.searchInput).toBe("");
+    }
+    expect(window.location.search).toBe("?status=pending");
+  });
+
+  it("resyncs state from the URL on popstate for the same model", () => {
+    window.history.replaceState(null, "", "/orders?status=paid");
+    const { result } = renderHook(() => useListState("orders"));
+    expect(result.current.activeFilters).toEqual({ status: "paid" });
+
+    act(() => {
+      window.history.pushState(
+        null,
+        "",
+        "/orders?status=pending&page=2&ordering=-total&open=9&search=foo&page_size=50.7&view=v2"
+      );
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+
+    expect(result.current.activeFilters).toEqual({ status: "pending" });
+    expect(result.current.page).toBe(2);
+    expect(result.current.ordering).toBe("-total");
+    expect(result.current.openId).toBe("9");
+    expect(result.current.searchInput).toBe("foo");
+    expect(result.current.debouncedSearch).toBe("foo");
+    expect(result.current.pageSize).toBe(50);
+    expect(result.current.selectedSavedView).toBe("v2");
+
+    // Subsequent state changes keep the popstate filters and omit page=1
+    act(() => {
+      result.current.setPage(1);
+    });
+    expect(window.location.search).not.toContain("page=1");
+    expect(window.location.search).toContain("status=pending");
+    expect(window.location.search).not.toContain("status=paid");
+  });
 });

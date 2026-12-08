@@ -50,22 +50,46 @@ export function M2MFieldEditor({
 
   const [labelsById, setLabelsById] = useState<Record<string, string>>({});
   const fetchedIdsRef = useRef<Set<string>>(new Set());
+  const mountedRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const missingIdsKey = JSON.stringify(
+    Array.from(
+      new Map(
+        m2mValue.flatMap((item) => {
+          if (getInlineItemLabel(item)) return [];
+          const itemId = getItemId(item);
+          if (
+            itemId === undefined ||
+            itemId === "" ||
+            (typeof itemId === "number" && Number.isNaN(itemId))
+          ) {
+            return [];
+          }
+          return [[String(itemId), itemId] as const];
+        })
+      ).values()
+    )
+  );
 
   useEffect(() => {
     if (!relatedModel) return;
-    let cancelled = false;
+    const missingIds: Array<string | number> = JSON.parse(missingIdsKey);
 
-    for (const item of m2mValue) {
-      if (getInlineItemLabel(item)) continue;
-      const itemId = getItemId(item);
-      if (itemId === undefined || itemId === "") continue;
+    for (const itemId of missingIds) {
       const key = `${relatedModel}:${String(itemId)}`;
       if (fetchedIdsRef.current.has(key)) continue;
       fetchedIdsRef.current.add(key);
 
       Promise.resolve(adminAPI.getObject(relatedModel, itemId))
         .then((obj: any) => {
-          if (cancelled || !obj) return;
+          if (!mountedRef.current || !obj) return;
           const resolved =
             obj.name ||
             obj.title ||
@@ -75,18 +99,14 @@ export function M2MFieldEditor({
             `#${itemId}`;
           setLabelsById((prev) => ({
             ...prev,
-            [String(itemId)]: String(resolved),
+            [key]: String(resolved),
           }));
         })
         .catch(() => {
           // Leave fallback label in place if lookup fails.
         });
     }
-
-    return () => {
-      cancelled = true;
-    };
-  }, [relatedModel, m2mValue]);
+  }, [relatedModel, missingIdsKey]);
 
   return (
     <div className="space-y-2.5">
@@ -96,9 +116,13 @@ export function M2MFieldEditor({
             const itemId = getItemId(item);
             const key =
               itemId !== undefined ? `m2m-${String(itemId)}` : `m2m-idx-${idx}`;
+            const labelCacheKey =
+              relatedModel && itemId !== undefined
+                ? `${relatedModel}:${String(itemId)}`
+                : undefined;
             const displayLabel =
               getInlineItemLabel(item) ||
-              (itemId !== undefined ? labelsById[String(itemId)] : undefined) ||
+              (labelCacheKey ? labelsById[labelCacheKey] : undefined) ||
               (itemId !== undefined ? `#${itemId}` : String(item));
 
             return (
@@ -136,7 +160,16 @@ export function M2MFieldEditor({
           onChange={(val) => {
             if (val === null || val === undefined || val === "") return;
             const nextId = getItemId(val);
-            if (m2mValue.some((v: any) => getItemId(v) === nextId)) {
+            if (
+              nextId !== undefined &&
+              m2mValue.some((v: any) => {
+                const existingId = getItemId(v);
+                return (
+                  existingId !== undefined &&
+                  String(existingId) === String(nextId)
+                );
+              })
+            ) {
               return;
             }
             onChange([...m2mValue, val]);

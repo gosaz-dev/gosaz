@@ -1,5 +1,6 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { useNavigate } from "@tanstack/react-router";
 import { RecordInspector } from "./RecordInspector";
 import type { Metadata } from "../../api/types";
@@ -37,12 +38,15 @@ const METADATA: Metadata = {
 };
 
 describe("RecordInspector", () => {
+  const originalMatchMedia = window.matchMedia;
+
   beforeEach(() => {
     vi.clearAllMocks();
     useModelDetailMock.mockReturnValue({
       data: { id: 42, number: "ORD-42", status: "paid" },
       isLoading: false,
       error: null,
+      refetch: vi.fn(),
     });
     useModelHistoryMock.mockReturnValue({
       data: {
@@ -55,6 +59,13 @@ describe("RecordInspector", () => {
         })),
       },
       isLoading: false,
+    });
+  });
+
+  afterEach(() => {
+    Object.defineProperty(window, "matchMedia", {
+      writable: true,
+      value: originalMatchMedia,
     });
   });
 
@@ -116,6 +127,100 @@ describe("RecordInspector", () => {
     expect(navigate).toHaveBeenCalledWith({
       to: "/$model/$id/view",
       params: { model: "orders", id: "42" },
+    });
+  });
+
+  it("renders detail load errors with role='alert' and a Retry button wired to refetch", () => {
+    const refetch = vi.fn();
+    useModelDetailMock.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: new Error("Network failure"),
+      refetch,
+    });
+
+    render(
+      <RecordInspector
+        modelName="orders"
+        recordId="42"
+        metadata={METADATA}
+        navigate={vi.fn() as unknown as ReturnType<typeof useNavigate>}
+        onClose={vi.fn()}
+        onDelete={vi.fn()}
+      />
+    );
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(/could not load record details/i);
+
+    const retryBtn = screen.getByRole("button", { name: /retry/i });
+    fireEvent.click(retryBtn);
+    expect(refetch).toHaveBeenCalledOnce();
+  });
+
+  it("renders as a modal dialog on narrow viewports (<1100px), moves focus inside on open, and returns focus on close", async () => {
+    Object.defineProperty(window, "matchMedia", {
+      writable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: query.includes("max-width: 1099"),
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    });
+
+    function NarrowHarness() {
+      const [open, setOpen] = useState(false);
+      return (
+        <div>
+          <button type="button" onClick={() => setOpen(true)}>
+            Inspect order
+          </button>
+          {open && (
+            <RecordInspector
+              modelName="orders"
+              recordId="42"
+              metadata={METADATA}
+              navigate={vi.fn() as unknown as ReturnType<typeof useNavigate>}
+              onClose={() => setOpen(false)}
+              onDelete={vi.fn()}
+            />
+          )}
+        </div>
+      );
+    }
+
+    render(<NarrowHarness />);
+
+    const trigger = screen.getByRole("button", { name: "Inspect order" });
+    trigger.focus();
+    expect(trigger).toHaveFocus();
+
+    fireEvent.click(trigger);
+
+    const dialog = screen.getByRole("dialog", { name: /Order #42/i });
+    expect(dialog).toBeInTheDocument();
+    expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(trigger).toHaveFocus();
+    });
+
+    // Re-open and close via Close button -> focus must also return to trigger
+    fireEvent.click(trigger);
+    const reopenedDialog = screen.getByRole("dialog", { name: /Order #42/i });
+    expect(reopenedDialog.contains(document.activeElement)).toBe(true);
+    fireEvent.click(screen.getByTestId("inspector-close"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(trigger).toHaveFocus();
     });
   });
 });

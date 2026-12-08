@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -219,17 +219,33 @@ export function ShortcutHelpDialog({
   );
 }
 
+function hasOpenModalDialog(): boolean {
+  return (
+    typeof document !== "undefined" &&
+    document.querySelector('[role="dialog"], [role="alertdialog"]') !== null
+  );
+}
+
 // Hook for showing keyboard shortcuts dialog
 export function useShortcutHelp() {
   const [showHelp, setShowHelp] = useState(false);
+  const showHelpRef = useRef(showHelp);
+
+  useLayoutEffect(() => {
+    showHelpRef.current = showHelp;
+  }, [showHelp]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!isEditableElement(e.target)) {
         const isQuestion =
           e.key === "?" && !e.ctrlKey && !e.metaKey && !e.altKey;
-        const isModSlash = e.key === "/" && (e.ctrlKey || e.metaKey);
+        const isModSlash =
+          e.key === "/" && (e.ctrlKey || e.metaKey) && !e.altKey;
         if (isQuestion || isModSlash) {
+          if (!showHelpRef.current && hasOpenModalDialog()) {
+            return;
+          }
           e.preventDefault();
           setShowHelp((prev) => !prev);
         }

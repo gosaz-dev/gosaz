@@ -131,13 +131,8 @@ function RecordPageContent({
         params: { model: modelName, id: String(createdId) },
         replace: true,
       }),
-    onBeforeCreateInlineFailRedirect: (createdId, formErrors) => {
-      setPendingInlineRecovery(modelName, createdId, {
-        inlineData: inline.inlineData,
-        inlineRowKeys: inline.inlineRowKeys,
-        inlineRowErrors: inline.inlineRowErrors,
-        formErrors,
-      });
+    onBeforeCreateInlineFailRedirect: (createdId, recovery) => {
+      setPendingInlineRecovery(modelName, createdId, recovery);
     },
     initialFormErrors: initialRecovery?.formErrors,
   });
