@@ -2,11 +2,13 @@ package project
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"go/ast"
 	"go/format"
 	"go/parser"
 	"go/token"
+	"io/fs"
 	"math"
 	"os"
 	"path/filepath"
@@ -116,6 +118,18 @@ func (c *AddModelCommand) Execute(ctx *core.Context, args []string) error {
 		}
 	}
 
+	// Read admin.go before writing models.go so an unreadable admin.go
+	// cannot leave the command half-applied.
+	adminPath := filepath.Join(appPath, "admin.go")
+	adminContent, err := os.ReadFile(filepath.Clean(adminPath))
+	adminMissing := false
+	if err != nil {
+		if !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("cannot read %s: %w", adminPath, err)
+		}
+		adminMissing = true
+	}
+
 	// Generate model code
 	modelCode := generateModelCode(modelName, tableName, fields)
 
@@ -125,10 +139,14 @@ func (c *AddModelCommand) Execute(ctx *core.Context, args []string) error {
 		return fmt.Errorf("failed to add model to models.go: %w", err)
 	}
 
-	// Update admin.go to register the model
-	adminPath := filepath.Join(appPath, "admin.go")
-	if err := registerModelInAdmin(adminPath, appName, modelName); err != nil {
-		return fmt.Errorf("failed to register model in admin: %w", err)
+	if adminMissing {
+		fmt.Fprintf(out, "  admin.go not found in app %s; skipped admin registration. Register it with:\n", appName)
+		fmt.Fprintf(out, "  admin.Register(&admin.Config[%s]{})\n", modelName)
+	} else {
+		// Update admin.go to register the model.
+		if err := registerModelInAdmin(adminPath, adminContent, modelName); err != nil {
+			return fmt.Errorf("failed to register model in admin: %w", err)
+		}
 	}
 
 	fmt.Fprintf(out, "✓ Added model %s to app %s\n", modelName, appName)
@@ -574,39 +592,37 @@ func ensureModelSchemaImport(fset *token.FileSet, file *ast.File) string {
 	return "schema"
 }
 
-// registerModelInAdmin registers the model in admin.go
-func registerModelInAdmin(adminPath, appName, modelName string) error {
-	// Read existing admin.go
-	content, err := os.ReadFile(filepath.Clean(adminPath))
-	if err != nil {
-		return err
-	}
+// adminRegistrationHint returns the commented admin.Register example for
+// modelName, tab-indented for insertion inside a function body.
+func adminRegistrationHint(modelName string) string {
+	return strings.Join([]string{
+		fmt.Sprintf("// Register %s in the admin:", modelName),
+		fmt.Sprintf("// if _, err := admin.Register(&admin.Config[%s]{}); err != nil {", modelName),
+		"// \tpanic(err)",
+		"// }",
+	}, "\n\t")
+}
 
-	// Check if model is already registered
-	registrationComment := fmt.Sprintf("// Register %s model for admin\n\t// schemaInstance := &%sSchema{}\n\t// manager := orm.NewManager[%s](db)\n\t// config := &admin.Config[%s]{...}\n\t// admin.Register(schemaInstance, manager, config)", modelName, modelName, modelName, modelName)
-	if strings.Contains(string(content), modelName+"Schema") || strings.Contains(string(content), "Register") {
-		return nil // Already registered or has registration pattern
-	}
-
-	// Find the init function and add registration
+// registerModelInAdmin adds a commented admin registration hint for modelName
+// to admin.go if that model is not already referenced there.
+func registerModelInAdmin(adminPath string, content []byte, modelName string) error {
 	contentStr := string(content)
-	if !strings.Contains(contentStr, registrationComment) {
-		// Add import if needed
-		if !strings.Contains(contentStr, "github.com/gosaz-dev/gosaz/admin") {
-			// This is a simplified version - in production, use AST parsing
-		}
-
-		// Add registration in init function
-		// Format: Comment with example registration code
-		newContent := strings.Replace(contentStr,
-			"func init() {",
-			fmt.Sprintf("func init() {\n\t%s", registrationComment),
-			1)
-
-		return writeFormattedGoFile(adminPath, []byte(newContent), 0600)
+	if strings.Contains(contentStr, "admin.Config["+modelName+"]") {
+		return nil
 	}
 
-	return nil
+	hint := adminRegistrationHint(modelName)
+	var newContent string
+	if strings.Contains(contentStr, "func init() {") {
+		newContent = strings.Replace(contentStr,
+			"func init() {",
+			fmt.Sprintf("func init() {\n\t%s", hint),
+			1)
+	} else {
+		newContent = strings.TrimRight(contentStr, "\n") + "\n\nfunc init() {\n\t" + hint + "\n}\n"
+	}
+
+	return writeFormattedGoFile(adminPath, []byte(newContent), 0600)
 }
 
 // pluralizeModelName creates a simple plural form

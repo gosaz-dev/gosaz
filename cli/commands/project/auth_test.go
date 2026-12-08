@@ -53,6 +53,13 @@ func TestAuthCommandExecute_ScaffoldsAuthAPIWithLoginLogoutAndJWT(t *testing.T) 
 	require.NotContains(t, content, `generateJWTToken("1"`)
 	require.Contains(t, content, "identity.CheckPasswordHash(password, user.Password)")
 	require.NotContains(t, strings.ToLower(content), "todo:")
+
+	adminBytes, err := os.ReadFile(filepath.Join(tmp, "app", "auth", "admin.go"))
+	require.NoError(t, err)
+	admin := string(adminBytes)
+	require.Contains(t, admin, "admin.Config[User]")
+	require.NotContains(t, admin, "NewManager")
+	require.NotContains(t, admin, "schemaInstance")
 }
 
 func TestAuthCommandExecute_ReturnsErrorWhenAuthAppAlreadyExists(t *testing.T) {
