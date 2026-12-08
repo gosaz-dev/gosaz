@@ -16,6 +16,7 @@ Gosaz is pre-1.0. See the [support contract](https://gosaz-dev.github.io/gosaz/d
 
 ### Fixed
 
+- `saz` commands no longer create `logs/app.log` in the current directory; the CLI built a production logger for every command that nothing used (#623).
 - Admin UI: API errors show an `ErrorState` with retry instead of blank or endless loading screens; 4xx responses are no longer retried. A failed plugin page, record, or list keeps the layout and explains what went wrong (#640).
 - Admin UI: signing in after a session expires returns to the requested page, and redirect targets are restricted to admin paths, including after dot-segment normalisation; plugin page links go through the same check (#640).
 - Admin UI: list pages reset to page 1 when filters change, clamp out-of-range pages, ask before deleting a saved view, and expose rows and selects to keyboard and screen-reader users (#640).
