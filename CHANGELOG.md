@@ -16,7 +16,6 @@ Gosaz is pre-1.0. See the [support contract](https://gosaz-dev.github.io/gosaz/d
 
 ### Fixed
 
-- `saz add model` no longer half-applies when `app/<name>/admin.go` is missing or unreadable: it reads `admin.go` before writing `models.go`, skips registration with a current `admin.Register(&admin.Config[Model]{})` hint when absent, inserts per-model hints into `saz add app` apps (creating `func init()` when needed) and across multiple models without duplicating existing hints. Admin registration hints in `saz add model`, `saz auth`, and the `admin/codegen` generator use the current `admin.Register(&admin.Config[Model]{})` API instead of the removed `orm.NewManager`/`schemaInstance` form (#621).
 - `saz` commands no longer create `logs/app.log` in the current directory; the CLI built a production logger for every command that nothing used (#623).
 - Admin API requests are logged once, by the server's structured request log, instead of also through chi's standard-library logger; the request log no longer attaches the logging middleware's own stack trace to 5xx entries. Panics in admin API routes now reach the server's `ErrorHandler`, so they are logged with the request id and returned as RFC 7807 JSON instead of chi's plain-text 500 (#626).
 - Admin UI: API errors show an `ErrorState` with retry instead of blank or endless loading screens; 4xx responses are no longer retried. A failed plugin page, record, or list keeps the layout and explains what went wrong (#640).
