@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   adminKeys,
@@ -17,7 +17,7 @@ import {
 } from "../../components/list/bulk-result";
 import { useToast } from "../../hooks/use-toast";
 import { getActionForm } from "../../lib/extensions/api";
-import { isSafeKey } from "../../lib/safeRecord";
+import { sanitizeFilters } from "./useListState";
 
 export interface UseListActionsOptions {
   modelName: string;
@@ -64,6 +64,7 @@ export function useListActions({
   const [saveViewName, setSaveViewName] = useState("");
   const [exporting, setExporting] = useState(false);
   const [bulkResult, setBulkResult] = useState<BulkResult | null>(null);
+  const saveViewSubmittingRef = useRef(false);
 
   const deleteMutation = useDeleteObject(modelName);
   const bulkDeleteMutation = useBulkDelete(modelName);
@@ -102,7 +103,8 @@ export function useListActions({
       const label = actionLabel(action);
       if (failures.length > 0) {
         setBulkResult({ label, succeeded: data.affected ?? 0, failures });
-        setSelectedIds(failures.map((f) => f.id).filter((id) => ids.includes(id)));
+        const failedIdSet = new Set(failures.map((f) => String(f.id)));
+        setSelectedIds(ids.filter((id) => failedIdSet.has(String(id))));
         toast({
           title: "Partially applied",
           description: data.message,
@@ -137,12 +139,16 @@ export function useListActions({
 
   const handleDelete = async () => {
     if (deleteId === null) return;
+    const targetId = deleteId;
     try {
-      await deleteMutation.mutateAsync(deleteId);
-      setSelectedIds((prev) => prev.filter((id) => id !== deleteId));
-      if (openId !== null && String(deleteId) === String(openId)) {
+      await deleteMutation.mutateAsync(targetId);
+      setSelectedIds((prev) =>
+        prev.filter((id) => String(id) !== String(targetId))
+      );
+      if (openId !== null && String(targetId) === String(openId)) {
         closeInspector();
       }
+      setDeleteId(null);
       toast({
         title: "Delete Successful",
         description: "The item has been removed.",
@@ -153,8 +159,7 @@ export function useListActions({
         description: parseApiError(err, "The item could not be removed.").message,
         variant: "destructive",
       });
-    } finally {
-      setDeleteId(null);
+      throw err;
     }
   };
 
@@ -166,7 +171,12 @@ export function useListActions({
       const deleted = result?.deleted ?? total;
       const failures = bulkFailures(result?.errors, ids);
       const failed = failures.length;
-      setSelectedIds([]);
+      if (failed > 0) {
+        const failedIdSet = new Set(failures.map((f) => String(f.id)));
+        setSelectedIds(ids.filter((id) => failedIdSet.has(String(id))));
+      } else {
+        setSelectedIds([]);
+      }
       if (
         openId !== null &&
         ids.some((id) => String(id) === String(openId)) &&
@@ -177,6 +187,7 @@ export function useListActions({
       setBulkResult(
         failed > 0 ? { label: "Delete", succeeded: deleted, failures } : null
       );
+      setBulkDeleteConfirmOpen(false);
       if (failed > 0) {
         toast({
           title: "Partial delete",
@@ -199,8 +210,7 @@ export function useListActions({
         description: parseApiError(err, "Failed to delete records.").message,
         variant: "destructive",
       });
-    } finally {
-      setBulkDeleteConfirmOpen(false);
+      throw err;
     }
   };
 
@@ -215,15 +225,7 @@ export function useListActions({
   const handleExportChange = async (format: "csv" | "json") => {
     setExporting(true);
     try {
-      const filteredParams: Record<string, any> = Object.fromEntries(
-        Object.entries(activeFilters).filter(
-          ([key, value]) =>
-            isSafeKey(key) &&
-            value !== "" &&
-            value !== null &&
-            value !== undefined
-        )
-      );
+      const filteredParams = sanitizeFilters(activeFilters);
       const { blob, filename } = await adminAPI.downloadExport(
         modelName,
         format,
@@ -258,14 +260,21 @@ export function useListActions({
 
   const handleSaveViewConfirm = async () => {
     const name = saveViewName.trim();
-    if (!name) return;
-    await saveView({
-      name,
-      search: searchInput,
-      filters: activeFilters,
-      ordering: ordering ? [ordering] : [],
-      display: displayFields,
-    });
+    if (!name || saveViewPending || saveViewSubmittingRef.current) return;
+    saveViewSubmittingRef.current = true;
+    try {
+      await saveView({
+        name,
+        search: searchInput,
+        filters: sanitizeFilters(activeFilters),
+        ordering: ordering ? [ordering] : [],
+        display: displayFields,
+      });
+    } catch {
+      // Handled by useSaveSavedView onError; prevent unhandled promise rejection.
+    } finally {
+      saveViewSubmittingRef.current = false;
+    }
   };
 
   const handleDeleteSavedView = async (viewId: string) => {
@@ -282,6 +291,7 @@ export function useListActions({
         description: err.message || "Failed to delete view",
         variant: "destructive",
       });
+      throw err;
     }
   };
 

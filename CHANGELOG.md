@@ -16,6 +16,14 @@ Gosaz is pre-1.0. See the [support contract](https://gosaz-dev.github.io/gosaz/d
 
 ### Fixed
 
+- Admin UI: API errors show an `ErrorState` with retry instead of blank or endless loading screens; 4xx responses are no longer retried. A failed plugin page, record, or list keeps the layout and explains what went wrong (#640).
+- Admin UI: signing in after a session expires returns to the requested page, and redirect targets are restricted to admin paths, including after dot-segment normalisation; plugin page links go through the same check (#640).
+- Admin UI: list pages reset to page 1 when filters change, clamp out-of-range pages, ask before deleting a saved view, and expose rows and selects to keyboard and screen-reader users (#640).
+- Admin UI: forms and record views handle Go zero times, empty foreign keys (`0`), JSON fields, and many-to-many fields, and show server-side permission errors (#640).
+- Admin UI: the dashboard, mobile drawer, and command palette stay within the viewport, and Ctrl+K works while a page is still loading (#640).
+- Admin UI: list keyboard navigation moves real focus to the highlighted row, so Enter opens that row, and list shortcuts are ignored while a dialog is open. Saved-view tabs follow the arrow, Home and End tab pattern (#640).
+- Admin UI: logging out no longer redirects back to the previous user's page; Enter in an open searchable select no longer submits the form; the mobile drawer closes when the window widens to the desktop layout (#640).
+- Admin UI: retrying a save after inline items failed doesn't resend the parent changes; a create response without an id shows an error instead of silently dropping inline items; failed many-to-many label lookups are retried; a choice filter set to `0` shows its label (#640).
 - `saz add model` scaffolds the schema import, embeds `<Model>Generated`, and defaults the table name to the snake_case model name plus `s` (#600).
 - Code generation and automatic migrations evaluate package constants, imported constants, and constant expressions in field options. A runtime `Default` stops generation with a source-positioned error, and wide integer defaults compile on 32-bit targets (#602).
 - `saz generate` and `saz makemigrations --auto` report an error when a `ForeignKeyField` or `OneToOneField` has no matching column in `Fields()`, and validate column types against integer and UUID primary keys (#603).

@@ -6,6 +6,11 @@ vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
   useParams: () => ({}),
   useLocation: () => ({ pathname: "/" }),
+  Link: ({ to, children, ...props }: any) => (
+    <a href={typeof to === "string" ? to : "#"} {...props}>
+      {children}
+    </a>
+  ),
 }));
 
 describe("TopBar", () => {

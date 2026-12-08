@@ -78,6 +78,19 @@ export function formatEntryTime(timestamp: string): string {
   });
 }
 
+export function formatExactTimestamp(timestamp: string): string {
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return timestamp;
+  return date.toLocaleString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+}
+
 export function getInitials(label: string): string {
   const parts = label
     .trim()
@@ -90,8 +103,31 @@ export function getInitials(label: string): string {
 
 export function formatActionVerb(action?: string): string {
   const normalized = (action || "").trim().toLowerCase();
-  if (normalized === "add" || normalized === "create") return "created";
-  if (normalized === "change" || normalized === "update") return "updated";
-  if (normalized === "delete") return "deleted";
+  if (
+    normalized === "add" ||
+    normalized === "addition" ||
+    normalized === "create" ||
+    normalized === "created"
+  ) {
+    return "created";
+  }
+  if (
+    normalized === "change" ||
+    normalized === "update" ||
+    normalized === "updated" ||
+    normalized === "edit" ||
+    normalized === "edited"
+  ) {
+    return "updated";
+  }
+  if (
+    normalized === "delete" ||
+    normalized === "deletion" ||
+    normalized === "deleted" ||
+    normalized === "remove" ||
+    normalized === "removed"
+  ) {
+    return "deleted";
+  }
   return normalized || "updated";
 }

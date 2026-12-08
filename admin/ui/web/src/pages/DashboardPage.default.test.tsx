@@ -1,7 +1,9 @@
 import React from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import DashboardPage from "./DashboardPage";
+
+const useMetadataMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
@@ -26,21 +28,7 @@ vi.mock("../api/hooks/adminHooks", () => ({
     isLoading: false,
     error: null,
   }),
-  useMetadata: () => ({
-    data: {
-      models: [
-        {
-          name: "orders",
-          verbose_name: "Order",
-          verbose_name_plural: "Orders",
-          count: 7,
-          permissions: { view: true, add: true, change: true, delete: true },
-        },
-      ],
-      plugins: [],
-    },
-    isLoading: false,
-  }),
+  useMetadata: () => useMetadataMock(),
   useActivity: () => ({
     data: { results: [], count: 0, limit: 8, offset: 0 },
     isLoading: false,
@@ -53,6 +41,25 @@ vi.mock("../components/layout/AdminLayout", () => ({
 }));
 
 describe("Default dashboard", () => {
+  beforeEach(() => {
+    useMetadataMock.mockReturnValue({
+      data: {
+        models: [
+          {
+            name: "orders",
+            verbose_name: "Order",
+            verbose_name_plural: "Orders",
+            count: 7,
+            permissions: { view: true, add: true, change: true, delete: true },
+          },
+        ],
+        plugins: [],
+      },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+  });
   it("shows model and record summaries without an analytics chart", () => {
     const { container } = render(<DashboardPage />);
     expect(screen.getByText("Total records")).toBeInTheDocument();
@@ -79,5 +86,26 @@ describe("Default dashboard", () => {
 
     delete (window as Window & { __gosazOpenSearch?: () => void })
       .__gosazOpenSearch;
+  });
+
+  it("renders an error alert with Retry when metadata fails to load", () => {
+    const refetchMeta = vi.fn();
+    useMetadataMock.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: { response: { status: 500, data: { message: "Meta query failed" } } },
+      refetch: refetchMeta,
+    });
+
+    render(<DashboardPage />);
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toBeInTheDocument();
+    expect(screen.getByText("HTTP 500")).toBeInTheDocument();
+    expect(screen.getByText("Meta query failed")).toBeInTheDocument();
+    expect(screen.queryByText("No models registered")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(refetchMeta).toHaveBeenCalledTimes(1);
   });
 });

@@ -30,8 +30,8 @@ describe("List filter controls", () => {
 
   it("shows date bounds without preset controls", () => {
     renderFilter({ name: "created", type: "date", label: "Created" });
-    expect(screen.getByLabelText("From")).toHaveAttribute("type", "date");
-    expect(screen.getByLabelText("To")).toHaveAttribute("type", "date");
+    expect(screen.getByLabelText("Created From")).toHaveAttribute("type", "date");
+    expect(screen.getByLabelText("Created To")).toHaveAttribute("type", "date");
     expect(screen.queryByRole("button", { name: /today|last week|last month/i })).toBeNull();
   });
 

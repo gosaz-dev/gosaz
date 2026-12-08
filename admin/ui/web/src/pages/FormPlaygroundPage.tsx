@@ -8,7 +8,11 @@ import { Checkbox } from "../components/ui/checkbox";
 import { Input } from "../components/ui/input";
 import { Switch } from "../components/ui/switch";
 
+const LABEL_CLS =
+  "block text-micro uppercase text-muted-foreground";
+
 export default function FormPlaygroundPage() {
+  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [switchOn, setSwitchOn] = useState(true);
   const [status, setStatus] = useState("draft");
   // eslint-disable-next-line no-restricted-syntax -- native color input requires a hex value
@@ -19,40 +23,47 @@ export default function FormPlaygroundPage() {
     <AdminLayout>
       <div className="space-y-6">
         <div className="space-y-2">
-          <h1 className="text-3xl font-semibold tracking-tight">Form Playground</h1>
-          <p className="text-sm text-muted-foreground">
+          <h1 className="font-display text-title text-foreground">
+            Form Playground
+          </h1>
+          <p className="text-body text-muted-foreground">
             A reference page for switches, time fields, and custom inputs used in
             create/edit experiences.
           </p>
         </div>
 
         <div className="grid gap-6 lg:grid-cols-2">
-          <Card className="">
+          <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-lg">
-                <FormInput className="h-4 w-4 text-primary" />
+              <CardTitle className="flex items-center gap-2 text-lead">
+                <FormInput className="h-4 w-4 text-primary" aria-hidden />
                 Primary inputs
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <label className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+                <label htmlFor="playground-title" className={LABEL_CLS}>
                   Title
                 </label>
-                <Input placeholder="Campaign name" />
+                <Input id="playground-title" placeholder="Campaign name" />
               </div>
               <div className="space-y-2">
-                <label className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+                <label htmlFor="playground-email" className={LABEL_CLS}>
                   Email
                 </label>
-                <Input type="email" placeholder="team@gosaz.dev" />
+                <Input
+                  id="playground-email"
+                  type="email"
+                  placeholder="team@gosaz.dev"
+                />
               </div>
               <div className="space-y-2">
-                <label className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+                <label htmlFor="playground-status" className={LABEL_CLS}>
                   Status
                 </label>
                 <select
-                  className="flex h-10 w-full rounded-lg border border-border/50 bg-background/50 px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                  id="playground-status"
+                  className="flex h-9 w-full rounded border border-border-strong bg-surface-2 px-3 py-1.5 text-body text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 focus-visible:border-primary"
                   value={status}
                   onChange={(e) => setStatus(e.target.value)}
                 >
@@ -61,91 +72,136 @@ export default function FormPlaygroundPage() {
                   <option value="paused">Paused</option>
                 </select>
               </div>
-              <div className="flex items-center gap-3 rounded-lg border border-border/50 bg-muted/20 p-3">
-                <Checkbox checked />
-                <span className="text-sm font-medium">Enable notifications</span>
+              <div className="flex items-center gap-3 rounded border border-border bg-surface-1 p-3">
+                <Checkbox
+                  id="playground-notifications"
+                  checked={notificationsEnabled}
+                  onCheckedChange={setNotificationsEnabled}
+                />
+                <label
+                  htmlFor="playground-notifications"
+                  className="text-body font-medium text-foreground cursor-pointer select-none"
+                >
+                  Enable notifications
+                </label>
               </div>
             </CardContent>
           </Card>
 
-          <Card className="">
+          <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-lg">
-                <Clock className="h-4 w-4 text-primary" />
-                Toggles & time
+              <CardTitle className="flex items-center gap-2 text-lead">
+                <Clock className="h-4 w-4 text-primary" aria-hidden />
+                Toggles &amp; time
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex items-center justify-between rounded-lg border border-border/50 bg-muted/20 p-3">
+              <div className="flex items-center justify-between gap-3 rounded border border-border bg-surface-1 p-3">
                 <div>
-                  <p className="text-sm font-semibold">Auto-publish</p>
-                  <p className="text-xs text-muted-foreground">
+                  <label
+                    id="playground-auto-publish-label"
+                    htmlFor="playground-auto-publish"
+                    className="block text-body font-semibold text-foreground cursor-pointer"
+                  >
+                    Auto-publish
+                  </label>
+                  <p className="text-meta text-muted-foreground">
                     Launch automatically when schedule is met.
                   </p>
                 </div>
-                <Switch checked={switchOn} onCheckedChange={setSwitchOn} />
-              </div>
-              <div className="space-y-2">
-                <label className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-                  Schedule time
-                </label>
-                <Input
-                  type="time"
-                  value={timeValue}
-                  onChange={(e) => setTimeValue(e.target.value)}
+                <Switch
+                  id="playground-auto-publish"
+                  aria-labelledby="playground-auto-publish-label"
+                  checked={switchOn}
+                  onCheckedChange={setSwitchOn}
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-                  Date & time
+                <label htmlFor="playground-schedule-time" className={LABEL_CLS}>
+                  Schedule time
                 </label>
-                <Input type="datetime-local" />
+                <Input
+                  id="playground-schedule-time"
+                  type="time"
+                  value={timeValue}
+                  onChange={(e) => setTimeValue(e.target.value)}
+                  className="font-mono tabular-nums"
+                />
+              </div>
+              <div className="space-y-2">
+                <label htmlFor="playground-datetime" className={LABEL_CLS}>
+                  Date &amp; time
+                </label>
+                <Input
+                  id="playground-datetime"
+                  type="datetime-local"
+                  step="1"
+                  className="font-mono tabular-nums"
+                />
               </div>
             </CardContent>
           </Card>
 
-          <Card className=" lg:col-span-2">
+          <Card className="lg:col-span-2">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-lg">
-                <Palette className="h-4 w-4 text-primary" />
+              <CardTitle className="flex items-center gap-2 text-lead">
+                <Palette className="h-4 w-4 text-primary" aria-hidden />
                 Custom fields
               </CardTitle>
             </CardHeader>
             <CardContent className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <label className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+                <label htmlFor="playground-accent-color" className={LABEL_CLS}>
                   Accent color
                 </label>
                 <div className="flex items-center gap-3">
                   <Input
+                    id="playground-accent-color"
                     type="color"
                     value={color}
                     onChange={(e) => setColor(e.target.value)}
-                    className="h-10 w-16 p-1"
+                    className="h-9 w-16 p-1"
                   />
-                  <Input value={color} readOnly />
+                  <Input
+                    aria-label="Accent color hex value"
+                    value={color}
+                    readOnly
+                    className="font-mono"
+                  />
                 </div>
               </div>
               <div className="space-y-2">
-                <label className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+                <label htmlFor="playground-budget" className={LABEL_CLS}>
                   Budget
                 </label>
-                <Input type="number" placeholder="5000" />
+                <Input
+                  id="playground-budget"
+                  type="number"
+                  placeholder="5000"
+                  className="font-mono tabular-nums"
+                />
               </div>
               <div className="space-y-2 md:col-span-2">
-                <label className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+                <label htmlFor="playground-notes" className={LABEL_CLS}>
                   Notes
                 </label>
                 <textarea
-                  className="flex min-h-[120px] w-full rounded-lg border border-border/50 bg-background/50 px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                  id="playground-notes"
+                  className="flex min-h-[120px] w-full rounded border border-border-strong bg-surface-2 px-3 py-2 text-body text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 focus-visible:border-primary"
                   placeholder="Add context for your team..."
                 />
               </div>
               <div className="flex flex-wrap gap-2 md:col-span-2">
-                <Button>Primary</Button>
-                <Button variant="secondary">Secondary</Button>
-                <Button variant="outline">Outline</Button>
-                <Button variant="ghost">Ghost</Button>
+                <Button type="button">Primary</Button>
+                <Button type="button" variant="secondary">
+                  Secondary
+                </Button>
+                <Button type="button" variant="outline">
+                  Outline
+                </Button>
+                <Button type="button" variant="ghost">
+                  Ghost
+                </Button>
               </div>
             </CardContent>
           </Card>

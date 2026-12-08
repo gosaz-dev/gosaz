@@ -15,7 +15,7 @@ test.describe('@core create, update and delete', () => {
     await page.locator('#sort_order').fill('4');
     await page.getByLabel(/^Parent/).click();
     await page.getByPlaceholder('Search...').fill(`${tag} Parent`);
-    await page.getByRole('button', { name: `${tag} Parent`, exact: true }).click();
+    await page.getByRole('option', { name: `${tag} Parent`, exact: true }).click();
     await expect(page.getByLabel(/^Parent/)).toHaveText(`${tag} Parent`);
     await page.getByTestId('submit-button').click();
 

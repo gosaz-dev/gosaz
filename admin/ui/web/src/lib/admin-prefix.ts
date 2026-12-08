@@ -71,6 +71,65 @@ export function withAdminPrefix(path: string, prefix = getAdminPrefix()): string
   return `${p}${cleanPath}`;
 }
 
+function hasControlChars(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Validates a post-login return path. Accepts only an admin-relative path that
+ * starts with a single "/" (rejecting protocol-relative "//", backslash "/\",
+ * absolute URLs, "javascript:", control characters, and the login route itself).
+ * Returns "/" for any unsafe or empty input.
+ */
+export function safeRedirectPath(raw: string | null | undefined): string {
+  if (typeof raw !== "string" || !raw.startsWith("/")) {
+    return "/";
+  }
+  if (raw.startsWith("//") || raw.startsWith("/\\")) {
+    return "/";
+  }
+  if (hasControlChars(raw) || raw.split(/[?#]/, 1)[0].includes("\\")) {
+    return "/";
+  }
+  try {
+    const parsed = new URL(raw, "http://gosaz.local");
+    if (parsed.origin !== "http://gosaz.local") {
+      return "/";
+    }
+    // Dot segments can collapse "/a/..//evil.com" into "//evil.com".
+    if (parsed.pathname.startsWith("//") || parsed.pathname.startsWith("/\\")) {
+      return "/";
+    }
+    if (parsed.pathname === "/login" || parsed.pathname.startsWith("/login/")) {
+      return "/";
+    }
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return "/";
+  }
+}
+
+/**
+ * Builds the full (prefix-aware) login URL with a validated ?redirect= query
+ * parameter derived from the current browser pathname and search string.
+ */
+export function buildLoginRedirectUrl(
+  currentPathname: string,
+  currentSearch = "",
+  prefix = getAdminPrefix()
+): string {
+  const relativePath = stripAdminPrefix(currentPathname, prefix);
+  const safeTarget = safeRedirectPath(`${relativePath}${currentSearch}`);
+  const loginPath = withAdminPrefix("/login", prefix);
+  return `${loginPath}?redirect=${encodeURIComponent(safeTarget)}`;
+}
+
 /**
  * Returns the asset URL for a given filename relative to the admin mount prefix.
  * Used by renderBuiltUrl at runtime.

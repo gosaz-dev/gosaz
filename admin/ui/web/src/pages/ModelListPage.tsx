@@ -1,13 +1,16 @@
 import { useMemo, useRef, useCallback } from "react";
-import { useParams, useNavigate } from "@tanstack/react-router";
+import { Link, useParams, useNavigate } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
 import { useModelMetadata, useModelList, useSavedViews } from "../api/hooks/adminHooks";
+import { getApiErrorStatus, isRetryableError, parseApiError } from "../api/errors";
 import AdminLayout from "../components/layout/AdminLayout";
 import { Button } from "../components/ui/button";
+import { ErrorState } from "../components/ui/error-state";
 import { BulkResultPanel } from "../components/list/BulkResultPanel";
 import { useUIComponent } from "../hooks/useUIComponent";
 import { cn } from "../lib/utils";
-import { useListState } from "../features/list/useListState";
+import { useListState, usePageClamp } from "../features/list/useListState";
+import { resolveDisplayFields } from "../features/list/displayFields";
 import { useListKeyboard } from "../features/list/useListKeyboard";
 import { useListActions } from "../features/list/useListActions";
 import { ListHeader } from "../features/list/ListHeader";
@@ -33,7 +36,12 @@ function ModelListPageContent({ modelName }: { modelName: string }) {
   const rowRefs = useRef<Map<string, HTMLTableRowElement>>(new Map());
 
   const state = useListState(modelName);
-  const { data: metadata, isLoading: metaLoading } = useModelMetadata(modelName);
+  const {
+    data: metadata,
+    isLoading: metaLoading,
+    error: metaError,
+    refetch: refetchMeta,
+  } = useModelMetadata(modelName);
   const { data: savedViewsData } = useSavedViews(modelName);
 
   const effectivePageSize = state.pageSize ?? metadata?.pagination?.page_size ?? 20;
@@ -42,13 +50,22 @@ function ModelListPageContent({ modelName }: { modelName: string }) {
     .filter((s) => s <= maxPageSize)
     .sort((a, b) => a - b);
 
-  const { data: listData, isLoading: listLoading, error, refetch } = useModelList(modelName, {
+  const {
+    data: listData,
+    isLoading: listLoading,
+    isFetching: listFetching,
+    isPlaceholderData: listPlaceholderData,
+    error,
+    refetch,
+  } = useModelList(modelName, {
     page: state.page,
     page_size: effectivePageSize,
     search: state.debouncedSearch || undefined,
     ordering: state.ordering,
     ...state.activeFilters,
   });
+
+  usePageClamp(state.page, listData?.total_pages, state.setPage, listPlaceholderData);
 
   // UI override slots called unconditionally before early returns.
   const ListTitle = useUIComponent(metadata?.ui_overrides?.["list.title"] || "", "div");
@@ -61,7 +78,7 @@ function ModelListPageContent({ modelName }: { modelName: string }) {
     [savedViews, state.selectedSavedView]
   );
   const displayFields = useMemo(
-    () => (activeSavedViewObj?.display?.length ? activeSavedViewObj.display : metadata?.list_display || []),
+    () => resolveDisplayFields(metadata, activeSavedViewObj?.display),
     [activeSavedViewObj, metadata]
   );
 
@@ -127,28 +144,145 @@ function ModelListPageContent({ modelName }: { modelName: string }) {
     return (
       <AdminLayout>
         <div className="flex flex-col items-center justify-center h-96 gap-3" role="status" aria-label="Loading records">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          <Loader2 className="h-8 w-8 animate-spin text-primary" aria-hidden />
           <p className="text-ui text-muted-foreground">Loading records…</p>
         </div>
       </AdminLayout>
     );
   }
 
-  if (error) {
+  if (metaError || !metadata) {
+    const metaStatus = getApiErrorStatus(metaError);
+    const backToDashboard = (
+      <Button asChild variant="outline">
+        <Link to="/">Back to dashboard</Link>
+      </Button>
+    );
+
+    if (metaStatus === 404 || (!metaError && !metadata)) {
+      return (
+        <AdminLayout>
+          <ErrorState
+            status={404}
+            title="Model not found"
+            description={`No model named "${modelName}" is registered.`}
+            action={backToDashboard}
+          />
+        </AdminLayout>
+      );
+    }
+
+    if (metaStatus === 403) {
+      return (
+        <AdminLayout>
+          <ErrorState
+            status={403}
+            title="Permission denied"
+            description={`You don't have permission to view ${modelName}.`}
+            action={backToDashboard}
+          />
+        </AdminLayout>
+      );
+    }
+
+    const parsedMeta = parseApiError(
+      metaError,
+      `Failed to load metadata for "${modelName}".`
+    );
     return (
       <AdminLayout>
-        <div className="flex items-center justify-center h-96">
-          <div className="text-center space-y-3">
-            <h2 className="text-title font-bold text-destructive">Could not load records</h2>
-            <p className="text-muted-foreground mt-2 max-w-md">{(error as Error).message}</p>
-            <Button data-testid="list-retry" variant="outline" onClick={() => refetch()}>Retry</Button>
-          </div>
-        </div>
+        <ErrorState
+          status={metaStatus}
+          title="Could not load model"
+          description={parsedMeta.message}
+          action={
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {isRetryableError(metaError) && (
+                <Button data-testid="list-retry" variant="outline" onClick={() => refetchMeta?.()}>
+                  Retry
+                </Button>
+              )}
+              {backToDashboard}
+            </div>
+          }
+        />
       </AdminLayout>
     );
   }
 
-  if (!metadata || !listData) return null;
+  if (error) {
+    const status = getApiErrorStatus(error);
+
+    if (status === 403) {
+      return (
+        <AdminLayout>
+          <ErrorState
+            status={403}
+            title="Permission denied"
+            description={`You don't have permission to view ${metadata.verbose_name_plural || modelName}.`}
+          />
+        </AdminLayout>
+      );
+    }
+
+    if (status === 404) {
+      const parsed404 = parseApiError(
+        error,
+        `No model named "${modelName}" is registered.`
+      );
+      return (
+        <AdminLayout>
+          <ErrorState
+            status={404}
+            title="Not found"
+            description={parsed404.message}
+            action={
+              <Button asChild variant="outline">
+                <Link to="/">Back to dashboard</Link>
+              </Button>
+            }
+          />
+        </AdminLayout>
+      );
+    }
+
+    const parsed = parseApiError(
+      error,
+      "Failed to load records. Please try again."
+    );
+    return (
+      <AdminLayout>
+        <ErrorState
+          status={status}
+          title="Could not load records"
+          description={parsed.message}
+          action={
+            isRetryableError(error) ? (
+              <Button data-testid="list-retry" variant="outline" onClick={() => refetch()}>
+                Retry
+              </Button>
+            ) : undefined
+          }
+        />
+      </AdminLayout>
+    );
+  }
+
+  if (!listData) {
+    return (
+      <AdminLayout>
+        <ErrorState
+          title="Could not load records"
+          description="No data was returned for this model."
+          action={
+            <Button data-testid="list-retry" variant="outline" onClick={() => refetch()}>
+              Retry
+            </Button>
+          }
+        />
+      </AdminLayout>
+    );
+  }
 
   const fieldsByName = new Map([...metadata.fields, ...(metadata.list_fields ?? [])].map((f) => [f.name, f]));
   const totalCount = listData.count ?? 0;
@@ -209,40 +343,42 @@ function ModelListPageContent({ modelName }: { modelName: string }) {
             <BulkResultPanel result={actions.bulkResult} onDismiss={() => actions.setBulkResult(null)} />
           )}
 
-          <ListTableSection
-            modelName={modelName}
-            metadata={metadata}
-            objects={objects}
-            displayFields={displayFields}
-            fieldsByName={fieldsByName}
-            relationByField={relationByField}
-            display={listData?.display}
-            selectedIds={state.selectedIds}
-            openId={state.openId}
-            focusedIndex={state.focusedIndex}
-            sortField={state.sortField}
-            sortDir={state.sortDir}
-            page={state.page}
-            totalPages={listData.total_pages || 1}
-            totalCount={totalCount}
-            effectivePageSize={effectivePageSize}
-            pageSizeOptions={pageSizeOptions}
-            hasActiveSearchOrFilters={hasActiveSearchOrFilters}
-            ListItem={ListItem}
-            navigate={navigate}
-            registerRowRef={registerRowRef}
-            onSelectAll={(checked) => state.handleSelectAll(checked, objects.map((o) => o.id))}
-            onToggleSelect={state.toggleSelect}
-            onToggleSort={state.handleToggleSort}
-            onOpenInspector={state.openInspector}
-            onDelete={actions.setDeleteId}
-            deletePending={actions.deletePending}
-            onClearFilters={state.clearSearchAndFilters}
-            onCreate={handleCreateModel}
-            onPageSizeChange={(v) => { state.setPageSize(Number(v)); state.resetPage(); }}
-            onPrev={() => state.setPage((p) => Math.max(1, p - 1))}
-            onNext={() => state.setPage((p) => Math.min(listData.total_pages || 1, p + 1))}
-          />
+          <div data-testid="list-table-region" aria-busy={Boolean(listFetching)}>
+            <ListTableSection
+              modelName={modelName}
+              metadata={metadata}
+              objects={objects}
+              displayFields={displayFields}
+              fieldsByName={fieldsByName}
+              relationByField={relationByField}
+              display={listData?.display}
+              selectedIds={state.selectedIds}
+              openId={state.openId}
+              focusedIndex={state.focusedIndex}
+              sortField={state.sortField}
+              sortDir={state.sortDir}
+              page={state.page}
+              totalPages={listData.total_pages || 1}
+              totalCount={totalCount}
+              effectivePageSize={effectivePageSize}
+              pageSizeOptions={pageSizeOptions}
+              hasActiveSearchOrFilters={hasActiveSearchOrFilters}
+              ListItem={ListItem}
+              navigate={navigate}
+              registerRowRef={registerRowRef}
+              onSelectAll={(checked) => state.handleSelectAll(checked, objects.map((o) => o.id))}
+              onToggleSelect={state.toggleSelect}
+              onToggleSort={state.handleToggleSort}
+              onOpenInspector={state.openInspector}
+              onDelete={actions.setDeleteId}
+              deletePending={actions.deletePending}
+              onClearFilters={state.clearSearchAndFilters}
+              onCreate={handleCreateModel}
+              onPageSizeChange={(v) => { state.setPageSize(Number(v)); state.resetPage(); }}
+              onPrev={() => state.setPage((p) => Math.max(1, p - 1))}
+              onNext={() => state.setPage((p) => Math.min(listData.total_pages || 1, p + 1))}
+            />
+          </div>
         </div>
 
         {state.openId !== null && (

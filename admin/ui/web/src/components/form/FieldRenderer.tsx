@@ -3,10 +3,21 @@ import { Input } from "../ui/input";
 import { Checkbox } from "../ui/checkbox";
 import { SearchableSelect } from "../ui/searchable-select";
 import { Switch } from "../ui/switch";
-import { X } from "lucide-react";
 import { useUIComponent } from "../../hooks/useUIComponent";
-import { fromDateTimeLocal, toDateTimeLocal } from "./datetime";
-import { resolveFieldKind, isIntegerField } from "./resolve-field-kind";
+import {
+  fromDateInput,
+  fromDateTimeLocal,
+  toDateInput,
+  toDateTimeLocal,
+} from "./datetime";
+import {
+  isDecimalField,
+  isIntegerField,
+  parseNumberInputValue,
+  resolveFieldKind,
+} from "./resolve-field-kind";
+import { JsonFieldEditor } from "./JsonFieldEditor";
+import { M2MFieldEditor } from "./M2MFieldEditor";
 import type { FieldRendererProps } from "./types";
 import { getFieldEditor } from "../../lib/extensions/api";
 import { cn } from "../../lib/utils";
@@ -29,12 +40,14 @@ export function FieldOverride({
   value,
   onChange,
   metadata,
+  readOnly = false,
 }: {
   overrideKey: string;
   field: any;
   value: any;
   onChange: (val: any) => void;
   metadata: any;
+  readOnly?: boolean;
 }) {
   const CustomField = useUIComponent(overrideKey, null as any);
   if (!CustomField) return null;
@@ -45,6 +58,7 @@ export function FieldOverride({
       value={value}
       onChange={onChange}
       metadata={metadata}
+      readOnly={readOnly}
     />
   );
 }
@@ -58,6 +72,8 @@ export function FieldRenderer({
   overrideKey,
   metadata,
   readOnly = false,
+  invalid = false,
+  describedBy,
 }: FieldRendererProps) {
   if (field.read_only && mode === "create") return null;
 
@@ -74,6 +90,7 @@ export function FieldRenderer({
         value={value}
         onChange={(val: any) => onChange(val)}
         metadata={metadata}
+        readOnly={isReadOnly}
       />
     );
   }
@@ -89,6 +106,7 @@ export function FieldRenderer({
       relation,
       mode,
       metadata,
+      readOnly: isReadOnly,
     });
   }
 
@@ -110,6 +128,12 @@ export function FieldRenderer({
     );
   }
 
+  const ariaProps = {
+    "aria-invalid": invalid ? (true as const) : undefined,
+    "aria-describedby": describedBy || undefined,
+    "aria-required": field.required ? (true as const) : undefined,
+  };
+
   const kind = resolveFieldKind(field, relation);
 
   switch (kind) {
@@ -122,6 +146,7 @@ export function FieldRenderer({
               checked={!!value}
               onCheckedChange={(checked) => onChange(checked)}
               disabled={isReadOnly}
+              {...ariaProps}
             />
             <label
               htmlFor={field.name}
@@ -139,6 +164,7 @@ export function FieldRenderer({
             checked={!!value}
             onChange={(e) => onChange(e.target.checked)}
             disabled={isReadOnly}
+            {...ariaProps}
           />
           <label
             htmlFor={field.name}
@@ -153,11 +179,12 @@ export function FieldRenderer({
       return (
         <textarea
           id={field.name}
-          value={value}
+          value={value ?? ""}
           onChange={(e) => onChange(e.target.value)}
           className={TEXTAREA_CLS}
           required={field.required}
           disabled={isReadOnly}
+          {...ariaProps}
         />
       );
 
@@ -170,46 +197,52 @@ export function FieldRenderer({
         <Input
           type={kind}
           id={field.name}
-          value={value}
+          value={value ?? ""}
           onChange={(e) => onChange(e.target.value)}
           className={INPUT_CLS}
           required={field.required}
           maxLength={field.max_length}
           minLength={field.min_length}
           disabled={isReadOnly}
+          {...ariaProps}
         />
       );
 
-    case "number":
+    case "number": {
+      const isInt = isIntegerField(field);
+      const isDec = isDecimalField(field);
+      const useTextNumeric = isInt || isDec;
       return (
         <Input
-          type="number"
+          type={useTextNumeric ? "text" : "number"}
+          inputMode={isInt ? "numeric" : "decimal"}
           id={field.name}
-          value={value}
-          onChange={(e) =>
-            onChange(
-              e.target.value === "" ? "" : Number(e.target.value)
-            )
-          }
+          value={value ?? ""}
+          onChange={(e) => onChange(parseNumberInputValue(e.target.value, field))}
           className={cn(INPUT_CLS, "font-mono tabular-nums")}
           required={field.required}
-          min={field.min_value}
-          max={field.max_value}
-          step={isIntegerField(field) ? 1 : "any"}
+          min={!useTextNumeric ? field.min_value : undefined}
+          max={!useTextNumeric ? field.max_value : undefined}
+          step={!useTextNumeric ? "any" : undefined}
           disabled={isReadOnly}
+          {...ariaProps}
         />
       );
+    }
 
     case "date":
       return (
         <Input
           type="date"
           id={field.name}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
+          value={toDateInput(value)}
+          onChange={(e) =>
+            onChange(fromDateInput(e.target.value, !field.required))
+          }
           className={cn(INPUT_CLS, "font-mono tabular-nums")}
           required={field.required}
           disabled={isReadOnly}
+          {...ariaProps}
         />
       );
 
@@ -217,12 +250,16 @@ export function FieldRenderer({
       return (
         <Input
           type="datetime-local"
+          step="1"
           id={field.name}
           value={toDateTimeLocal(value)}
-          onChange={(e) => onChange(fromDateTimeLocal(e.target.value))}
+          onChange={(e) =>
+            onChange(fromDateTimeLocal(e.target.value, !field.required))
+          }
           className={cn(INPUT_CLS, "font-mono tabular-nums")}
           required={field.required}
           disabled={isReadOnly}
+          {...ariaProps}
         />
       );
 
@@ -231,11 +268,12 @@ export function FieldRenderer({
         <Input
           type="time"
           id={field.name}
-          value={value}
+          value={value ?? ""}
           onChange={(e) => onChange(e.target.value)}
           className={cn(INPUT_CLS, "font-mono tabular-nums")}
           required={field.required}
           disabled={isReadOnly}
+          {...ariaProps}
         />
       );
 
@@ -244,22 +282,24 @@ export function FieldRenderer({
         return (
           <Input
             id={field.name}
-            value={value}
+            value={value ?? ""}
             onChange={(e) => onChange(e.target.value)}
             className={INPUT_CLS}
             required={field.required}
             disabled={isReadOnly}
+            {...ariaProps}
           />
         );
       }
       return (
         <select
           id={field.name}
-          value={value}
+          value={value ?? ""}
           onChange={(e) => onChange(e.target.value)}
           className={SELECT_CLS}
           required={field.required}
           disabled={isReadOnly}
+          {...ariaProps}
         >
           <option value="">Select {field.label}</option>
           {field.choices?.map((choice: any) => (
@@ -275,29 +315,30 @@ export function FieldRenderer({
         <Input
           type="password"
           id={field.name}
-          value={value}
+          value={value ?? ""}
           onChange={(e) => onChange(e.target.value)}
           className={INPUT_CLS}
           required={field.required}
           autoComplete="new-password"
           disabled={isReadOnly}
+          {...ariaProps}
         />
       );
 
     case "json":
       return (
-        <textarea
+        <JsonFieldEditor
           id={field.name}
-          value={
-            typeof value === "object" ? JSON.stringify(value, null, 2) : value
-          }
-          onChange={(e) => {
-            onChange(e.target.value);
-          }}
-          className={cn(TEXTAREA_CLS, "min-h-[140px] bg-surface-sunken font-mono text-meta")}
-          placeholder="{}"
-          required={field.required}
+          value={value}
+          onChange={onChange}
+          required={Boolean(field.required)}
           disabled={isReadOnly}
+          invalid={invalid}
+          describedBy={describedBy}
+          className={cn(
+            TEXTAREA_CLS,
+            "min-h-[140px] bg-surface-sunken font-mono text-meta"
+          )}
         />
       );
 
@@ -316,20 +357,12 @@ export function FieldRenderer({
                 onChange(null);
                 return;
               }
-              const numericValue = Number(rawValue);
-              if (
-                isIntegerField(field) &&
-                /^-?\d+$/.test(rawValue) &&
-                Number.isSafeInteger(numericValue)
-              ) {
-                onChange(numericValue);
-                return;
-              }
-              onChange(rawValue);
+              onChange(parseNumberInputValue(rawValue, { ...field, type: isIntegerField(field) ? "int64" : field.type }));
             }}
-            className={INPUT_CLS}
+            className={cn(INPUT_CLS, "font-mono tabular-nums")}
             required={field.required}
             disabled={isReadOnly}
+            {...ariaProps}
           />
         );
       }
@@ -342,78 +375,35 @@ export function FieldRenderer({
           onChange={(val) => onChange(val)}
           placeholder={`Select ${field.label}...`}
           required={field.required}
+          clearable={!field.required}
           disabled={isReadOnly}
+          {...ariaProps}
         />
       );
 
-    case "m2m": {
-      const m2mValue = Array.isArray(value) ? value : [];
+    case "m2m":
       return (
-        <div className="space-y-2.5">
-          {m2mValue.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 rounded border border-border-strong bg-surface-2 p-2">
-              {m2mValue.map((item: any, idx: number) => (
-                <div
-                  key={item.id || idx}
-                  className="inline-flex items-center gap-1.5 rounded-sm border border-border bg-surface-sunken px-2 py-0.5 text-meta font-medium text-foreground"
-                >
-                  <span>
-                    {item.name ||
-                      item.title ||
-                      item.label ||
-                      `ID: ${item.id || item}`}
-                  </span>
-                  {!isReadOnly && (
-                    <button
-                      type="button"
-                      aria-label={`Remove ${field.label} item ${idx + 1}`}
-                      onClick={() => {
-                        const newValue = m2mValue.filter(
-                          (_: any, i: number) => i !== idx
-                        );
-                        onChange(newValue);
-                      }}
-                      className="text-muted-foreground hover:text-danger transition-colors"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-          {!isReadOnly && (
-            <SearchableSelect
-              model={field.related_model || relation?.related_model}
-              requireSearch={field.widget === "autocomplete"}
-              value={null}
-              onChange={(val) => {
-                if (!val) return;
-                if (
-                  m2mValue.some(
-                    (v: any) => (typeof v === "object" ? v.id : v) === val
-                  )
-                )
-                  return;
-                onChange([...m2mValue, val]);
-              }}
-              placeholder={`Add ${field.label}...`}
-              disabled={isReadOnly}
-            />
-          )}
-        </div>
+        <M2MFieldEditor
+          id={field.name}
+          label={field.label}
+          relatedModel={field.related_model || relation?.related_model}
+          requireSearch={field.widget === "autocomplete"}
+          value={value}
+          onChange={onChange}
+          readOnly={isReadOnly}
+        />
       );
-    }
 
     default:
       return (
         <Input
           id={field.name}
-          value={value}
+          value={value ?? ""}
           onChange={(e) => onChange(e.target.value)}
           className={INPUT_CLS}
           required={field.required}
           disabled={isReadOnly}
+          {...ariaProps}
         />
       );
   }

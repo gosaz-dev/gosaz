@@ -182,7 +182,7 @@ describe("RecordPage", () => {
     expect(screen.queryByTestId("record-save-bar")).not.toBeInTheDocument();
   });
 
-  it("renders read-only without change permission on /view", () => {
+  it("renders read-only description list without change permission on /view and /edit", () => {
     useModelMetadataMock.mockReturnValue({
       data: {
         ...baseMetadata,
@@ -191,24 +191,117 @@ describe("RecordPage", () => {
       isLoading: false,
     });
 
-    renderPage("detail");
+    const { unmount } = renderPage("detail");
 
     expect(screen.getByText("Read-only")).toBeInTheDocument();
-    expect(screen.getByLabelText(/Name/i)).toBeDisabled();
-    expect(screen.getByLabelText(/SKU/i)).toBeDisabled();
+    expect(screen.getByTestId("field-name")).toHaveTextContent("Field Jacket");
+    expect(screen.getByTestId("field-sku")).toHaveTextContent("FJ-104");
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     expect(screen.queryByTestId("record-save-bar")).not.toBeInTheDocument();
     expect(screen.queryByTestId("delete-record")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("edit-record")).not.toBeInTheDocument();
+    unmount();
+
+    // Opening /$model/$id (edit route) as a read-only user also renders the detail view
+    renderPage("edit");
+    expect(screen.getByText("Read-only")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("record-save-bar")).not.toBeInTheDocument();
   });
 
-  it("allows editing on detail (/view) route when user has change permission", () => {
+  it("renders detail (/view) route as a read-only description list with Edit button when user has change permission", () => {
     renderPage("detail");
 
-    const nameInput = screen.getByLabelText(/Name/i);
-    expect(nameInput).toBeEnabled();
-    fireEvent.change(nameInput, { target: { value: "Edited via view" } });
-    expect(screen.getByTestId("record-save-bar")).toHaveTextContent(
-      "1 unsaved change"
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.getByTestId("field-name")).toHaveTextContent("Field Jacket");
+    expect(screen.getByTestId("field-sku")).toHaveTextContent("FJ-104");
+    expect(screen.getByTestId("edit-record")).toBeInTheDocument();
+    expect(screen.queryByTestId("record-save-bar")).not.toBeInTheDocument();
+  });
+
+  it("R7: renders permission denied ErrorState on create route when permissions.add is false", () => {
+    useParamsMock.mockReturnValue({ model: "products" });
+    useModelMetadataMock.mockReturnValue({
+      data: {
+        ...baseMetadata,
+        permissions: { add: false, change: false, delete: false, view: true },
+      },
+      isLoading: false,
+    });
+
+    renderPage("create");
+
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Permission denied" })
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("submit-button")).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  });
+
+  it("R8: shows error toast when executeAction resolves with success:false or errors[]", async () => {
+    executeActionMock.mockResolvedValueOnce({
+      success: false,
+      affected: 0,
+      message: "Action partially failed",
+      errors: [{ id: 42, message: "Cannot publish draft without price" }],
+    });
+
+    renderPage("edit");
+
+    // Open Actions menu and invoke Publish
+    const trigger = screen.getByTestId("record-actions-trigger");
+    fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
+    fireEvent.click(trigger);
+    const publishItem = await screen.findByText("Publish");
+    fireEvent.click(publishItem);
+
+    await waitFor(() => {
+      expect(executeActionMock).toHaveBeenCalledWith("products", "publish", {
+        ids: ["42"],
+      });
+    });
+
+    await waitFor(() => {
+      expect(toastMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          variant: "destructive",
+          description: expect.stringContaining("Cannot publish draft without price"),
+        })
+      );
+    });
+  });
+
+  it("R8: disables detail query while deleting and navigates away without 404 flash", async () => {
+    let resolveDelete!: () => void;
+    deleteMutateAsyncMock.mockReturnValueOnce(
+      new Promise<void>((res) => {
+        resolveDelete = res;
+      })
     );
+
+    renderPage("edit");
+
+    fireEvent.click(screen.getByTestId("delete-record"));
+    fireEvent.click(screen.getByRole("button", { name: "Delete Record" }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("delete-record")).toBeDisabled();
+      expect(screen.getByTestId("delete-record")).toHaveTextContent(/Deleting/i);
+    });
+
+    // Detail query should be disabled during/after delete to prevent 404 refetch
+    const lastDetailOpts = useModelDetailMock.mock.calls.at(-1)?.[2];
+    expect(lastDetailOpts?.enabled).toBe(false);
+
+    resolveDelete();
+
+    await waitFor(() => {
+      expect(useNavigateMock).toHaveBeenCalledWith({
+        to: "/$model",
+        params: { model: "products" },
+      });
+    });
   });
 
   it("renders create mode without history or delete controls", () => {
@@ -511,5 +604,78 @@ describe("RecordPage", () => {
     expect(invalidateSpy).toHaveBeenCalledWith({
       queryKey: ["admin", "model", "order_items"],
     });
+  });
+
+  it("renders Record not found ErrorState on 404 without Retry button", () => {
+    useModelDetailMock.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: {
+        message: "Request failed with status code 404",
+        response: { status: 404, data: { message: "Not found" } },
+      },
+      refetch: vi.fn(),
+    });
+
+    renderPage("edit");
+
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Record not found" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Product #42 does not exist or was deleted.")
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Back to Products/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  });
+
+  it("renders permission denied ErrorState on 403 without Retry button", () => {
+    useModelDetailMock.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: {
+        message: "Request failed with status code 403",
+        response: { status: 403, data: { message: "Forbidden" } },
+      },
+      refetch: vi.fn(),
+    });
+
+    renderPage("detail");
+
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Permission denied" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/don't have permission to view/i)
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Back to Products/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  });
+
+  it("renders server error message and Retry button on 500 load failure", () => {
+    const refetch = vi.fn();
+    useModelDetailMock.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: {
+        message: "Request failed with status code 500",
+        response: { status: 500, data: { error: { message: "Primary DB unreachable" } } },
+      },
+      refetch,
+    });
+
+    renderPage("edit");
+
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Unable to load record" })
+    ).toBeInTheDocument();
+    expect(screen.getByText("Primary DB unreachable")).toBeInTheDocument();
+    expect(screen.queryByText(/Request failed with status code/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: /Back to Products/i })).toBeInTheDocument();
   });
 });

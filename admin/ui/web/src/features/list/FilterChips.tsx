@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import type { FilterMetadata } from "../../api/types";
+import { fieldTypeKind } from "../../lib/field-types";
 
 export interface FilterChipsProps {
   search: string;
@@ -39,7 +40,7 @@ function resolveFilterChip(
       : baseLabel;
 
   let displayValue = String(value);
-  if (meta?.type === "boolean") {
+  if (fieldTypeKind(meta?.type) === "boolean") {
     if (String(value) === "true") displayValue = "Yes";
     else if (String(value) === "false") displayValue = "No";
   } else if (meta?.choices?.length) {

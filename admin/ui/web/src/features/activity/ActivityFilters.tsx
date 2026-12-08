@@ -1,4 +1,13 @@
 import type { ModelListMetadata } from "../../api/types";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../../components/ui/select";
+
+const ANY_MODEL_VALUE = "__all__";
 
 interface ActivityFiltersProps {
   models: ModelListMetadata[];
@@ -13,6 +22,11 @@ export function ActivityFilters({
   totalCount,
   onModelChange,
 }: ActivityFiltersProps) {
+  const hasSelectedInModels = Boolean(
+    selectedModel && models.some((m) => m.name === selectedModel)
+  );
+  const selectValue = selectedModel ?? ANY_MODEL_VALUE;
+
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-2">
@@ -22,21 +36,32 @@ export function ActivityFilters({
         >
           Model
         </label>
-        <select
-          id="activity-model-filter"
-          data-testid="activity-model-filter"
-          aria-label="Model"
-          value={selectedModel ?? ""}
-          onChange={(e) => onModelChange(e.target.value)}
-          className="h-9 rounded border border-border bg-surface-2 px-3 text-body text-foreground transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        <Select
+          value={selectValue}
+          onValueChange={(value) =>
+            onModelChange(value === ANY_MODEL_VALUE ? "" : value)
+          }
         >
-          <option value="">Any model</option>
-          {models.map((m) => (
-            <option key={m.name} value={m.name}>
-              {m.verbose_name_plural || m.verbose_name || m.name}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger
+            id="activity-model-filter"
+            data-testid="activity-model-filter"
+            aria-label="Model"
+            className="h-command w-auto min-w-[10rem] px-3 text-body"
+          >
+            <SelectValue placeholder="Any model" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ANY_MODEL_VALUE}>Any model</SelectItem>
+            {selectedModel && !hasSelectedInModels && (
+              <SelectItem value={selectedModel}>{selectedModel}</SelectItem>
+            )}
+            {models.map((m) => (
+              <SelectItem key={m.name} value={m.name}>
+                {m.verbose_name_plural || m.verbose_name || m.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       {totalCount > 0 && (

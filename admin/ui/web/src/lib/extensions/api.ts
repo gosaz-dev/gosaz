@@ -2,6 +2,7 @@ import React from "react";
 import { widgetRegistry, type WidgetProps } from "../widgets";
 import type { BulkActionRequest } from "../../api/types";
 import { withExtensionBoundary } from "./ExtensionBoundary";
+import { recordExtensionFailure } from "./store";
 
 // UI design-system primitives exposed to extensions
 import { Button } from "../../components/ui/button";
@@ -104,7 +105,10 @@ export interface ActionFormProps {
 
 export interface GosazAdminAPI {
   version: number;
-  registerWidget: (type: string, Component: React.ComponentType<WidgetProps>) => void;
+  registerWidget: (
+    type: string,
+    Component: React.ComponentType<WidgetProps>
+  ) => void;
   registerPage: (
     options: RegisterPageOptions,
     Component: React.ComponentType<any>
@@ -132,6 +136,25 @@ const pageRegistry = new Map<string, RegisteredPage>();
 const fieldEditorRegistry = new Map<string, React.ComponentType<any>>();
 const actionFormRegistry = new Map<string, React.ComponentType<ActionFormProps>>();
 
+const pageRegistryListeners = new Set<() => void>();
+let pageRegistryVersion = 0;
+
+function notifyPageRegistryListeners(): void {
+  pageRegistryVersion += 1;
+  pageRegistryListeners.forEach((listener) => listener());
+}
+
+export function subscribePageRegistry(listener: () => void): () => void {
+  pageRegistryListeners.add(listener);
+  return () => {
+    pageRegistryListeners.delete(listener);
+  };
+}
+
+export function getPageRegistryVersion(): number {
+  return pageRegistryVersion;
+}
+
 let activeExtensionName: string | null = null;
 
 export function setCurrentExtensionContext(name: string | null): void {
@@ -140,6 +163,21 @@ export function setCurrentExtensionContext(name: string | null): void {
 
 export function getCurrentExtensionContext(): string | null {
   return activeExtensionName;
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function reportRegistrationError(extensionName: string, message: string): void {
+  const err = new Error(message);
+  console.error(`[GosazAdmin] ${message}`);
+  recordExtensionFailure({
+    name: extensionName || "unknown-extension",
+    version: GOSAZ_ADMIN_API_VERSION,
+    reason: "execution_failed",
+    error: err,
+  });
 }
 
 function normalizeExtPath(extensionName: string, rawPath: string): string {
@@ -155,12 +193,49 @@ function normalizeExtPath(extensionName: string, rawPath: string): string {
   return clean ? `/ext/${cleanExt}/${clean}` : `/ext/${cleanExt}`;
 }
 
-export function registerPage(
+function registerPageFor(
+  scopedExtensionName: string | undefined,
   options: RegisterPageOptions,
   Component: React.ComponentType<any>
 ): void {
+  const fallbackExt = scopedExtensionName || activeExtensionName || "custom";
+
+  if (!options || typeof options !== "object") {
+    reportRegistrationError(
+      fallbackExt,
+      "registerPage requires an options object with non-empty path and title."
+    );
+    return;
+  }
+
   const extensionName =
-    options.extension || activeExtensionName || "custom";
+    (isNonEmptyString(options.extension) ? options.extension.trim() : null) ||
+    fallbackExt;
+
+  if (!isNonEmptyString(options.path)) {
+    reportRegistrationError(
+      extensionName,
+      `registerPage for "${extensionName}" requires a non-empty path.`
+    );
+    return;
+  }
+
+  if (!isNonEmptyString(options.title)) {
+    reportRegistrationError(
+      extensionName,
+      `registerPage for "${extensionName}" requires a non-empty title.`
+    );
+    return;
+  }
+
+  if (typeof Component !== "function") {
+    reportRegistrationError(
+      extensionName,
+      `registerPage("${options.path}") requires a component function.`
+    );
+    return;
+  }
+
   const fullPath = normalizeExtPath(extensionName, options.path);
 
   let navConfig: PageNavConfig | undefined = undefined;
@@ -188,6 +263,14 @@ export function registerPage(
   };
 
   pageRegistry.set(fullPath, entry);
+  notifyPageRegistryListeners();
+}
+
+export function registerPage(
+  options: RegisterPageOptions,
+  Component: React.ComponentType<any>
+): void {
+  registerPageFor(undefined, options, Component);
 }
 
 export function getRegisteredPages(): RegisteredPage[] {
@@ -210,18 +293,50 @@ export function getRegisteredPage(path: string): RegisteredPage | undefined {
 
 export function clearRegisteredPages(): void {
   pageRegistry.clear();
+  notifyPageRegistryListeners();
+}
+
+function registerFieldEditorFor(
+  scopedExtensionName: string | undefined,
+  target: FieldEditorTarget,
+  Component: React.ComponentType<any>
+): void {
+  const extensionName = scopedExtensionName || activeExtensionName || undefined;
+
+  if (
+    !target ||
+    typeof target !== "object" ||
+    !isNonEmptyString(target.model) ||
+    !isNonEmptyString(target.field)
+  ) {
+    reportRegistrationError(
+      extensionName || "field-editor",
+      "registerFieldEditor requires target.model and target.field to be non-empty strings."
+    );
+    return;
+  }
+
+  if (typeof Component !== "function") {
+    reportRegistrationError(
+      extensionName || `${target.model}.${target.field}`,
+      `registerFieldEditor("${target.model}.${target.field}") requires a component function.`
+    );
+    return;
+  }
+
+  const key = `${target.model.trim()}.${target.field.trim()}`;
+  const WrappedComponent = withExtensionBoundary(Component, {
+    extensionName,
+    componentName: `FieldEditor:${key}`,
+  });
+  fieldEditorRegistry.set(key, WrappedComponent);
 }
 
 export function registerFieldEditor(
   target: FieldEditorTarget,
   Component: React.ComponentType<any>
 ): void {
-  const key = `${target.model}.${target.field}`;
-  const WrappedComponent = withExtensionBoundary(Component, {
-    extensionName: activeExtensionName || undefined,
-    componentName: `FieldEditor:${key}`,
-  });
-  fieldEditorRegistry.set(key, WrappedComponent);
+  registerFieldEditorFor(undefined, target, Component);
 }
 
 export function getFieldEditor(
@@ -242,15 +357,42 @@ export function clearRegisteredFieldEditors(): void {
   fieldEditorRegistry.clear();
 }
 
+function registerActionFormFor(
+  scopedExtensionName: string | undefined,
+  actionName: string,
+  Component: React.ComponentType<ActionFormProps>
+): void {
+  const extensionName = scopedExtensionName || activeExtensionName || undefined;
+
+  if (!isNonEmptyString(actionName)) {
+    reportRegistrationError(
+      extensionName || "action-form",
+      "registerActionForm requires a non-empty action name."
+    );
+    return;
+  }
+
+  if (typeof Component !== "function") {
+    reportRegistrationError(
+      extensionName || actionName,
+      `registerActionForm("${actionName}") requires a component function.`
+    );
+    return;
+  }
+
+  const cleanName = actionName.trim();
+  const WrappedComponent = withExtensionBoundary(Component, {
+    extensionName,
+    componentName: `ActionForm:${cleanName}`,
+  });
+  actionFormRegistry.set(cleanName, WrappedComponent);
+}
+
 export function registerActionForm(
   actionName: string,
   Component: React.ComponentType<ActionFormProps>
 ): void {
-  const WrappedComponent = withExtensionBoundary(Component, {
-    extensionName: activeExtensionName || undefined,
-    componentName: `ActionForm:${actionName}`,
-  });
-  actionFormRegistry.set(actionName, WrappedComponent);
+  registerActionFormFor(undefined, actionName, Component);
 }
 
 export function getActionForm(
@@ -270,18 +412,45 @@ export function clearRegisteredActionForms(): void {
   actionFormRegistry.clear();
 }
 
+function registerWidgetFor(
+  scopedExtensionName: string | undefined,
+  type: string,
+  Component: React.ComponentType<WidgetProps>
+): void {
+  const extensionName = scopedExtensionName || activeExtensionName || undefined;
+
+  if (!isNonEmptyString(type)) {
+    reportRegistrationError(
+      extensionName || "widget",
+      "registerWidget requires a non-empty widget name."
+    );
+    return;
+  }
+
+  if (typeof Component !== "function") {
+    reportRegistrationError(
+      extensionName || type,
+      `registerWidget("${type}") requires a component function.`
+    );
+    return;
+  }
+
+  const cleanType = type.trim();
+  const WrappedComponent = withExtensionBoundary(Component, {
+    extensionName,
+    componentName: `Widget:${cleanType}`,
+  });
+  widgetRegistry.register(cleanType, WrappedComponent);
+}
+
 export function registerWidget(
   type: string,
   Component: React.ComponentType<WidgetProps>
 ): void {
-  const WrappedComponent = withExtensionBoundary(Component, {
-    extensionName: activeExtensionName || undefined,
-    componentName: `Widget:${type}`,
-  });
-  widgetRegistry.register(type, WrappedComponent);
+  registerWidgetFor(undefined, type, Component);
 }
 
-const uiPrimitives = {
+const uiPrimitives = Object.freeze({
   Button,
   Input,
   Label,
@@ -330,7 +499,32 @@ const uiPrimitives = {
   TooltipTrigger,
   TooltipContent,
   TooltipProvider,
-};
+});
+
+export function createScopedExtensionAPI(extensionName: string): GosazAdminAPI {
+  const api: GosazAdminAPI = {
+    version: GOSAZ_ADMIN_API_VERSION,
+    registerWidget: (
+      type: string,
+      Component: React.ComponentType<WidgetProps>
+    ) => registerWidgetFor(extensionName, type, Component),
+    registerPage: (
+      options: RegisterPageOptions,
+      Component: React.ComponentType<any>
+    ) => registerPageFor(extensionName, options, Component),
+    registerFieldEditor: (
+      target: FieldEditorTarget,
+      Component: React.ComponentType<any>
+    ) => registerFieldEditorFor(extensionName, target, Component),
+    registerActionForm: (
+      actionName: string,
+      Component: React.ComponentType<ActionFormProps>
+    ) => registerActionFormFor(extensionName, actionName, Component),
+    react: React,
+    ui: uiPrimitives,
+  };
+  return Object.freeze(api);
+}
 
 export const GosazAdmin: GosazAdminAPI = Object.freeze({
   version: GOSAZ_ADMIN_API_VERSION,
@@ -339,7 +533,7 @@ export const GosazAdmin: GosazAdminAPI = Object.freeze({
   registerFieldEditor,
   registerActionForm,
   react: React,
-  ui: Object.freeze(uiPrimitives),
+  ui: uiPrimitives,
 });
 
 // Mount on window object at module load

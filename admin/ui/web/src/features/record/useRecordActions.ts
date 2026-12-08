@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { adminAPI } from "../../api/client";
 import { parseApiError } from "../../api/errors";
 import { adminKeys, useDeleteObject } from "../../api/hooks/adminHooks";
-import type { ActionMetadata, Metadata } from "../../api/types";
+import type { ActionMetadata, BulkActionResponse, Metadata } from "../../api/types";
 import { useToast } from "../../hooks/use-toast";
 
 interface UseRecordActionsParams {
@@ -12,6 +12,20 @@ interface UseRecordActionsParams {
   metadata: Metadata | undefined;
   bypassBlockRef: MutableRefObject<boolean>;
   onNavigateList: () => void;
+  onDeleteStateChange?: (active: boolean) => void;
+}
+
+function formatActionErrorMessage(data: BulkActionResponse | undefined): string {
+  const errMsgs = (data?.errors ?? [])
+    .map((e) => e?.message)
+    .filter((m): m is string => typeof m === "string" && m.trim() !== "");
+  if (errMsgs.length > 0) {
+    return errMsgs.join("; ");
+  }
+  if (data?.message && data.message.trim() !== "") {
+    return data.message;
+  }
+  return "Action failed.";
 }
 
 /**
@@ -23,11 +37,14 @@ export function useRecordActions({
   metadata,
   bypassBlockRef,
   onNavigateList,
+  onDeleteStateChange,
 }: UseRecordActionsParams) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [isDeletingLocal, setIsDeletingLocal] = useState(false);
+  const [isDeleted, setIsDeleted] = useState(false);
   const [pendingAction, setPendingAction] = useState<ActionMetadata | null>(
     null
   );
@@ -42,10 +59,22 @@ export function useRecordActions({
       queryClient.invalidateQueries({
         queryKey: adminKeys.modelDetail(modelName, objectId),
       });
-      toast({
-        title: "Success",
-        description: data?.message || "Action executed successfully",
-      });
+
+      const hasErrors = Array.isArray(data?.errors) && data.errors.length > 0;
+      const failed = data?.success === false || hasErrors;
+
+      if (failed) {
+        toast({
+          title: "Action failed",
+          description: formatActionErrorMessage(data),
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "Success",
+          description: data?.message || "Action executed successfully",
+        });
+      }
       setPendingAction(null);
     },
     onError: (err) => {
@@ -59,22 +88,34 @@ export function useRecordActions({
   });
 
   const handleDelete = async () => {
+    if (isDeletingLocal || deleteMutation.isPending) return;
+    setIsDeletingLocal(true);
+    onDeleteStateChange?.(true);
     try {
+      await queryClient.cancelQueries({
+        queryKey: adminKeys.modelDetail(modelName, objectId),
+      });
       await deleteMutation.mutateAsync(objectId);
+      setIsDeleted(true);
+      queryClient.removeQueries({
+        queryKey: adminKeys.modelDetail(modelName, objectId),
+      });
+      bypassBlockRef.current = true;
+      onNavigateList();
       toast({
         title: "Record deleted",
         description: `${metadata?.verbose_name || "Record"} #${objectId} was successfully removed.`,
       });
-      bypassBlockRef.current = true;
-      onNavigateList();
     } catch (err) {
+      setIsDeleted(false);
+      onDeleteStateChange?.(false);
       toast({
         title: "Deletion failed",
-        description:
-          err instanceof Error ? err.message : "Failed to delete record.",
+        description: parseApiError(err, "Failed to delete record.").message,
         variant: "destructive",
       });
     } finally {
+      setIsDeletingLocal(false);
       setDeleteDialogOpen(false);
     }
   };
@@ -90,6 +131,8 @@ export function useRecordActions({
   return {
     deleteDialogOpen,
     setDeleteDialogOpen,
+    isDeleting: isDeletingLocal || deleteMutation.isPending,
+    isDeleted,
     pendingAction,
     setPendingAction,
     actionPending: actionMutation.isPending,

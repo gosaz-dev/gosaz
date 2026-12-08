@@ -109,13 +109,17 @@ test.describe('workbench list', () => {
     expect(firstId).toBeTruthy();
     expect(secondId).toBeTruthy();
 
+    // j/k move a roving tabindex and real keyboard focus together.
     await page.keyboard.press('j');
-    await expect(rows.nth(0)).toHaveAttribute('aria-selected', 'true');
+    await expect(rows.nth(0)).toHaveAttribute('tabindex', '0');
+    await expect(rows.nth(0)).toBeFocused();
     await page.keyboard.press('j');
-    await expect(rows.nth(1)).toHaveAttribute('aria-selected', 'true');
-    await expect(rows.nth(0)).toHaveAttribute('aria-selected', 'false');
+    await expect(rows.nth(1)).toHaveAttribute('tabindex', '0');
+    await expect(rows.nth(0)).toHaveAttribute('tabindex', '-1');
+    await expect(rows.nth(1)).toBeFocused();
     await page.keyboard.press('k');
-    await expect(rows.nth(0)).toHaveAttribute('aria-selected', 'true');
+    await expect(rows.nth(0)).toHaveAttribute('tabindex', '0');
+    await expect(rows.nth(0)).toBeFocused();
 
     await page.keyboard.press('x');
     const bulkToolbar = page.getByTestId('bulk-toolbar');
@@ -137,6 +141,17 @@ test.describe('workbench list', () => {
     await rows.nth(1).locator('td').nth(2).click();
     await expect(inspector).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`[?&]open=${secondId}(?:&|$)`));
+
+    await page.keyboard.press('Escape');
+    await expect(inspector).toHaveCount(0);
+
+    // After a mouse click, moving with k and pressing Enter must open the
+    // highlighted row, not the row that was clicked.
+    await page.keyboard.press('k');
+    await expect(rows.nth(0)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(inspector).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`[?&]open=${firstId}(?:&|$)`));
 
     await page.keyboard.press('Escape');
     await expect(inspector).toHaveCount(0);
@@ -195,11 +210,13 @@ test.describe('workbench activity', () => {
     await expect(entry).toContainText(afterName);
 
     const modelFilter = page.getByTestId('activity-model-filter');
-    await modelFilter.selectOption('warehouses');
+    await modelFilter.click();
+    await page.getByRole('option', { name: 'Warehouses' }).click();
     await expect(page).toHaveURL(/[?&]model=warehouses/);
     await expect(page.locator('li', { hasText: afterName })).toHaveCount(0);
 
-    await modelFilter.selectOption('categories');
+    await modelFilter.click();
+    await page.getByRole('option', { name: 'Categories' }).click();
     await expect(page).toHaveURL(/[?&]model=categories/);
     await expect(page.locator('li', { hasText: afterName }).first()).toBeVisible();
   });

@@ -1,9 +1,48 @@
 import { useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { adminAPI } from "../api/client";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
+import { safeRedirectPath, withAdminPrefix } from "../lib/admin-prefix";
+
+const LOGIN_ERROR_ID = "login-error";
+
+export function resolveLoginError(err: unknown): string {
+  const errObj = err as {
+    response?: {
+      status?: number;
+      data?: { error?: { message?: string }; message?: string };
+    };
+  } | null;
+
+  if (!errObj?.response) {
+    return "Can't reach the server. Check your connection.";
+  }
+
+  const { status, data } = errObj.response;
+  const serverMessage =
+    (typeof data?.error?.message === "string" && data.error.message.trim()) ||
+    (typeof data?.message === "string" && data.message.trim()) ||
+    "";
+  if (serverMessage) {
+    return serverMessage;
+  }
+
+  if (status === 400 || status === 401) {
+    return "Invalid username or password";
+  }
+  if (status === 429) {
+    return "Too many attempts. Try again in a moment.";
+  }
+  if (status === 503) {
+    return "Admin login is not configured on the server.";
+  }
+  if (typeof status === "number" && status >= 500 && status <= 599) {
+    return "The server could not sign you in. Try again.";
+  }
+  return "Invalid username or password";
+}
 
 function resolveSiteTitle(): string {
   if (typeof document !== "undefined") {
@@ -18,12 +57,20 @@ function resolveSiteTitle(): string {
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const search = useSearch({ strict: false }) as { redirect?: unknown } | undefined;
   const siteTitle = resolveSiteTitle();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const rawRedirect =
+    typeof search?.redirect === "string"
+      ? search.redirect
+      : typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("redirect")
+        : null;
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -33,23 +80,14 @@ export default function LoginPage() {
     try {
       const response = await adminAPI.login({ username, password });
       localStorage.setItem("admin_token", response.token);
-      navigate({ to: "/" });
+      const target = safeRedirectPath(rawRedirect);
+      if (target.includes("?") || target.includes("#")) {
+        navigate({ href: withAdminPrefix(target) } as any);
+      } else {
+        navigate({ to: target } as any);
+      }
     } catch (err: unknown) {
-      const errObj = err as {
-        response?: {
-          status?: number;
-          data?: { error?: { message?: string }; message?: string };
-        };
-      };
-      const status = errObj.response?.status;
-      const data = errObj.response?.data;
-      const message =
-        data?.error?.message ||
-        data?.message ||
-        (status === 503
-          ? "Admin login is not configured on the server."
-          : "Invalid username or password");
-      setError(message);
+      setError(resolveLoginError(err));
     } finally {
       setLoading(false);
     }
@@ -107,6 +145,8 @@ export default function LoginPage() {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               autoComplete="username"
+              aria-describedby={error ? LOGIN_ERROR_ID : undefined}
+              aria-invalid={error ? true : undefined}
               required
             />
           </div>
@@ -126,6 +166,8 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete="current-password"
+                aria-describedby={error ? LOGIN_ERROR_ID : undefined}
+                aria-invalid={error ? true : undefined}
                 className="pr-10"
                 required
               />
@@ -147,6 +189,7 @@ export default function LoginPage() {
 
           {error && (
             <div
+              id={LOGIN_ERROR_ID}
               role="alert"
               aria-live="assertive"
               className="rounded border border-danger/30 bg-danger-surface px-3 py-2 text-body font-medium text-danger"

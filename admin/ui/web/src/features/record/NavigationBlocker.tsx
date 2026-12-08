@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useCallback, useEffect, useRef } from "react";
 import * as Router from "@tanstack/react-router";
 import { ConfirmationDialog } from "../../components/ui/confirmation-dialog";
 
@@ -34,8 +34,22 @@ function RouterBlockerInner({
   dirty,
   shouldBypassRef,
 }: NavigationBlockerProps) {
+  const dirtyRef = useRef(dirty);
+  useEffect(() => {
+    dirtyRef.current = dirty;
+  }, [dirty]);
+
+  // Keep a stable function reference across keystrokes so TanStack Router's
+  // useBlocker effect does not tear down and re-register history.block on
+  // every render.
+  const shouldBlockFn = useCallback(
+    () => !shouldBypassRef.current && dirtyRef.current,
+    [shouldBypassRef]
+  );
+
   const blocker = Router.useBlocker({
-    shouldBlockFn: () => !shouldBypassRef.current && dirty,
+    shouldBlockFn,
+    disabled: !dirty,
     enableBeforeUnload: false,
     withResolver: true,
   });

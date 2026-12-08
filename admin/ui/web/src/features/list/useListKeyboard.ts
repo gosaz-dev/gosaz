@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { hasOpenModalDialog } from "@/lib/modal";
 
 export interface UseListKeyboardOptions<T extends { id?: string | number }> {
   rows: T[];
@@ -11,7 +12,15 @@ export interface UseListKeyboardOptions<T extends { id?: string | number }> {
   onToggleSelect: (id: string | number) => void;
   onClearSelection: () => void;
   onFocusSearch: () => void;
+  getRowElement?: (id: string | number) => HTMLElement | null;
   enabled?: boolean;
+}
+
+function escapeAttrValue(val: string): string {
+  if (typeof CSS !== "undefined" && typeof CSS.escape === "function") {
+    return CSS.escape(val);
+  }
+  return val.replace(/["\\]/g, "\\$&");
 }
 
 function isEditableElement(target: EventTarget | null): boolean {
@@ -51,23 +60,48 @@ export function useListKeyboard<T extends { id?: string | number }>({
   onToggleSelect,
   onClearSelection,
   onFocusSearch,
+  getRowElement,
   enabled = true,
 }: UseListKeyboardOptions<T>) {
   useEffect(() => {
     if (!enabled) return;
+
+    // Roving focus: j/k move real keyboard focus with the highlight so that a
+    // row's own Enter handler and the "x"/Enter shortcuts act on the same row.
+    // Focus stays put while it is inside a dialog so focus traps are kept.
+    const moveFocusToRow = (index: number) => {
+      const row = rows[index];
+      if (!row || row.id === undefined) return;
+      const el =
+        getRowElement?.(row.id) ??
+        (typeof document !== "undefined"
+          ? document.querySelector<HTMLElement>(
+              `tr[data-record-id="${escapeAttrValue(String(row.id))}"]`
+            )
+          : null);
+      if (!el) return;
+      const active = typeof document !== "undefined" ? document.activeElement : null;
+      const inDialog =
+        active instanceof HTMLElement &&
+        active.closest('[role="dialog"], [role="alertdialog"]') !== null;
+      if (!inDialog) {
+        el.focus({ preventScroll: true });
+      }
+      el.scrollIntoView?.({ block: "nearest" });
+    };
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) {
         return;
       }
 
+      // Any open modal (palette, shortcut help, narrow inspector, confirm
+      // dialogs) owns the keyboard, even when the event target is outside it.
+      if (hasOpenModalDialog()) {
+        return;
+      }
+
       if (e.key === "Escape") {
-        if (
-          e.target instanceof HTMLElement &&
-          e.target.closest('[role="dialog"], [role="alertdialog"]')
-        ) {
-          return;
-        }
         if (openId !== null) {
           e.preventDefault();
           onCloseInspector();
@@ -98,6 +132,7 @@ export function useListKeyboard<T extends { id?: string | number }>({
         const next =
           focusedIndex < 0 ? 0 : Math.min(rows.length - 1, focusedIndex + 1);
         setFocusedIndex(next);
+        moveFocusToRow(next);
         return;
       }
 
@@ -105,6 +140,7 @@ export function useListKeyboard<T extends { id?: string | number }>({
         e.preventDefault();
         const next = focusedIndex < 0 ? 0 : Math.max(0, focusedIndex - 1);
         setFocusedIndex(next);
+        moveFocusToRow(next);
         return;
       }
 
@@ -136,5 +172,6 @@ export function useListKeyboard<T extends { id?: string | number }>({
     onToggleSelect,
     onClearSelection,
     onFocusSearch,
+    getRowElement,
   ]);
 }

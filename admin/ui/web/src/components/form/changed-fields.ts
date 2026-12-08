@@ -26,8 +26,13 @@ export function changedFields(
   return changes;
 }
 
+function isEmptyValue(val: unknown): boolean {
+  return val === "" || val === null || val === undefined;
+}
+
 function sameValue(a: unknown, b: unknown): boolean {
   if (a === b) return true;
+  if (isEmptyValue(a) && isEmptyValue(b)) return true;
   if (typeof a === "object" || typeof b === "object") {
     return JSON.stringify(a) === JSON.stringify(b);
   }

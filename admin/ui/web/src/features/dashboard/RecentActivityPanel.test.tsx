@@ -108,17 +108,95 @@ describe("RecentActivityPanel", () => {
     );
   });
 
-  it("renders the empty state when the query errors (e.g. 404 on older servers)", () => {
+  it("renders the empty state when the query errors with 404 (older servers)", () => {
     mockUseActivity.mockReturnValue({
       data: undefined,
       isLoading: false,
       isError: true,
-      error: new Error("404 Not Found"),
+      error: Object.assign(new Error("Request failed with status code 404"), {
+        response: { status: 404 },
+      }),
+      refetch: vi.fn(),
     });
 
     render(<RecentActivityPanel />);
 
     expect(screen.getByText("No recent activity")).toBeInTheDocument();
     expect(screen.queryByText(/404/i)).not.toBeInTheDocument();
+  });
+
+  it("D-07: parses JSON change_stats into human-readable summary instead of printing raw JSON", () => {
+    const recentIso = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+    mockUseActivity.mockReturnValue({
+      data: {
+        count: 2,
+        limit: 8,
+        offset: 0,
+        results: [
+          {
+            id: 10,
+            timestamp: recentIso,
+            user_name: "Ada Lovelace",
+            action: "update",
+            model_name: "Product",
+            object_id: "1",
+            object_repr: "Widget",
+            change_stats: JSON.stringify({
+              price: { old: "72.00", new: "68.00" },
+              stock: { old: 10, new: 25 },
+              status: { old: "draft", new: "active" },
+            }),
+          },
+          {
+            id: 11,
+            timestamp: recentIso,
+            user_name: "Ada Lovelace",
+            action: "change",
+            model_name: "Product",
+            object_id: "2",
+            object_repr: "Gadget",
+            change_stats: JSON.stringify({
+              price: { old: "50.00", new: "45.00" },
+            }),
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    render(<RecentActivityPanel />);
+
+    expect(screen.queryByText(/\{"price"/)).not.toBeInTheDocument();
+    expect(screen.getByText(/3 fields changed/i)).toBeInTheDocument();
+    expect(screen.getByText("price: 50.00 -> 45.00")).toBeInTheDocument();
+  });
+
+  it("D-07: renders compact ErrorState with server message on 403/500/network errors", () => {
+    const refetch = vi.fn();
+    mockUseActivity.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      error: {
+        message: "Request failed with status code 403",
+        response: {
+          status: 403,
+          data: { error: { message: "Audit log access denied" } },
+        },
+      },
+      refetch,
+    });
+
+    render(<RecentActivityPanel />);
+
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.getByText("Audit log access denied")).toBeInTheDocument();
+    expect(screen.queryByText("No recent activity")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Request failed with status code/i)
+    ).not.toBeInTheDocument();
   });
 });

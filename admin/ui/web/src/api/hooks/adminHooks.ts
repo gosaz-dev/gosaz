@@ -1,5 +1,11 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  useQuery,
+  useMutation,
+  useQueryClient,
+  keepPreviousData,
+} from "@tanstack/react-query";
 import type {
+  QueryClient,
   UseQueryOptions,
   UseMutationOptions,
 } from "@tanstack/react-query";
@@ -39,6 +45,7 @@ export const adminKeys = {
     [...adminKeys.model(model), "history", id] as const,
   savedViews: (model: string) =>
     [...adminKeys.model(model), "saved-views"] as const,
+  activities: () => [...adminKeys.all, "activity"] as const,
   activity: (params?: ActivityParams) =>
     [...adminKeys.all, "activity", params] as const,
 };
@@ -97,6 +104,7 @@ export function useModelList<T = any>(
     queryKey: adminKeys.modelList(model, params),
     queryFn: () => adminAPI.listObjects<T>(model, params),
     enabled: !!model,
+    placeholderData: keepPreviousData,
     ...options,
   });
 }
@@ -132,13 +140,36 @@ function withInvalidation<TData, TError, TVariables>(
   };
 }
 
-// Logout mutation (clears local token even if the request fails)
+function invalidateModelMutationQueries(
+  queryClient: QueryClient,
+  model: string
+) {
+  void queryClient.invalidateQueries({ queryKey: adminKeys.model(model) });
+  void queryClient.invalidateQueries({ queryKey: adminKeys.models() });
+  void queryClient.invalidateQueries({ queryKey: adminKeys.activities() });
+}
+
+// Logout mutation (clears local token and query cache even if the request fails).
+// The caller's onSettled (typically navigating to /login) runs first and is
+// awaited, so mounted queries are gone before the cache is cleared and cannot
+// refetch without a token.
 export function useLogout(options?: UseMutationOptions<{ message?: string }, Error, void>) {
   const queryClient = useQueryClient();
+  const { onSettled, ...rest } = options ?? {};
 
   return useMutation({
-    mutationFn: () => adminAPI.logout(),
-    ...withInvalidation(() => queryClient.clear(), options),
+    mutationFn: async () => {
+      await queryClient.cancelQueries();
+      return adminAPI.logout();
+    },
+    ...rest,
+    onSettled: async (data, error, variables, onMutateResult, context) => {
+      try {
+        await onSettled?.(data, error, variables, onMutateResult, context);
+      } finally {
+        queryClient.clear();
+      }
+    },
   });
 }
 
@@ -216,7 +247,7 @@ export function useCreateObject<T = any>(
   return useMutation({
     mutationFn: (data: ModelFormData) => adminAPI.createObject<T>(model, data),
     ...withInvalidation(
-      () => queryClient.invalidateQueries({ queryKey: adminKeys.model(model) }),
+      () => invalidateModelMutationQueries(queryClient, model),
       options
     ),
   });
@@ -247,7 +278,7 @@ export function useUpdateObject<T = any>(
       queryClient.invalidateQueries({
         queryKey: adminKeys.modelDetail(model, variables.id),
       });
-      queryClient.invalidateQueries({ queryKey: adminKeys.model(model) });
+      invalidateModelMutationQueries(queryClient, model);
       onSuccess?.(data, variables, onMutateResult, context);
     },
   });
@@ -263,7 +294,7 @@ export function useDeleteObject(
   return useMutation({
     mutationFn: (id: string | number) => adminAPI.deleteObject(model, id),
     ...withInvalidation(
-      () => queryClient.invalidateQueries({ queryKey: adminKeys.model(model) }),
+      () => invalidateModelMutationQueries(queryClient, model),
       options
     ),
   });
@@ -283,7 +314,7 @@ export function useBulkDelete(
       // Invalidation can reuse a list's initial fetch, which may have read
       // the rows before the deletion. Discard that fetch before refetching.
       await queryClient.cancelQueries({ queryKey: adminKeys.modelLists(model) });
-      void queryClient.invalidateQueries({ queryKey: adminKeys.model(model) });
+      invalidateModelMutationQueries(queryClient, model);
       return options?.onSuccess?.(...args);
     },
   });
@@ -301,7 +332,7 @@ export function useExecuteAction(
     mutationFn: (request: BulkActionRequest) =>
       adminAPI.executeAction(model, action, request),
     ...withInvalidation(
-      () => queryClient.invalidateQueries({ queryKey: adminKeys.model(model) }),
+      () => invalidateModelMutationQueries(queryClient, model),
       options
     ),
   });

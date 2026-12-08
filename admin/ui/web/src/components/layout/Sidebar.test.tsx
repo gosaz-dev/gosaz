@@ -4,11 +4,19 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { Sidebar } from "./Sidebar";
 
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ to, children, ...props }: any) => (
-    <a href={typeof to === "string" ? to : "#"} {...props}>
-      {children}
-    </a>
-  ),
+  Link: ({ to, params, children, ...props }: any) => {
+    let href = typeof to === "string" ? to : "#";
+    if (params && typeof to === "string") {
+      href = to.replace(/\$([a-zA-Z0-9_]+)/g, (_, key) =>
+        params[key] !== undefined ? String(params[key]) : `$${key}`
+      );
+    }
+    return (
+      <a href={href} {...props}>
+        {children}
+      </a>
+    );
+  },
 }));
 
 const models = [
@@ -62,11 +70,28 @@ describe("Sidebar", () => {
     expect(screen.getByTestId("nav-dashboard")).toHaveAttribute("href", "/");
     expect(screen.getByTestId("nav-schema")).toHaveAttribute("href", "/registry");
 
-    fireEvent.click(screen.getByTestId("nav-activity"));
-    expect(go).toHaveBeenCalledWith("/activity");
+    const activityLink = screen.getByTestId("nav-activity");
+    expect(activityLink.tagName).toBe("A");
+    expect(activityLink).toHaveAttribute("href", "/activity");
+    fireEvent.click(activityLink);
+    expect(setSidebarOpen).toHaveBeenCalledWith(false);
 
     expect(screen.getByTestId("sidebar-pinned-group")).toBeInTheDocument();
-    expect(screen.getByTestId("nav-pinned-orders")).toBeInTheDocument();
+    const pinnedOrders = screen.getByTestId("nav-pinned-orders");
+    expect(pinnedOrders.tagName).toBe("A");
+    expect(pinnedOrders).toHaveAttribute("href", "/orders");
+    expect(pinnedOrders).toHaveAttribute("aria-current", "page");
+
+    const ordersLink = screen.getByTestId("nav-orders");
+    expect(ordersLink.tagName).toBe("A");
+    expect(ordersLink).toHaveAttribute("href", "/orders");
+    expect(ordersLink).toHaveAttribute("aria-current", "page");
+
+    const productsLink = screen.getByTestId("nav-products");
+    expect(productsLink.tagName).toBe("A");
+    expect(productsLink).toHaveAttribute("href", "/products");
+    expect(productsLink).not.toHaveAttribute("aria-current");
+
     expect(screen.getAllByText("1,284").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("318")).toBeInTheDocument();
 
@@ -221,5 +246,70 @@ describe("Sidebar", () => {
 
     fireEvent.change(filterInput, { target: { value: "" } });
     expect(screen.queryByTestId("nav-products")).not.toBeInTheDocument();
+  });
+
+  it("hides desktop sidebar below lg and renders mobile drawer as a modal dialog when open", () => {
+    function DrawerHarness() {
+      const [open, setOpen] = useState(false);
+      return (
+        <div>
+          <button
+            type="button"
+            aria-label="Open navigation"
+            onClick={() => setOpen(true)}
+          >
+            Menu
+          </button>
+          <Sidebar
+            siteTitle="Northwind Goods"
+            models={models}
+            groupByModel={[{ label: "Sales", models }]}
+            pluginSections={[]}
+            pinnedModels={[]}
+            togglePinnedModel={vi.fn()}
+            expandedSections={{}}
+            setExpandedSections={vi.fn()}
+            sidebarOpen={open}
+            setSidebarOpen={setOpen}
+            pathname="/"
+            onLogout={vi.fn()}
+            logoutPending={false}
+            prefersReducedMotion={true}
+          />
+        </div>
+      );
+    }
+
+    render(<DrawerHarness />);
+
+    // When closed, desktop aside has display:none below lg (hidden lg:flex) and no modal dialog exists
+    const desktopAside = screen.getByRole("complementary", {
+      name: "Admin navigation",
+    });
+    expect(desktopAside.className).toContain("hidden");
+    expect(desktopAside.className).toContain("lg:flex");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    // Open mobile drawer
+    const openBtn = screen.getByRole("button", { name: "Open navigation" });
+    openBtn.focus();
+    fireEvent.click(openBtn);
+
+    const dialog = screen.getByRole("dialog", { name: "Admin navigation" });
+    expect(dialog).toBeInTheDocument();
+    expect(dialog).toContainElement(
+      screen.getByRole("complementary", { name: "Admin navigation" })
+    );
+    // Focus moves inside the drawer and body scroll is locked
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(
+      document.body.hasAttribute("data-scroll-locked") ||
+        document.body.style.overflow === "hidden"
+    ).toBe(true);
+
+    // Escape closes the drawer and unlocks body scroll
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(document.body.hasAttribute("data-scroll-locked")).toBe(false);
   });
 });

@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -8,11 +7,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Keyboard } from "lucide-react";
-import {
-  getAdminPrefix,
-  stripAdminPrefix,
-  withAdminPrefix,
-} from "@/lib/admin-prefix";
+import { hasOpenModalDialog } from "@/lib/modal";
 
 export interface KeyboardShortcut {
   key: string;
@@ -21,6 +16,7 @@ export interface KeyboardShortcut {
   alt?: boolean;
   action?: () => void;
   description: string;
+  scope?: string;
 }
 
 interface UseKeyboardShortcutsOptions {
@@ -32,37 +28,62 @@ export const DEFAULT_ADMIN_SHORTCUTS: KeyboardShortcut[] = [
   {
     key: "k",
     ctrl: true,
-    description: "Quick Search",
+    description: "Open command palette",
+    scope: "Global",
   },
   {
     key: "/",
-    description: "Focus Search (outside inputs)",
+    description: "Focus search",
+    scope: "Global",
   },
   {
-    key: "h",
-    ctrl: true,
-    description: "Go to Dashboard",
+    key: "?",
+    description: "Show keyboard shortcuts",
+    scope: "Global",
   },
   {
-    key: "n",
-    ctrl: true,
-    shift: true,
-    description: "Create New Record",
+    key: "Escape",
+    description: "Close dialog, inspector, or clear selection",
+    scope: "Global",
+  },
+  {
+    key: "j",
+    description: "Focus next row",
+    scope: "List pages",
+  },
+  {
+    key: "k",
+    description: "Focus previous row",
+    scope: "List pages",
+  },
+  {
+    key: "x",
+    description: "Toggle row selection",
+    scope: "List pages",
+  },
+  {
+    key: "Enter",
+    description: "Open focused record",
+    scope: "List pages",
   },
   {
     key: "s",
     ctrl: true,
-    description: "Save Active Form",
-  },
-  {
-    key: "?",
-    description: "Show Keyboard Shortcuts",
-  },
-  {
-    key: "Escape",
-    description: "Close Modal / Cancel",
+    description: "Save form",
+    scope: "Record forms",
   },
 ];
+
+function isEditableElement(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  return (
+    tag === "INPUT" ||
+    tag === "TEXTAREA" ||
+    tag === "SELECT" ||
+    target.isContentEditable
+  );
+}
 
 export function useKeyboardShortcuts(
   shortcuts: KeyboardShortcut[],
@@ -81,12 +102,7 @@ export function useKeyboardShortcuts(
     const handleKeyDown = (e: KeyboardEvent) => {
       // Plain (non-modifier) shortcuts don't fire while typing; Ctrl/Cmd
       // combos (save, search) still work from inside inputs.
-      const target = e.target as HTMLElement;
-      const isTyping =
-        target?.tagName === "INPUT" ||
-        target?.tagName === "TEXTAREA" ||
-        target?.isContentEditable;
-      if (isTyping && !e.ctrlKey && !e.metaKey) {
+      if (isEditableElement(e.target) && !e.ctrlKey && !e.metaKey) {
         return;
       }
 
@@ -116,69 +132,20 @@ export function useKeyboardShortcuts(
   }, [enabled, global]);
 }
 
-// Predefined shortcuts for admin
-export function useAdminShortcuts() {
-  const navigate = useNavigate();
+function formatShortcutKey(shortcut: KeyboardShortcut): string {
+  const parts: string[] = [];
+  if (shortcut.ctrl) parts.push("⌘/Ctrl");
+  if (shortcut.alt) parts.push("Alt");
+  if (shortcut.shift) parts.push("Shift");
 
-  const shortcuts: KeyboardShortcut[] = [
-    {
-      key: "h",
-      ctrl: true,
-      action: () => navigate({ to: "/" }),
-      description: "Go to Dashboard",
-    },
-    {
-      key: "n",
-      ctrl: true,
-      shift: true,
-      action: () => {
-        const path = window.location.pathname;
-        const prefix = getAdminPrefix();
-        const isInsideAdmin =
-          stripAdminPrefix(path, prefix) !== path ||
-          path === withAdminPrefix("/", prefix) ||
-          prefix === "";
-        // Never hijack the browser's new-window shortcut outside the admin.
-        if (!isInsideAdmin) return;
-        if (!path.includes("/create")) {
-          navigate({ to: `${path}/create` });
-        }
-      },
-      description: "Create New Record",
-    },
-    {
-      key: "Escape",
-      description: "Close Modal / Cancel",
-    },
-    {
-      key: "/",
-      ctrl: true,
-      action: () => {
-        document
-          .querySelector<HTMLInputElement>('[data-testid="search-input"]')
-          ?.focus();
-      },
-      description: "Focus Search",
-    },
-    {
-      key: "s",
-      ctrl: true,
-      action: () => {
-        // Skip when a modal is open: Ctrl+S there must not submit the
-        // form behind the dialog.
-        if (document.querySelector('[role="dialog"], [role="alertdialog"]')) {
-          return;
-        }
-        const saveButton = document.querySelector<HTMLButtonElement>(
-          '[data-testid="save-button"], [data-testid="submit-button"]'
-        );
-        saveButton?.click();
-      },
-      description: "Save Form",
-    },
-  ];
-
-  useKeyboardShortcuts(shortcuts, { global: true });
+  let displayKey = shortcut.key;
+  if (displayKey === "Escape") {
+    displayKey = "Esc";
+  } else if (shortcut.ctrl || shortcut.alt || shortcut.shift) {
+    displayKey = displayKey.toUpperCase();
+  }
+  parts.push(displayKey);
+  return parts.join(" + ");
 }
 
 // Keyboard shortcut help dialog
@@ -191,66 +158,89 @@ export function ShortcutHelpDialog({
   onOpenChange: (open: boolean) => void;
   shortcuts?: KeyboardShortcut[];
 }) {
-  const formatKey = (shortcut: KeyboardShortcut) => {
-    const parts: string[] = [];
-    if (shortcut.ctrl) parts.push("⌘/Ctrl");
-    if (shortcut.alt) parts.push("Alt");
-    if (shortcut.shift) parts.push("Shift");
-    parts.push(shortcut.key.toUpperCase());
-    return parts.join(" + ");
-  };
+  const grouped = new Map<string, KeyboardShortcut[]>();
+  for (const shortcut of shortcuts) {
+    const scope = shortcut.scope || "";
+    const existing = grouped.get(scope) || [];
+    existing.push(shortcut);
+    grouped.set(scope, existing);
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="bg-surface-3 shadow-dialog sm:max-w-md">
         <DialogHeader>
           <div className="flex items-center gap-2">
-            <Keyboard className="h-5 w-5 text-primary" />
-            <DialogTitle>Keyboard Shortcuts</DialogTitle>
+            <Keyboard className="h-5 w-5 text-primary" aria-hidden />
+            <DialogTitle className="text-lead text-foreground">
+              Keyboard Shortcuts
+            </DialogTitle>
           </div>
-          <DialogDescription>
-            Speed up your administrative workflows with instant keyboard commands.
+          <DialogDescription className="text-meta text-muted-foreground">
+            Available keyboard commands across the admin console.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="divide-y divide-border/40 py-2">
-          {shortcuts.map((shortcut, index) => (
-            <div
-              key={index}
-              className="flex items-center justify-between py-2.5 text-xs"
-            >
-              <span className="text-muted-foreground font-medium">
-                {shortcut.description}
-              </span>
-              <kbd className="px-2 py-1 bg-muted/80 border border-border/60 rounded text-micro font-mono font-semibold text-foreground shadow-xs">
-                {formatKey(shortcut)}
-              </kbd>
+        <div className="max-h-[60vh] space-y-4 overflow-y-auto py-1">
+          {Array.from(grouped.entries()).map(([scope, items]) => (
+            <div key={scope || "default"} className="space-y-1">
+              {scope && (
+                <p className="text-micro uppercase tracking-[0.08em] text-subtle-foreground">
+                  {scope}
+                </p>
+              )}
+              <div className="divide-y divide-border-subtle">
+                {items.map((shortcut, index) => (
+                  <div
+                    key={`${scope}-${shortcut.key}-${index}`}
+                    className="flex items-center justify-between gap-4 py-2 text-body"
+                  >
+                    <span className="text-muted-foreground">
+                      {shortcut.description}
+                    </span>
+                    <kbd className="shrink-0 rounded-sm border border-border bg-surface-sunken px-2 py-0.5 font-mono text-micro text-foreground">
+                      {formatShortcutKey(shortcut)}
+                    </kbd>
+                  </div>
+                ))}
+              </div>
             </div>
           ))}
         </div>
 
-        <div className="text-micro text-muted-foreground text-center pt-2 border-t border-border/40">
-          Press <kbd className="px-1.5 py-0.5 bg-muted rounded font-mono">?</kbd> anywhere to open this cheat sheet
+        <div className="border-t border-border-subtle pt-2.5 text-center text-meta text-subtle-foreground">
+          Press{" "}
+          <kbd className="rounded-sm border border-border bg-surface-sunken px-1.5 py-0.5 font-mono text-micro text-foreground">
+            ?
+          </kbd>{" "}
+          outside inputs to toggle this dialog
         </div>
       </DialogContent>
     </Dialog>
   );
 }
 
+
 // Hook for showing keyboard shortcuts dialog
 export function useShortcutHelp() {
   const [showHelp, setShowHelp] = useState(false);
+  const showHelpRef = useRef(showHelp);
+
+  useLayoutEffect(() => {
+    showHelpRef.current = showHelp;
+  }, [showHelp]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      const isInput =
-        target?.tagName === "INPUT" ||
-        target?.tagName === "TEXTAREA" ||
-        target?.isContentEditable;
-
-      if (!isInput) {
-        if (e.key === "?" || (e.key === "/" && (e.ctrlKey || e.metaKey))) {
+      if (!isEditableElement(e.target)) {
+        const isQuestion =
+          e.key === "?" && !e.ctrlKey && !e.metaKey && !e.altKey;
+        const isModSlash =
+          e.key === "/" && (e.ctrlKey || e.metaKey) && !e.altKey;
+        if (isQuestion || isModSlash) {
+          if (!showHelpRef.current && hasOpenModalDialog()) {
+            return;
+          }
           e.preventDefault();
           setShowHelp((prev) => !prev);
         }

@@ -66,7 +66,7 @@ test.describe('@core object permissions', () => {
     await page.locator('#name').fill(`${tag} Hijacked`);
     await page.getByTestId('submit-button').click();
 
-    await expect(page.getByText("You don't have permission to change this object")).toBeVisible();
+    await expect(page.getByTestId('form-errors')).toContainText("You don't have permission to change this object");
     await expect(page).toHaveURL(new RegExp(`${adminURL(`/warehouses/${warehouse.id}`)}$`));
 
     const stored = await api.get('warehouses', warehouse.id);

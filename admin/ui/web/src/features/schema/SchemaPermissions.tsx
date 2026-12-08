@@ -3,8 +3,8 @@ import type { ActionMetadata, PermissionMetadata } from "../../api/types";
 import { SchemaActions } from "./SchemaActions";
 
 interface SchemaPermissionsProps {
-  permissions: PermissionMetadata;
-  actions?: ActionMetadata[];
+  permissions?: PermissionMetadata | null;
+  actions?: ActionMetadata[] | null;
 }
 
 const PERMISSION_ENTRIES: Array<{
@@ -37,7 +37,7 @@ export function SchemaPermissions({
       <div className="space-y-4 p-4">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {PERMISSION_ENTRIES.map(({ key, label }) => {
-            const allowed = Boolean(permissions[key]);
+            const allowed = Boolean(permissions?.[key]);
             return (
               <div
                 key={key}
@@ -46,23 +46,26 @@ export function SchemaPermissions({
                 {allowed ? (
                   <Check
                     className="h-4 w-4 text-success"
-                    aria-label="allowed"
+                    aria-hidden="true"
                   />
                 ) : (
                   <X
                     className="h-4 w-4 text-subtle-foreground"
-                    aria-label="denied"
+                    aria-hidden="true"
                   />
                 )}
                 <span className="mt-1 text-body font-medium text-foreground">
                   {label}
+                </span>
+                <span className="sr-only">
+                  {allowed ? "allowed" : "denied"}
                 </span>
               </div>
             );
           })}
         </div>
 
-        {actions !== undefined && <SchemaActions actions={actions} />}
+        {Array.isArray(actions) && <SchemaActions actions={actions} />}
       </div>
     </section>
   );

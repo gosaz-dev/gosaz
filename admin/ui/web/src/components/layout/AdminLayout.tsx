@@ -1,4 +1,11 @@
-import React, { useMemo, useState, useEffect, useCallback } from "react";
+import React, {
+  useMemo,
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+  useSyncExternalStore,
+} from "react";
 import { useReducedMotion } from "framer-motion";
 import { useNavigate, useLocation } from "@tanstack/react-router";
 import { useModels, useConfig, useLogout } from "../../api/hooks/adminHooks";
@@ -10,10 +17,15 @@ import { isMenuEntryActive, findActiveMenuEntry } from "./nav-utils";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 import { ExtensionErrorBanner } from "../../lib/extensions/ExtensionErrorBanner";
-import { getRegisteredPages } from "../../lib/extensions/api";
+import {
+  getPageRegistryVersion,
+  getRegisteredPages,
+  subscribePageRegistry,
+} from "../../lib/extensions/api";
 import { loadExtensions } from "../../lib/extensions/loader";
 import { usePinsStore } from "../../store/pins";
 import { useRecentsStore } from "../../store/recents";
+import { safeRedirectPath } from "../../lib/admin-prefix";
 
 function formatGroupLabel(value: string): string {
   return value
@@ -93,6 +105,17 @@ export function groupAdminModels(
     });
 }
 
+export function deriveUserRole(
+  user?: { is_superuser?: boolean; is_staff?: boolean } | null
+): string | undefined {
+  if (user?.is_superuser) return "Superuser";
+  if (user?.is_staff) return "Staff";
+  return undefined;
+}
+
+// Matches Tailwind's `lg` breakpoint, where the sidebar stops being a drawer.
+const DESKTOP_SIDEBAR_QUERY = "(min-width: 1024px)";
+
 export default function AdminLayout({
   children,
 }: {
@@ -100,10 +123,13 @@ export default function AdminLayout({
 }) {
   const { data: modelsData } = useModels();
   const { data: configData } = useConfig();
-  const logoutMutation = useLogout();
   const navigate = useNavigate();
+  const logoutMutation = useLogout({
+    onSettled: () => navigate({ to: "/login" }),
+  });
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const mobileNavButtonRef = useRef<HTMLButtonElement>(null);
   const [expandedSections, setExpandedSections] = useState<
     Record<string, boolean>
   >({});
@@ -116,24 +142,48 @@ export default function AdminLayout({
   useEffect(() => {
     const token = localStorage.getItem("admin_token");
     if (!token && location.pathname !== "/login") {
-      navigate({ to: "/login" });
+      const searchStr =
+        typeof location.searchStr === "string"
+          ? location.searchStr
+          : typeof window !== "undefined"
+            ? window.location.search
+            : "";
+      const redirect = safeRedirectPath(`${location.pathname}${searchStr}`);
+      navigate({
+        to: "/login",
+        search: { redirect },
+        replace: true,
+      } as any);
     }
-  }, [navigate, location.pathname]);
+  }, [navigate, location.pathname, location.searchStr]);
 
-  // Close the mobile drawer on navigation and on Escape.
+  // Close the mobile drawer on navigation.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- sync sidebar state with pathname changes
     setSidebarOpen(false);
   }, [location.pathname]);
 
+  // The drawer is hidden with CSS at the lg breakpoint, but a Radix dialog
+  // left open keeps its scroll lock and focus trap. Close it on widening.
   useEffect(() => {
-    if (!sidebarOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSidebarOpen(false);
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return;
+    }
+    const mql = window.matchMedia(DESKTOP_SIDEBAR_QUERY);
+    const onChange = (e: { matches: boolean }) => {
+      if (e.matches) setSidebarOpen(false);
     };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [sidebarOpen]);
+    if (typeof mql.addEventListener === "function") {
+      mql.addEventListener("change", onChange);
+      return () => mql.removeEventListener("change", onChange);
+    }
+    mql.addListener(onChange);
+    return () => mql.removeListener(onChange);
+  }, []);
+
+  const handleReturnMobileNavFocus = useCallback(() => {
+    mobileNavButtonRef.current?.focus();
+  }, []);
 
   const go = useCallback(
     (to: string, params?: Record<string, string>) => {
@@ -150,10 +200,8 @@ export default function AdminLayout({
   }, [modelsData]);
 
   const handleLogout = useCallback(() => {
-    logoutMutation.mutate(undefined, {
-      onSettled: () => navigate({ to: "/login" }),
-    });
-  }, [logoutMutation, navigate]);
+    logoutMutation.mutate();
+  }, [logoutMutation]);
 
   const models = useMemo(() => modelsData?.models || [], [modelsData?.models]);
   const plugins = useMemo(
@@ -173,10 +221,15 @@ export default function AdminLayout({
     undefined;
 
   const sessionUser = (configData as any)?.user as
-    | { name?: string; username?: string; role?: string }
+    | {
+        name?: string;
+        username?: string;
+        is_superuser?: boolean;
+        is_staff?: boolean;
+      }
     | undefined;
   const userName = sessionUser?.name || sessionUser?.username || "Admin";
-  const userRole = sessionUser?.role || "Super Admin";
+  const userRole = deriveUserRole(sessionUser);
   const userInitials = userName
     .split(/[\s_.-]+/)
     .map((part) => part.charAt(0))
@@ -250,7 +303,13 @@ export default function AdminLayout({
     [plugins]
   );
 
+  const pageRegistryVersion = useSyncExternalStore(
+    subscribePageRegistry,
+    getPageRegistryVersion
+  );
+
   const extensionSections = useMemo(() => {
+    void pageRegistryVersion;
     const pages = getRegisteredPages().filter((page) => Boolean(page.nav));
     if (pages.length === 0) return [];
 
@@ -275,7 +334,7 @@ export default function AdminLayout({
         (a, b) => a.order - b.order || a.label.localeCompare(b.label)
       ),
     }));
-  }, [modelsData, location.pathname]);
+  }, [pageRegistryVersion]);
 
   const activePluginSectionId = useMemo(() => {
     const activePlugin = plugins.find((plugin: any) =>
@@ -328,16 +387,6 @@ export default function AdminLayout({
 
   return (
     <div className="grid min-h-screen grid-cols-1 bg-background lg:grid-cols-[248px_minmax(0,1fr)]">
-      {/* Mobile backdrop */}
-      {sidebarOpen && (
-        <button
-          type="button"
-          aria-label="Close navigation"
-          onClick={() => setSidebarOpen(false)}
-          className="fixed inset-0 z-40 bg-foreground/35 backdrop-blur-xs lg:hidden"
-        />
-      )}
-
       <Sidebar
         siteTitle={siteTitle}
         siteSubtitle={siteSubtitle}
@@ -351,6 +400,7 @@ export default function AdminLayout({
         setExpandedSections={setExpandedSections}
         sidebarOpen={sidebarOpen}
         setSidebarOpen={setSidebarOpen}
+        onReturnFocus={handleReturnMobileNavFocus}
         pathname={location.pathname}
         go={go}
         userName={userName}
@@ -369,6 +419,7 @@ export default function AdminLayout({
           userRole={userRole}
           userInitials={userInitials}
           onOpenMobileNav={() => setSidebarOpen(true)}
+          mobileNavButtonRef={mobileNavButtonRef}
           onShowHelp={() => setShowHelp(true)}
           onLogout={handleLogout}
           logoutPending={logoutMutation.isPending}

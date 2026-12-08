@@ -49,4 +49,28 @@ describe("changedFields", () => {
       {}
     );
   });
+
+  it("treats empty string, null, and undefined as equal for dirtiness (R5e)", () => {
+    const emptyFields = [
+      { name: "notes", read_only: false },
+      { name: "nickname", read_only: false },
+      { name: "count", read_only: false },
+    ];
+    expect(
+      changedFields(
+        { notes: null, nickname: undefined, count: "" },
+        { notes: "", nickname: null, count: undefined },
+        emptyFields
+      )
+    ).toEqual({});
+
+    // Clearing a non-empty value IS still a change
+    expect(
+      changedFields(
+        { notes: "existing", count: 0 },
+        { notes: "", count: null },
+        emptyFields
+      )
+    ).toEqual({ notes: "", count: null });
+  });
 });

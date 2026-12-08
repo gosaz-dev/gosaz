@@ -1,3 +1,4 @@
+import type { RefObject } from "react";
 import { Keyboard, LogOut, Menu } from "lucide-react";
 import { Breadcrumbs, type BreadcrumbItem } from "./Breadcrumbs";
 import { GlobalSearch } from "./GlobalSearch";
@@ -17,9 +18,10 @@ import type { ModelListMetadata } from "../../api/types";
 export interface TopBarProps {
   models: ModelListMetadata[];
   userName: string;
-  userRole: string;
+  userRole?: string;
   userInitials: string;
   onOpenMobileNav: () => void;
+  mobileNavButtonRef?: RefObject<HTMLButtonElement | null>;
   onShowHelp: () => void;
   onLogout: () => void;
   logoutPending?: boolean;
@@ -34,6 +36,7 @@ export function TopBar({
   userRole,
   userInitials,
   onOpenMobileNav,
+  mobileNavButtonRef,
   onShowHelp,
   onLogout,
   logoutPending = false,
@@ -53,6 +56,7 @@ export function TopBar({
   return (
     <header className="sticky top-0 z-20 flex h-[52px] shrink-0 items-center gap-3 border-b border-border bg-background px-3 sm:px-5">
       <button
+        ref={mobileNavButtonRef}
         type="button"
         className="grid h-8 w-8 shrink-0 place-items-center rounded-sm text-muted-foreground transition-colors duration-fast hover:bg-surface-sunken hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
         onClick={onOpenMobileNav}
@@ -105,9 +109,11 @@ export function TopBar({
                 <p className="text-body font-medium leading-none text-foreground">
                   {userName}
                 </p>
-                <p className="text-meta leading-none text-subtle-foreground">
-                  {userRole}
-                </p>
+                {userRole && (
+                  <p className="text-meta leading-none text-subtle-foreground">
+                    {userRole}
+                  </p>
+                )}
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />

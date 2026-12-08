@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, act } from "@testing-library/react";
 import {
   GosazAdmin,
   getRegisteredPages,
@@ -155,8 +155,12 @@ describe("Admin UI Extensions", () => {
         ],
       });
 
-      // loader called default(api) for the valid extension
-      expect(apiReceivedByExtension).toBe(GosazAdmin);
+      // loader called default(api) with a frozen scoped API matching GosazAdmin contract
+      expect(apiReceivedByExtension).toBeDefined();
+      expect(Object.isFrozen(apiReceivedByExtension)).toBe(true);
+      expect(apiReceivedByExtension.version).toBe(GosazAdmin.version);
+      expect(apiReceivedByExtension.react).toBe(React);
+      expect(apiReceivedByExtension.ui).toBe(GosazAdmin.ui);
       expect(widgetRegistry.get("data-url-widget")).toBeDefined();
 
       // Recorded unsupported version as failure without throwing
@@ -175,6 +179,78 @@ describe("Admin UI Extensions", () => {
 
       delete (globalThis as any).__testExtensionInit;
       consoleWarnSpy.mockRestore();
+      consoleErrorSpy.mockRestore();
+    });
+
+    it("D-03: deduplicates concurrent/repeated loads, never retries failed extensions, and distinguishes execution_failed", async () => {
+      const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      const okModuleCode = `
+        export default function(api) {
+          globalThis.__extInitCount = (globalThis.__extInitCount || 0) + 1;
+          api.registerPage({ path: "stats", title: "Stats" }, () => null);
+        }
+      `;
+      const throwModuleCode = `
+        export default function() {
+          throw new Error("Boom during init");
+        }
+      `;
+      (globalThis as any).__extInitCount = 0;
+      const okUrl = `data:text/javascript;base64,${Buffer.from(okModuleCode).toString("base64")}`;
+      const throwUrl = `data:text/javascript;base64,${Buffer.from(throwModuleCode).toString("base64")}`;
+
+      const meta = {
+        models: [],
+        plugins: [],
+        extensions: [
+          { name: "ok-ext", entry: okUrl, version: 1 },
+          { name: "throw-ext", entry: throwUrl, version: 1 },
+          { name: "broken-import-ext", entry: "invalid://missing.js", version: 1 },
+        ],
+      };
+
+      // Concurrent calls
+      await Promise.all([loadExtensions(meta), loadExtensions(meta)]);
+      // Subsequent navigation call
+      await loadExtensions(meta);
+
+      const initCount = (globalThis as any).__extInitCount;
+      expect(initCount).toBe(1);
+
+      // Scoped API attributed the registered page to ok-ext
+      const pages = getRegisteredPages();
+      expect(pages.some((p) => p.fullPath === "/ext/ok-ext/stats")).toBe(true);
+
+      // Failures recorded once each with accurate reasons
+      const failures = getExtensionFailures();
+      expect(failures).toHaveLength(2);
+      expect(failures.find((f) => f.name === "throw-ext")?.reason).toBe(
+        "execution_failed"
+      );
+      expect(failures.find((f) => f.name === "broken-import-ext")?.reason).toBe(
+        "import_failed"
+      );
+
+      delete (globalThis as any).__extInitCount;
+      consoleErrorSpy.mockRestore();
+    });
+
+    it("D-15: validates registration input and records failure instead of throwing", () => {
+      const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      expect(() => {
+        GosazAdmin.registerWidget("", (() => null) as any);
+        GosazAdmin.registerWidget("bad-widget", null as any);
+        GosazAdmin.registerPage({ path: "", title: "Empty" }, (() => null) as any);
+        GosazAdmin.registerPage({ path: "ok", title: "Bad" }, "not-a-fn" as any);
+        GosazAdmin.registerFieldEditor({ model: "", field: "x" }, (() => null) as any);
+        GosazAdmin.registerActionForm("act", undefined as any);
+      }).not.toThrow();
+
+      expect(widgetRegistry.get("bad-widget")).toBeUndefined();
+      expect(getRegisteredPages()).toHaveLength(0);
+      expect(getExtensionFailures().length).toBeGreaterThanOrEqual(1);
+
       consoleErrorSpy.mockRestore();
     });
   });
@@ -221,6 +297,49 @@ describe("Admin UI Extensions", () => {
       expect(screen.getByText("Custom Fallback View")).toBeInTheDocument();
       consoleErrorSpy.mockRestore();
     });
+
+    it("D-15: supports Retry button and resets automatically when resetKey changes", () => {
+      const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      let shouldThrow = true;
+
+      const FlakyComponent = () => {
+        if (shouldThrow) {
+          throw new Error("Transient crash");
+        }
+        return <div>Recovered content</div>;
+      };
+
+      const { rerender } = render(
+        <ExtensionBoundary extensionName="flaky" resetKey="rec-1">
+          <FlakyComponent />
+        </ExtensionBoundary>
+      );
+
+      expect(screen.getByRole("alert")).toBeInTheDocument();
+      shouldThrow = false;
+
+      fireEvent.click(screen.getByRole("button", { name: /retry/i }));
+      expect(screen.getByText("Recovered content")).toBeInTheDocument();
+
+      // Trigger another error, then change resetKey to recover
+      shouldThrow = true;
+      rerender(
+        <ExtensionBoundary extensionName="flaky" resetKey="rec-2">
+          <FlakyComponent />
+        </ExtensionBoundary>
+      );
+      expect(screen.getByRole("alert")).toBeInTheDocument();
+
+      shouldThrow = false;
+      rerender(
+        <ExtensionBoundary extensionName="flaky" resetKey="rec-3">
+          <FlakyComponent />
+        </ExtensionBoundary>
+      );
+      expect(screen.getByText("Recovered content")).toBeInTheDocument();
+
+      consoleErrorSpy.mockRestore();
+    });
   });
 
   describe("Extension Error Banner", () => {
@@ -250,6 +369,35 @@ describe("Admin UI Extensions", () => {
       // Empty failures renders null
       rerender(<ExtensionErrorBanner failures={[]} />);
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("D-03: reactively subscribes to loader failures and persists dismissal across remounts", async () => {
+      const consoleWarnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const { unmount } = render(<ExtensionErrorBanner />);
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+      await act(async () => {
+        await loadExtensions({
+          models: [],
+          plugins: [],
+          extensions: [{ name: "late-v99", entry: "/x.js", version: 99 }],
+        });
+      });
+
+      expect(screen.getByRole("alert")).toBeInTheDocument();
+      expect(screen.getByText(/late-v99/)).toBeInTheDocument();
+
+      fireEvent.click(
+        screen.getByRole("button", { name: /dismiss extension error banner/i })
+      );
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+      // Remounting (like route navigation) keeps banner dismissed
+      unmount();
+      render(<ExtensionErrorBanner />);
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+      consoleWarnSpy.mockRestore();
     });
   });
 

@@ -213,4 +213,139 @@ describe("ModelRegistryPage", () => {
       main.queryByRole("link", { name: /New Order/i })
     ).not.toBeInTheDocument();
   });
+
+  it("D-09: displays parsed server error messages via ErrorState instead of raw Axios strings", () => {
+    useMetadataMock.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: {
+        message: "Request failed with status code 403",
+        response: {
+          status: 403,
+          data: { error: { message: "Schema explorer access denied" } },
+        },
+      },
+      refetch: vi.fn(),
+    });
+
+    const { rerender } = render(<ModelRegistryPage />);
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.getByText("Schema explorer access denied")).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Request failed with status code/i)
+    ).not.toBeInTheDocument();
+
+    // Detail error also uses ErrorState with server message
+    useMetadataMock.mockReturnValue({
+      data: { models: mockModels, plugins: [] },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    useModelMetadataMock.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: {
+        message: "Request failed with status code 403",
+        response: {
+          status: 403,
+          data: {
+            error: { message: "You don't have permission to access this model" },
+          },
+        },
+      },
+      refetch: vi.fn(),
+    });
+
+    rerender(<ModelRegistryPage />);
+    expect(
+      screen.getByText("You don't have permission to access this model")
+    ).toBeInTheDocument();
+  });
+
+  it("D-10, D-17, D-21, D-23, D-24: tolerates null metadata pieces, uses overflow-clip + type=text + th scopes, hides Open list without view permission, and handles unknown ?model=", () => {
+    useSearchMock.mockReturnValue({ model: "nonexistent_model" });
+    useMetadataMock.mockReturnValue({
+      data: {
+        models: [
+          {
+            name: "hidden_records",
+            verbose_name: undefined as any,
+            verbose_name_plural: undefined as any,
+            count: undefined as any,
+            permissions: { view: false, add: false, change: false, delete: false },
+          },
+        ],
+        plugins: [],
+      },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    useModelMetadataMock.mockReturnValue({
+      data: {
+        contract_version: 1,
+        name: "hidden_records",
+        verbose_name: undefined as any,
+        verbose_name_plural: undefined as any,
+        fields: null as any,
+        relations: [
+          {
+            name: "owner",
+            type: null as any,
+            related_model: "users",
+            label: "Owner",
+          },
+        ],
+        fieldsets: [{ name: "General", fields: null as any }],
+        permissions: null as any,
+        actions: null as any,
+        ordering: null as any,
+      },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    const { container } = render(<ModelRegistryPage />);
+
+    // D-24: unknown ?model= shows "Model not found" notice and clears the param
+    expect(screen.getByText(/Model not found/i)).toBeInTheDocument();
+    expect(screen.getByText(/nonexistent_model/)).toBeInTheDocument();
+    expect(useNavigateMock).toHaveBeenCalledWith({
+      to: "/registry",
+      search: {},
+      replace: true,
+    });
+
+    // D-24: "Open list" hidden when permissions.view is false
+    expect(
+      screen.queryByRole("link", { name: /Open list/i })
+    ).not.toBeInTheDocument();
+
+    // D-17: outer layout uses overflow-clip (not overflow-hidden) and sticky nav offsets below topbar
+    const layoutGrid = container.querySelector(".overflow-clip");
+    expect(layoutGrid).toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "Models" });
+    expect(nav.className).toContain("md:top-[var(--topbar-height)]");
+
+    // D-23: model filter input uses type="text" (single clear button)
+    const filterInput = within(nav).getByLabelText("Filter models");
+    expect(filterInput).toHaveAttribute("type", "text");
+
+    // D-21: Relations table has proper <th scope="col"> headers and Permissions uses sr-only text
+    const tables = screen.getAllByRole("table");
+    expect(tables.length).toBeGreaterThanOrEqual(2);
+    const relationHeaders = within(tables[1]).getAllByRole("columnheader");
+    expect(relationHeaders.map((h) => h.textContent)).toEqual([
+      "Relation",
+      "Type",
+      "Target",
+    ]);
+    relationHeaders.forEach((h) => expect(h).toHaveAttribute("scope", "col"));
+
+    const deniedLabels = screen.getAllByText("denied");
+    expect(deniedLabels.length).toBeGreaterThanOrEqual(4);
+    deniedLabels.forEach((el) => expect(el).toHaveClass("sr-only"));
+  });
 });

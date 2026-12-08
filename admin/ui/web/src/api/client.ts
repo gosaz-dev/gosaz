@@ -23,7 +23,11 @@ import type {
   SavedView,
   SavedViewRequest,
 } from "./types";
-import { withAdminPrefix, stripAdminPrefix } from "../lib/admin-prefix";
+import {
+  withAdminPrefix,
+  stripAdminPrefix,
+  buildLoginRedirectUrl,
+} from "../lib/admin-prefix";
 import { loadExtensions } from "../lib/extensions/loader";
 import { pathSegment } from "../lib/urlPath";
 
@@ -32,6 +36,10 @@ export const ADMIN_CONTRACT_VERSION = 1;
 export class AdminAPIClient {
   private client: AxiosInstance;
   private baseURL: string;
+  private isRedirectingToLogin = false;
+  // Set while logging out: 401s from the logout call or from refetches racing
+  // it must not send the browser to /login?redirect=<previous user's page>.
+  private isLoggingOut = false;
 
   constructor(baseURL: string = withAdminPrefix("/api")) {
     this.baseURL = baseURL;
@@ -64,15 +72,31 @@ export class AdminAPIClient {
           // Do not redirect if this is the login request itself
           const isLoginRequest = error.config?.url?.endsWith("/login");
           if (!isLoginRequest) {
-            localStorage.removeItem("admin_token");
-            const currentPath = window.location.pathname;
-            if (stripAdminPrefix(currentPath) !== "/login") {
-              window.location.href = withAdminPrefix("/login");
-            }
+            this.handleUnauthorized();
           }
         }
         return Promise.reject(error);
       }
+    );
+  }
+
+  private handleUnauthorized(): void {
+    localStorage.removeItem("admin_token");
+    if (
+      this.isLoggingOut ||
+      this.isRedirectingToLogin ||
+      typeof window === "undefined"
+    ) {
+      return;
+    }
+    const currentPath = window.location.pathname;
+    if (stripAdminPrefix(currentPath) === "/login") {
+      return;
+    }
+    this.isRedirectingToLogin = true;
+    window.location.href = buildLoginRedirectUrl(
+      currentPath,
+      window.location.search
     );
   }
 
@@ -183,10 +207,13 @@ export class AdminAPIClient {
   async login(credentials: any): Promise<{ token: string }> {
     // Try standard auth endpoint
     const response = await this.client.post("/login", credentials);
+    this.isRedirectingToLogin = false;
+    this.isLoggingOut = false;
     return response.data;
   }
 
   async logout(): Promise<{ message?: string }> {
+    this.isLoggingOut = true;
     try {
       const response = await this.client.post("/logout");
       return response.data ?? {};
@@ -344,6 +371,9 @@ export class AdminAPIClient {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
       credentials: "include",
     });
+    if (response.status === 401) {
+      this.handleUnauthorized();
+    }
     if (!response.ok) {
       let message = `Export failed (${response.status})`;
       try {

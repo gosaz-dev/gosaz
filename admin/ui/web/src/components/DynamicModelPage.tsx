@@ -1,8 +1,13 @@
+import { Link, useParams } from '@tanstack/react-router';
+import { Loader2 } from 'lucide-react';
 import { useModelMetadata } from '../api/hooks/adminHooks';
+import { getApiErrorStatus, isRetryableError, parseApiError } from '../api/errors';
 import ModelListPage from '../pages/ModelListPage';
 import ModelUpsertPage from '../pages/ModelUpsertPage';
 import ModelViewPage from '../pages/ModelViewPage';
-import { useParams } from '@tanstack/react-router';
+import AdminLayout from './layout/AdminLayout';
+import { Button } from './ui/button';
+import { ErrorState } from './ui/error-state';
 
 interface DynamicModelPageProps {
   mode: 'list' | 'create' | 'edit' | 'detail';
@@ -13,21 +18,78 @@ export default function DynamicModelPage({ mode }: DynamicModelPageProps) {
     model?: string;
     id?: string;
   };
-  const { data: metadata, isLoading, error } = useModelMetadata(model as string);
+  const { data: metadata, isLoading, error, refetch } = useModelMetadata(model as string);
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-full">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
-      </div>
+      <AdminLayout>
+        <div
+          className="flex h-96 items-center justify-center"
+          role="status"
+          aria-label="Loading model"
+        >
+          <Loader2 className="h-8 w-8 animate-spin text-primary" aria-hidden />
+        </div>
+      </AdminLayout>
     );
   }
 
   if (error || !metadata) {
+    const status = getApiErrorStatus(error);
+    const backToDashboard = (
+      <Button asChild variant="outline">
+        <Link to="/">Back to dashboard</Link>
+      </Button>
+    );
+
+    if (status === 404 || (!error && !metadata)) {
+      return (
+        <AdminLayout>
+          <ErrorState
+            status={404}
+            title="Model not found"
+            description={`No model named "${model ?? ''}" is registered.`}
+            action={backToDashboard}
+          />
+        </AdminLayout>
+      );
+    }
+
+    if (status === 403) {
+      return (
+        <AdminLayout>
+          <ErrorState
+            status={403}
+            title="Permission denied"
+            description={`You don't have permission to view ${model ?? 'this model'}.`}
+            action={backToDashboard}
+          />
+        </AdminLayout>
+      );
+    }
+
+    const parsed = parseApiError(
+      error,
+      `Failed to load metadata for "${model ?? ''}".`
+    );
     return (
-      <div className="p-8 text-center text-danger">
-        Error loading metadata for "{model}"
-      </div>
+      <AdminLayout>
+        <ErrorState
+          status={status}
+          title="Could not load model"
+          description={parsed.message}
+          action={
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {isRetryableError(error) && (
+                <Button variant="outline" onClick={() => refetch?.()}>
+                  Retry
+                </Button>
+              )}
+              {backToDashboard}
+            </div>
+          }
+        />
+      </AdminLayout>
     );
   }
 

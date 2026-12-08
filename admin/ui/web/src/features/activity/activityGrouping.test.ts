@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { HistoryEntry } from "../../api/types";
-import { getDayKeyAndLabel, groupActivityByDay } from "./activityGrouping";
+import {
+  formatActionVerb,
+  getDayKeyAndLabel,
+  groupActivityByDay,
+} from "./activityGrouping";
 
 function makeEntry(id: number, timestamp: string): HistoryEntry {
   return {
@@ -83,5 +87,13 @@ describe("activityGrouping", () => {
 
   it("returns an empty list when given no entries", () => {
     expect(groupActivityByDay([], fixedNow)).toEqual([]);
+  });
+
+  it("D-19: normalizes deletion/remove/addition/edit action variants", () => {
+    expect(formatActionVerb("delete")).toBe("deleted");
+    expect(formatActionVerb("deletion")).toBe("deleted");
+    expect(formatActionVerb("remove")).toBe("deleted");
+    expect(formatActionVerb("addition")).toBe("created");
+    expect(formatActionVerb("edit")).toBe("updated");
   });
 });

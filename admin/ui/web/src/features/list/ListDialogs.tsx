@@ -16,7 +16,7 @@ export interface ListDialogsProps {
   saveViewPending: boolean;
   deleteId: string | number | null;
   setDeleteId: (id: string | number | null) => void;
-  onDeleteConfirm: () => void;
+  onDeleteConfirm: () => void | Promise<unknown>;
   bulkAction: ActionMetadata | null;
   setBulkAction: (action: ActionMetadata | null) => void;
   onBulkActionConfirm: (params?: BulkActionRequest["params"]) => void;
@@ -25,7 +25,7 @@ export interface ListDialogsProps {
   selectedIds: BulkActionRequest["ids"];
   bulkDeleteConfirmOpen: boolean;
   setBulkDeleteConfirmOpen: (open: boolean) => void;
-  onBulkDeleteConfirm: () => void;
+  onBulkDeleteConfirm: () => void | Promise<unknown>;
 }
 
 /**

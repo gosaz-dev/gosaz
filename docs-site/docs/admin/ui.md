@@ -11,7 +11,7 @@ The Gosaz admin frontend (`admin/ui/web`, package name `admin-ui`) is a React 19
 
 - Application shell: the sidebar lists pinned models, model groups with record counts, a model search box, and links to Dashboard, Activity (`/activity`), Schema Explorer (`/registry?model=<name>`), and registered plugins or extension pages. The top bar holds breadcrumbs, the command palette trigger, density toggle, theme customizer, and user menu.
 - Dashboard (`/`): shows up to four top-model record-count tiles, a total records tile, a Recent Activity panel, and a filterable Models panel. Any layout configured with `core.SetDashboard` renders below those panels through `<SDUIRoot />`.
-- List page (`/$model`): displays saved-view tabs, active filter chips, sortable columns, a slide-over record inspector synchronized with `?open=<id>`, and a bottom bulk-action bar when rows are selected.
+- List page (`/$model`): displays saved-view tabs, active filter chips, sortable columns, a record inspector synchronized with `?open=<id>` (a side panel at 1100px and wider, a modal sheet below that), and a bottom bulk-action bar when rows are selected.
 - Record page (`/$model/create`, `/$model/$id`, `/$model/$id/view`): pairs a section outline (tracking form sections, inline relations, raw JSON, and history) with modified-field markers and a sticky save bar (`RecordSaveBar`). Create mode shows `Cancel` and `Create <Model>`; edit mode shows `Discard` and `Save` once fields are dirty.
 - Activity (`/activity`) and Schema Explorer (`/registry?model=<name>`): Activity groups audit-log entries by day with model filtering and pagination; Schema Explorer inspects a model's fields, relations, fieldsets, permissions, actions, and API endpoints.
 
@@ -19,14 +19,15 @@ The Gosaz admin frontend (`admin/ui/web`, package name `admin-ui`) is a React 19
 
 | Shortcut | Scope | Action |
 | :--- | :--- | :--- |
-| `Ctrl+K` / `⌘+K` | Global | Open the quick-search command palette. |
-| `/` | Global (outside inputs) | Focus search (or open the command palette). |
+| `Ctrl+K` / `⌘+K` | Global | Toggle the quick-search command palette. Ignored while another dialog is open. |
+| `/` | Global (outside inputs, no modifier keys) | Focus the list search box when the page has one, otherwise open the command palette. Ignored while another dialog is open. |
 | `Ctrl+H` / `⌘+H` | Global | Navigate to the Dashboard. |
 | `Ctrl+Shift+N` / `⌘+Shift+N` | Inside admin | Navigate to the create route for the current path. |
 | `Ctrl+S` / `⌘+S` | Record page | Save the active form (skipped when a modal dialog is open). |
-| `?` | Global (outside inputs) | Toggle the keyboard shortcuts help dialog. |
+| `?` or `Ctrl+/` / `⌘+/` | Global (outside inputs) | Toggle the keyboard shortcuts help dialog. |
 | `Esc` | Global / List page | Close dialogs, command palette, or inspector; clear row selection on the list page. |
-| `j` / `k` / `x` / `Enter` | List page | Move row focus down/up, toggle row selection, or open the record inspector. |
+| `j` / `k` / `x` / `Enter` | List page | Move row focus down/up, toggle row selection, or open the focused record in the inspector. Ignored while a dialog is open. |
+| `←` / `→` / `Home` / `End` | Saved-view tabs | Move focus between the view tabs; `Enter` or `Space` switches to the focused view. |
 
 ## Theming and density
 
@@ -96,6 +97,8 @@ func (*ReportsPlugin) GetMenuItems() []core.MenuItem {
 ```
 
 `core.Plugin` requires five methods: `ID() string`, `Name() string`, `Init(ctx context.Context, site interface{}) error`, `GetPages() map[string]components.Component`, and `GetMenuItems() []core.MenuItem`. Embed `core.BasePlugin` for default no-op implementations. Duplicate plugin IDs return an error from `RegisterPlugin`. Plugin pages are fetched through `GET /api/plugins/{plugin}/pages/{page}`.
+
+`components.Button(label, action)` renders a link when `action` is an admin path or an `http`/`https` URL. A path that starts with `/` is resolved inside the admin prefix (`/orders` opens `<prefix>/orders`); `http` and `https` URLs open in a new tab. Any other value, such as `javascript:`, `//host`, or a path whose dot segments resolve to another host, renders a disabled button instead of a link.
 
 `site.RegisterPlugin` is outside Admin browser E2E coverage (see [Support contract](../status.md)). It is separate from `registry.RegisterPlugin`, which rejects `AdminPlugin` and `APIPlugin` registrations with `NotImplemented`.
 
