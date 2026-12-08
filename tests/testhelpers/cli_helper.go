@@ -44,11 +44,17 @@ const SazBinEnv = "GOSAZ_TEST_SAZ_BIN"
 
 // explicitSazBinary reports the binary configured through SazBinEnv, if any.
 // It is deliberately separate from resolveSazCommand so the override can be
-// tested without triggering a build.
+// tested without triggering a build. The returned path is absolute: RunCLI
+// runs the command with a different working directory, so a relative override
+// would otherwise resolve against the wrong directory or be looked up on PATH.
 func explicitSazBinary() (path string, ok bool, err error) {
-	path = os.Getenv(SazBinEnv)
-	if path == "" {
+	raw := os.Getenv(SazBinEnv)
+	if raw == "" {
 		return "", false, nil
+	}
+	path, err = filepath.Abs(raw)
+	if err != nil {
+		return "", false, fmt.Errorf("%s=%q: %w", SazBinEnv, raw, err)
 	}
 	info, err := os.Stat(path)
 	if err != nil {
@@ -102,6 +108,15 @@ func resolveSazCommand(args []string) (string, []string, error) {
 	}
 
 	return sazCmdPath, args, nil
+}
+
+// SazBinary returns the saz CLI binary that RunCLI executes: the binary named
+// by SazBinEnv when set, otherwise a binary built once from this working tree.
+// Callers that must invoke the CLI as a long-running process (for example the
+// runserver journey) should use this instead of building ./cmd/saz themselves.
+func SazBinary() (string, error) {
+	path, _, err := resolveSazCommand(nil)
+	return path, err
 }
 
 func repoRoot() string {

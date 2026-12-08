@@ -50,7 +50,7 @@ go test ./docsamples/...
 go test ./pkg_migrations/...
 ```
 
-CLI end-to-end tests build `saz` from the working tree; set `GOSAZ_TEST_SAZ_BIN` to test another binary. To match `.github/workflows/test.yml`:
+CLI end-to-end tests use a `saz` built once from the working tree; set `GOSAZ_TEST_SAZ_BIN` to test another binary. CI sets it to the prebuilt `$GITHUB_WORKSPACE/bin/saz` so the suite exercises that binary instead of rebuilding. To match `.github/workflows/test.yml`:
 
 ```bash
 RUN_POSTGRES_TESTS=1 \
@@ -93,7 +93,7 @@ GOSAZ_TEST_DATABASE_URL='postgres://USER:PASS@127.0.0.1:5432/SCRATCH_DB?sslmode=
 - `GOSAZ_REQUIRE_DB=1`: turns unavailable-database skips into test failures.
 - `GOSAZ_TEST_DATABASE_URL`: overrides `POSTGRES_*` variables and defaults; query parameters such as `sslmode` are preserved across per-test databases (`tests/testhelpers/local_postgres.go`).
 - `RUN_POSTGRES_TESTS=1`: enables PostgreSQL CLI E2E journeys in `tests/e2e/cli/`.
-- `GOSAZ_TEST_SAZ_BIN`: path to an alternate `saz` binary for CLI E2E tests (defaults to a build from the working tree).
+- `GOSAZ_TEST_SAZ_BIN`: path to an alternate `saz` binary for CLI E2E tests (defaults to a build from the working tree; CI points it at the prebuilt `bin/saz`).
 - `TEST_DB_DRIVER` and `TEST_DB_DSN`: configure `tests/infra/database/testdb.go` (`sqlite3` by default, or `postgres`).
 
 ## Shared helpers
