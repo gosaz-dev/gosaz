@@ -19,7 +19,7 @@ Give your agent or docs-fetching tool `https://gosaz-dev.github.io/gosaz/llms.tx
 
 ## Installing the user skills
 
-The five user skills live under `skills/` in the [Gosaz repository](https://github.com/gosaz-dev/gosaz). Each skill directory contains a `SKILL.md` file, a `references/` folder, `agents/openai.yaml`, and `eval_queries.json`.
+The five user skills live under `skills/` in the [Gosaz repository](https://github.com/gosaz-dev/gosaz). Each skill directory contains a `SKILL.md` file, `agents/openai.yaml`, and `eval_queries.json`.
 
 Clone the repository and copy or symlink the skill directories you need into the skills directory your agent reads:
 

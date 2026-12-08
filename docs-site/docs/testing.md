@@ -39,7 +39,6 @@ import (
 	"testing"
 
 	"github.com/gosaz-dev/gosaz/db"
-	"github.com/gosaz-dev/gosaz/orm"
 )
 
 func openSQLiteTestDB(t *testing.T) *db.DB {

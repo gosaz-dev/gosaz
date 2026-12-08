@@ -9,6 +9,7 @@ on:
       - 'internal/tools/skillcheck/**'
       - 'skills/**'
       - '.agents/skills/gosaz/**'
+      - 'cli/core/version.go'
       - '.github/workflows/docs-links.yml'
   push:
     branches: [main, master]
@@ -18,6 +19,7 @@ on:
       - 'internal/tools/skillcheck/**'
       - 'skills/**'
       - '.agents/skills/gosaz/**'
+      - 'cli/core/version.go'
       - '.github/workflows/docs-links.yml'
 
 permissions:

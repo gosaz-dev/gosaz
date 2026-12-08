@@ -76,5 +76,5 @@ Contributor skill (for this repository): `.agents/skills/gosaz`.
 
 Skill structure rules (checked by `go run ./internal/tools/skillcheck -root .`):
 
-- Each skill directory contains `SKILL.md` (under 500 lines), pure-Markdown `references/` (no Docusaurus frontmatter or MDX), `agents/openai.yaml` (top-level `interface:` block), and `eval_queries.json` (positive and negative trigger cases).
+- Each skill directory contains `SKILL.md` (under 500 lines), `agents/openai.yaml` (top-level `interface:` block), and `eval_queries.json` (positive and negative trigger cases).
 - `SKILL.md` frontmatter requires `name` (matching the directory name), third-person `description` with `Do NOT use for ...`, `license`, `compatibility`, `metadata.author`, and `metadata.version` equal to the release version in `cli/core/version.go`.

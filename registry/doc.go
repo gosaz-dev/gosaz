@@ -4,9 +4,8 @@
 // ModelRegistry (Global) stores ModelInfo records through RegisterModel,
 // GetModel, and GetAllModels. TypeRegistry tracks generic TypeInfo[T] entries
 // via Register and Get. PluginRegistry (RegisterPlugin, Plugin) and
-// ExtensionRegistry (RegisterExtension, Extension) manage modular hooks for
-// model, API, and admin integrations.
-//
-// Packages orm, api, and admin can query these registries at runtime to
-// discover registered models, plugins, and extensions.
+// ExtensionRegistry (RegisterExtension, Extension) store registered plugins
+// and extensions. Admin and API plugin hooks are not implemented;
+// RegisterPlugin rejects plugins implementing AdminPlugin or APIPlugin with
+// a NotImplemented error.
 package registry

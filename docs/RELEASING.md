@@ -13,7 +13,7 @@ This guide covers how a Gosaz release is cut, which CI workflows and evidence it
 
 Prepare steps 1 through 6 in a release pull request so the tag lands on a reviewed commit.
 
-1. Version constant: update `fallbackVersion` in `cli/core/version.go` to the new tag. Binaries installed via `go install ...@vX.Y.Z` read the version from build info; `fallbackVersion` applies to local `go build` binaries without module metadata.
+1. Version constant: update `fallbackVersion` in `cli/core/version.go` to the new tag. Binaries installed via `go install ...@vX.Y.Z` read the version from build info; `fallbackVersion` applies to local `go build` binaries without module metadata. In the same pull request, set `metadata.version` in every `skills/*/SKILL.md` and `.agents/skills/gosaz/SKILL.md` to the new version; `go run ./internal/tools/skillcheck -root .` fails until they match.
 2. Changelog: in the root `CHANGELOG.md`, move entries from `Unreleased` into `vX.Y.Z (YYYY-MM-DD)` and start a new empty `Unreleased` section. Build the list from `git log --oneline vPREVIOUS..HEAD` and group entries under Breaking, Added, Fixed and Known issues.
 3. Upgrade instructions: if the release has any entry under Breaking, include upgrade steps in `CHANGELOG.md` and update `docs-site/docs/upgrading.md`.
 4. Support status: if a capability changed tier or a supported Go or PostgreSQL version changed, update `docs-site/docs/status.md` in the same pull request.
