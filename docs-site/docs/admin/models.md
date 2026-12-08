@@ -146,10 +146,8 @@ Notes:
 | Field | Type | Default | Effect |
 | :--- | :--- | :--- | :--- |
 | `GetQueryset` | `func(ctx context.Context, admin *Admin[T], qs orm.QuerySet[T]) (orm.QuerySet[T], error)` | `nil` | Wraps the base queryset for `ListObjects`, `Autocomplete`, and `ObjectLabels`. |
-| `SaveModel` | `func(ctx context.Context, admin *Admin[T], instance *T, isNew bool) error` | `nil` | Called by `CreateObject` (`isNew == true`) and direct `SaveModel`. |
+| `SaveModel` | `func(ctx context.Context, admin *Admin[T], instance *T, isNew bool) error` | `nil` | Called by `CreateObject` (`isNew == true`), `UpdateObject` (`isNew == false`, `instance` holds the stored row with submitted fields applied), and direct `SaveModel`. When `nil`, updates write only submitted fields. |
 | `DeleteModel` | `func(ctx context.Context, admin *Admin[T], instance *T) error` | `nil` | Called by `DeleteObject` instead of `manager.Delete`. |
-
-`SaveModel` is not called by `UpdateObject`, which writes changed fields directly through `manager.UpdateFields`.
 
 ## Next
 

@@ -44,7 +44,7 @@ r.Mount("/admin", site.Handler())
 
 ## Model config, actions, and filters
 
-- `Config.SaveModel` gap (#615): `Config.SaveModel` runs on create (`CreateObject`) only. `UpdateObject` writes changed fields directly through `manager.UpdateFields` and does not call `SaveModel`. Use model hooks or `DeleteModel` / `OperationAction` where update interception is required.
+- `Config.SaveModel`: called on create (`CreateObject`, `isNew == true`) and update (`UpdateObject`, `isNew == false`, with the stored row plus submitted fields); when nil, updates write only the submitted fields.
 - Dynamic field hooks: `Config.GetFields` and `Config.GetReadOnlyFields` enforce write rules per request but do not change cached `GetMetadata` form definitions.
 - Unused or capped config fields: `Config.PageType` is unused by the React UI, `admin.HistoryManager.TrackFields` is unused, and `Config.ListMaxShowAll` controls export batch size only (list API requests cap `page_size` at `100`).
 - Filters vs `ListFilter`: `Config.ListFilter` drives UI filter sidebar controls (`metadata.filters`), while `Config.Filters` registers custom server-side handlers that work on list and export queries without appearing in the UI sidebar. Bare `YYYY-MM-DD` dates on `DateTime`/`Time` fields are normalized to whole-day boundaries for `lte` and `gt`.

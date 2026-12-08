@@ -214,12 +214,26 @@ func (a *Admin[T]) updateObject(ctx context.Context, tx *db.Tx, id interface{}, 
 	if len(updates) == 0 {
 		return instance, nil
 	}
-	decoded, err := customfields.GoValues(instance, updates)
-	if err != nil {
-		return nil, err
-	}
-	if err := a.manager.UpdateFields(ctx, intID, decoded); err != nil {
-		return nil, err
+	if a.config.SaveModel != nil {
+		merged := *instance
+		generic, err := customfields.DecodeInto(&merged, updates)
+		if err != nil {
+			return nil, fmt.Errorf("failed to decode data: %w", err)
+		}
+		if err := a.decodeData(generic, &merged); err != nil {
+			return nil, fmt.Errorf("failed to decode data: %w", err)
+		}
+		if err := a.config.SaveModel(ctx, a, &merged, false); err != nil {
+			return nil, err
+		}
+	} else {
+		decoded, err := customfields.GoValues(instance, updates)
+		if err != nil {
+			return nil, err
+		}
+		if err := a.manager.UpdateFields(ctx, intID, decoded); err != nil {
+			return nil, err
+		}
 	}
 
 	updated, err := a.safeGetObjectByID(ctx, intID)
