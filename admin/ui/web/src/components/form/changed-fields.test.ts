@@ -73,4 +73,40 @@ describe("changedFields", () => {
       )
     ).toEqual({ notes: "", count: null });
   });
+
+  it("treats empty string and null as distinct for json fields, but equal for text fields", () => {
+    const mixedFields = [
+      { name: "payload", read_only: false, type: "json" },
+      { name: "meta", read_only: false, type: "string", widget: "json" },
+      { name: "notes", read_only: false, type: "string" },
+    ];
+
+    expect(
+      changedFields(
+        { payload: null, meta: null, notes: null },
+        { payload: "", meta: "", notes: "" },
+        mixedFields
+      )
+    ).toEqual({ payload: "", meta: "" });
+
+    expect(
+      changedFields(
+        { payload: "", meta: "", notes: "" },
+        { payload: null, meta: null, notes: null },
+        mixedFields
+      )
+    ).toEqual({ payload: null, meta: null });
+
+    expect(
+      changedFields(
+        { payload: null, meta: undefined },
+        { payload: undefined, meta: null },
+        mixedFields
+      )
+    ).toEqual({});
+
+    expect(
+      changedFields({ payload: "" }, { payload: "" }, mixedFields)
+    ).toEqual({});
+  });
 });

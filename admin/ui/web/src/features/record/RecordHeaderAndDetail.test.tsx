@@ -204,4 +204,50 @@ describe("RecordDetailValue (R10)", () => {
       getObjectSpy.mockRestore();
     }
   });
+
+  it("renders empty and non-empty JSON strings via formatJsonDraft while keeping non-JSON empty strings as EmptyValue", () => {
+    const jsonField = {
+      name: "payload",
+      label: "Payload",
+      type: "JSON",
+      widget: "json",
+      required: false,
+      read_only: false,
+    };
+    const textField = {
+      name: "title",
+      label: "Title",
+      type: "String",
+      widget: "text",
+      required: false,
+      read_only: false,
+    };
+
+    const { container: emptyJsonContainer } = render(
+      <RecordDetailValue field={jsonField} value="" />
+    );
+    expect(emptyJsonContainer.querySelector("pre")?.textContent).toBe('""');
+
+    const { container: stringJsonContainer } = render(
+      <RecordDetailValue field={jsonField} value="hello" />
+    );
+    expect(stringJsonContainer.querySelector("pre")?.textContent).toBe('"hello"');
+
+    const { container: nullJsonContainer } = render(
+      <RecordDetailValue field={jsonField} value={null} />
+    );
+    expect(nullJsonContainer.querySelector("pre")).toBeNull();
+    expect(nullJsonContainer.textContent).toBe("—");
+
+    const { container: undefJsonContainer } = render(
+      <RecordDetailValue field={jsonField} value={undefined} />
+    );
+    expect(undefJsonContainer.querySelector("pre")).toBeNull();
+    expect(undefJsonContainer.textContent).toBe("—");
+
+    const { container: emptyTextContainer } = render(
+      <RecordDetailValue field={textField} value="" />
+    );
+    expect(emptyTextContainer.textContent).toBe("—");
+  });
 });

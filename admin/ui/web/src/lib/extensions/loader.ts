@@ -18,6 +18,26 @@ import type { MetadataResponse, ExtensionMetadata } from "../../api/types";
 
 export type { ExtensionFailure };
 
+export const EXTENSION_SETUP_TIMEOUT_MS = 10_000;
+
+function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  message: string
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(message));
+    }, ms);
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+  });
+}
+
 // Extensions that have already finished loading or failed (never re-run on navigation)
 const attemptedExtensions = new Set<string>();
 // Single in-flight promise per extension name so concurrent loadExtensions calls deduplicate
@@ -68,7 +88,11 @@ async function loadSingleExtension(ext: ExtensionMetadata): Promise<void> {
 
   let mod: unknown;
   try {
-    mod = await import(/* @vite-ignore */ ext.entry);
+    mod = await withTimeout(
+      import(/* @vite-ignore */ ext.entry),
+      EXTENSION_SETUP_TIMEOUT_MS,
+      `Extension "${name}" import did not finish within ${EXTENSION_SETUP_TIMEOUT_MS / 1000}s`
+    );
   } catch (err: unknown) {
     const errorObj = err instanceof Error ? err : new Error(String(err));
     console.error(`[ExtensionLoader] Failed to import extension "${name}":`, errorObj);
@@ -89,11 +113,20 @@ async function loadSingleExtension(ext: ExtensionMetadata): Promise<void> {
       init?: (api: typeof scopedApi) => unknown;
     } | null;
 
+    const timeoutMessage = `Extension "${name}" setup did not finish within ${EXTENSION_SETUP_TIMEOUT_MS / 1000}s`;
     if (typeof modRecord?.default === "function") {
-      await modRecord.default(scopedApi);
+      await withTimeout(
+        Promise.resolve(modRecord.default(scopedApi)),
+        EXTENSION_SETUP_TIMEOUT_MS,
+        timeoutMessage
+      );
       attemptedExtensions.add(name);
     } else if (typeof modRecord?.init === "function") {
-      await modRecord.init(scopedApi);
+      await withTimeout(
+        Promise.resolve(modRecord.init(scopedApi)),
+        EXTENSION_SETUP_TIMEOUT_MS,
+        timeoutMessage
+      );
       attemptedExtensions.add(name);
     } else {
       throw new Error(

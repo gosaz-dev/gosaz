@@ -19,7 +19,7 @@ export function isInvalidJsonDraft(val: unknown): val is InvalidJsonDraftValue {
 
 export function formatJsonDraft(value: unknown): string {
   if (isInvalidJsonDraft(value)) return value.raw;
-  if (value === null || value === undefined || value === "") return "";
+  if (value === null || value === undefined) return "";
   if (typeof value === "string") {
     // If a stored JSON value is a plain string (e.g. from JSON.parse('"hello"')),
     // serialize it back to a JSON string literal unless it's already raw draft text.
@@ -45,7 +45,7 @@ interface JsonFieldEditorProps {
 
 /**
  * Edits a JSON field as a local text draft, validates with JSON.parse,
- * emits the parsed JSON value (or null when empty & nullable), and displays
+ * emits the parsed JSON value (or null when empty), and displays
  * parse errors inline without submitting raw JSON strings.
  */
 export function JsonFieldEditor({
@@ -86,9 +86,8 @@ export function JsonFieldEditor({
 
           if (text.trim() === "") {
             setParseError(null);
-            const nextVal = required ? "" : null;
-            lastEmittedRef.current = nextVal;
-            onChange(nextVal);
+            lastEmittedRef.current = null;
+            onChange(null);
             return;
           }
 

@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { ListFilterPanel } from "./ListFilterPanel";
+import { DebouncedFilterInput } from "./DebouncedFilterInput";
+import { FILTER_DEBOUNCE_MS } from "../../features/list/useListState";
 import type { FilterMetadata } from "../../api/types";
 
 function renderFilters(filters: FilterMetadata[]) {
@@ -43,8 +45,12 @@ describe("ListFilterPanel", () => {
 
   it("offers numeric minimum and maximum inputs", () => {
     renderFilters([{ name: "price", type: "number", label: "Price" }]);
-    fireEvent.change(screen.getByLabelText("Price minimum"), { target: { value: "10" } });
-    fireEvent.change(screen.getByLabelText("Price maximum"), { target: { value: "50" } });
+    const minInput = screen.getByLabelText("Price minimum");
+    const maxInput = screen.getByLabelText("Price maximum");
+    fireEvent.change(minInput, { target: { value: "10" } });
+    fireEvent.blur(minInput);
+    fireEvent.change(maxInput, { target: { value: "50" } });
+    fireEvent.blur(maxInput);
     expect(screen.getByTestId("active-filters")).toHaveTextContent('"price__gte":"10"');
     expect(screen.getByTestId("active-filters")).toHaveTextContent('"price__lte":"50"');
   });
@@ -104,20 +110,29 @@ describe("ListFilterPanel", () => {
     expect(JSON.parse(screen.getByTestId("active-filters").textContent!)).toEqual({});
 
     // Number (PascalCase "Float64") -> set min/max then clear
-    fireEvent.change(screen.getByLabelText("Price minimum"), { target: { value: "10" } });
-    fireEvent.change(screen.getByLabelText("Price maximum"), { target: { value: "50" } });
+    const minInput = screen.getByLabelText("Price minimum");
+    const maxInput = screen.getByLabelText("Price maximum");
+    fireEvent.change(minInput, { target: { value: "10" } });
+    fireEvent.blur(minInput);
+    fireEvent.change(maxInput, { target: { value: "50" } });
+    fireEvent.blur(maxInput);
     expect(JSON.parse(screen.getByTestId("active-filters").textContent!)).toEqual({
       price__gte: "10",
       price__lte: "50",
     });
-    fireEvent.change(screen.getByLabelText("Price minimum"), { target: { value: "" } });
-    fireEvent.change(screen.getByLabelText("Price maximum"), { target: { value: "" } });
+    fireEvent.change(minInput, { target: { value: "" } });
+    fireEvent.blur(minInput);
+    fireEvent.change(maxInput, { target: { value: "" } });
+    fireEvent.blur(maxInput);
     expect(JSON.parse(screen.getByTestId("active-filters").textContent!)).toEqual({});
 
     // Text (PascalCase "String") -> type then clear
-    fireEvent.change(screen.getByTestId("filter-sku"), { target: { value: "ABC" } });
+    const skuInput = screen.getByTestId("filter-sku");
+    fireEvent.change(skuInput, { target: { value: "ABC" } });
+    fireEvent.blur(skuInput);
     expect(JSON.parse(screen.getByTestId("active-filters").textContent!)).toEqual({ sku: "ABC" });
-    fireEvent.change(screen.getByTestId("filter-sku"), { target: { value: "" } });
+    fireEvent.change(skuInput, { target: { value: "" } });
+    fireEvent.blur(skuInput);
     expect(JSON.parse(screen.getByTestId("active-filters").textContent!)).toEqual({});
   });
 
@@ -159,5 +174,234 @@ describe("ListFilterPanel", () => {
     const dateRow = screen.getByLabelText("Created From").closest("div")?.parentElement;
     expect(dateRow?.className).toContain("flex-col");
     expect(dateRow?.className).toContain("sm:flex-row");
+  });
+});
+
+describe("DebouncedFilterInput debouncing", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("debounces typing '1000' and commits once after FILTER_DEBOUNCE_MS", () => {
+    vi.useFakeTimers();
+    const onCommit = vi.fn();
+    render(
+      <DebouncedFilterInput
+        id="filter-price-min"
+        data-testid="filter-price-min"
+        type="number"
+        inputMode="decimal"
+        placeholder="Min"
+        value=""
+        onCommit={onCommit}
+      />
+    );
+
+    const input = screen.getByTestId("filter-price-min");
+    for (const partial of ["1", "10", "100", "1000"]) {
+      fireEvent.change(input, { target: { value: partial } });
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
+    }
+
+    expect(onCommit).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(FILTER_DEBOUNCE_MS - 100);
+    });
+
+    expect(onCommit).toHaveBeenCalledTimes(1);
+    expect(onCommit).toHaveBeenCalledWith("1000");
+
+    // Blurring an unchanged value does not re-commit
+    fireEvent.blur(input);
+    expect(onCommit).toHaveBeenCalledTimes(1);
+  });
+
+  it("commits immediately on blur without double-committing after the delay", () => {
+    vi.useFakeTimers();
+    const onCommit = vi.fn();
+    render(
+      <DebouncedFilterInput
+        id="filter-price-min"
+        data-testid="filter-price-min"
+        type="number"
+        inputMode="decimal"
+        value=""
+        onCommit={onCommit}
+      />
+    );
+
+    const input = screen.getByTestId("filter-price-min");
+    fireEvent.change(input, { target: { value: "250" } });
+    expect(onCommit).not.toHaveBeenCalled();
+
+    fireEvent.blur(input);
+    expect(onCommit).toHaveBeenCalledTimes(1);
+    expect(onCommit).toHaveBeenCalledWith("250");
+
+    act(() => {
+      vi.advanceTimersByTime(FILTER_DEBOUNCE_MS);
+    });
+    expect(onCommit).toHaveBeenCalledTimes(1);
+  });
+
+  it("commits immediately on Enter without re-committing on blur or timer", () => {
+    vi.useFakeTimers();
+    const onCommit = vi.fn();
+    render(
+      <DebouncedFilterInput
+        id="filter-price-max"
+        data-testid="filter-price-max"
+        type="number"
+        inputMode="decimal"
+        value=""
+        onCommit={onCommit}
+      />
+    );
+
+    const input = screen.getByTestId("filter-price-max");
+    fireEvent.change(input, { target: { value: "500" } });
+    expect(onCommit).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onCommit).toHaveBeenCalledTimes(1);
+    expect(onCommit).toHaveBeenCalledWith("500");
+
+    fireEvent.blur(input);
+    act(() => {
+      vi.advanceTimersByTime(FILTER_DEBOUNCE_MS);
+    });
+    expect(onCommit).toHaveBeenCalledTimes(1);
+  });
+
+  it("resets the draft and cancels pending commits when external value is cleared", () => {
+    vi.useFakeTimers();
+    const onCommit = vi.fn();
+    const { rerender } = render(
+      <DebouncedFilterInput
+        id="filter-price-min"
+        data-testid="filter-price-min"
+        type="number"
+        inputMode="decimal"
+        value="100"
+        onCommit={onCommit}
+      />
+    );
+
+    const input = screen.getByTestId("filter-price-min") as HTMLInputElement;
+    expect(input.value).toBe("100");
+
+    fireEvent.change(input, { target: { value: "1000" } });
+    expect(input.value).toBe("1000");
+
+    rerender(
+      <DebouncedFilterInput
+        id="filter-price-min"
+        data-testid="filter-price-min"
+        type="number"
+        inputMode="decimal"
+        value=""
+        onCommit={onCommit}
+      />
+    );
+
+    expect(input.value).toBe("");
+
+    act(() => {
+      vi.advanceTimersByTime(FILTER_DEBOUNCE_MS);
+    });
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it("clears pending debounce timer on unmount", () => {
+    vi.useFakeTimers();
+    const onCommit = vi.fn();
+    const { unmount } = render(
+      <DebouncedFilterInput
+        id="filter-price-min"
+        data-testid="filter-price-min"
+        type="number"
+        inputMode="decimal"
+        value=""
+        onCommit={onCommit}
+      />
+    );
+
+    fireEvent.change(screen.getByTestId("filter-price-min"), {
+      target: { value: "42" },
+    });
+    unmount();
+
+    act(() => {
+      vi.advanceTimersByTime(FILTER_DEBOUNCE_MS);
+    });
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it("debounces both min and max inputs in ListFilterPanel and resets them on Reset filters", () => {
+    vi.useFakeTimers();
+    const resetPage = renderFilters([
+      { name: "price", type: "number", label: "Price" },
+    ]);
+
+    const minInput = screen.getByLabelText("Price minimum") as HTMLInputElement;
+    const maxInput = screen.getByLabelText("Price maximum") as HTMLInputElement;
+
+    for (const partial of ["1", "10", "100", "1000"]) {
+      fireEvent.change(minInput, { target: { value: partial } });
+    }
+    fireEvent.change(maxInput, { target: { value: "2000" } });
+
+    expect(screen.getByTestId("active-filters")).toHaveTextContent("{}");
+    expect(resetPage).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(FILTER_DEBOUNCE_MS);
+    });
+
+    expect(JSON.parse(screen.getByTestId("active-filters").textContent!)).toEqual({
+      price__gte: "1000",
+      price__lte: "2000",
+    });
+    expect(resetPage).toHaveBeenCalledTimes(2);
+
+    fireEvent.click(screen.getByTestId("reset-filters"));
+    expect(minInput.value).toBe("");
+    expect(maxInput.value).toBe("");
+    expect(JSON.parse(screen.getByTestId("active-filters").textContent!)).toEqual({});
+  });
+
+  it("debounces free-text filter input in ListFilterPanel and resets it on Reset filters", () => {
+    vi.useFakeTimers();
+    const resetPage = renderFilters([
+      { name: "sku", type: "String", label: "SKU" },
+    ]);
+
+    const skuInput = screen.getByTestId("filter-sku") as HTMLInputElement;
+
+    for (const partial of ["A", "AB", "ABC"]) {
+      fireEvent.change(skuInput, { target: { value: partial } });
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
+    }
+
+    expect(screen.getByTestId("active-filters")).toHaveTextContent("{}");
+    expect(resetPage).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(FILTER_DEBOUNCE_MS - 100);
+    });
+
+    expect(JSON.parse(screen.getByTestId("active-filters").textContent!)).toEqual({
+      sku: "ABC",
+    });
+    expect(resetPage).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByTestId("reset-filters"));
+    expect(skuInput.value).toBe("");
+    expect(JSON.parse(screen.getByTestId("active-filters").textContent!)).toEqual({});
   });
 });
