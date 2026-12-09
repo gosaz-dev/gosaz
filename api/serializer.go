@@ -363,7 +363,7 @@ func schemaFieldsForJSON(model interface{}) map[string]schema.Field {
 	}
 
 	out := make(map[string]schema.Field)
-	for _, field := range s.Fields() {
+	for _, field := range schema.FieldsOf(s) {
 		switch field.Type {
 		case schema.TypeJSON, schema.TypeCustom, schema.TypeDate, schema.TypeTime, schema.TypeDateTime:
 		default:

@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/gosaz-dev/gosaz/schema"
 	validation "github.com/gosaz-dev/gosaz/validate"
 )
 
@@ -24,7 +25,7 @@ func (a *Admin[T]) writableFields(ctx context.Context, instance *T, isNew bool) 
 			writable[name] = true
 		}
 	} else {
-		for _, field := range a.schema.Fields() {
+		for _, field := range schema.FieldsOf(a.schema) {
 			writable[field.Name] = true
 		}
 	}
@@ -43,7 +44,7 @@ func (a *Admin[T]) writableFields(ctx context.Context, instance *T, isNew bool) 
 		}
 	}
 
-	for _, field := range a.schema.Fields() {
+	for _, field := range schema.FieldsOf(a.schema) {
 		if !field.Editable || isAutoManaged(field) {
 			delete(writable, field.Name)
 		}
@@ -63,8 +64,9 @@ func (a *Admin[T]) filterWritable(ctx context.Context, instance *T, isNew bool, 
 	}
 
 	writable := a.writableFields(ctx, instance, isNew)
-	schemaFields := make(map[string]bool, len(a.schema.Fields()))
-	for _, f := range a.schema.Fields() {
+	fields := schema.FieldsOf(a.schema)
+	schemaFields := make(map[string]bool, len(fields))
+	for _, f := range fields {
 		schemaFields[f.Name] = true
 	}
 

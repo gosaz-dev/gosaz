@@ -67,7 +67,7 @@ func (a *Admin[T]) validateData(data map[string]interface{}, partial bool) error
 	}
 	fv := validation.NewFieldValidator(validation.NewValidator())
 	errs := &validation.ValidationErrors{}
-	for _, field := range a.schema.Fields() {
+	for _, field := range schema.FieldsOf(a.schema) {
 		value, present := data[field.Name]
 		if !present {
 			// A create that omits a field with a Default gets the default.
@@ -268,7 +268,7 @@ func (a *Admin[T]) buildChangeDiffJSON(before, after *T, updates orm.UpdateMap) 
 
 	schemaFields := make(map[string]schema.Field)
 	if a.schema != nil {
-		for _, field := range a.schema.Fields() {
+		for _, field := range schema.FieldsOf(a.schema) {
 			schemaFields[field.Name] = field
 		}
 	}
@@ -551,8 +551,9 @@ func (a *Admin[T]) decodeSchemaFields(data map[string]interface{}, instance *T) 
 		return nil
 	}
 
-	schemaFields := make(map[string]schema.Field, len(a.schema.Fields()))
-	for _, field := range a.schema.Fields() {
+	fields := schema.FieldsOf(a.schema)
+	schemaFields := make(map[string]schema.Field, len(fields))
+	for _, field := range fields {
 		schemaFields[field.Name] = field
 	}
 
@@ -761,7 +762,7 @@ func (a *Admin[T]) hasDatabaseFunctionDefault() bool {
 	if a.schema == nil {
 		return false
 	}
-	for _, field := range a.schema.Fields() {
+	for _, field := range schema.FieldsOf(a.schema) {
 		if schema.IsDatabaseFunctionDefault(field.Default) {
 			return true
 		}

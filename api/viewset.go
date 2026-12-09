@@ -1555,7 +1555,7 @@ func primaryKeyOrdering(model interface{}) string {
 	if !ok {
 		return "id"
 	}
-	for _, field := range s.Fields() {
+	for _, field := range schema.FieldsOf(s) {
 		if field.PrimaryKey {
 			if field.DBColumn != "" {
 				return field.DBColumn
@@ -1576,7 +1576,7 @@ func resolveQueryField(model interface{}, name string) (string, schema.Field, bo
 	if !ok {
 		return "", schema.Field{}, false
 	}
-	for _, field := range s.Fields() {
+	for _, field := range schema.FieldsOf(s) {
 		for _, alias := range resolvedFieldNames(model, field) {
 			if !strings.EqualFold(alias, name) {
 				continue
@@ -1628,8 +1628,9 @@ func validateModelInstance(instance interface{}, creating bool) error {
 		}
 	}
 	if s, ok := instance.(schema.Schema); ok {
-		if err := validation.ValidateModelWithSchema(validation.NewValidator(), instance, orm.ValidationFields(instance, s.Fields(), creating)); err != nil {
-			return schemaModelValidationError(instance, s.Fields(), err)
+		fields := schema.FieldsOf(s)
+		if err := validation.ValidateModelWithSchema(validation.NewValidator(), instance, orm.ValidationFields(instance, fields, creating)); err != nil {
+			return schemaModelValidationError(instance, fields, err)
 		}
 	}
 	return nil
@@ -1765,7 +1766,7 @@ func schemaFieldsByRequestName(instance interface{}) map[string]*schema.Field {
 	if !ok {
 		return nil
 	}
-	fields := modelSchema.Fields()
+	fields := schema.FieldsOf(modelSchema)
 	result := make(map[string]*schema.Field, len(fields)*3)
 	for i := range fields {
 		field := &fields[i]
@@ -1832,7 +1833,7 @@ func applySchemaDefaults(model interface{}, data map[string]interface{}) {
 	if !ok {
 		return
 	}
-	for _, field := range modelSchema.Fields() {
+	for _, field := range schema.FieldsOf(modelSchema) {
 		// A database function default is left for the database to fill.
 		if field.Default == nil || schema.IsDatabaseFunctionDefault(field.Default) {
 			continue
@@ -1872,7 +1873,7 @@ func (vs *BaseViewSet) getSchemaPrimaryKeyField() (goName, dbName, jsonName stri
 		return "", "", ""
 	}
 	var primaryKey *schema.Field
-	for _, f := range modelSchema.Fields() {
+	for _, f := range schema.FieldsOf(modelSchema) {
 		if f.PrimaryKey {
 			field := f
 			primaryKey = &field
@@ -1908,7 +1909,7 @@ func (vs *BaseViewSet) getSchemaPrimaryKeyField() (goName, dbName, jsonName stri
 // the schema primary key field names and falling back to "ID"/"Id"/"id".
 func getPrimaryKeyValue(instance interface{}, pkGoName, pkDBName, pkJSONName string) interface{} {
 	if modelSchema, ok := instance.(schema.Schema); ok {
-		for _, field := range modelSchema.Fields() {
+		for _, field := range schema.FieldsOf(modelSchema) {
 			if !field.PrimaryKey {
 				continue
 			}
@@ -2037,7 +2038,7 @@ func restorePrimaryKey(instance interface{}, origPK interface{}, urlID int64, pk
 		return false
 	}
 	if modelSchema, ok := instance.(schema.Schema); ok {
-		for _, field := range modelSchema.Fields() {
+		for _, field := range schema.FieldsOf(modelSchema) {
 			if !field.PrimaryKey {
 				continue
 			}
