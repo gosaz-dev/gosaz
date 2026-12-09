@@ -119,7 +119,7 @@ Other development commands:
 - `saz test [dir]`: runs `go test ./...` with optional `--verbose` and `--coverage`.
 - `saz check`: runs `go vet` by default, with optional `--staticcheck`, `--golangci-lint`, or `--all`.
 - `saz shell`: starts an interactive prompt with `help`, `history`, `clear`, `models` (parses project models from AST), and `dbinfo` (prints database config).
-- `--as <username>`: persistent root flag that resolves an existing identity user into the command context for CLI commands built on `cli/core.OperationCommand`.
+- Commands built on `cli/core.OperationCommand` run as the `cli` system principal; the CLI has no option to act as a user.
 
 ## Next
 

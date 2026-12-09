@@ -3,7 +3,6 @@ package principal_test
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -19,13 +18,11 @@ import (
 	gosazapi "github.com/gosaz-dev/gosaz/api"
 	"github.com/gosaz-dev/gosaz/api/authentication"
 	"github.com/gosaz-dev/gosaz/api/permissions"
-	"github.com/gosaz-dev/gosaz/cli/core"
 	"github.com/gosaz-dev/gosaz/db"
 	"github.com/gosaz-dev/gosaz/identity/models"
 	"github.com/gosaz-dev/gosaz/identity/repository"
 	gosazhttp "github.com/gosaz-dev/gosaz/server"
 	_ "github.com/mattn/go-sqlite3"
-	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -147,19 +144,6 @@ func (*targetAdmin) Autocomplete(context.Context, string, int) ([]admincore.Auto
 	return nil, nil
 }
 
-type sqliteBusinessCommand struct{ db *sql.DB }
-
-func (c *sqliteBusinessCommand) Definition() *cobra.Command {
-	return &cobra.Command{Use: "mutate"}
-}
-func (c *sqliteBusinessCommand) Execute(ctx *core.Context, _ []string) error {
-	if ctx.Principal == nil || ctx.Principal.Kind != "user" {
-		return errors.New("business command requires a resolved user")
-	}
-	_, err := c.db.Exec("UPDATE entrypoint_targets SET value = 'changed' WHERE id = 1")
-	return err
-}
-
 func TestPrincipalEntryPointsDenyUnavailableUsers(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
@@ -235,15 +219,6 @@ func TestPrincipalEntryPointsDenyUnavailableUsers(t *testing.T) {
 			apiMux.ServeHTTP(apiRec, apiReq)
 			require.Equal(t, tc.apiCode, apiRec.Code, apiRec.Body.String())
 			assertTarget("API viewset")
-
-			t.Setenv("GOSAZ_DATABASE_DRIVER", "sqlite")
-			t.Setenv("GOSAZ_DATABASE_NAME", dsn)
-			registry := core.GetRegistry()
-			registry.RegisterCommand("mutate", &sqliteBusinessCommand{db: sqlDB})
-			root := registry.BuildRootCommand()
-			root.SetArgs([]string{"--as", tc.username, "mutate"})
-			require.ErrorContains(t, root.Execute(), "resolve CLI principal")
-			assertTarget("CLI --as")
 		})
 	}
 }

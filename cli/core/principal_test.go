@@ -1,23 +1,25 @@
 package core
 
 import (
-	"context"
 	"testing"
 
-	"github.com/gosaz-dev/gosaz/identity/models"
 	"github.com/gosaz-dev/gosaz/identity/principal"
-	"github.com/gosaz-dev/gosaz/identity/repository"
+	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/require"
 )
 
-type principalUsers struct {
-	repository.UserRepository
-	user *models.User
-	err  error
+type principalCaptureCommand struct {
+	use       string
+	principal *principal.Principal
 }
 
-func (r principalUsers) GetByUsername(context.Context, string) (*models.User, error) {
-	return r.user, r.err
+func (c *principalCaptureCommand) Definition() *cobra.Command {
+	return &cobra.Command{Use: c.use}
+}
+
+func (c *principalCaptureCommand) Execute(ctx *Context, _ []string) error {
+	c.principal = ctx.Principal
+	return nil
 }
 
 func TestNewContextDefaultsToSystemPrincipal(t *testing.T) {
@@ -26,31 +28,23 @@ func TestNewContextDefaultsToSystemPrincipal(t *testing.T) {
 	require.Equal(t, principal.System("cli"), *ctx.Principal)
 }
 
-func TestAssumeUserRejectsUnusableAccounts(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		user *models.User
-		err  error
-	}{
-		{name: "inactive", user: &models.User{ID: 7, Username: "disabled"}},
-		{name: "locked", user: &models.User{ID: 8, Username: "locked", IsActive: true, IsLocked: true}},
-		{name: "unknown", err: repository.ErrUserNotFound},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			ctx := NewContext()
-			before := *ctx.Principal
-			err := ctx.AssumeUser(context.Background(), principalUsers{user: tc.user, err: tc.err}, tc.name)
-			require.Error(t, err)
-			require.Equal(t, before, *ctx.Principal)
-		})
-	}
+func TestRootCommandHasNoAsFlag(t *testing.T) {
+	root := (&Registry{}).BuildRootCommand()
+	require.Nil(t, root.PersistentFlags().Lookup("as"))
 }
 
-func TestAssumeUserSetsResolvedPrincipal(t *testing.T) {
-	ctx := NewContext()
-	user := &models.User{ID: 9, Username: "staff", IsActive: true, IsStaff: true}
-	require.NoError(t, ctx.AssumeUser(context.Background(), principalUsers{user: user}, user.Username))
-	require.Equal(t, "9", ctx.Principal.ID)
-	require.Equal(t, principal.KindUser, ctx.Principal.Kind)
-	require.Equal(t, []string{"staff"}, ctx.Principal.Roles())
+func TestRegisteredCommandRunsAsCLISystemPrincipal(t *testing.T) {
+	cmd := &principalCaptureCommand{use: "principal-system-check"}
+	registry := &Registry{
+		commands: map[string]Command{},
+		groups:   map[string]CommandGroup{},
+	}
+	registry.RegisterCommand(cmd.use, cmd)
+
+	root := registry.BuildRootCommand()
+	root.SetArgs([]string{cmd.use})
+	require.NoError(t, root.Execute())
+	require.NotNil(t, cmd.principal)
+	require.Equal(t, principal.KindSystem, cmd.principal.Kind)
+	require.Equal(t, "cli", cmd.principal.ID)
 }
