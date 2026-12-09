@@ -171,12 +171,12 @@ func (Example) Hooks() *schema.ModelHooks {
 	}
 	if exampleFlag {
 		fmt.Printf("\nNext steps:\n")
-		fmt.Printf("  1. Run: saz makemigrations initial --auto --models ./app\n")
+		fmt.Printf("  1. Run: saz makemigrations\n")
 		fmt.Printf("  2. Run: saz migrate up\n")
 	} else {
 		fmt.Printf("\nNext steps:\n")
 		fmt.Printf("  1. Add a model: saz add model <Name> --app %s\n", appName)
-		fmt.Printf("  2. Run: saz generate, then saz makemigrations initial --auto --models ./app\n")
+		fmt.Printf("  2. Run: saz generate, then saz makemigrations\n")
 	}
 
 	return nil

@@ -64,7 +64,7 @@ Gosaz keeps generated files next to the source package that owns them:
 | --- | --- | --- |
 | `saz generate` | `<pkg>/gen.go` | Always overwritten. Contains `<Model>Generated`, `<Model>Objects`, `<Model>FieldsInstance`, and `Validate()`. |
 | `saz generate --api` | `<pkg>/api.go` | Created once when absent; preserved on later runs so hand edits stay intact. |
-| `saz makemigrations <name> --auto` | `migrations/000001_<name>.sql` | Append-only sequential SQL files. Existing files are never rewritten. |
+| `saz makemigrations [name]` | `migrations/000001_<name>.sql` | Append-only sequential SQL files. Existing files are never rewritten. |
 | `saz makemigrations <name> --go` | `migrations/000001_<name>.go` | Append-only Go data migration skeleton registered in `migrations/registry.go`. |
 
 When you run `saz generate` without `--models`, it scans `./app` if that directory exists (generating for every subdirectory containing a `models.go` file) and falls back to `./models` otherwise. Without `--output`, output is written into the same directory as `--models`.

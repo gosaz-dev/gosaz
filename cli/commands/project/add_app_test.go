@@ -95,7 +95,7 @@ func TestAddAppExampleGeneratesCodeAndBuildsImmediately(t *testing.T) {
 	require.Contains(t, stdout, "Files: models.go, admin.go, gen.go")
 	wantNextSteps := strings.Join([]string{
 		"Next steps:",
-		"  1. Run: saz makemigrations initial --auto --models ./app",
+		"  1. Run: saz makemigrations",
 		"  2. Run: saz migrate up",
 	}, "\n")
 	require.Contains(t, stdout, wantNextSteps)
@@ -171,7 +171,7 @@ func TestAddAppBlankNextSteps(t *testing.T) {
 	wantNextSteps := strings.Join([]string{
 		"Next steps:",
 		"  1. Add a model: saz add model <Name> --app catalog",
-		"  2. Run: saz generate, then saz makemigrations initial --auto --models ./app",
+		"  2. Run: saz generate, then saz makemigrations",
 	}, "\n")
 	require.Contains(t, stdout, wantNextSteps)
 }

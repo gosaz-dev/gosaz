@@ -29,7 +29,7 @@ func (Article) Fields() []schema.Field {
 From that struct:
 
 - `saz generate` writes typed managers and query fields, so a wrong value type in a filter is a compile error.
-- `saz makemigrations --auto` diffs your models against existing migrations and writes the next `.sql` file.
+- `saz makemigrations` diffs your models against existing migrations and writes the next `.sql` file.
 - `saz generate --api` scaffolds serializers and viewsets you own and edit.
 - One `admin.Register` call puts the model in the embedded React admin, with search, filters, forms and change history.
 

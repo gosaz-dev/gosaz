@@ -34,7 +34,7 @@ func (Product) Relations() []schema.Relation {
 }
 ```
 
-If `Fields()` does not contain a column matching `rel.Name`, `saz generate` and `saz makemigrations --auto` stop with an error that names the model and relation and tells you which field to add. Every generated foreign key references the `id` column on the target table.
+If `Fields()` does not contain a column matching `rel.Name`, `saz generate` and `saz makemigrations` stop with an error that names the model and relation and tells you which field to add. Every generated foreign key references the `id` column on the target table.
 
 ### Target resolution
 
@@ -43,7 +43,7 @@ During migration generation, Gosaz resolves the target argument (`"Category"`, `
 1. Case-insensitive match against a scanned model's Go type name or `TableName`.
 2. Built-in identity tables (`User` -> `users`, `Group` -> `groups`, `Permission` -> `permissions`, `UserSession` -> `user_sessions`, `EmailVerificationToken` -> `email_verification_tokens`, `PasswordResetToken` -> `password_reset_tokens`, with or without an `identity.` prefix).
 
-If a foreign key or one-to-one target cannot be resolved, `saz makemigrations --auto` returns an error.
+If a foreign key or one-to-one target cannot be resolved, `saz makemigrations` returns an error.
 
 ## One-to-one relations
 
@@ -84,7 +84,7 @@ func (Product) Relations() []schema.Relation {
 }
 ```
 
-When you run `saz makemigrations --auto`, Gosaz synthesizes a join table when both conditions hold:
+When you run `saz makemigrations`, Gosaz synthesizes a join table when both conditions hold:
 
 - The target model (`Tag`) is present in the scanned model definitions. If the target model is not in the scanned set, many-to-many synthesis skips the relation without returning an error.
 - No scanned model already uses the join table's physical table name.

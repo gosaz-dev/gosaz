@@ -5,7 +5,7 @@ description: Declare Gosaz models using the functional schema DSL, including fie
 
 Gosaz models are Go structs that declare their fields, relations, table metadata, and hooks using `github.com/gosaz-dev/gosaz/schema`. After you write a model, `saz generate` parses the Go source AST and writes `gen.go` with struct fields, typed `orm.Field[T]` query accessors, a `Validate()` method, and a package-level `orm.Manager[T]`.
 
-SQL migrations and REST scaffolding are separate commands: `saz makemigrations --auto` generates SQL migrations, and `saz generate --api` scaffolds `api.go`.
+SQL migrations and REST scaffolding are separate commands: `saz makemigrations` generates SQL migrations, and `saz generate --api` scaffolds `api.go`.
 
 ## Minimal model
 

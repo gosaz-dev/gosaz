@@ -15,9 +15,9 @@ Covers `schema`, `orm`, `db`, `filter`, `saz generate`, `saz makemigrations`, an
 ## Before you write code
 
 - Declare a single integer primary key (`schema.Int64Field("id", schema.Primary(), schema.AutoIncrement())` is required for `saz generate --api`; `orm.Manager` accepts any single integer primary key column name and takes `int64` in `Get`) and embed `<Model>Generated` in every model struct.
-- Keep `Fields()`, `Relations()`, and `Meta()` to direct `schema.*` calls and static literals so `saz generate --strict` and `saz makemigrations --auto` parse them cleanly.
+- Keep `Fields()`, `Relations()`, and `Meta()` to direct `schema.*` calls and static literals so `saz generate --strict` and `saz makemigrations` parse them cleanly.
 - Generated `<Model>Objects` managers use the ORM default database that `server.WithDatabase(database)` or `orm.SetDefaultDB(database)` sets. Don't add per-manager `SetDB` calls; use `WithDB(database)` for a bound copy when one call site needs another database.
-- In multi-package apps, pass the parent `--models ./app` directory to `saz makemigrations --auto` so sibling tables are not diffed as `DROP TABLE`.
+- In multi-package apps, `saz makemigrations` scans `./app` (or `apps.dir` from config) by default so sibling tables are not diffed as `DROP TABLE`; override with `--models` if your apps live elsewhere.
 
 ## Models, fields, and relations
 
@@ -36,8 +36,8 @@ func (Product) Fields() []schema.Field {
 
 - Functional builders only: use `schema.StringField(...)`, `schema.DecimalField(...)`, and `schema.TypedField[T](name, sqlType, opts...)`. Do not use fluent `.Build()` chains or deprecated `schema.RegisterFieldType`.
 - `TypedField` rules: `T` must implement `driver.Valuer` and `*T` must implement `sql.Scanner`. With `schema.Required()`, `gen.go` emits `T`; otherwise it emits `*T`. Custom PostgreSQL types (`CREATE TYPE`, `CREATE DOMAIN`) belong in a handwritten SQL migration before the table migration.
-- Foreign keys and one-to-one: declare both the column in `Fields()` (typed like the target's primary key, usually `schema.Int64Field`) and the matching `schema.ForeignKeyField` or `schema.OneToOneField` in `Relations()`. A missing column is an error in `saz generate` and `saz makemigrations --auto`. `OneToOneField` does not emit `UNIQUE` automatically; add `schema.Unique()` on the column.
-- Many-to-many: declare `schema.ManyToManyField` in `Relations()` only (no column in `Fields()`). `saz makemigrations --auto` synthesizes the join table only when the target model is in the scanned set and no model already owns that table name.
+- Foreign keys and one-to-one: declare both the column in `Fields()` (typed like the target's primary key, usually `schema.Int64Field`) and the matching `schema.ForeignKeyField` or `schema.OneToOneField` in `Relations()`. A missing column is an error in `saz generate` and `saz makemigrations`. `OneToOneField` does not emit `UNIQUE` automatically; add `schema.Unique()` on the column.
+- Many-to-many: declare `schema.ManyToManyField` in `Relations()` only (no column in `Fields()`). `saz makemigrations` synthesizes the join table only when the target model is in the scanned set and no model already owns that table name.
 - Defaults on `Create`: `Manager.Create` writes struct values as-is and does not apply `schema.Default(...)` at insert time. Call `<Model>Objects.New()` or `orm.ApplyDefaults(m)` to populate Go-side defaults before mutating fields.
 - Generated ID field name: `<Model>Generated` exposes `id` as `Id` (not `ID`) unless your struct declares `ID`.
 
@@ -68,7 +68,7 @@ Execution order on `Manager.Create` and `Manager.Update`:
 ## Codegen and migrations
 
 - `saz generate --strict`: overwrites `gen.go` atomically and fails before writing if the AST parser sees unsupported expressions (`for`, `if`, helper calls, `schema.Validators`). Never edit `gen.go`.
-- `saz makemigrations <name> --auto --models ./app --with-down`: diffs ASTs against replayed `.sql` files. Confirm column renames with `--rename table.old:new` or `--no-rename`. Use `--go` for Go data backfills (`runner.NewGoMigration` or `runner.NewGoBatchMigration`) and keep DDL in `.sql` files.
+- `saz makemigrations [name] --with-down`: diffs ASTs under `./app` (or `apps.dir` / `--models`) against replayed `.sql` files. Confirm column renames with `--rename table.old:new` or `--no-rename`. Use `--go` for Go data backfills (`runner.NewGoMigration` or `runner.NewGoBatchMigration`) and keep DDL in `.sql` files.
 - `saz migrate up`: runs four streams in order: framework (`gosaz_framework_migrations`), optional identity (`gosaz_identity_migrations`, only when `identity.enabled` is true or `--identity` is passed), audit (`gosaz_audit_migrations`), and app (`gosaz_migrations`). Blocks destructive SQL unless `--allow-destructive` is passed.
 - Rollback and recovery: use `saz migrate rollback` (there is no `saz migrate down`); it reverts app migrations only and requires `-- gosaz:down`. For failed `-- gosaz:txmode none` runs, resolve dirty state with `saz migrate recover --version <n> --mark-applied` or `--delete-failed`, then `saz migrate recover --verify`.
 - SQLite limits: SQLite migration apply is experimental and rejects `-- gosaz:txmode none`.

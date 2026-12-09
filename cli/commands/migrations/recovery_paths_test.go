@@ -31,8 +31,8 @@ func TestRecoverUsesChosenDirectoryAndVersion(t *testing.T) {
 	require.NotContains(t, out, "--version 1")
 }
 
-func TestMakeMigrationsVerboseHelpDescribesReservedOption(t *testing.T) {
+func TestMakeMigrationsVerboseHelpDescribesSQLOption(t *testing.T) {
 	flag := NewMakeMigrationsCommand().Definition().Flags().Lookup("verbose")
 	require.NotNil(t, flag)
-	require.Contains(t, flag.Usage, "Reserved")
+	require.Contains(t, flag.Usage, "SQL")
 }
