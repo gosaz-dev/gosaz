@@ -76,7 +76,7 @@ func TestValidateConfig(t *testing.T) {
 				ListFilter:          []core.Field{Computed("status"), Computed("author")},
 				SearchFields:        []core.Field{Computed("title"), Computed("body")},
 				Ordering:            []core.Field{Computed("-title"), Computed("author__name")},
-				SortableBy:          []core.Field{Computed("id"), Computed("-status"), Computed("author__name")},
+				SortableBy:          []core.Field{Computed("id"), Computed("pk"), Computed("status")},
 				ListSelectRelated:   []string{"author"},
 				ListPrefetchRelated: []string{"tags"},
 				Exclude:             []string{"body"},
@@ -144,7 +144,7 @@ func TestValidateConfig(t *testing.T) {
 			cfg: &core.Config[validateTestArticle]{
 				SortableBy: []core.Field{Computed("bogus")},
 			},
-			wantErrs: []string{`admin config for validateTestArticle: SortableBy: unknown field "bogus"`},
+			wantErrs: []string{`admin config for validateTestArticle: SortableBy: unknown or unsortable field "bogus"`},
 		},
 		{
 			name: "unknown field in ListSelectRelated",
@@ -260,8 +260,21 @@ func TestValidateConfig(t *testing.T) {
 		{
 			name: "method accepted in ListDisplay",
 			cfg: &core.Config[validateTestArticle]{
-				ListDisplay: []core.Field{Computed("Summary"), Computed("PtrSummary")},
+				ListDisplay: []core.Field{
+					orm.NewField[string]("Summary", "validate_test_articles"),
+					orm.NewField[string]("PtrSummary", "validate_test_articles"),
+					orm.NewField[string]("full_name", "validate_test_articles"),
+				},
 			},
+		},
+		{
+			name: "missing method rejected in ListDisplay",
+			cfg: &core.Config[validateTestArticle]{
+				ListDisplay: []core.Field{
+					orm.NewField[string]("NoSuchMethod", "validate_test_articles"),
+				},
+			},
+			wantErrs: []string{`admin config for validateTestArticle: ListDisplay: unknown field "NoSuchMethod"`},
 		},
 		{
 			name: "method rejected in SearchFields",
@@ -414,6 +427,102 @@ func TestValidateConfig(t *testing.T) {
 			},
 			wantErrs: []string{`admin config for validateTestArticle: OperationOnlyFields: unknown field "author__name"`},
 		},
+		{
+			name: "Ordering rejects lookup path on plain field",
+			cfg: &core.Config[validateTestArticle]{
+				Ordering: []core.Field{Computed("title__bogus")},
+			},
+			wantErrs: []string{`admin config for validateTestArticle: Ordering: "title__bogus": "title" is not a relation`},
+		},
+		{
+			name: "Ordering rejects descending lookup path on plain field",
+			cfg: &core.Config[validateTestArticle]{
+				Ordering: []core.Field{Computed("-title__bogus")},
+			},
+			wantErrs: []string{`admin config for validateTestArticle: Ordering: "-title__bogus": "title" is not a relation`},
+		},
+		{
+			name: "Ordering rejects trailing lookup separator",
+			cfg: &core.Config[validateTestArticle]{
+				Ordering: []core.Field{Computed("author__")},
+			},
+			wantErrs: []string{`admin config for validateTestArticle: Ordering: invalid lookup path "author__"`},
+		},
+		{
+			name: "Ordering rejects empty middle lookup segment",
+			cfg: &core.Config[validateTestArticle]{
+				Ordering: []core.Field{Computed("author____name")},
+			},
+			wantErrs: []string{`admin config for validateTestArticle: Ordering: invalid lookup path "author____name"`},
+		},
+		{
+			name: "Ordering rejects leading lookup separator",
+			cfg: &core.Config[validateTestArticle]{
+				Ordering: []core.Field{Computed("__name")},
+			},
+			wantErrs: []string{`admin config for validateTestArticle: Ordering: invalid lookup path "__name"`},
+		},
+		{
+			name: "Ordering accepts plain field and relation lookup path",
+			cfg: &core.Config[validateTestArticle]{
+				Ordering: []core.Field{Computed("title"), Computed("-author__name")},
+			},
+		},
+		{
+			name: "SortableBy accepts id, pk, and safe schema fields",
+			cfg: &core.Config[validateTestArticle]{
+				SortableBy: []core.Field{Computed("id"), Computed("pk"), Computed("title"), Computed("price")},
+			},
+		},
+		{
+			name: "SortableBy rejects leading dash",
+			cfg: &core.Config[validateTestArticle]{
+				SortableBy: []core.Field{Computed("-status")},
+			},
+			wantErrs: []string{`admin config for validateTestArticle: SortableBy: unknown or unsortable field "-status"`},
+		},
+		{
+			name: "SortableBy rejects relation lookup path",
+			cfg: &core.Config[validateTestArticle]{
+				SortableBy: []core.Field{Computed("author__name")},
+			},
+			wantErrs: []string{`admin config for validateTestArticle: SortableBy: unknown or unsortable field "author__name"`},
+		},
+		{
+			name: "SortableBy rejects relation name not in schema fields",
+			cfg: &core.Config[validateTestArticle]{
+				SortableBy: []core.Field{Computed("author")},
+			},
+			wantErrs: []string{`admin config for validateTestArticle: SortableBy: unknown or unsortable field "author"`},
+		},
+		{
+			name: "SortableBy rejects duplicate",
+			cfg: &core.Config[validateTestArticle]{
+				SortableBy: []core.Field{Computed("title"), Computed("title")},
+			},
+			wantErrs: []string{`admin config for validateTestArticle: SortableBy: duplicate "title"`},
+		},
+		{
+			name: "ListDisplay rejects empty Computed name",
+			cfg: &core.Config[validateTestArticle]{
+				ListDisplay: []core.Field{Computed("")},
+			},
+			wantErrs: []string{`admin config for validateTestArticle: ListDisplay: empty field name`},
+		},
+		{
+			name: "ListDisplayLinks rejects empty Computed name",
+			cfg: &core.Config[validateTestArticle]{
+				ListDisplayLinks: []core.Field{Computed("")},
+			},
+			wantErrs: []string{`admin config for validateTestArticle: ListDisplayLinks: empty field name`},
+		},
+		{
+			name: "Fields rejects empty field name",
+			cfg: &core.Config[validateTestArticle]{
+				Fields: []string{""},
+			},
+			wantErrs: []string{`admin config for validateTestArticle: Fields: empty field name`},
+		},
 	}
 
 	for _, tc := range tests {
@@ -449,4 +558,33 @@ func TestRegisterWithSite_ValidatesConfigBeforeRegistering(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, registered)
 	assert.Len(t, site.GetRegistry().GetAll(), 1)
+}
+
+type unsafeFieldSchema struct {
+	schema.BaseSchema
+}
+
+func (unsafeFieldSchema) Meta() schema.Meta {
+	return schema.Meta{TableName: "unsafe_field_models"}
+}
+
+func (unsafeFieldSchema) Fields() []schema.Field {
+	return []schema.Field{
+		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
+		schema.StringField("bad-field"),
+		schema.StringField("good_field"),
+	}
+}
+
+func TestValidateConfig_SortableByRejectsUnsafeSchemaField(t *testing.T) {
+	err := validateConfig(&core.Config[unsafeFieldSchema]{
+		SortableBy: []core.Field{Computed("bad-field")},
+	}, unsafeFieldSchema{})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `admin config for unsafeFieldSchema: SortableBy: unknown or unsortable field "bad-field"`)
+
+	err = validateConfig(&core.Config[unsafeFieldSchema]{
+		SortableBy: []core.Field{Computed("id"), Computed("pk"), Computed("good_field")},
+	}, unsafeFieldSchema{})
+	require.NoError(t, err)
 }

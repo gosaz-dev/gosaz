@@ -122,6 +122,10 @@ func validateConfig[T any](cfg *core.Config[T], s schema.Schema) error {
 		seen := make(map[string]bool, len(entries))
 		for _, entry := range entries {
 			name := entry.name
+			if name == "" {
+				addErr("%s: empty field name", configField)
+				continue
+			}
 			if seen[name] {
 				addErr("%s: duplicate %q", configField, name)
 				continue
@@ -163,11 +167,43 @@ func validateConfig[T any](cfg *core.Config[T], s schema.Schema) error {
 				continue
 			}
 			seen[stripped] = true
-			first, _, _ := strings.Cut(stripped, "__")
-			if first != "" && (fields[first] || relations[first]) {
+			if strings.Contains(stripped, "__") {
+				parts := strings.Split(stripped, "__")
+				if slices.Contains(parts, "") {
+					addErr("%s: invalid lookup path %q", configField, raw)
+					continue
+				}
+				first := parts[0]
+				if relations[first] {
+					continue
+				}
+				if fields[first] {
+					addErr("%s: %q: %q is not a relation", configField, raw, first)
+					continue
+				}
+				addErr("%s: unknown field %q", configField, raw)
+				continue
+			}
+			if stripped != "" && (fields[stripped] || relations[stripped]) {
 				continue
 			}
 			addErr("%s: unknown field %q", configField, raw)
+		}
+	}
+
+	checkSortableBy := func(names []string) {
+		sortable := core.OrderableSchemaFields(s)
+		seen := make(map[string]bool, len(names))
+		for _, name := range names {
+			if seen[name] {
+				addErr("SortableBy: duplicate %q", name)
+				continue
+			}
+			seen[name] = true
+			if sortable[name] {
+				continue
+			}
+			addErr("SortableBy: unknown or unsortable field %q", name)
 		}
 	}
 
@@ -211,9 +247,10 @@ func validateConfig[T any](cfg *core.Config[T], s schema.Schema) error {
 	checkList("Exclude", stringEntries(cfg.Exclude), checkListOpts{})
 	checkList("OperationOnlyFields", stringEntries(cfg.OperationOnlyFields), checkListOpts{})
 
-	// Ordering lists (optional leading "-" and "__" lookup prefix).
+	// Ordering lists: Ordering allows optional leading "-" and relation "__" lookups;
+	// SortableBy mirrors runtime orderableFields (id, pk, and safe schema fields only).
 	checkOrdering("Ordering", fieldPaths(cfg.Ordering))
-	checkOrdering("SortableBy", fieldPaths(cfg.SortableBy))
+	checkSortableBy(fieldPaths(cfg.SortableBy))
 
 	// Relation-only lists.
 	checkRelations("ListSelectRelated", cfg.ListSelectRelated, true)
