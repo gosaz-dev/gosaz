@@ -193,7 +193,7 @@ When constructing `config.ErrorSettings` in Go, start from `config.DefaultErrorS
 ### Idempotency (`errors.idempotency`)
 
 :::warning
-Idempotency middleware is partially tested (see [Support contract](../status.md)). `server.NewServer` does not mount it automatically, and `errors.RedisStore` is an unsupported stub.
+Idempotency middleware is partially tested (see [Support contract](../status.md)). `server.NewServer` does not mount it automatically.
 :::
 
 Mount `server.IdempotencyMiddlewareFromSettings` on individual mutating routes or groups after authentication and authorization. It caches and replays responses for mutating methods (`POST`, `PUT`, `PATCH`, `DELETE`) and coalesces concurrent retries within one middleware instance. With cookie-based authentication, isolate the store per principal. When `errors.idempotency.enabled` is `false`, it returns a pass-through middleware.

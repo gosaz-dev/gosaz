@@ -46,10 +46,6 @@ func (failingVersionScheme) DetermineVersion(*http.Request) (string, error) {
 	return "", errors.New("unsupported version")
 }
 
-func (failingVersionScheme) Reverse(string, string, ...interface{}) string {
-	return ""
-}
-
 type verTestItem struct {
 	schema.BaseSchema
 	ID   int64  `json:"id" db:"id"`

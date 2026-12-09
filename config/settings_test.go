@@ -481,3 +481,21 @@ func TestLoadSettings_CSRFTrustedOrigins(t *testing.T) {
 		}
 	})
 }
+
+func TestLoadSettings_AuthSettings(t *testing.T) {
+	t.Run("default empty", func(t *testing.T) {
+		settings := LoadSettings(NewConfig())
+		if settings.Auth.UserModel != "" {
+			t.Errorf("Auth.UserModel = %q, want empty", settings.Auth.UserModel)
+		}
+	})
+
+	t.Run("configured", func(t *testing.T) {
+		cfg := &Config{Viper: viper.New()}
+		cfg.Set("auth.user_model", "auth.User")
+		settings := LoadSettings(cfg)
+		if settings.Auth.UserModel != "auth.User" {
+			t.Errorf("Auth.UserModel = %q, want %q", settings.Auth.UserModel, "auth.User")
+		}
+	})
+}

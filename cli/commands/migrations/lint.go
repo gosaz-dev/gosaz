@@ -27,6 +27,7 @@ func (c *LintCommand) Definition() *cobra.Command {
 	}
 	cmd.Flags().String("path", "./migrations", "Path to migrations directory")
 	cmd.Flags().Bool("verbose", false, "Enable verbose output including parse errors")
+	core.MustMarkDirFlags(cmd, "path")
 	return cmd
 }
 

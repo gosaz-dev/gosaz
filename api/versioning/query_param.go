@@ -31,9 +31,3 @@ func (v *QueryParameterVersioning) DetermineVersion(r *http.Request) (string, er
 	version := r.URL.Query().Get(param)
 	return version, nil
 }
-
-// Reverse reverses a URL with version
-func (v *QueryParameterVersioning) Reverse(name string, version string, args ...interface{}) string {
-	// Simplified - full implementation would use URL reversing
-	return ""
-}

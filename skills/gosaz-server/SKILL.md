@@ -37,7 +37,6 @@ return srv.StartWithGracefulShutdown()
 ```
 
 - Default stack order in `NewServer`: `RequestIDMiddlewareFromSettings` -> `RealIP` -> `ErrorHandler` -> `log.Middleware` (if `logger != nil`) -> `RequestSizeLimit` (10 MiB default) -> `SessionManager.Middleware` (if `security.session_secret != ""`) -> CSRF (`http.CrossOriginProtection`) -> `Profiler` (`/debug` only when `server.enable_profiling` and `app.debug` are both `true`).
-- No-op middleware stubs (#609): `server.RateLimit`, `server.Metrics`, and `server.ConditionalGet` do nothing. Use `server.RateLimitByIP`, `server.RateLimitByUser`, `api/throttling`, or `server.ETag`.
 - Static files (#618): `server.static_files_path` mounts at `server.static_files_url` (default `/static`; must start with `/` and cannot be `/`). Uploads gap: `server.uploads_path` and `server.uploads_url` are still ignored by `NewServer`.
 - Health probes: point liveness probes at `GET /health/live` (static `200`, runs no checks) and readiness probes at `GET /health/ready` (pings the database and runs checks registered on `srv.Health()`). `GET /health` runs registered checks only and does not ping the database by default. `GET /metrics` returns `{"uptime": "..."}` only; mount your own Prometheus or OpenTelemetry handler for app metrics.
 - Reverse proxies and TLS: Gosaz serves plain HTTP. Terminate TLS at a proxy, set `GOSAZ_SERVER_TRUSTED_PROXIES` so `RealIP` and `netutil.ClientIP` resolve real client IPs, and set HSTS on the proxy (`server.SecureHeaders` emits HSTS only when `r.TLS != nil`).

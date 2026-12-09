@@ -20,6 +20,7 @@ func (c *FakeCommand) Definition() *cobra.Command {
 	}
 	cmd.Flags().String("path", "./migrations", "Path to migrations directory")
 	cmd.Flags().Bool("fake-initial", false, "Unsupported with the native migration ledger")
+	core.MustMarkDirFlags(cmd, "path")
 	return cmd
 }
 

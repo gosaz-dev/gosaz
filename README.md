@@ -97,7 +97,6 @@ saz migrate up
 saz new myapp --database postgres --template simple --docker=false
 cd myapp
 saz add app blog --example
-saz generate --models ./app/blog --output ./app/blog
 go mod tidy
 saz makemigrations initial --auto --models ./app
 saz migrate up

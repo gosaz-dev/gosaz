@@ -36,6 +36,11 @@ func RegisterWithSite[T any](s *Site, config *core.Config[T]) (*core.Admin[T], e
 		}
 	}
 
+	// Validate config against schema before creating manager or registering.
+	if err := validateConfig(config, schemaInstance); err != nil {
+		return nil, err
+	}
+
 	// Get table name from schema for manager
 	tableName := schemaInstance.Meta().TableName
 

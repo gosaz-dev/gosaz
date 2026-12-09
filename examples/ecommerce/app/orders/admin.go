@@ -796,7 +796,7 @@ func RegisterAdmin(ctx context.Context) {
 			},
 			{
 				Name:   "Address",
-				Fields: []string{"recipient_name", "recipient_company", "address_line1", "address_line2", "city", "state", "postal_code", "country_code"},
+				Fields: []string{"recipient_name", "address_line1", "address_line2", "city", "state", "postal_code", "country_code"},
 			},
 			{
 				Name:   "Dates",
