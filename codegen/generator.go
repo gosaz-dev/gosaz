@@ -164,12 +164,7 @@ func ValidateAPIModels(definitions []*ModelDefinition) error {
 		if def == nil {
 			continue
 		}
-		var primaryKeys []FieldDefinition
-		for _, f := range def.Fields {
-			if f.PrimaryKey {
-				primaryKeys = append(primaryKeys, f)
-			}
-		}
+		primaryKeys := primaryKeyFields(def)
 		if len(primaryKeys) == 0 {
 			return fmt.Errorf("model %s has no primary key; generated REST APIs require an int64 primary key named \"id\"", def.Name)
 		}
@@ -268,6 +263,7 @@ type MetaDefinition struct {
 	Proxy             bool
 	Abstract          bool
 	Managed           bool
+	Extends           string
 	// ... other Meta options
 }
 

@@ -199,7 +199,7 @@ func staticDefault(def interface{}) interface{} {
 
 // buildFieldsMetadata builds field metadata from schema fields
 func buildFieldsMetadata(s schema.Schema) ([]FieldMetadata, error) {
-	fields := s.Fields()
+	fields := schema.FieldsOf(s)
 	result := make([]FieldMetadata, 0, len(fields))
 
 	for _, field := range fields {
@@ -327,7 +327,7 @@ func buildDisallowedFieldsetNames[T any](s schema.Schema, config *Config[T]) map
 
 	if s != nil {
 		addNames(s.Meta().OperationOnlyFields...)
-		for _, field := range s.Fields() {
+		for _, field := range schema.FieldsOf(s) {
 			if !field.Serialize || field.OperationOnly {
 				addNames(field.Name, field.DBColumn)
 			}
@@ -453,7 +453,7 @@ func buildFiltersMetadata[T any](s schema.Schema, config *Config[T]) []FilterMet
 		return []FilterMetadata{}
 	}
 
-	fields := s.Fields()
+	fields := schema.FieldsOf(s)
 	relations := s.Relations()
 	fieldMap := make(map[string]schema.Field)
 	for _, field := range fields {

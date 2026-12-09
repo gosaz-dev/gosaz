@@ -138,7 +138,7 @@ func BuildInsertSQLForPK(instance interface{}, tableName string, pkColumn string
 	}
 
 	// Iterate schema fields first, then get values only for those fields
-	schemaFields := schemaInstance.Fields()
+	schemaFields := schema.FieldsOf(schemaInstance)
 
 	var insertColumns []string
 	var insertPlaceholders []string
@@ -293,7 +293,7 @@ func BuildUpdateSQL(instance interface{}, tableName, idField string, placeholder
 	}
 
 	// Iterate schema fields first, then get values only for those fields
-	schemaFields := schemaInstance.Fields()
+	schemaFields := schema.FieldsOf(schemaInstance)
 	fkColumns := foreignKeyColumns(schemaInstance)
 
 	var setParts []string

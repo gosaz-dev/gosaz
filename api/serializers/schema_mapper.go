@@ -18,7 +18,7 @@ func FromSchema[T any](schemaInstance schema.Schema) *TypedSerializer[T] {
 	serializer.schema = schemaInstance
 
 	// Map schema fields to serializer fields
-	fields := schemaInstance.Fields()
+	fields := schema.FieldsOf(schemaInstance)
 	for _, field := range fields {
 		// Skip unexported or internal fields
 		if field.Name == "" {

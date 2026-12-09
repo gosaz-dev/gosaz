@@ -25,10 +25,11 @@ const (
 const typedFieldType = "TypedField"
 
 const (
-	ormImportPath      = "github.com/gosaz-dev/gosaz/orm"
-	schemaImportPath   = "github.com/gosaz-dev/gosaz/schema"
-	validateImportPath = "github.com/gosaz-dev/gosaz/validate"
-	timeImportPath     = "time"
+	ormImportPath            = "github.com/gosaz-dev/gosaz/orm"
+	schemaImportPath         = "github.com/gosaz-dev/gosaz/schema"
+	validateImportPath       = "github.com/gosaz-dev/gosaz/validate"
+	identityModelsImportPath = "github.com/gosaz-dev/gosaz/identity/models"
+	timeImportPath           = "time"
 )
 
 func isTypedField(field FieldDefinition) bool {
@@ -233,7 +234,7 @@ type generatedImports struct {
 // allocateGoImports gives every imported path one name in the generated
 // file. A TypedField import whose name is already taken by another path gets
 // a numbered name, and the field's Go type is rewritten to use it.
-func allocateGoImports(definitions []*ModelDefinition, needsTime bool) (generatedImports, error) {
+func allocateGoImports(definitions []*ModelDefinition, needsTime, needsIdentityModels bool) (generatedImports, error) {
 	pathNames := map[string]string{
 		ormImportPath:      "orm",
 		schemaImportPath:   "schema",
@@ -241,6 +242,9 @@ func allocateGoImports(definitions []*ModelDefinition, needsTime bool) (generate
 	}
 	if needsTime {
 		pathNames[timeImportPath] = "time"
+	}
+	if needsIdentityModels {
+		pathNames[identityModelsImportPath] = "identitymodels"
 	}
 	takenNames := make(map[string]bool, len(pathNames))
 	for _, name := range pathNames {

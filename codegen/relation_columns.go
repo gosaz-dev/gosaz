@@ -43,7 +43,7 @@ func ValidateRelationColumns(definitions []*ModelDefinition) error {
 func relationPrimaryType(target string, definitions []*ModelDefinition) string {
 	var model *ModelDefinition
 	for _, candidate := range definitions {
-		if !strings.EqualFold(candidate.Name, target) && !strings.EqualFold(candidate.Meta.TableName, target) {
+		if !strings.EqualFold(candidate.Name, target) && !strings.EqualFold(metaTableName(candidate), target) {
 			continue
 		}
 		if model != nil {
@@ -54,18 +54,9 @@ func relationPrimaryType(target string, definitions []*ModelDefinition) string {
 	if model == nil {
 		return ""
 	}
-	var primary *FieldDefinition
-	for i := range model.Fields {
-		if !model.Fields[i].PrimaryKey {
-			continue
-		}
-		if primary != nil {
-			return ""
-		}
-		primary = &model.Fields[i]
-	}
-	if primary != nil {
-		switch keyType := relationKeyType(*primary); keyType {
+	primaryKeys := primaryKeyFields(model)
+	if len(primaryKeys) == 1 {
+		switch keyType := relationKeyType(primaryKeys[0]); keyType {
 		case "Int64", "UUID":
 			return keyType
 		}

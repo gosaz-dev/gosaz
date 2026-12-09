@@ -16,7 +16,7 @@ func FromSchema[T any](schemaInstance schema.Schema) *TypedValidator[T] {
 		builder.err = fmt.Errorf("schema is nil")
 		return builder.Build()
 	}
-	for _, field := range schemaInstance.Fields() {
+	for _, field := range schema.FieldsOf(schemaInstance) {
 		if field.Name == "" {
 			continue
 		}

@@ -35,7 +35,7 @@ func bindings(model any) []binding {
 		return nil
 	}
 	var result []binding
-	for _, field := range modelSchema.Fields() {
+	for _, field := range schema.FieldsOf(modelSchema) {
 		if field.Type != schema.TypeCustom {
 			continue
 		}

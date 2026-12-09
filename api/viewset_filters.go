@@ -21,7 +21,7 @@ func FilterableFields(model interface{}) []string {
 	if !ok {
 		return nil
 	}
-	fields := s.Fields()
+	fields := schema.FieldsOf(s)
 	result := make([]string, 0, len(fields))
 	for _, field := range fields {
 		if field.Serialize && field.Name != "" {
