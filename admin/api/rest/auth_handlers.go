@@ -6,17 +6,50 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"math"
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gosaz-dev/gosaz/config"
+	identityconfig "github.com/gosaz-dev/gosaz/identity/config"
 	"github.com/gosaz-dev/gosaz/identity/models"
 	"github.com/gosaz-dev/gosaz/netutil"
 )
+
+// minAdminPasswordLength is the framework's default minimum password length,
+// taken from the identity password policy
+// (identity/config.DefaultPasswordPolicy().MinLength).
+var minAdminPasswordLength = identityconfig.DefaultPasswordPolicy().MinLength
+
+// errAdminPasswordWeak is returned from authenticateAdmin when the configured
+// environment credentials' password is shorter than minAdminPasswordLength
+// and app.env names production; the env-credential fallback is refused.
+var errAdminPasswordWeak = errors.New("GOSAZ_ADMIN_PASSWORD is shorter than the required minimum length")
+
+// isAppEnvProduction reports whether app.env (GOSAZ_APP_ENV) names
+// production, the same signal the framework's production checks use
+// (server.isProductionEnv).
+func isAppEnvProduction() bool {
+	return strings.EqualFold(strings.TrimSpace(config.Getenv("APP_ENV")), "production")
+}
+
+// weakAdminPasswordWarning logs the short-bootstrap-password warning once
+// per process.
+var weakAdminPasswordWarning sync.Once
+
+// warnWeakBootstrapPassword logs one warning per process when env-credential
+// admin login is accepted despite GOSAZ_ADMIN_PASSWORD being shorter than
+// minAdminPasswordLength outside production.
+func warnWeakBootstrapPassword() {
+	weakAdminPasswordWarning.Do(func() {
+		log.Printf("gosaz/admin: WARNING: GOSAZ_ADMIN_PASSWORD is shorter than %d characters; env-credential admin login is accepted outside production only. Use a longer password or database-backed users (saz auth + saz createsuperuser)", minAdminPasswordLength)
+	})
+}
 
 func decodeLoginPayload(req *http.Request) (string, string, error) {
 	var payload struct {
@@ -109,6 +142,14 @@ func (r *Router) authenticateAdmin(ctx context.Context, username, password strin
 	}
 
 	if hasEnv && secureEqual(username, expUser) && secureEqual(password, expPass) {
+		// A configured LoginAuthenticator ran above and is unaffected;
+		// only the env-credential fallback is strength-checked.
+		if len(expPass) < minAdminPasswordLength {
+			if isAppEnvProduction() {
+				return "", errAdminPasswordWeak
+			}
+			warnWeakBootstrapPassword()
+		}
 		return expUser, nil
 	}
 
@@ -160,6 +201,11 @@ func (r *Router) handleLogin(w http.ResponseWriter, req *http.Request) {
 	canonicalUser, err := r.authenticateAdmin(req.Context(), username, password)
 	if errors.Is(err, errAdminLoginDisabled) {
 		respondError(w, http.StatusServiceUnavailable, "admin_login_disabled", "Admin login is not configured (set GOSAZ_ADMIN_USERNAME and GOSAZ_ADMIN_PASSWORD)", nil)
+		return
+	}
+	if errors.Is(err, errAdminPasswordWeak) {
+		respondError(w, http.StatusServiceUnavailable, "admin_password_weak",
+			fmt.Sprintf("GOSAZ_ADMIN_PASSWORD is shorter than %d characters; admin login with env credentials is disabled in production", minAdminPasswordLength), nil)
 		return
 	}
 	if err != nil && !isInvalidLogin(err) {

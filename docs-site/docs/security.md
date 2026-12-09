@@ -129,7 +129,7 @@ When `security.session_secret` is non-empty, `server.NewServer` mounts `server.S
 
 `server.RealIP` is mounted by `server.NewServer`, and `server.RateLimitByIP`, `server.RateLimitByUser`, and admin login lockout use the same client-IP resolver. Forwarding headers (`X-Forwarded-For`, `X-Real-IP`, `X-Forwarded-Proto`) are ignored unless the direct TCP peer matches an IP or CIDR in `server.trusted_proxies`. Leaving `server.trusted_proxies` empty trusts no proxy.
 
-For HTTP rate limiting, use `server.RateLimitByIP(requests, window)` or `server.RateLimitByUser(requests, window)`. Do not use `server.RateLimit(requestsPerMinute)`; it is a no-op stub. For REST API throttling, see [Throttling](./api/throttling.md).
+For HTTP rate limiting, use `server.RateLimitByIP(requests, window)` or `server.RateLimitByUser(requests, window)`. For REST API throttling, see [Throttling](./api/throttling.md).
 
 ## Password storage and authentication
 
@@ -139,7 +139,7 @@ See [Identity](./identity.md) for password helpers, built-in user accounts, and 
 
 ## Admin access control and response safety
 
-Admin login (`POST /admin/api/login`) is disabled (`503`) until you configure `adminSite.SetLoginAuthenticator` (for example with `backends.NewStaffLoginAuthenticator`) or set both `GOSAZ_ADMIN_USERNAME` and `GOSAZ_ADMIN_PASSWORD`. When both are configured, the custom authenticator runs first and environment credentials are checked only if it returns an invalid-login error.
+Admin login (`POST /admin/api/login`) is disabled (`503`) until you configure `adminSite.SetLoginAuthenticator` (for example with `backends.NewStaffLoginAuthenticator`) or set both `GOSAZ_ADMIN_USERNAME` and `GOSAZ_ADMIN_PASSWORD`. When both are configured, the custom authenticator runs first and environment credentials are checked only if it returns an invalid-login error. When `GOSAZ_APP_ENV` is `production`, environment-credential login is additionally refused (`503`, code `admin_password_weak`) if `GOSAZ_ADMIN_PASSWORD` is shorter than the identity password policy minimum (12 characters by default, `identity/config.DefaultPasswordPolicy().MinLength`); outside production the same short password is accepted with a one-time warning log. A configured `SetLoginAuthenticator` is unaffected by this check.
 
 Admin login applies database-backed lockout per client IP and per username (5 failed attempts within 15 minutes via `stores.LoginAttempts`) and returns `503` if the store is unavailable. Admin bearer tokens are stored as SHA-256 hashes in the database (`stores.AdminTokens`), expire after 24 hours, and require an active, unlocked `IsStaff` or `IsSuperuser` user on every request.
 

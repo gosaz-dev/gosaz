@@ -90,6 +90,138 @@ saz check [flags]
 | `--staticcheck` |  | `bool` | `false` | Run staticcheck (requires staticcheck to be installed) |
 | `--vet` |  | `bool` | `true` | Run go vet |
 
+## `saz completion`
+
+Generate the autocompletion script for the specified shell
+
+Generate a shell completion script for saz. Load it into your shell; it is not meant to be read.
+
+    # bash (needs the bash-completion package), current user:
+    echo 'source &lt;(saz completion bash)' &gt;&gt; ~/.bashrc
+    # zsh
+    saz completion zsh &gt; "$\{fpath[1]\}/_saz"
+    # fish
+    saz completion fish &gt; ~/.config/fish/completions/saz.fish
+    # PowerShell
+    saz completion powershell | Out-String | Invoke-Expression
+
+```text
+saz completion
+```
+
+### `saz completion bash`
+
+Generate the autocompletion script for bash
+
+Generate the autocompletion script for the bash shell.
+
+This script depends on the 'bash-completion' package.
+If it is not installed already, you can install it via your OS's package manager.
+
+To load completions in your current shell session:
+
+	source &lt;(saz completion bash)
+
+To load completions for every new session, execute once:
+
+#### Linux:
+
+	saz completion bash &gt; /etc/bash_completion.d/saz
+
+#### macOS:
+
+	saz completion bash &gt; $(brew --prefix)/etc/bash_completion.d/saz
+
+You will need to start a new shell for this setup to take effect.
+
+```text
+saz completion bash
+```
+
+| Name | Shorthand | Type | Default | Usage |
+| --- | --- | --- | --- | --- |
+| `--no-descriptions` |  | `bool` | `false` | disable completion descriptions |
+
+### `saz completion fish`
+
+Generate the autocompletion script for fish
+
+Generate the autocompletion script for the fish shell.
+
+To load completions in your current shell session:
+
+	saz completion fish | source
+
+To load completions for every new session, execute once:
+
+	saz completion fish &gt; ~/.config/fish/completions/saz.fish
+
+You will need to start a new shell for this setup to take effect.
+
+```text
+saz completion fish [flags]
+```
+
+| Name | Shorthand | Type | Default | Usage |
+| --- | --- | --- | --- | --- |
+| `--no-descriptions` |  | `bool` | `false` | disable completion descriptions |
+
+### `saz completion powershell`
+
+Generate the autocompletion script for powershell
+
+Generate the autocompletion script for powershell.
+
+To load completions in your current shell session:
+
+	saz completion powershell | Out-String | Invoke-Expression
+
+To load completions for every new session, add the output of the above command
+to your powershell profile.
+
+```text
+saz completion powershell [flags]
+```
+
+| Name | Shorthand | Type | Default | Usage |
+| --- | --- | --- | --- | --- |
+| `--no-descriptions` |  | `bool` | `false` | disable completion descriptions |
+
+### `saz completion zsh`
+
+Generate the autocompletion script for zsh
+
+Generate the autocompletion script for the zsh shell.
+
+If shell completion is not already enabled in your environment you will need
+to enable it.  You can execute the following once:
+
+	echo "autoload -U compinit; compinit" &gt;&gt; ~/.zshrc
+
+To load completions in your current shell session:
+
+	source &lt;(saz completion zsh)
+
+To load completions for every new session, execute once:
+
+#### Linux:
+
+	saz completion zsh &gt; "$\{fpath[1]\}/_saz"
+
+#### macOS:
+
+	saz completion zsh &gt; $(brew --prefix)/share/zsh/site-functions/_saz
+
+You will need to start a new shell for this setup to take effect.
+
+```text
+saz completion zsh [flags]
+```
+
+| Name | Shorthand | Type | Default | Usage |
+| --- | --- | --- | --- | --- |
+| `--no-descriptions` |  | `bool` | `false` | disable completion descriptions |
+
 ## `saz createsuperuser`
 
 Create admin superuser

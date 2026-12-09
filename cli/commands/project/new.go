@@ -67,6 +67,11 @@ func generateHexSecret() (string, error) {
 	return hex.EncodeToString(buf[:]), nil
 }
 
+var (
+	projectTemplates = []string{"simple", "advanced"}
+	projectDatabases = []string{"postgres", "sqlite"}
+)
+
 // NewCommand creates the "new" command for creating new projects
 type NewCommand struct{}
 
@@ -88,6 +93,13 @@ func (c *NewCommand) Definition() *cobra.Command {
 	cmd.Flags().String("database", "", "Database type: postgres or sqlite (default: postgres)")
 	cmd.Flags().Bool("docker", false, "Include Docker setup (Dockerfile and compose.yaml)")
 	cmd.Flags().Bool("skip-tidy", false, "Don't run go mod tidy (for offline use); run it yourself before building")
+	core.MustMarkDirFlags(cmd, "path")
+	if err := cmd.RegisterFlagCompletionFunc("template", cobra.FixedCompletions(projectTemplates, cobra.ShellCompDirectiveNoFileComp)); err != nil {
+		panic(fmt.Sprintf("register --template completion on %q: %v", cmd.CommandPath(), err))
+	}
+	if err := cmd.RegisterFlagCompletionFunc("database", cobra.FixedCompletions(projectDatabases, cobra.ShellCompDirectiveNoFileComp)); err != nil {
+		panic(fmt.Sprintf("register --database completion on %q: %v", cmd.CommandPath(), err))
+	}
 	return cmd
 }
 
@@ -115,7 +127,7 @@ func (c *NewCommand) Execute(ctx *core.Context, args []string) error {
 	if templateFlag == "" {
 		prompt := &survey.Select{
 			Message: "Choose project template:",
-			Options: []string{"simple", "advanced"},
+			Options: projectTemplates,
 			Default: "simple",
 			Help:    "Simple: Django-like app structure (recommended for most projects)\nAdvanced: Includes domain/infra layers for clean architecture",
 		}
@@ -131,7 +143,7 @@ func (c *NewCommand) Execute(ctx *core.Context, args []string) error {
 	if dbFlag == "" {
 		prompt := &survey.Select{
 			Message: "Choose database type:",
-			Options: []string{"postgres", "sqlite"},
+			Options: projectDatabases,
 			Default: "postgres",
 		}
 		if err := survey.AskOne(prompt, &databaseType); err != nil {
@@ -193,6 +205,7 @@ func (c *NewCommand) Execute(ctx *core.Context, args []string) error {
 	fmt.Printf("  saz makemigrations initial --auto --models ./app\n")
 	fmt.Printf("  saz migrate up\n")
 	fmt.Printf("  saz runserver\n")
+	fmt.Printf("  Admin: set GOSAZ_ADMIN_USERNAME and GOSAZ_ADMIN_PASSWORD in .env, then open /admin/\n")
 
 	if tidyErr != nil {
 		fmt.Fprintf(os.Stderr, "\nWarning: the project was created, but its dependencies could not be resolved.\n")
@@ -351,6 +364,10 @@ GOSAZ_LOGGING_LEVEL=debug
 GOSAZ_LOGGING_FORMAT=console
 GOSAZ_SECURITY_SECRET_KEY=%s
 GOSAZ_SECURITY_SESSION_SECRET=%s
+
+# Bootstrap admin login (until a superuser exists in the users table).
+# GOSAZ_ADMIN_USERNAME=admin
+# GOSAZ_ADMIN_PASSWORD=
 `, secretKey, sessionSecret)
 
 	return os.WriteFile(filepath.Clean(filepath.Join(projectPath, ".env")), []byte(envContent), 0600)

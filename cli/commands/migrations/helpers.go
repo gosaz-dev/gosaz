@@ -26,6 +26,7 @@ type SourceOptions struct {
 
 func addLedgerFlags(cmd *cobra.Command, embedded bool) {
 	cmd.Flags().String("path", "./migrations", "Path to migrations directory")
+	core.MustMarkDirFlags(cmd, "path")
 	cmd.Flags().String("schema", "", "PostgreSQL schema for migration ledger and advisory lock (default current_schema(), or public)")
 	cmd.Flags().String("direct-dsn", "", "Use a direct PostgreSQL connection for migration streams")
 	cmd.Flags().Duration("lock-wait", 0, "Advisory lock wait timeout across all streams (default 15m)")

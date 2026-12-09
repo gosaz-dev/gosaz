@@ -57,11 +57,8 @@ Gosaz (`github.com/gosaz-dev/gosaz`, CLI `saz`) is a pre-1.0 Go web framework (`
 
 Do not rely on these unimplemented or ignored APIs:
 
-- `server.RateLimit`, `server.Metrics`, and `server.ConditionalGet` are no-op middleware (#609). Use `server.RateLimitByIP`, `server.RateLimitByUser`, `api/throttling`, or `server.ETag`.
 - `identity/config.IdentityConfig` fields `LockoutConfig`, `RateLimitConfig`, `SessionTimeout`, `PasswordPolicy.MaxAge`, and `PasswordPolicy.HistoryCount` are not enforced (#610).
 - `api.ViewSetConfig` fields `ListFields`, `DetailFields`, `Searchable`, and `Ordering` are ignored (#611). Use serializer `Fields()`, `api/filters.SearchFilter`, and `api/filters.OrderingFilter`.
-- `api/versioning` `Reverse()` returns `""` on all built-in strategies (#612).
-- `api/errors.RedisStore` is a stub (#613). Use `api/errors.DatabaseStore` for idempotency keys.
 - `admin.UISourceExternal` mounts no UI handler (#617). Use `UISourceEmbedded` or `UISourceStatic`.
 - `server.uploads_path` and `server.uploads_url` are ignored (#618); mount the uploads handler yourself.
 

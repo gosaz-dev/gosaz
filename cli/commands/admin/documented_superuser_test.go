@@ -4,6 +4,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/gosaz-dev/gosaz/cli/core"
@@ -12,7 +13,33 @@ import (
 	"github.com/gosaz-dev/gosaz/identity/utils"
 )
 
-// createsuperuser persists an active staff superuser with a hashed password.
+// createsuperuser fails with the documented remediation error when the
+// database has no users table, before prompting for credentials.
+func TestCreateSuperuserFailsWithoutUsersTable(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "users.sqlite")
+	database, err := db.NewDBWithDriver("sqlite3", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := database.Close(); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.NewConfig()
+	cfg.Set("database.driver", "sqlite3")
+	cfg.Set("database.name", path)
+
+	err = NewCreateSuperUserCommand().Execute(&core.Context{Config: cfg}, nil)
+	if err == nil {
+		t.Fatal("expected an error when the users table is missing")
+	}
+	want := `users table not found: run "saz auth", then "saz makemigrations auth --auto --models ./app" and "saz migrate up" before creating a superuser`
+	if !strings.Contains(err.Error(), want) {
+		t.Fatalf("error = %q, want it to contain %q", err, want)
+	}
+}
+
+// TestCreateSuperuserCreatesAdminAccount persists an active staff superuser
+// with a hashed password.
 func TestCreateSuperuserCreatesAdminAccount(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "users.sqlite")
 	database, err := db.NewDBWithDriver("sqlite3", path)

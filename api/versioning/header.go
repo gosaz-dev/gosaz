@@ -48,8 +48,3 @@ func (v *HeaderVersioning) DetermineVersion(r *http.Request) (string, error) {
 
 	return "", nil
 }
-
-// Reverse reverses a URL with version
-func (v *HeaderVersioning) Reverse(name string, version string, args ...interface{}) string {
-	return ""
-}

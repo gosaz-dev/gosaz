@@ -22,6 +22,21 @@ Inside an existing project, pin `saz` to the same version as the `github.com/gos
 go install github.com/gosaz-dev/gosaz/cmd/saz@$(go list -m -f '{{.Version}}' github.com/gosaz-dev/gosaz)
 ```
 
+### Shell completion
+
+Generate and load the completion script into your shell (it is not meant to be read) to complete commands, flags, and the values of `--database`, `--template`, and directory flags:
+
+```bash
+# bash (needs the bash-completion package), current user:
+echo 'source <(saz completion bash)' >> ~/.bashrc
+# zsh
+saz completion zsh > "${fpath[1]}/_saz"
+# fish
+saz completion fish > ~/.config/fish/completions/saz.fish
+# PowerShell
+saz completion powershell | Out-String | Invoke-Expression
+```
+
 ## Create a project and scaffold apps
 
 `saz new` creates a project directory with `cmd/server/main.go`, `config/config.yaml`, a local `.env`, `go.mod`, and `migrations/registry.go`. Without flags, it prompts for template (`simple` or `advanced`), database (`postgres` or `sqlite`), and whether to include Docker files (`Dockerfile` and `compose.yaml`). Pass flags to skip the prompts:
@@ -31,6 +46,8 @@ saz new shop --template simple --database postgres --docker=false
 cd shop
 go mod tidy
 ```
+
+The generated `.env` includes commented-out bootstrap admin login keys (`GOSAZ_ADMIN_USERNAME`, `GOSAZ_ADMIN_PASSWORD`) for logging into `/admin/` until a superuser exists in the users table; the generated README explains the same.
 
 Run `go mod tidy` before your first build because the scaffold writes `go.mod` without a `go.sum`.
 
@@ -87,7 +104,7 @@ Create a staff superuser in the identity tables with `saz createsuperuser`:
 saz createsuperuser
 ```
 
-`saz createsuperuser` writes a superuser through `identity.SetupIdentitySystem`. Admin login uses that account only when your app wires an identity-backed login authenticator; the default `saz new` scaffold uses `GOSAZ_ADMIN_USERNAME` and `GOSAZ_ADMIN_PASSWORD` instead.
+`saz createsuperuser` writes a superuser through `identity.SetupIdentitySystem`. Admin login uses that account only when your app wires an identity-backed login authenticator; the default `saz new` scaffold uses `GOSAZ_ADMIN_USERNAME` and `GOSAZ_ADMIN_PASSWORD` instead. If the database has no `users` table yet, the command fails before prompting with `users table not found: run "saz auth", then "saz makemigrations auth --auto --models ./app" and "saz migrate up" before creating a superuser`.
 
 Run the local server from the project root:
 

@@ -174,20 +174,6 @@ func SimpleCORS(allowedOrigins, allowedMethods, allowedHeaders []string) Middlew
 	})
 }
 
-// RateLimit provides basic rate limiting (simple implementation)
-// Note: For production use, see ratelimit.go for proper implementation
-func RateLimit(requestsPerMinute int) Middleware {
-	// This is a simplified implementation
-	// In production, use a proper rate limiting library
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			// Note: Actual rate limiting implementation is planned.
-			// For production use, integrate a proper rate limiting library like golang.org/x/time/rate
-			next.ServeHTTP(w, r)
-		})
-	}
-}
-
 // SecureHeadersOptions configures security headers
 type SecureHeadersOptions struct {
 	// HSTS (HTTP Strict Transport Security)
@@ -430,32 +416,6 @@ func (w *etagResponseWriter) Write(b []byte) (int, error) {
 	return w.body.Write(b)
 }
 
-// ConditionalGet handles If-Modified-Since and If-None-Match headers
-func ConditionalGet(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Check If-Modified-Since
-		if r.Method == "GET" || r.Method == "HEAD" {
-			ifModifiedSince := r.Header.Get("If-Modified-Since")
-			if ifModifiedSince != "" {
-				// This is a simplified check - in practice, you'd compare with actual resource modification time
-				// For now, we'll let the handler process it normally
-			}
-		}
-		next.ServeHTTP(w, r)
-	})
-}
-
-// responseWriter wraps http.ResponseWriter to capture status code
-type responseWriter struct {
-	http.ResponseWriter
-	statusCode int
-}
-
-func (rw *responseWriter) WriteHeader(code int) {
-	rw.statusCode = code
-	rw.ResponseWriter.WriteHeader(code)
-}
-
 // Profiler enables profiling endpoints (dev mode only)
 func Profiler(pattern string, enabled bool) Middleware {
 	if !enabled {
@@ -472,38 +432,6 @@ func Profiler(pattern string, enabled bool) Middleware {
 				return
 			}
 			next.ServeHTTP(w, r)
-		})
-	}
-}
-
-// MetricsOptions configures metrics middleware
-type MetricsOptions struct {
-	Enabled bool
-	Path    string
-}
-
-// Metrics provides basic request metrics
-func Metrics(opts *MetricsOptions) Middleware {
-	if opts == nil || !opts.Enabled {
-		return func(next http.Handler) http.Handler {
-			return next
-		}
-	}
-
-	// Simple in-memory metrics
-	// In production, you'd want to use a proper metrics library like prometheus
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			start := time.Now()
-			ww := &responseWriter{ResponseWriter: w, statusCode: http.StatusOK}
-
-			next.ServeHTTP(ww, r)
-
-			duration := time.Since(start)
-			// Note: Metrics storage is planned. For now, duration is available for logging.
-			// Consider integrating Prometheus or another metrics system.
-			_ = duration
-			_ = ww.statusCode
 		})
 	}
 }
