@@ -268,6 +268,7 @@ type MetaDefinition struct {
 	Proxy             bool
 	Abstract          bool
 	Managed           bool
+	Extends           string
 	// ... other Meta options
 }
 

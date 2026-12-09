@@ -8,6 +8,7 @@ import (
 
 	codegen "github.com/gosaz-dev/gosaz/codegen"
 	"github.com/gosaz-dev/gosaz/db/migrate/core"
+	"github.com/gosaz-dev/gosaz/schema"
 )
 
 func TestApplyRejectsUnhandledChanges(t *testing.T) {
@@ -150,5 +151,39 @@ func TestLoadReplaysOnlyUpInNumericOrder(t *testing.T) {
 	}
 	if len(schema.Tables) != 1 || schema.Tables["books"] == nil || schema.Tables["books"].Columns["title"] == nil {
 		t.Fatalf("unexpected schema: %+v", schema.Tables)
+	}
+}
+
+func TestLoadReplaysExtendableTableAddColumn(t *testing.T) {
+	dir := writeMigrations(t, map[string]string{
+		"000001_user_phone.sql": `ALTER TABLE users ADD COLUMN phone VARCHAR(255);`,
+	})
+	loaded, err := LoadStateFromFiles(dir)
+	if err != nil {
+		t.Fatalf("LoadStateFromFiles failed: %v", err)
+	}
+	users := loaded.Tables["users"]
+	if users == nil || users.Columns["phone"] == nil {
+		t.Fatalf("expected users table with phone column, got: %+v", loaded.Tables)
+	}
+	if users.Extends != schema.ExtendsIdentityUser {
+		t.Fatalf("users.Extends = %q, want %q", users.Extends, schema.ExtendsIdentityUser)
+	}
+	defs := loaded.ToModelDefinitions()
+	if len(defs) != 1 {
+		t.Fatalf("len(defs) = %d, want 1", len(defs))
+	}
+	if defs[0].Meta.Extends != schema.ExtendsIdentityUser {
+		t.Fatalf("Meta.Extends = %q, want %q", defs[0].Meta.Extends, schema.ExtendsIdentityUser)
+	}
+}
+
+func TestLoadRejectsUnknownTableAddColumn(t *testing.T) {
+	dir := writeMigrations(t, map[string]string{
+		"000001_unknown.sql": `ALTER TABLE unknown ADD COLUMN x TEXT;`,
+	})
+	_, err := LoadStateFromFiles(dir)
+	if err == nil {
+		t.Fatalf("expected error for ALTER TABLE unknown ADD COLUMN x, got nil")
 	}
 }

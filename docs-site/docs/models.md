@@ -218,6 +218,37 @@ func (Product) Meta() schema.Meta {
 
 `saz makemigrations` extracts literal `schema.Index`, `schema.IndexOn`, `schema.UniqueIndexOn`, `UniqueTogether`, and literal `schema.Constraint` entries; runtime-only helpers such as `schema.GINIndex`, `schema.GiSTIndex`, `schema.Check`, `schema.UniqueOn`, and `schema.BuildMeta` are ignored by the migration extractor. See [Field and schema reference](./reference/fields.md#schemameta-reference) for the complete `Meta` and helper table.
 
+### Extending the built-in user
+
+To add app-specific columns to the framework's built-in `users` table, set `Extends: schema.ExtendsIdentityUser` in `Meta()`:
+
+```go
+package auth
+
+import "github.com/gosaz-dev/gosaz/schema"
+
+type User struct {
+	UserGenerated
+}
+
+func (User) Fields() []schema.Field {
+	return []schema.Field{
+		schema.StringField("phone", schema.Optional()),
+	}
+}
+
+func (User) Meta() schema.Meta {
+	return schema.Meta{Extends: schema.ExtendsIdentityUser}
+}
+```
+
+`saz generate` embeds `identitymodels.User` in `UserGenerated` instead of `schema.BaseSchema` and binds the generated manager to the `users` table. Extending models must follow these rules:
+
+- Only `schema.ExtendsIdentityUser` (`"identity.User"`) is supported, targeting table `users`. Leave `TableName` empty or set it to `"users"`.
+- Extra fields must not reuse any base column name from `identity/models.User` (such as `id`, `username`, `email`, or `phone_number`).
+- Every extra field must be nullable (omit `schema.Required()` or pass `schema.Optional()`) or declare a default (`schema.Default(...)`, `schema.DBDefault(...)`, `schema.AutoNow()`, or `schema.AutoNowAdd()`), because it is added to an existing table.
+- Relations on an extending model are supported.
+
 ## Validation and `Clean`
 
 Validation runs in two layers:

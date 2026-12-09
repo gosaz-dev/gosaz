@@ -13,6 +13,7 @@ import (
 	"github.com/gosaz-dev/gosaz/db/migrate/core"
 	"github.com/gosaz-dev/gosaz/db/migrate/parse"
 	"github.com/gosaz-dev/gosaz/db/migrate/sql"
+	"github.com/gosaz-dev/gosaz/schema"
 	"github.com/gosaz-dev/gosaz/utils"
 )
 
@@ -143,24 +144,45 @@ func (d *Detector) detectChanges(current, previous []*generator.ModelDefinition,
 	// Detect newly created tables in FK topological order (parents first, alphabetical ties).
 	for _, tableName := range orderTablesByForeignKeys(newTables, current, false) {
 		currentDef := newTables[tableName]
-		// New table - create table and add all indexes/foreign keys
-		changes = append(changes, &core.CreateTable{Table: currentDef})
-
-		// Add table and column comments for new table on drivers that support them.
-		if d.supportsComments() {
-			if comment := commentPtr(currentDef.Meta.TableComment); comment != nil {
-				changes = append(changes, &core.SetTableComment{
-					Table:   tableName,
-					Comment: comment,
-				})
-			}
+		if currentDef.Meta.Extends != "" {
 			for _, field := range currentDef.Fields {
-				if comment := commentPtr(fieldComment(field)); comment != nil {
-					changes = append(changes, &core.SetColumnComment{
+				if unique, _ := field.Options["unique"].(bool); d.driver.IsSQLite() && unique {
+					// Keep the backing index name when the generator applies this
+					// change directly to its cached state.
+					field.Options = maps.Clone(field.Options)
+					field.Options[core.SQLiteFieldUniqueIndexOption] = sql.SQLiteFieldUniqueIndexName(tableName, field)
+				}
+				changes = append(changes, &core.AddColumn{Table: tableName, Column: field})
+				if d.supportsComments() {
+					if comment := commentPtr(fieldComment(field)); comment != nil {
+						changes = append(changes, &core.SetColumnComment{
+							Table:   tableName,
+							Column:  fieldPhysicalColumnName(field),
+							Comment: comment,
+						})
+					}
+				}
+			}
+		} else {
+			// New table - create table and add all indexes/foreign keys
+			changes = append(changes, &core.CreateTable{Table: currentDef})
+
+			// Add table and column comments for new table on drivers that support them.
+			if d.supportsComments() {
+				if comment := commentPtr(currentDef.Meta.TableComment); comment != nil {
+					changes = append(changes, &core.SetTableComment{
 						Table:   tableName,
-						Column:  fieldPhysicalColumnName(field),
 						Comment: comment,
 					})
+				}
+				for _, field := range currentDef.Fields {
+					if comment := commentPtr(fieldComment(field)); comment != nil {
+						changes = append(changes, &core.SetColumnComment{
+							Table:   tableName,
+							Column:  fieldPhysicalColumnName(field),
+							Comment: comment,
+						})
+					}
 				}
 			}
 		}
@@ -209,9 +231,43 @@ func (d *Detector) detectChanges(current, previous []*generator.ModelDefinition,
 		}
 	}
 	for _, tableName := range orderTablesByForeignKeys(droppedTables, previous, true) {
+		prevDef := droppedTables[tableName]
+		if prevDef != nil && prevDef.Meta.Extends != "" {
+			fkChanges, err := d.detectForeignKeyChanges(tableName, &generator.ModelDefinition{}, prevDef, previous)
+			if err != nil {
+				return nil, err
+			}
+			changes = append(changes, fkChanges...)
+
+			constraintChanges, err := d.detectConstraintChanges(tableName, nil, prevDef.Meta.Constraints)
+			if err != nil {
+				return nil, err
+			}
+			changes = append(changes, constraintChanges...)
+
+			indexChanges, err := d.detectIndexChanges(tableName, nil, effectiveIndexes(tableName, prevDef))
+			if err != nil {
+				return nil, err
+			}
+			changes = append(changes, indexChanges...)
+
+			prevFields := make(map[string]generator.FieldDefinition, len(prevDef.Fields))
+			for _, field := range prevDef.Fields {
+				prevFields[field.Name] = field
+			}
+			for _, name := range sortedKeys(prevFields) {
+				field := prevFields[name]
+				changes = append(changes, &core.DropColumn{
+					Table:      tableName,
+					ColumnName: name,
+					Column:     &field,
+				})
+			}
+			continue
+		}
 		changes = append(changes, &core.DropTable{
 			Table:      tableName,
-			Definition: droppedTables[tableName],
+			Definition: prevDef,
 		})
 	}
 
@@ -897,6 +953,11 @@ func sortedKeys[V any](m map[string]V) []string {
 
 // getTableName gets the table name from a model definition
 func getTableName(def *generator.ModelDefinition) string {
+	if def.Meta.Extends != "" {
+		if table, ok := schema.ExtendableTables[def.Meta.Extends]; ok {
+			return table
+		}
+	}
 	if def.Meta.TableName != "" {
 		return def.Meta.TableName
 	}

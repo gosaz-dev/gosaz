@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/gosaz-dev/gosaz/db/migrate/core"
+	"github.com/gosaz-dev/gosaz/schema"
 )
 
 // InMemoryState is an in-memory implementation of StateManager
@@ -182,10 +183,31 @@ func (s *InMemoryState) applyCreateTable(c *core.CreateTable) error {
 	return nil
 }
 
+func extendableModelForTable(tableName string) (string, bool) {
+	for model, table := range schema.ExtendableTables {
+		if table == tableName {
+			return model, true
+		}
+	}
+	return "", false
+}
+
 func (s *InMemoryState) applyAddColumn(c *core.AddColumn) error {
 	table, exists := s.state.Tables[c.Table]
 	if !exists {
-		return fmt.Errorf("table %s does not exist", c.Table)
+		extends, ok := extendableModelForTable(c.Table)
+		if !ok {
+			return fmt.Errorf("table %s does not exist", c.Table)
+		}
+		table = &TableState{
+			Name:        c.Table,
+			Extends:     extends,
+			Columns:     make(map[string]*ColumnState),
+			Indexes:     make(map[string]*IndexState),
+			ForeignKeys: make(map[string]*ForeignKeyState),
+			Constraints: make(map[string]*ConstraintState),
+		}
+		s.state.Tables[c.Table] = table
 	}
 
 	options := maps.Clone(c.Column.Options)

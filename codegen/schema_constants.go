@@ -36,6 +36,8 @@ func (p *ASTParser) schemaConstantString(expr ast.Expr) (string, bool) {
 		return string(schema.ConstraintTypeForeignKey), true
 	case "ConstraintTypeExclusion":
 		return string(schema.ConstraintTypeExclusion), true
+	case "ExtendsIdentityUser":
+		return schema.ExtendsIdentityUser, true
 	default:
 		return "", false
 	}

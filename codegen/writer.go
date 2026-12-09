@@ -13,6 +13,7 @@ import (
 	"strings"
 	"text/template"
 
+	"github.com/gosaz-dev/gosaz/schema"
 	"github.com/gosaz-dev/gosaz/utils"
 )
 
@@ -67,8 +68,12 @@ func (w *Writer) renderCombined(definitions []*ModelDefinition) ([]byte, error) 
 	if err := validateTypedFields(definitions); err != nil {
 		return nil, err
 	}
+	if err := ValidateExtends(definitions); err != nil {
+		return nil, err
+	}
 	needsTime := usesTimePackage(definitions)
-	imports, err := allocateGoImports(definitions, needsTime)
+	needsIdentityModels := usesIdentityModelsPackage(definitions)
+	imports, err := allocateGoImports(definitions, needsTime, needsIdentityModels)
 	if err != nil {
 		return nil, err
 	}
@@ -83,6 +88,9 @@ func (w *Writer) renderCombined(definitions []*ModelDefinition) ([]byte, error) 
 		"SchemaRelationExpr": schemaRelationExpression,
 		"FieldTag":           generatedFieldTag,
 		"Quote":              strconv.Quote,
+		"EffectiveTableName": effectiveTableName,
+		"MetaTableName":      metaTableName,
+		"ExtendsExpr":        extendsConstExpr,
 	})
 
 	t, err = t.Parse(combinedTemplate)
@@ -93,10 +101,11 @@ func (w *Writer) renderCombined(definitions []*ModelDefinition) ([]byte, error) 
 	// Prepare template data
 	stdlibImports, thirdPartyImports := splitGoImports(needsTime, imports.specs)
 	data := map[string]interface{}{
-		"Package":           packageName,
-		"Models":            imports.definitions,
-		"StdlibImports":     stdlibImports,
-		"ThirdPartyImports": thirdPartyImports,
+		"Package":                   packageName,
+		"Models":                    imports.definitions,
+		"StdlibImports":             stdlibImports,
+		"ThirdPartyImports":         thirdPartyImports,
+		"NeedsIdentityModelsImport": needsIdentityModels,
 	}
 
 	contents, err := executeTemplate(t, data)
@@ -369,6 +378,49 @@ func usesTimePackage(definitions []*ModelDefinition) bool {
 		}
 	}
 	return false
+}
+
+func usesIdentityModelsPackage(definitions []*ModelDefinition) bool {
+	for _, def := range definitions {
+		if def != nil && def.Meta.Extends == schema.ExtendsIdentityUser {
+			return true
+		}
+	}
+	return false
+}
+
+func effectiveTableName(def *ModelDefinition) string {
+	if def != nil && def.Meta.Extends != "" {
+		if table, ok := schema.ExtendableTables[def.Meta.Extends]; ok {
+			return table
+		}
+	}
+	if def != nil && def.Meta.TableName != "" {
+		return def.Meta.TableName
+	}
+	if def == nil {
+		return ""
+	}
+	return utils.ToSnake(def.Name) + "s"
+}
+
+func metaTableName(def *ModelDefinition) string {
+	if def != nil && def.Meta.Extends != "" {
+		if table, ok := schema.ExtendableTables[def.Meta.Extends]; ok {
+			return table
+		}
+	}
+	if def == nil {
+		return ""
+	}
+	return def.Meta.TableName
+}
+
+func extendsConstExpr(extends string) string {
+	if extends == schema.ExtendsIdentityUser {
+		return "schema.ExtendsIdentityUser"
+	}
+	return strconv.Quote(extends)
 }
 
 // WriteAPI writes editable REST API code to api.go if it does not already exist.

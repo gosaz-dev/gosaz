@@ -12,6 +12,7 @@ type SchemaState struct {
 // TableState represents the state of a single table
 type TableState struct {
 	Name        string
+	Extends     string
 	Comment     string
 	Columns     map[string]*ColumnState
 	Indexes     map[string]*IndexState

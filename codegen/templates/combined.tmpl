@@ -11,6 +11,9 @@ import (
 {{- range .ThirdPartyImports}}
 	{{.}}
 {{- end}}
+{{- if .NeedsIdentityModelsImport}}
+	identitymodels "github.com/gosaz-dev/gosaz/identity/models"
+{{- end}}
 	"github.com/gosaz-dev/gosaz/orm"
 	"github.com/gosaz-dev/gosaz/schema"
 	validate "github.com/gosaz-dev/gosaz/validate"
@@ -20,7 +23,11 @@ import (
 {{- $modelName := .Name }}
 // {{.Name}}Generated struct definition
 type {{.Name}}Generated struct {
+{{- if .Meta.Extends }}
+	identitymodels.User
+{{- else }}
 	schema.BaseSchema
+{{- end }}
 {{- range .Fields }}
 	{{ .Name | ToPascal }} {{ .GoType }} `{{ FieldTag . }}`
 {{- end }}
@@ -46,7 +53,11 @@ func ({{.Name}}Generated) Relations() []schema.Relation {
 
 // Meta returns the table metadata for {{.Name}}.
 func ({{.Name}}Generated) Meta() schema.Meta {
+{{- if .Meta.Extends }}
+	return schema.Meta{TableName: {{ Quote (MetaTableName .) }}, Extends: {{ ExtendsExpr .Meta.Extends }}}
+{{- else }}
 	return schema.Meta{TableName: {{ Quote .Meta.TableName }}}
+{{- end }}
 }
 
 // Validate validates the {{ .Name }} model
@@ -55,14 +66,11 @@ func (m *{{ .Name }}) Validate() error {
 	return validate.ValidateModel(validator, m)
 }
 
+{{- $tableName := EffectiveTableName . }}
+
 // {{ .Name }}Objects provides type-safe operations for {{ .Name }}
 // Uses generic orm.Manager[{{ .Name }}] and orm.BaseQuerySet[{{ .Name }}]
-var {{ .Name }}Objects = orm.MustNewManager[{{ .Name }}]("{{ if .Meta.TableName }}{{ .Meta.TableName }}{{ else }}{{ .Name | ToSnake }}s{{ end }}")
-
-{{- $tableName := .Meta.TableName }}
-{{- if not $tableName }}
-	{{- $tableName = (printf "%ss" (.Name | ToSnake)) }}
-{{- end }}
+var {{ .Name }}Objects = orm.MustNewManager[{{ .Name }}]("{{ $tableName }}")
 
 // {{.Name}}Fields provides type-safe field access for {{.Name}}
 type {{.Name}}Fields struct {
