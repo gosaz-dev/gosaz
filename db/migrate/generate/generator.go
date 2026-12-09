@@ -500,20 +500,5 @@ func getNextVersion(migrationsDir string) (string, error) {
 
 // getTableNameFromDef gets the table name from a model definition (helper)
 func getTableNameFromDef(def *codegen.ModelDefinition) string {
-	if def.Meta.TableName != "" {
-		return def.Meta.TableName
-	}
-	return fmt.Sprintf("%ss", toSnakeCaseFromDef(def.Name))
-}
-
-// toSnakeCaseFromDef converts CamelCase to snake_case (helper)
-func toSnakeCaseFromDef(s string) string {
-	var result []rune
-	for i, r := range s {
-		if i > 0 && r >= 'A' && r <= 'Z' {
-			result = append(result, '_')
-		}
-		result = append(result, r)
-	}
-	return string(result)
+	return getTableName(def)
 }

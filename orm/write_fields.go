@@ -136,7 +136,7 @@ func touchAutoNow(instance interface{}, now time.Time) {
 	if !ok {
 		return
 	}
-	for _, field := range schemaInstance.Fields() {
+	for _, field := range schema.FieldsOf(schemaInstance) {
 		if !field.AutoNow {
 			continue
 		}
@@ -210,7 +210,7 @@ func ApplyDefaults(instance interface{}) error {
 	if !ok {
 		return fmt.Errorf("instance must implement schema.Schema")
 	}
-	for _, field := range schemaInstance.Fields() {
+	for _, field := range schema.FieldsOf(schemaInstance) {
 		// A database function default (now(), gen_random_uuid(), ...) is
 		// evaluated by the database when Create leaves the column out.
 		if field.Default == nil || schema.IsDatabaseFunctionDefault(field.Default) {

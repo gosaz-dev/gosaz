@@ -174,7 +174,7 @@ func BuildModelSchema(schemaInstance schema.Schema) (*ModelSchema, error) {
 	}
 
 	// Build fields from schema
-	fields := schemaInstance.Fields()
+	fields := schema.FieldsOf(schemaInstance)
 	for _, field := range fields {
 		fieldInfo := FieldInfo{
 			Name:       field.Name,

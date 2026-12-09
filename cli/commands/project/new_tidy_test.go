@@ -50,7 +50,8 @@ func TestNewRunsGoModTidyInProjectDir(t *testing.T) {
 		"--path", filepath.Join(t.TempDir(), "sample2"), "--template", "simple", "--database", "sqlite", "--docker=false",
 	}, "sample2")
 	require.NotContains(t, out, "go mod tidy")
-	require.Contains(t, out, "saz makemigrations initial --auto --models ./app")
+	require.Contains(t, out, "saz makemigrations")
+	require.NotContains(t, out, "--auto")
 }
 
 func TestNewSkipTidyDoesNotRunGoModTidy(t *testing.T) {
@@ -67,7 +68,8 @@ func TestNewSkipTidyDoesNotRunGoModTidy(t *testing.T) {
 
 	require.False(t, called, "--skip-tidy must not run go mod tidy")
 	require.Contains(t, out, "go mod tidy")
-	require.Contains(t, out, "saz makemigrations initial --auto --models ./app")
+	require.Contains(t, out, "saz makemigrations")
+	require.NotContains(t, out, "--auto")
 
 	// Skipped tidy is the first step after cd.
 	cd := strings.Index(out, "cd "+path)

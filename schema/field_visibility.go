@@ -27,7 +27,7 @@ func NonSerializableFieldNames(model any) []string {
 	}
 	var names []string
 	seen := make(map[string]bool)
-	for _, field := range definition.Fields() {
+	for _, field := range FieldsOf(definition) {
 		if field.Serialize {
 			continue
 		}
@@ -112,7 +112,7 @@ func OperationOnlyFieldNames(model any) []string {
 	}
 
 	if definition != nil {
-		for _, field := range definition.Fields() {
+		for _, field := range FieldsOf(definition) {
 			isOpOnly := field.OperationOnly
 			if !isOpOnly {
 				for _, exp := range explicit {

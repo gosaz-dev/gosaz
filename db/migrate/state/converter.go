@@ -35,6 +35,7 @@ func (s *SchemaState) ToModelDefinitions() []*generator.ModelDefinition {
 			Relations: []generator.RelationDefinition{},
 			Meta: generator.MetaDefinition{
 				TableName:    tableState.Name,
+				Extends:      tableState.Extends,
 				TableComment: tableState.Comment,
 				Indexes:      []generator.IndexDefinition{},
 				Constraints:  []generator.ConstraintDefinition{},

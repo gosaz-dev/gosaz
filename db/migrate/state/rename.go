@@ -87,9 +87,9 @@ func (s *InMemoryState) applyRenameColumn(c *core.RenameColumn) {
 }
 
 func (s *InMemoryState) applyRenameConstraint(c *core.RenameConstraint) error {
-	table := s.state.Tables[c.Table]
-	if table == nil {
-		return fmt.Errorf("table %s does not exist", c.Table)
+	table, err := s.tableForChange(c.Table)
+	if err != nil {
+		return err
 	}
 	if constraint := table.Constraints[c.OldName]; constraint != nil {
 		delete(table.Constraints, c.OldName)

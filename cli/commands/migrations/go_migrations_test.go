@@ -36,7 +36,7 @@ func TestSharedLedgerFlagsPresentOnAllCommands(t *testing.T) {
 
 func TestMakeMigrationsGoAndVersionNumbering(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "migrations")
-	out, err := runMigrateCommand(t, NewMakeMigrationsCommand().Definition(), "--path", dir, "initial")
+	out, err := runMigrateCommand(t, NewMakeMigrationsCommand().Definition(), "--path", dir, "--empty", "initial")
 	require.NoError(t, err, out)
 	require.FileExists(t, filepath.Join(dir, "000001_initial.sql"))
 
@@ -58,7 +58,7 @@ func TestMakeMigrationsGoAndVersionNumbering(t *testing.T) {
 	require.Contains(t, string(goSrc), "NewGoMigration(2, \"backfill_users\"")
 	require.Contains(t, string(goSrc), "WithGoDown(")
 
-	out, err = runMigrateCommand(t, NewMakeMigrationsCommand().Definition(), "--path", dir, "next_sql")
+	out, err = runMigrateCommand(t, NewMakeMigrationsCommand().Definition(), "--path", dir, "--empty", "next_sql")
 	require.NoError(t, err, out)
 	require.FileExists(t, filepath.Join(dir, "000003_next_sql.sql"))
 }

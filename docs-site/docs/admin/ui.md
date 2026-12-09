@@ -110,15 +110,36 @@ func (*ReportsPlugin) GetMenuItems() []core.MenuItem {
 
 | Field | Type | Default (`DefaultUIConfig`) | Effect |
 | :--- | :--- | :--- | :--- |
-| `Source` | `admin.UISource` | `admin.UISourceEmbedded` | Selects embedded (`EmbedFS`), static (`StaticDir`), or external UI. |
+| `Source` | `admin.UISource` | `admin.UISourceEmbedded` | Selects embedded (`EmbedFS`), static (`StaticDir`), or external (`ExternalURL`) UI. |
 | `StaticDir` | `string` | `""` | Local directory used when `Source == UISourceStatic`. |
 | `EmbedFS` | `fs.FS` | `ui.GetFS()` | Embedded filesystem used when `Source == UISourceEmbedded`. |
 | `Prefix` | `string` | `""` | Public mount path (for example `"/admin"`). |
+| `ExternalURL` | `string` | `""` | Local dev server URL (for example `"http://localhost:3000"`) proxied when `Source == UISourceExternal`. |
 
 Notes:
 
-- `Source`: `UISourceEmbedded` serves `EmbedFS`; `UISourceStatic` serves `StaticDir` from disk. `UISourceExternal` exists as a constant, but `Site.Handler()` mounts no UI handler when it is selected (use it when a separate server such as Vite serves the frontend).
+- `Source`: `UISourceEmbedded` serves `EmbedFS`; `UISourceStatic` serves `StaticDir` from disk; `UISourceExternal` reverse-proxies UI requests (with the full prefix) to a local dev server at `ExternalURL` without the admin CSP header so Vite HMR works. `Site.Handler()` panics at startup if `ExternalURL` is empty, does not use `http` or `https`, or does not point to `localhost` or a loopback IP.
 - `Prefix`: `Site.Handler()` rewrites `"/admin/"` asset references in `index.html` and injects `<meta name="gosaz-admin-prefix" content="...">`.
+
+## Developing the admin UI
+
+To work on the React admin frontend with hot reload:
+
+1. Start the Vite dev server in `admin/ui/web`:
+   ```bash
+   cd admin/ui/web
+   npm run dev
+   ```
+2. Enable debug mode and point your app at the dev server in config:
+   ```yaml
+   app:
+     debug: true
+   admin:
+     ui_dev_url: http://localhost:3000
+   ```
+3. Run your Go application and open the admin URL. UI requests are proxied to Vite while `/api/...` routes continue to be served by the Go admin router.
+
+`UISourceExternal` only accepts `http` or `https` URLs pointing to `localhost` or a loopback IP (`127.0.0.1`, `::1`), and scaffolded apps ignore `admin.ui_dev_url` when `app.debug` is `false`.
 
 ## Next
 

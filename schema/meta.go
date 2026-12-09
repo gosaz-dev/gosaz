@@ -105,6 +105,7 @@ type Meta struct {
 	TableComment        string            // Table comment/description
 	TableOptions        map[string]string // Table-specific options (e.g., ENGINE for MySQL)
 	OperationOnlyFields []string          // Fields that can only be changed by authorized operations
+	Extends             string            // framework model whose table this model extends; only ExtendsIdentityUser is supported
 }
 
 // DefaultMeta returns a Meta with sensible defaults

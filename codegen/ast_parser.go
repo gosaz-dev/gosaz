@@ -178,6 +178,9 @@ func (p *ASTParser) ParseDirectory(dir string) ([]*ModelDefinition, error) {
 	if err := ValidateRelationColumns(definitions); err != nil {
 		return nil, err
 	}
+	if err := ValidateExtends(definitions); err != nil {
+		return nil, err
+	}
 	return definitions, nil
 }
 
@@ -405,6 +408,7 @@ func (p *ASTParser) extractModelDefinition(packageName string, typeSpec *ast.Typ
 	}
 
 	p.reportUndeclaredStructFields(def, typeSpec, structType, fieldsMethod)
+	p.reportExtendsDiagnostics(def, metaMethod, fieldsMethod)
 
 	return def, nil
 }

@@ -58,7 +58,7 @@ func (ts *TypedSerializer[T]) SchemaMetadata() SchemaMetadata {
 	if ts == nil || isNilValue(ts.schema) {
 		return metadata
 	}
-	for _, field := range ts.schema.Fields() {
+	for _, field := range schema.FieldsOf(ts.schema) {
 		maxLength := 0
 		if field.MaxLength != nil {
 			maxLength = *field.MaxLength

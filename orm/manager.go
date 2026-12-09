@@ -678,7 +678,7 @@ func (m *Manager[T]) autoNowFieldNames() []string {
 		return nil
 	}
 	var names []string
-	for _, field := range schemaInstance.Fields() {
+	for _, field := range schema.FieldsOf(schemaInstance) {
 		if field.AutoNow {
 			names = append(names, field.Name)
 		}
@@ -726,7 +726,7 @@ func (m *Manager[T]) getID(instance *T) (int64, error) {
 	var idValue interface{}
 	var err error
 	if modelSchema, ok := any(instance).(schema.Schema); ok {
-		for _, field := range modelSchema.Fields() {
+		for _, field := range schema.FieldsOf(modelSchema) {
 			if field.PrimaryKey {
 				idValue, err = getSchemaFieldValue(instance, field)
 				break
@@ -901,7 +901,7 @@ func (m *Manager[T]) validateConstraints(instance *T, creating bool) error {
 		}
 	}
 	if s, ok := any(instance).(schema.Schema); ok && schemaConstraintValidator != nil {
-		if err := schemaConstraintValidator(instance, ValidationFields(instance, s.Fields(), creating)); err != nil {
+		if err := schemaConstraintValidator(instance, ValidationFields(instance, schema.FieldsOf(s), creating)); err != nil {
 			return fmt.Errorf("schema model validation failed: %w", err)
 		}
 	}

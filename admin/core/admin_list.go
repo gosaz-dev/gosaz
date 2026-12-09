@@ -135,7 +135,7 @@ func (a *Admin[T]) normalizeTemporalDateLookup(fieldName, lookup string, value i
 
 	var fieldType schema.FieldType
 	found := false
-	for _, field := range a.schema.Fields() {
+	for _, field := range schema.FieldsOf(a.schema) {
 		if field.Name == fieldName {
 			fieldType = field.Type
 			found = true
@@ -324,7 +324,7 @@ func (a *Admin[T]) orderableFields() map[string]bool {
 func OrderableSchemaFields(s schema.Schema) map[string]bool {
 	fields := map[string]bool{"id": true, "pk": true}
 	if s != nil {
-		for _, field := range s.Fields() {
+		for _, field := range schema.FieldsOf(s) {
 			if IsSafeOrderField(field.Name) {
 				fields[field.Name] = true
 			}

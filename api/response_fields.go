@@ -25,7 +25,7 @@ func NonEditableFields(model interface{}) []string {
 		return nil
 	}
 	if s, ok := model.(schema.Schema); ok {
-		return nonEditableFromFields(model, s.Fields())
+		return nonEditableFromFields(model, schema.FieldsOf(s))
 	}
 	// Handle a non-pointer model whose pointer implements schema.Schema.
 	v := reflect.ValueOf(model)
@@ -33,7 +33,7 @@ func NonEditableFields(model interface{}) []string {
 		ptr := reflect.New(v.Type())
 		ptr.Elem().Set(v)
 		if s, ok := ptr.Interface().(schema.Schema); ok {
-			return nonEditableFromFields(ptr.Interface(), s.Fields())
+			return nonEditableFromFields(ptr.Interface(), schema.FieldsOf(s))
 		}
 	}
 	return nil

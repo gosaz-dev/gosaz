@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/gosaz-dev/gosaz/admin/core"
+	identitymodels "github.com/gosaz-dev/gosaz/identity/models"
 	"github.com/gosaz-dev/gosaz/orm"
 	"github.com/gosaz-dev/gosaz/schema"
 	"github.com/stretchr/testify/assert"
@@ -586,5 +587,33 @@ func TestValidateConfig_SortableByRejectsUnsafeSchemaField(t *testing.T) {
 	err = validateConfig(&core.Config[unsafeFieldSchema]{
 		SortableBy: []core.Field{Computed("id"), Computed("pk"), Computed("good_field")},
 	}, unsafeFieldSchema{})
+	require.NoError(t, err)
+}
+
+type validateTestExtUser struct {
+	identitymodels.User
+	Phone *string `db:"phone" json:"phone"`
+}
+
+func (validateTestExtUser) Meta() schema.Meta {
+	return schema.Meta{
+		TableName: "users",
+		Extends:   schema.ExtendsIdentityUser,
+	}
+}
+
+func (validateTestExtUser) Fields() []schema.Field {
+	return []schema.Field{
+		schema.StringField("phone"),
+	}
+}
+
+func TestValidateConfig_ExtendedIdentityUserIncludesBaseFields(t *testing.T) {
+	err := validateConfig(&core.Config[validateTestExtUser]{
+		ListDisplay: []core.Field{
+			orm.NewField[string]("email", "users"),
+			orm.NewField[string]("phone", "users"),
+		},
+	}, validateTestExtUser{})
 	require.NoError(t, err)
 }

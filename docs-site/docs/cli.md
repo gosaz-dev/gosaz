@@ -88,13 +88,13 @@ Pass `--api` to write an editable `api.go` with serializers, a ViewSet, and rout
 Generate a sequential SQL migration from your models with `saz makemigrations`, then preview and apply pending streams with `saz migrate`:
 
 ```bash
-saz makemigrations initial --auto --models ./app --with-down
+saz makemigrations --with-down
 saz migrate status
 saz migrate up --dry-run
 saz migrate up
 ```
 
-For a multi-app project, pass the parent `--models` directory that covers all apps so sibling tables are not diffed as removals. See [Migrations](./migrations.md) for all `makemigrations` modes, `saz migrate` subcommands (`to`, `rollback`, `show`, `lint`, `recover`, `baseline`, `identity`), ledger streams, and flags, and [CLI reference](./reference/cli.md) for every flag signature.
+By default, `saz makemigrations` scans `./app` (or `apps.dir` from config) so all apps in a multi-app project are included together and sibling tables are not diffed as removals; override the root with `--models` when needed. See [Migrations](./migrations.md) for all `makemigrations` modes, `saz migrate` subcommands (`to`, `rollback`, `show`, `lint`, `recover`, `baseline`, `identity`), ledger streams, and flags, and [CLI reference](./reference/cli.md) for every flag signature.
 
 ## Superusers, dev server, and local checks
 
@@ -104,7 +104,7 @@ Create a staff superuser in the identity tables with `saz createsuperuser`:
 saz createsuperuser
 ```
 
-`saz createsuperuser` writes a superuser through `identity.SetupIdentitySystem`. Admin login uses that account only when your app wires an identity-backed login authenticator; the default `saz new` scaffold uses `GOSAZ_ADMIN_USERNAME` and `GOSAZ_ADMIN_PASSWORD` instead. If the database has no `users` table yet, the command fails before prompting with `users table not found: run "saz auth", then "saz makemigrations auth --auto --models ./app" and "saz migrate up" before creating a superuser`.
+`saz createsuperuser` writes a superuser through `identity.SetupIdentitySystem`. Admin login uses that account only when your app wires an identity-backed login authenticator; the default `saz new` scaffold uses `GOSAZ_ADMIN_USERNAME` and `GOSAZ_ADMIN_PASSWORD` instead. If the database has no `users` table yet, the command fails before prompting with `users table not found: run "saz auth", then "saz makemigrations" and "saz migrate up" before creating a superuser`.
 
 Run the local server from the project root:
 
@@ -120,10 +120,6 @@ Other development commands:
 - `saz check`: runs `go vet` by default, with optional `--staticcheck`, `--golangci-lint`, or `--all`.
 - `saz shell`: starts an interactive prompt with `help`, `history`, `clear`, `models` (parses project models from AST), and `dbinfo` (prints database config).
 - `--as <username>`: persistent root flag that resolves an existing identity user into the command context for CLI commands built on `cli/core.OperationCommand`.
-
-## Reserved flags
-
-- `saz makemigrations --verbose`: reserved flag with no effect.
 
 ## Next
 

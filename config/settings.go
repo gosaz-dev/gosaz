@@ -96,6 +96,7 @@ type AdminSettings struct {
 	Title       string
 	HeaderTitle string
 	SiteName    string
+	UIDevURL    string
 	Enabled     bool
 }
 
@@ -191,6 +192,7 @@ func LoadSettings(cfg *Config) *Settings {
 			Title:       cfg.GetString("admin.title", "gosaz Admin"),
 			HeaderTitle: cfg.GetString("admin.header_title", "gosaz"),
 			SiteName:    cfg.GetString("admin.site_name", "gosaz"),
+			UIDevURL:    cfg.GetString("admin.ui_dev_url", ""),
 		},
 		Logging: LoggingSettings{
 			Level:   cfg.GetString("logging.level", "info"),
