@@ -17,10 +17,6 @@ Command-line interface for the Gosaz framework
 saz
 ```
 
-| Name | Shorthand | Type | Default | Usage |
-| --- | --- | --- | --- | --- |
-| `--as` |  | `string` |  | run business commands as an existing username |
-
 ## `saz add`
 
 Add components to your project

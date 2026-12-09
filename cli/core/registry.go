@@ -1,13 +1,10 @@
 package core
 
 import (
-	"context"
 	"fmt"
 	"sync"
 
 	"github.com/gosaz-dev/gosaz/config"
-	"github.com/gosaz-dev/gosaz/db"
-	"github.com/gosaz-dev/gosaz/identity/repository"
 	"github.com/spf13/cobra"
 )
 
@@ -104,7 +101,6 @@ func (r *Registry) BuildRootCommand() *cobra.Command {
 		Long:          "Command-line interface for the Gosaz framework",
 		SilenceErrors: true,
 	}
-	rootCmd.PersistentFlags().String("as", "", "run business commands as an existing username")
 	cfg := config.NewConfig()
 
 	// Add all standalone commands
@@ -167,17 +163,6 @@ func commandRunE(cmd Command, cfg *config.Config) func(*cobra.Command, []string)
 
 		ctx := NewContextWithConfig(cfg)
 		ctx.Cmd = c
-		username, err := c.Flags().GetString("as")
-		if err == nil && username != "" {
-			database, err := db.NewDBFromConfig(ctx.Config)
-			if err != nil {
-				return fmt.Errorf("open database to resolve --as user: %w", err)
-			}
-			defer database.Close()
-			if err := ctx.AssumeUser(context.Background(), repository.NewUserRepository(database), username); err != nil {
-				return err
-			}
-		}
 		return cmd.Execute(ctx, args)
 	}
 }
