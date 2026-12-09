@@ -9,6 +9,7 @@ import (
 type Settings struct {
 	Admin    AdminSettings
 	App      AppSettings
+	Auth     AuthSettings
 	Security SecuritySettings
 	Server   ServerSettings
 	Database DatabaseSettings
@@ -22,6 +23,11 @@ type AppSettings struct {
 	Env     string
 	Version string
 	Debug   bool
+}
+
+// AuthSettings contains authentication settings
+type AuthSettings struct {
+	UserModel string
 }
 
 // ServerSettings contains HTTP server settings
@@ -136,6 +142,9 @@ func LoadSettings(cfg *Config) *Settings {
 			Env:     cfg.GetString("app.env", "development"),
 			Debug:   cfg.GetBool("app.debug", false),
 			Version: cfg.GetString("app.version", "0.1.0"),
+		},
+		Auth: AuthSettings{
+			UserModel: cfg.GetString("auth.user_model", ""),
 		},
 		Server: ServerSettings{
 			Host:            cfg.GetString("server.host", "localhost"),

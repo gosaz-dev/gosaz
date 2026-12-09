@@ -103,7 +103,7 @@ Types in `server/health.go`: `HealthChecker` (`CheckHealth(ctx context.Context) 
 
 ### Idempotency stores (`api/errors`)
 
-Types in `api/errors/idempotency.go` and `api/errors/idempotency_stores.go`: `IdempotencyStore` (`Get`, `Set`, `Delete`), `CachedResponse`, `InMemoryStore`, `DatabaseStore`. `RedisStore` is an unsupported stub.
+Types in `api/errors/idempotency.go` and `api/errors/idempotency_stores.go`: `IdempotencyStore` (`Get`, `Set`, `Delete`), `CachedResponse`, `InMemoryStore`, `DatabaseStore`.
 
 - Middleware behavior: The idempotency middleware calls `Get` and `Set` (it does not call `Delete`) concurrently across requests. Missing or expired entries return `errors.ErrIdempotencyMiss` (or `nil, nil`).
 - Multi-instance caveat: Stock middleware performs in-flight deduplication in process and does not call `DatabaseStore.Claim`, so simultaneous first requests across multiple replicas can both execute.

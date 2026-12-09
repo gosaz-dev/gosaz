@@ -36,11 +36,8 @@ Pick the workflow that matches your change, then follow the full checklist in [r
 
 Do not document these as working or rely on them in new tests until the linked GitHub issues are fixed:
 
-- `#609`: `server.RateLimit`, `server.Metrics`, and `server.ConditionalGet` are no-ops.
 - `#610`: identity `LockoutConfig`, `RateLimitConfig`, `SessionTimeout`, and `PasswordPolicy.MaxAge`/`HistoryCount` are not enforced.
 - `#611`: `api.ViewSetConfig` ignores `ListFields`, `DetailFields`, `Searchable`, and `Ordering`.
-- `#612`: API versioning `Reverse()` returns `""`.
-- `#613`: `api/errors.RedisStore` is a stub.
 - `#617`: `admin.UISourceExternal` mounts nothing.
 - `#618`: `server.uploads_path` and `server.uploads_url` are ignored by `server.NewServer`; `server.static_files_url` now sets the static mount prefix.
 

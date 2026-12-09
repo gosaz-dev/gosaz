@@ -52,9 +52,9 @@ apiRouter.RegisterRoutes(router)
 ## Pagination, versioning, errors, OpenAPI, and testing
 
 - Pagination: page-number pagination (`page`, `page_size`) is the only built-in mode and cannot be disabled per viewset. Defaults are `Settings.PageSize = 20` and `Settings.MaxPageSize = 100` (`vs.PerPage` is still clamped by `MaxPageSize`).
-- Versioning (#612): `URLPathVersioning`, `QueryParameterVersioning`, and `HeaderVersioning` resolve `api.RequestVersion(r)`. `Reverse()` is a stub returning `""`, and built-in schemes do not reject unknown versions unless you return an error from a custom `DetermineVersion`.
+- Versioning: `URLPathVersioning`, `QueryParameterVersioning`, and `HeaderVersioning` resolve `api.RequestVersion(r)`. Built-in schemes do not reject unknown versions unless you return an error from a custom `DetermineVersion`.
 - Two `400` validation formats: schema constraints, `Clean()`, and `Validate()` return RFC 7807 `application/problem+json` (`code: "VALIDATION_ERROR"`), whereas `serializer.Validate()` writes plain JSON `{"errors": {...}}`.
-- Idempotency store gap (#613): `api/errors.RedisStore` is a stub. Use `api/errors.DatabaseStore` (backed by `idempotency_keys`) in production and `InMemoryStore` in tests.
+- Idempotency stores: use `api/errors.DatabaseStore` (backed by `idempotency_keys`) in production and `InMemoryStore` in tests.
 - `validate` package name: importing `github.com/gosaz-dev/gosaz/validate` binds package name `validation`, not `validate`.
 - OpenAPI: `docs.NewOpenAPIGenerator(title, version)` emits empty `paths` and `components` until you pass `WithRoutes(api.DocsRoutes(apiRouter.Routes()))` and populate each route's `Fields` and `Security` slices manually. `OpenAPIGenerator.BaseURL` is unused, and no Swagger UI handler is built in.
 - API testing: import `apitest "github.com/gosaz-dev/gosaz/api/testing"` and use `apitest.NewApp`, `app.Client()`, `AsPrincipal`, and `apitest.WithRollback` for in-process HTTP tests. Send real `Authorization` headers when testing authenticator and `WWW-Authenticate` paths.

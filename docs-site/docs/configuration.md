@@ -114,6 +114,14 @@ For JWT rotation setup, see [API authentication](./api/authentication.md).
 
 `admin.path` is normalized with a leading `/` and no trailing `/` (`"/"` normalizes to `""`). Admin login also reads `GOSAZ_ADMIN_USERNAME` and `GOSAZ_ADMIN_PASSWORD` directly from the process environment in `admin/api/rest` when no custom `SetLoginAuthenticator` succeeds (neither key is part of `config.AdminSettings`).
 
+## Auth
+
+`settings.Auth` (`config.AuthSettings`):
+
+| YAML key | Environment variable | Type | Default | Read by |
+|---|---|---|---|---|
+| `auth.user_model` | `GOSAZ_AUTH_USER_MODEL` | `string` | `""` (built-in `identity.User`) | `identity.CheckUserModel` (verified against `identity.UseUserModel`) |
+
 ## Identity
 
 `identity.enabled` (`GOSAZ_IDENTITY_ENABLED`, `bool`, default `false`) is not decoded into `config.Settings`; `saz migrate up` and `saz migrate to` read it directly from Viper to decide whether to include built-in identity migrations.

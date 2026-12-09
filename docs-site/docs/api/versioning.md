@@ -64,7 +64,7 @@ schemes := versioning.VersioningList{
 version, _ := schemes.DetermineVersion(r)
 ```
 
-`VersioningList` implements `DetermineVersion(*http.Request) (string, error)` but does not implement `Reverse`, so wrap it in a custom type if you want to assign a multi-scheme list to `vs.Versioning`.
+`VersioningList` implements `versioning.Version` (`DetermineVersion(*http.Request) (string, error)`), so you can assign it directly to `vs.Versioning` or `settings.DefaultVersioning`.
 
 ## Read the version in a handler
 
@@ -85,7 +85,6 @@ If a scheme's `DetermineVersion(r)` returns a non-nil error, `BaseViewSet` abort
 
 ## Limits
 
-- `Reverse(name, version, args...)` on `URLPathVersioning`, `QueryParameterVersioning`, and `HeaderVersioning` is a stub that returns `""`.
 - `api/versioning` does not validate version allowlists or emit `Deprecation` or `Sunset` headers. To reject unknown versions with `404`, implement a custom `versioning.Version` whose `DetermineVersion` returns an error for unsupported values.
 
 ## See also
