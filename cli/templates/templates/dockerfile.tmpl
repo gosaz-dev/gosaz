@@ -21,6 +21,7 @@ WORKDIR /root/
 
 COPY --from=builder /app/server .
 COPY --from=builder /app/config ./config
+COPY --from=builder /app/static ./static
 
 EXPOSE 8000
 
