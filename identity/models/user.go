@@ -14,6 +14,12 @@ var (
 	ErrUserLocked = errors.New("user account is locked")
 )
 
+// BaseUser is implemented by User and by any struct that embeds it.
+type BaseUser interface{ IdentityUser() *User }
+
+// IdentityUser returns the embedded built-in user. Custom user models get it by embedding User.
+func (u *User) IdentityUser() *User { return u }
+
 // User represents a user in the system
 // This is the enhanced user model with all features from the roadmap
 type User struct {
