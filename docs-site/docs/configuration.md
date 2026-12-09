@@ -110,6 +110,7 @@ For JWT rotation setup, see [API authentication](./api/authentication.md).
 | `admin.title` | `GOSAZ_ADMIN_TITLE` | `string` | `"gosaz Admin"` | Admin UI page title |
 | `admin.header_title` | `GOSAZ_ADMIN_HEADER_TITLE` | `string` | `"gosaz"` | Admin header title |
 | `admin.site_name` | `GOSAZ_ADMIN_SITE_NAME` | `string` | `"gosaz"` | Admin site name |
+| `admin.ui_dev_url` | `GOSAZ_ADMIN_UI_DEV_URL` | `string` | `""` | Local admin UI dev server URL proxied when `app.debug` is on |
 
 `admin.path` is normalized with a leading `/` and no trailing `/` (`"/"` normalizes to `""`). Admin login also reads `GOSAZ_ADMIN_USERNAME` and `GOSAZ_ADMIN_PASSWORD` directly from the process environment in `admin/api/rest` when no custom `SetLoginAuthenticator` succeeds (neither key is part of `config.AdminSettings`).
 

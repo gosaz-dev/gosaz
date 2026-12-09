@@ -114,7 +114,7 @@ func (*ReportsPlugin) GetMenuItems() []core.MenuItem {
 | `StaticDir` | `string` | `""` | Local directory used when `Source == UISourceStatic`. |
 | `EmbedFS` | `fs.FS` | `ui.GetFS()` | Embedded filesystem used when `Source == UISourceEmbedded`. |
 | `Prefix` | `string` | `""` | Public mount path (for example `"/admin"`). |
-| `ExternalURL` | `string` | `""` | Local dev server URL (for example `"http://localhost:5173"`) proxied when `Source == UISourceExternal`. |
+| `ExternalURL` | `string` | `""` | Local dev server URL (for example `"http://localhost:3000"`) proxied when `Source == UISourceExternal`. |
 
 Notes:
 
@@ -135,7 +135,7 @@ To work on the React admin frontend with hot reload:
    app:
      debug: true
    admin:
-     ui_dev_url: http://localhost:5173
+     ui_dev_url: http://localhost:3000
    ```
 3. Run your Go application and open the admin URL. UI requests are proxied to Vite while `/api/...` routes continue to be served by the Go admin router.
 

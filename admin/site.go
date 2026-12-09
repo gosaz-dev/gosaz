@@ -105,7 +105,7 @@ type UIConfig struct {
 	StaticDir   string
 	EmbedFS     fs.FS
 	Prefix      string // URL prefix for the admin site, e.g. "/admin"
-	ExternalURL string // dev server URL used when Source == UISourceExternal, e.g. http://localhost:5173
+	ExternalURL string // dev server URL used when Source == UISourceExternal, e.g. http://localhost:3000
 }
 
 func DefaultUIConfig() UIConfig {
