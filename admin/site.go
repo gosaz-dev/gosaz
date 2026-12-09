@@ -41,11 +41,14 @@ type Site struct {
 	loginAuthenticator rest.LoginAuthenticator
 	userStore          rest.AdminUserStore
 	// history and apiStores are set by UseDatabaseStores.
-	history       core.HistoryManager
-	apiStores     rest.Stores
-	storesErr     error
-	storesErrOnce sync.Once
-	logger        any
+	history   core.HistoryManager
+	apiStores rest.Stores
+	// corsAllowedOrigins is the exact-origin allow-list passed to the admin
+	// REST router. Empty means no CORS middleware (same-origin only).
+	corsAllowedOrigins []string
+	storesErr          error
+	storesErrOnce      sync.Once
+	logger             any
 
 	extensionsMu sync.RWMutex
 	extensions   []Extension
@@ -59,6 +62,24 @@ func (s *Site) SetLoginAuthenticator(a rest.LoginAuthenticator) {
 // SetUserStore configures the identity records used to authorize admin API tokens.
 func (s *Site) SetUserStore(users rest.AdminUserStore) *Site {
 	s.userStore = users
+	return s
+}
+
+// SetCORSAllowedOrigins restricts which origins the admin REST API allows
+// credentialed cross-origin requests from. By default no CORS middleware is
+// installed, because the admin UI is served same-origin (embedded assets, or
+// the Vite dev server proxying /api) and browsers already enforce the
+// same-origin policy.
+//
+// Each origin must be an absolute http or https URL with a host and no path,
+// query, fragment or trailing slash; "*" is rejected because the admin API
+// sends credentials. Invalid origins panic, since this is startup
+// configuration and must fail loudly.
+func (s *Site) SetCORSAllowedOrigins(origins ...string) *Site {
+	if err := rest.ValidateCORSOrigins(origins); err != nil {
+		panic(fmt.Sprintf("admin: SetCORSAllowedOrigins: %v", err))
+	}
+	s.corsAllowedOrigins = append([]string(nil), origins...)
 	return s
 }
 
@@ -306,6 +327,9 @@ func (s *Site) Handler() http.Handler {
 
 	// 1. Register API Routes
 	apiRouter := rest.NewRouter(s.registry)
+	if len(s.corsAllowedOrigins) > 0 {
+		apiRouter.SetCORSAllowedOrigins(s.corsAllowedOrigins)
+	}
 	siteTitle := strings.TrimSpace(s.Title)
 	if siteTitle == "" || siteTitle == "Admin" {
 		siteTitle = "Gosaz Admin"

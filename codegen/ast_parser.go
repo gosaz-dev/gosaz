@@ -64,7 +64,13 @@ func (p *ASTParser) ParseDirectory(dir string) ([]*ModelDefinition, error) {
 			return err
 		}
 
-		if info.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+		if info.IsDir() {
+			if path != dir && shouldSkipDir(info.Name()) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return nil
 		}
 		matched, matchErr := buildContext.MatchFile(filepath.Dir(path), filepath.Base(path))
@@ -173,6 +179,19 @@ func (p *ASTParser) ParseDirectory(dir string) ([]*ModelDefinition, error) {
 		return nil, err
 	}
 	return definitions, nil
+}
+
+// shouldSkipDir reports whether ParseDirectory should skip descending into a
+// non-source subdirectory such as vendor, node_modules, testdata, or dot-dirs.
+func shouldSkipDir(name string) bool {
+	if strings.HasPrefix(name, ".") {
+		return true
+	}
+	switch name {
+	case "vendor", "node_modules", "testdata":
+		return true
+	}
+	return false
 }
 
 // embeddedType is an anonymous struct field that can promote methods.

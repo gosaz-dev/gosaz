@@ -41,6 +41,7 @@ func TestCLIProjectHarness(t *testing.T) {
 		"--database",
 		"sqlite",
 		"--docker",
+		"--skip-tidy",
 	}, 30*time.Second)
 	require.NoError(t, err, "saz new output: %s", stdout)
 

@@ -87,7 +87,7 @@ admin.Register(&admin.Config[catalog.Product]{
 Generate and apply SQL migrations from the model:
 
 ```bash
-saz makemigrations initial --auto --models ./app/catalog
+saz makemigrations initial --auto --models ./app
 saz migrate up
 ```
 
@@ -98,7 +98,7 @@ saz new myapp --database postgres --template simple --docker=false
 cd myapp
 saz add app blog --example
 go mod tidy
-saz makemigrations initial --auto --models ./app/blog
+saz makemigrations initial --auto --models ./app
 saz migrate up
 ```
 

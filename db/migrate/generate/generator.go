@@ -129,6 +129,10 @@ func (g *MigrationGenerator) Plan(opts GenerateOptions) (*MigrationPlan, error) 
 		return &MigrationPlan{NoModels: true}, nil
 	}
 
+	if err := checkDuplicateTableNames(currentDefs); err != nil {
+		return nil, err
+	}
+
 	schemaState, err := g.stateManager.Load()
 	var diagnostics []*state.ParseErrorInfo
 	if fileLoader, ok := g.stateManager.(*state.FileStateLoader); ok {
@@ -150,23 +154,18 @@ func (g *MigrationGenerator) Plan(opts GenerateOptions) (*MigrationPlan, error) 
 
 	previousDefs := schemaState.ToModelDefinitions()
 
-	// Detect changes. The default detector understands the rename options; keep
-	// custom ChangeDetector implementations source-compatible with the original
-	// interface.
-	var changes []core.Change
-	if detector, ok := g.detector.(interface {
-		DetectChangesWithOptions([]*codegen.ModelDefinition, []*codegen.ModelDefinition, GenerateOptions) ([]core.Change, error)
-	}); ok {
-		changes, err = detector.DetectChangesWithOptions(currentDefs, previousDefs, opts)
-	} else {
-		changes, err = g.detector.DetectChanges(currentDefs, previousDefs)
-	}
+	changes, err := g.detectChanges(currentDefs, previousDefs, opts)
 	if err != nil {
 		return &MigrationPlan{Diagnostics: diagnostics}, core.NewMigrationError(
 			core.ErrInvalidChange,
 			"failed to detect changes",
 			err,
 		)
+	}
+
+	currentDefs, changes, err = g.preserveOutOfScopeTables(currentDefs, previousDefs, changes, opts)
+	if err != nil {
+		return &MigrationPlan{Diagnostics: diagnostics}, err
 	}
 
 	if len(changes) == 0 {
@@ -222,6 +221,135 @@ func (g *MigrationGenerator) Plan(opts GenerateOptions) (*MigrationPlan, error) 
 		TxMode:      txMode,
 		Diagnostics: diagnostics,
 	}, nil
+}
+
+// detectChanges runs the configured detector with options when supported,
+// keeping custom ChangeDetector implementations source-compatible.
+func (g *MigrationGenerator) detectChanges(
+	currentDefs, previousDefs []*codegen.ModelDefinition,
+	opts GenerateOptions,
+) ([]core.Change, error) {
+	if detector, ok := g.detector.(interface {
+		DetectChangesWithOptions([]*codegen.ModelDefinition, []*codegen.ModelDefinition, GenerateOptions) ([]core.Change, error)
+	}); ok {
+		return detector.DetectChangesWithOptions(currentDefs, previousDefs, opts)
+	}
+	return g.detector.DetectChanges(currentDefs, previousDefs)
+}
+
+// preserveOutOfScopeTables prevents dropping tables whose models still exist
+// elsewhere in the project when makemigrations scans a subset directory.
+func (g *MigrationGenerator) preserveOutOfScopeTables(
+	currentDefs, previousDefs []*codegen.ModelDefinition,
+	changes []core.Change,
+	opts GenerateOptions,
+) ([]*codegen.ModelDefinition, []core.Change, error) {
+	var droppedTables []string
+	for _, ch := range changes {
+		if dt, ok := ch.(*core.DropTable); ok {
+			droppedTables = append(droppedTables, dt.Table)
+		}
+	}
+	if len(droppedTables) == 0 {
+		return currentDefs, changes, nil
+	}
+
+	absModelsDir, err := filepath.Abs(g.modelsDir)
+	if err != nil {
+		return nil, nil, core.NewMigrationError(
+			core.ErrParseFailed,
+			fmt.Sprintf("cannot drop table(s) %s: could not resolve models directory %s", strings.Join(droppedTables, ", "), g.modelsDir),
+			err,
+		)
+	}
+	projectRoot, found := findProjectRoot(absModelsDir)
+	if !found || projectRoot == absModelsDir {
+		return currentDefs, changes, nil
+	}
+
+	projectParser := codegen.NewASTParser()
+	projectDefs, err := projectParser.ParseDirectory(projectRoot)
+	if err != nil {
+		return nil, nil, core.NewMigrationError(
+			core.ErrParseFailed,
+			fmt.Sprintf("cannot drop table(s) %s: project root %s could not be scanned to confirm model deletion", strings.Join(droppedTables, ", "), projectRoot),
+			err,
+		)
+	}
+	if diags := projectParser.Diagnostics(); len(diags) > 0 {
+		return nil, nil, core.NewMigrationError(
+			core.ErrParseFailed,
+			fmt.Sprintf("cannot drop table(s) %s: project root %s could not be scanned to confirm model deletion: %s", strings.Join(droppedTables, ", "), projectRoot, diags[0]),
+			nil,
+		)
+	}
+
+	projectTables := make(map[string]bool, len(projectDefs))
+	for _, def := range expandManyToManyTables(projectDefs) {
+		projectTables[getTableName(def)] = true
+	}
+
+	prevByTable := make(map[string]*codegen.ModelDefinition, len(previousDefs))
+	for _, def := range previousDefs {
+		prevByTable[getTableName(def)] = def
+	}
+
+	preserved := false
+	for _, tableName := range droppedTables {
+		if !projectTables[tableName] {
+			continue
+		}
+		if prevDef, ok := prevByTable[tableName]; ok {
+			currentDefs = append(currentDefs, prevDef)
+			preserved = true
+		}
+	}
+	if !preserved {
+		return currentDefs, changes, nil
+	}
+
+	recomputed, err := g.detectChanges(currentDefs, previousDefs, opts)
+	if err != nil {
+		return nil, nil, core.NewMigrationError(
+			core.ErrInvalidChange,
+			"failed to detect changes",
+			err,
+		)
+	}
+	return currentDefs, recomputed, nil
+}
+
+// findProjectRoot walks up from dir to the nearest ancestor containing go.mod.
+func findProjectRoot(dir string) (string, bool) {
+	cur := dir
+	for {
+		if info, err := os.Stat(filepath.Join(cur, "go.mod")); err == nil && !info.IsDir() {
+			return cur, true
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return "", false
+		}
+		cur = parent
+	}
+}
+
+// checkDuplicateTableNames returns a validation error when two model
+// definitions resolve to the same database table name.
+func checkDuplicateTableNames(defs []*codegen.ModelDefinition) error {
+	seen := make(map[string]*codegen.ModelDefinition, len(defs))
+	for _, def := range defs {
+		tableName := getTableName(def)
+		if prev, exists := seen[tableName]; exists {
+			return core.NewMigrationError(
+				core.ErrValidationFailed,
+				fmt.Sprintf("models %s.%s and %s.%s both map to table %q", prev.Package, prev.Name, def.Package, def.Name, tableName),
+				nil,
+			)
+		}
+		seen[tableName] = def
+	}
+	return nil
 }
 
 // GenerateMigrations generates a forward-only migration from model definitions.

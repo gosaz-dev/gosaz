@@ -232,7 +232,7 @@ func newTrackerJourney(t *testing.T, ctx context.Context, engine string, env map
 	projectDir := filepath.Join(workdir, "tracker")
 	app := &journeyApp{t: t, ctx: ctx, dir: projectDir, env: env}
 	app.sazIn(workdir, "new", "tracker", "--path", projectDir,
-		"--template", "simple", "--database", engine, "--docker=false")
+		"--template", "simple", "--database", engine, "--docker=false", "--skip-tidy")
 	require.NoError(t, patchGeneratedProject(projectDir))
 	app.saz("add", "app", "work")
 	app.writeModels("")
