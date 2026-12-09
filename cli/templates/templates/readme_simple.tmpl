@@ -24,6 +24,25 @@ A Gosaz application using the simple app-based structure.
 
 5. Visit http://localhost:8000/admin/ to access the admin interface
 
+## Admin Login
+
+Until a superuser exists in the users table, the admin panel logs in with
+the bootstrap credentials set in `.env`:
+
+```bash
+GOSAZ_ADMIN_USERNAME=admin
+GOSAZ_ADMIN_PASSWORD=<a strong password>
+```
+
+`GOSAZ_ADMIN_PASSWORD` must be at least 12 characters; in production
+(`GOSAZ_APP_ENV=production`) env-credential admin login is refused when the
+password is shorter. For database-backed users, run:
+
+```bash
+saz auth
+saz createsuperuser
+```
+
 ## Project Structure
 
 - `app/` - Your Django-style apps (models.go, admin.go)

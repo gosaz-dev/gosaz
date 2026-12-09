@@ -3,6 +3,8 @@ package admin
 import (
 	"bufio"
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -40,6 +42,12 @@ func (c *CreateSuperUserCommand) Execute(ctx *core.Context, args []string) error
 		return fmt.Errorf("failed to connect to database: %w", err)
 	}
 	defer database.Close()
+
+	// Fail fast, before prompting, when the users table created by the auth
+	// app's migrations is missing from the database.
+	if err := checkUsersTableExists(database); err != nil {
+		return err
+	}
 
 	// Prompt for user details
 	reader := bufio.NewReader(os.Stdin)
@@ -116,6 +124,33 @@ func (c *CreateSuperUserCommand) Execute(ctx *core.Context, args []string) error
 	}
 
 	fmt.Printf("\n✓ Superuser created successfully (ID: %d, Username: %s)\n", user.ID, user.Username)
+	return nil
+}
+
+// errNoUsersTable is returned when the users table owned by the identity
+// system is missing from the database.
+var errNoUsersTable = errors.New(`users table not found: run "saz auth", then "saz makemigrations auth --auto --models ./app" and "saz migrate up" before creating a superuser`)
+
+// checkUsersTableExists reports whether the users table is present in the
+// database, querying the driver's catalog: information_schema on PostgreSQL,
+// sqlite_master on SQLite.
+func checkUsersTableExists(database *db.DB) error {
+	var query string
+	switch database.Driver {
+	case "postgres", "postgresql":
+		query = `SELECT 1 WHERE to_regclass('users') IS NOT NULL`
+	default: // sqlite3
+		query = `SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'users' LIMIT 1`
+	}
+
+	var found int
+	err := database.QueryRow(query).Scan(&found)
+	if errors.Is(err, sql.ErrNoRows) {
+		return errNoUsersTable
+	}
+	if err != nil {
+		return fmt.Errorf("failed to check if users table exists: %w", err)
+	}
 	return nil
 }
 
