@@ -27,9 +27,11 @@ func UseUserModel[T any, PT interface {
 	models.BaseUser
 }]() {
 	t := reflect.TypeFor[T]()
+	name := userModelName(t)
 	if !embedsBaseUserByValue(t) {
-		panic(fmt.Sprintf("identity: UseUserModel: %s must embed identitymodels.User by value", userModelName(t)))
+		panic(fmt.Sprintf("identity: UseUserModel: %s must embed identitymodels.User by value", name))
 	}
+	checkCustomUserModelName(name)
 
 	userModelMu.Lock()
 	defer userModelMu.Unlock()
@@ -38,9 +40,15 @@ func UseUserModel[T any, PT interface {
 		return
 	}
 	if userModel != nil {
-		panic(fmt.Sprintf("identity: UseUserModel: %s already registered, cannot register %s", userModelName(userModel), userModelName(t)))
+		panic(fmt.Sprintf("identity: UseUserModel: %s already registered, cannot register %s", userModelName(userModel), name))
 	}
 	userModel = t
+}
+
+func checkCustomUserModelName(name string) {
+	if name == DefaultUserModelName {
+		panic(fmt.Sprintf("identity: UseUserModel: %s has the same name as the built-in user model; rename the type or move it to another package", name))
+	}
 }
 
 // UserModel returns the registered custom user struct type, or models.User when
@@ -71,15 +79,24 @@ func UserModelName() string {
 // registered user model.
 func CheckUserModel(setting string) error {
 	want := strings.TrimSpace(setting)
-	if want == "" {
-		want = DefaultUserModelName
+
+	userModelMu.Lock()
+	custom := userModel
+	userModelMu.Unlock()
+
+	if custom == nil {
+		if want == "" || want == DefaultUserModelName {
+			return nil
+		}
+		return fmt.Errorf("auth.user_model is %q but main.go never calls identity.UseUserModel; add identity.UseUserModel[%s]()", want, want)
 	}
-	registered := UserModelName()
+
+	registered := userModelName(custom)
+	if want == "" {
+		return fmt.Errorf("identity.UseUserModel registered %s but auth.user_model is %q; set auth.user_model: %s", registered, DefaultUserModelName, registered)
+	}
 	if want == registered {
 		return nil
-	}
-	if registered == DefaultUserModelName {
-		return fmt.Errorf("auth.user_model is %q but main.go never calls identity.UseUserModel; add identity.UseUserModel[%s]()", want, want)
 	}
 	return fmt.Errorf("identity.UseUserModel registered %s but auth.user_model is %q; set auth.user_model: %s", registered, want, registered)
 }

@@ -165,3 +165,46 @@ func TestUseUserModelIndirectPointerEmbedPanics(t *testing.T) {
 	}()
 	UseUserModel[wrappedPtr]()
 }
+
+func TestCheckCustomUserModelName(t *testing.T) {
+	// Non-clashing names must not panic.
+	checkCustomUserModelName("auth.User")
+	checkCustomUserModelName("identity.customUser")
+
+	defer func() {
+		r := recover()
+		if r == nil {
+			t.Fatal("expected panic when derived name equals DefaultUserModelName, got nil")
+		}
+		wantPanic := "identity: UseUserModel: identity.User has the same name as the built-in user model; rename the type or move it to another package"
+		if got, ok := r.(string); !ok || got != wantPanic {
+			t.Fatalf("panic = %v, want %q", r, wantPanic)
+		}
+	}()
+	checkCustomUserModelName(DefaultUserModelName)
+}
+
+func TestCheckUserModelCustomMismatch(t *testing.T) {
+	resetUserModelForTest()
+	t.Cleanup(resetUserModelForTest)
+
+	UseUserModel[customUser]()
+
+	err := CheckUserModel("auth.User")
+	if err == nil {
+		t.Fatal("CheckUserModel(\"auth.User\") = nil, want error")
+	}
+	wantErr := `identity.UseUserModel registered identity.customUser but auth.user_model is "auth.User"; set auth.user_model: identity.customUser`
+	if err.Error() != wantErr {
+		t.Fatalf("CheckUserModel(\"auth.User\") error = %q, want %q", err.Error(), wantErr)
+	}
+
+	err = CheckUserModel("   ")
+	if err == nil {
+		t.Fatal("CheckUserModel(\"   \") = nil, want error")
+	}
+	wantEmptyErr := `identity.UseUserModel registered identity.customUser but auth.user_model is "identity.User"; set auth.user_model: identity.customUser`
+	if err.Error() != wantEmptyErr {
+		t.Fatalf("CheckUserModel(\"   \") error = %q, want %q", err.Error(), wantEmptyErr)
+	}
+}
