@@ -88,7 +88,7 @@ Pass `--api` to write an editable `api.go` with serializers, a ViewSet, and rout
 Generate a sequential SQL migration from your models with `saz makemigrations`, then preview and apply pending streams with `saz migrate`:
 
 ```bash
-saz makemigrations initial --auto --models ./app/catalog --with-down
+saz makemigrations initial --auto --models ./app --with-down
 saz migrate status
 saz migrate up --dry-run
 saz migrate up

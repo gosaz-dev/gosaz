@@ -23,7 +23,7 @@ func TestProjectTemplateSecurity(t *testing.T) {
 	projectDir := filepath.Join(t.TempDir(), "fresh-project")
 	stdout, _, err := testhelpers.RunCLI(ctx, t.TempDir(), nil, []string{
 		"new", "fresh-project", "--path", projectDir,
-		"--template", "simple", "--database", "sqlite", "--docker=false",
+		"--template", "simple", "--database", "sqlite", "--docker=false", "--skip-tidy",
 	}, 30*time.Second)
 	require.NoError(t, err, "saz new output: %s", stdout)
 	requireNoWeakTemplateValues(t, projectDir)

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 
@@ -40,6 +41,11 @@ type Router struct {
 
 	siteTitle   string
 	siteVersion string
+
+	// corsAllowedOrigins is the exact-origin allow-list for credentialed
+	// cross-origin admin API requests. Empty means CORS middleware is not
+	// installed at all (same-origin only).
+	corsAllowedOrigins []string
 }
 
 // AdminUserStore resolves token subjects to current identity records.
@@ -111,6 +117,44 @@ func (r *Router) SetSiteInfo(title, version string) {
 	r.siteVersion = strings.TrimSpace(version)
 }
 
+// ValidateCORSOrigins checks that every origin is an absolute http or https
+// origin with no path, query, fragment or trailing slash. "*" is rejected
+// because the admin API sends credentials, and the Fetch spec forbids wildcard
+// origins on credentialed requests.
+func ValidateCORSOrigins(origins []string) error {
+	for _, origin := range origins {
+		if origin == "*" {
+			return fmt.Errorf("invalid CORS origin %q: wildcard origins are not allowed with credentials", origin)
+		}
+		parsed, err := url.Parse(origin)
+		if err != nil {
+			return fmt.Errorf("invalid CORS origin %q: %v", origin, err)
+		}
+		if parsed.Scheme != "http" && parsed.Scheme != "https" {
+			return fmt.Errorf("invalid CORS origin %q: scheme must be http or https", origin)
+		}
+		if parsed.Host == "" {
+			return fmt.Errorf("invalid CORS origin %q: host is required", origin)
+		}
+		if parsed.Path != "" || parsed.RawQuery != "" || parsed.Fragment != "" {
+			return fmt.Errorf("invalid CORS origin %q: must not include a path, query or fragment", origin)
+		}
+	}
+	return nil
+}
+
+// SetCORSAllowedOrigins enables credentialed CORS for exactly the given
+// origins. The default (empty) installs no CORS middleware, so browsers enforce
+// the same-origin policy for the embedded admin UI and the Vite dev proxy.
+// Invalid origins panic: this is startup configuration and must fail loudly.
+func (r *Router) SetCORSAllowedOrigins(origins []string) *Router {
+	if err := ValidateCORSOrigins(origins); err != nil {
+		panic(fmt.Sprintf("admin/api/rest: SetCORSAllowedOrigins: %v", err))
+	}
+	r.corsAllowedOrigins = append([]string(nil), origins...)
+	return r
+}
+
 // WithAdminPrefix sets the public path prefix of the admin UI (default
 // "/admin") so generated URLs stay correct on custom mount points.
 func (r *Router) WithAdminPrefix(prefix string) *Router {
@@ -136,18 +180,22 @@ func (r *Router) RegisterRoutes(router chi.Router) {
 		// chi's stdlib logger or Recoverer here. Standalone routers that mount
 		// the admin API without the server should add their own, for example
 		// server.DefaultMiddlewares().
-		sub.Use(cors.Handler(cors.Options{
-			// Echo back the request origin instead of "*": the Fetch spec
-			// forbids wildcard origins on credentialed requests, so browsers
-			// would otherwise drop cookies/Authorization on cross-origin
-			// admin deployments. Restrict via reverse proxy in production.
-			AllowOriginFunc:  func(r *http.Request, origin string) bool { return true },
-			AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
-			AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type"},
-			ExposedHeaders:   []string{"Link"},
-			AllowCredentials: true,
-			MaxAge:           300,
-		}))
+		//
+		// CORS is off by default: the admin UI is served same-origin (embedded
+		// assets, or the Vite dev server proxying /api), so browsers already
+		// enforce the same-origin policy. Cross-origin deployments opt in with
+		// SetCORSAllowedOrigins; only those exact origins are echoed back, and
+		// credentials stay enabled because "*" is not a valid allow-list entry.
+		if len(r.corsAllowedOrigins) > 0 {
+			sub.Use(cors.Handler(cors.Options{
+				AllowedOrigins:   r.corsAllowedOrigins,
+				AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
+				AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type"},
+				ExposedHeaders:   []string{"Link"},
+				AllowCredentials: true,
+				MaxAge:           300,
+			}))
+		}
 
 		// Auth endpoints
 		sub.Post("/login", r.handleLogin)
