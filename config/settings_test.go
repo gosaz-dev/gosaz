@@ -212,6 +212,7 @@ func TestLoadSettings_AdminSettings(t *testing.T) {
 		{"Title", settings.Admin.Title, "gosaz Admin"},
 		{"HeaderTitle", settings.Admin.HeaderTitle, "gosaz"},
 		{"SiteName", settings.Admin.SiteName, "gosaz"},
+		{"UIDevURL", settings.Admin.UIDevURL, ""},
 	}
 
 	for _, tt := range tests {
@@ -224,6 +225,11 @@ func TestLoadSettings_AdminSettings(t *testing.T) {
 
 	if settings.Admin.Enabled != true {
 		t.Errorf("Admin.Enabled = %v, want true", settings.Admin.Enabled)
+	}
+
+	cfg.Set("admin.ui_dev_url", "http://localhost:5173")
+	if got := LoadSettings(cfg).Admin.UIDevURL; got != "http://localhost:5173" {
+		t.Errorf("Admin.UIDevURL = %q, want %q", got, "http://localhost:5173")
 	}
 }
 
