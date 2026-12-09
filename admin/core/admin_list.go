@@ -319,15 +319,22 @@ func (a *Admin[T]) orderableFields() map[string]bool {
 	return orderableFields(a.schema, a.config.SortableBy)
 }
 
-func orderableFields(s schema.Schema, sortableBy []Field) map[string]bool {
+// OrderableSchemaFields returns the set of schema field names eligible for
+// ordering (plus the conventional "id" and "pk" aliases).
+func OrderableSchemaFields(s schema.Schema) map[string]bool {
 	fields := map[string]bool{"id": true, "pk": true}
 	if s != nil {
 		for _, field := range s.Fields() {
-			if isSafeOrderField(field.Name) {
+			if IsSafeOrderField(field.Name) {
 				fields[field.Name] = true
 			}
 		}
 	}
+	return fields
+}
+
+func orderableFields(s schema.Schema, sortableBy []Field) map[string]bool {
+	fields := OrderableSchemaFields(s)
 	if sortableBy == nil {
 		return fields
 	}
@@ -366,8 +373,8 @@ func sanitizeOrdering(ordering []string, valid map[string]bool) []string {
 	return sanitized
 }
 
-// isSafeOrderField reports whether name is a plain field identifier.
-func isSafeOrderField(name string) bool {
+// IsSafeOrderField reports whether name is a plain field identifier.
+func IsSafeOrderField(name string) bool {
 	if name == "" {
 		return false
 	}
@@ -379,6 +386,10 @@ func isSafeOrderField(name string) bool {
 		return false
 	}
 	return true
+}
+
+func isSafeOrderField(name string) bool {
+	return IsSafeOrderField(name)
 }
 
 func (a *Admin[T]) Autocomplete(ctx context.Context, query string, limit int) ([]AutocompleteItem, error) {
