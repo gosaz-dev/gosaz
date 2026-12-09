@@ -140,3 +140,4 @@ With `-tags noadminui`, `admin/ui` embeds `admin/ui/stub/index.html` instead of 
 - [Admin bulk actions, exports, and audit history](./actions.md) for actions, exports, and activity logs
 - [Admin list filters and saved views](./filters.md) for list filtering and saved views
 - [Admin UI, dashboard, and plugins](./ui.md) for the React SPA, theming, and server-driven plugins
+- [User admin](../identity.md#user-admin) for registering the built-in or custom identity user model in the admin

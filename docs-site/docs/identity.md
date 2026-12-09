@@ -76,6 +76,30 @@ auth:
 
 Extra fields added to your custom user struct require database migrations. Base fields inherited from `identity/models.User` cannot be removed or retyped.
 
+## User admin
+
+Package `github.com/gosaz-dev/gosaz/admin/useradmin` provides a ready-to-use admin configuration for `identity/models.User` and custom user structs that embed it by value.
+
+Register the built-in user model on the default admin site:
+
+```go
+if _, err := useradmin.Register[identitymodels.User](); err != nil {
+	return err
+}
+```
+
+For a custom user model, start from `useradmin.Config`, extend its list columns or fieldsets, and register it with `admin.Register` (or `admin.RegisterWithSite` for a dedicated site):
+
+```go
+cfg := useradmin.Config[auth.User]()
+cfg.ListDisplay = append(cfg.ListDisplay, orm.NewField[string]("phone", "users"))
+if _, err := admin.Register(cfg); err != nil {
+	return err
+}
+```
+
+The user admin excludes `password` and `deleted_at` and disables adding users in the admin UI. Create users with `saz createsuperuser` or the identity `UserService` so passwords are hashed before storage.
+
 ## Identity migrations
 
 Gosaz embeds PostgreSQL and SQLite SQL migrations for nine tables: `users`, `user_sessions`, `permissions`, `groups`, `user_permissions`, `user_groups`, `group_permissions`, `email_verification_tokens`, and `password_reset_tokens`. Applied versions are recorded in `gosaz_identity_migrations` (`identity.MigrationsTable`), separate from `gosaz_migrations` and `gosaz_framework_migrations`.
