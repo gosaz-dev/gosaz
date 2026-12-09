@@ -193,6 +193,7 @@ func (c *NewCommand) Execute(ctx *core.Context, args []string) error {
 	fmt.Printf("  saz makemigrations initial --auto --models ./app\n")
 	fmt.Printf("  saz migrate up\n")
 	fmt.Printf("  saz runserver\n")
+	fmt.Printf("  Admin: set GOSAZ_ADMIN_USERNAME and GOSAZ_ADMIN_PASSWORD in .env, then open /admin/\n")
 
 	if tidyErr != nil {
 		fmt.Fprintf(os.Stderr, "\nWarning: the project was created, but its dependencies could not be resolved.\n")
@@ -351,6 +352,10 @@ GOSAZ_LOGGING_LEVEL=debug
 GOSAZ_LOGGING_FORMAT=console
 GOSAZ_SECURITY_SECRET_KEY=%s
 GOSAZ_SECURITY_SESSION_SECRET=%s
+
+# Bootstrap admin login (until a superuser exists in the users table).
+# GOSAZ_ADMIN_USERNAME=admin
+# GOSAZ_ADMIN_PASSWORD=
 `, secretKey, sessionSecret)
 
 	return os.WriteFile(filepath.Clean(filepath.Join(projectPath, ".env")), []byte(envContent), 0600)

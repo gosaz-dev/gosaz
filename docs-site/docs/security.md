@@ -139,7 +139,7 @@ See [Identity](./identity.md) for password helpers, built-in user accounts, and 
 
 ## Admin access control and response safety
 
-Admin login (`POST /admin/api/login`) is disabled (`503`) until you configure `adminSite.SetLoginAuthenticator` (for example with `backends.NewStaffLoginAuthenticator`) or set both `GOSAZ_ADMIN_USERNAME` and `GOSAZ_ADMIN_PASSWORD`. When both are configured, the custom authenticator runs first and environment credentials are checked only if it returns an invalid-login error.
+Admin login (`POST /admin/api/login`) is disabled (`503`) until you configure `adminSite.SetLoginAuthenticator` (for example with `backends.NewStaffLoginAuthenticator`) or set both `GOSAZ_ADMIN_USERNAME` and `GOSAZ_ADMIN_PASSWORD`. When both are configured, the custom authenticator runs first and environment credentials are checked only if it returns an invalid-login error. When `GOSAZ_APP_ENV` is `production`, environment-credential login is additionally refused (`503`, code `admin_password_weak`) if `GOSAZ_ADMIN_PASSWORD` is shorter than the identity password policy minimum (12 characters by default, `identity/config.DefaultPasswordPolicy().MinLength`); outside production the same short password is accepted with a one-time warning log. A configured `SetLoginAuthenticator` is unaffected by this check.
 
 Admin login applies database-backed lockout per client IP and per username (5 failed attempts within 15 minutes via `stores.LoginAttempts`) and returns `503` if the store is unavailable. Admin bearer tokens are stored as SHA-256 hashes in the database (`stores.AdminTokens`), expire after 24 hours, and require an active, unlocked `IsStaff` or `IsSuperuser` user on every request.
 
