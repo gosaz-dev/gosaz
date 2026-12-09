@@ -25,6 +25,7 @@ func (c *SquashCommand) Definition() *cobra.Command {
 		Args:  cobra.ExactArgs(3),
 	}
 	cmd.Flags().String("path", "./migrations", "Reserved migration directory path (squash is not implemented yet)")
+	core.MustMarkDirFlags(cmd, "path")
 	return cmd
 }
 

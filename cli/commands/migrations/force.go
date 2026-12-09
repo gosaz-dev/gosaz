@@ -19,6 +19,7 @@ func (c *ForceCommand) Definition() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 	}
 	cmd.Flags().String("path", "./migrations", "Path to migrations directory")
+	core.MustMarkDirFlags(cmd, "path")
 	return cmd
 }
 
