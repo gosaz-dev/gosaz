@@ -128,7 +128,7 @@ srv.RegisterRoutes(func(r *server.Router) {
 - Coalesces concurrent retries with the same scoped key within the same process instance.
 - Caches responses with status `< 500` for `errors.idempotency.cache_ttl` seconds (default `3600`), stripping `Set-Cookie` and the request ID header before caching and replaying.
 
-`errors.idempotency.store_type` supports `"memory"` (default, `errors.NewInMemoryStore()`) and `"database"` (`errors.NewDatabaseStore(database, "")`, default table `idempotency_keys`). Framework migrations (`saz migrate up` or `stores.Migrate`) create `idempotency_keys` automatically; call `EnsureSchema(ctx)` only if you construct a standalone `errors.NewDatabaseStore` without running framework migrations. `errors.RedisStore` is a stub and returns an error.
+`errors.idempotency.store_type` supports `"memory"` (default, `errors.NewInMemoryStore()`) and `"database"` (`errors.NewDatabaseStore(database, "")`, default table `idempotency_keys`). Framework migrations (`saz migrate up` or `stores.Migrate`) create `idempotency_keys` automatically; call `EnsureSchema(ctx)` only if you construct a standalone `errors.NewDatabaseStore` without running framework migrations.
 
 ## See also
 
