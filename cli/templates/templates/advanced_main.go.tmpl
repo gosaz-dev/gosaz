@@ -55,9 +55,6 @@ func main() {
 	}
 	adminSite.WithUIConfig(uiConfig)
 
-	// Initialize infrastructure (if using advanced template)
-	// infra.Initialize(cfg, logger)
-
 	// Create server
 	// This database is shared by model managers, sessions and API throttling.
 	srv, err := server.NewServer(cfg, settings, logger, server.WithDatabase(database))

@@ -129,7 +129,7 @@ func (c *NewCommand) Execute(ctx *core.Context, args []string) error {
 			Message: "Choose project template:",
 			Options: projectTemplates,
 			Default: "simple",
-			Help:    "Simple: Django-like app structure (recommended for most projects)\nAdvanced: Includes domain/infra layers for clean architecture",
+			Help:    "Simple: Django-like app structure (recommended for most projects)\nAdvanced: same app layout as Simple",
 		}
 		if err := survey.AskOne(prompt, &templateChoice); err != nil {
 			return fmt.Errorf("failed to get template choice: %w", err)
@@ -229,15 +229,6 @@ func createProjectStructure(projectPath, projectName string, template templates.
 		}
 	}
 
-	// Create additional directories
-	additionalDirs := []string{"static", "templates"}
-	for _, dir := range additionalDirs {
-		fullPath := filepath.Join(projectPath, dir)
-		if err := os.MkdirAll(fullPath, 0750); err != nil {
-			return fmt.Errorf("failed to create directory %s: %w", dir, err)
-		}
-	}
-
 	// Prepare template data
 	templateData := templates.TemplateData{
 		ProjectName:  projectName,
@@ -271,21 +262,6 @@ func createProjectStructure(projectPath, projectName string, template templates.
 		if err := createDockerFiles(projectPath, projectName); err != nil {
 			return fmt.Errorf("failed to create docker files: %w", err)
 		}
-	}
-
-	// Create .gosaz directory for CLI config
-	gosazDir := filepath.Join(projectPath, ".gosaz")
-	if err := os.MkdirAll(gosazDir, 0750); err != nil {
-		return fmt.Errorf("failed to create .gosaz directory: %w", err)
-	}
-
-	// Create .gosaz/config.yaml
-	gosazConfig := fmt.Sprintf(`# Gosaz CLI Configuration
-default_database: %s
-default_template: %s
-`, databaseType, template)
-	if err := os.WriteFile(filepath.Clean(filepath.Join(gosazDir, "config.yaml")), []byte(gosazConfig), 0600); err != nil {
-		return fmt.Errorf("failed to create .gosaz/config.yaml: %w", err)
 	}
 
 	return nil
@@ -333,6 +309,8 @@ server:
   port: 8000
   read_timeout: 30
   write_timeout: 30
+  # Files under static/ are served at /static/ (server.static_files_url).
+  static_files_path: ./static
 
 admin:
   enabled: true

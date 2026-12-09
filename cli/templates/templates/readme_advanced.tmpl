@@ -1,6 +1,6 @@
 # {{.ProjectName}}
 
-A Gosaz application using the advanced hybrid structure with domain-driven design.
+A Gosaz application using the simple app-based structure.
 
 ## Getting Started
 
@@ -46,21 +46,10 @@ saz createsuperuser
 ## Project Structure
 
 - `app/` - Your Django-style apps (models.go, admin.go)
-- `domain/` - Pure business logic (entities, services, policies)
-- `infra/` - Infrastructure layer (database, cache, email, etc.)
-- `pkg/` - Shared utilities across apps
 - `migrations/` - Database migrations
 - `config/` - Configuration files
-- `static/` - Static files (CSS, JS, images)
-- `templates/` - HTML templates
+- `static/` - Static files, served at `/static/` (`server.static_files_path` in `config/config.yaml`)
 - `cmd/server/main.go` - Application entry point
-
-## Architecture
-
-This project uses a hybrid architecture:
-- **App layer**: Django-style apps for rapid development
-- **Domain layer**: Clean architecture for business logic
-- **Infrastructure layer**: External services and side effects
 
 ## Adding Components
 

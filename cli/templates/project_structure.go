@@ -8,7 +8,7 @@ type ProjectTemplate string
 const (
 	// TemplateSimple is the simple Django-like app-based structure
 	TemplateSimple ProjectTemplate = "simple"
-	// TemplateAdvanced is the advanced hybrid structure with domain/infra
+	// TemplateAdvanced uses the same app-based structure as TemplateSimple
 	TemplateAdvanced ProjectTemplate = "advanced"
 )
 
@@ -36,7 +36,6 @@ func GetSimpleStructure() *ProjectStructure {
 			"migrations",
 			"config",
 			"static",
-			"templates",
 		},
 		Files: []FileTemplate{
 			{
@@ -59,6 +58,16 @@ func GetSimpleStructure() *ProjectStructure {
 				Template:    "readme_simple.tmpl",
 				Permissions: 0600,
 			},
+			{
+				Path:        "app/.gitkeep",
+				Template:    "gitkeep.tmpl",
+				Permissions: 0600,
+			},
+			{
+				Path:        "static/.gitkeep",
+				Template:    "gitkeep.tmpl",
+				Permissions: 0600,
+			},
 		},
 	}
 }
@@ -70,13 +79,9 @@ func GetAdvancedStructure() *ProjectStructure {
 		Directories: []string{
 			"cmd/server",
 			"app",
-			"domain",
-			"infra",
-			"pkg",
 			"migrations",
 			"config",
 			"static",
-			"templates",
 		},
 		Files: []FileTemplate{
 			{
@@ -97,6 +102,16 @@ func GetAdvancedStructure() *ProjectStructure {
 			{
 				Path:        "README.md",
 				Template:    "readme_advanced.tmpl",
+				Permissions: 0600,
+			},
+			{
+				Path:        "app/.gitkeep",
+				Template:    "gitkeep.tmpl",
+				Permissions: 0600,
+			},
+			{
+				Path:        "static/.gitkeep",
+				Template:    "gitkeep.tmpl",
 				Permissions: 0600,
 			},
 		},
