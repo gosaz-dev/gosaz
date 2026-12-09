@@ -30,7 +30,7 @@ func TestConsumerJourney(t *testing.T) {
 	projectDir := filepath.Join(workdir, "consumer")
 	app := &journeyApp{t: t, ctx: ctx, dir: projectDir, env: dbEnv, db: database}
 	app.sazIn(workdir, "new", "consumer", "--path", projectDir,
-		"--template", "simple", "--database", "postgres", "--docker=false")
+		"--template", "simple", "--database", "postgres", "--docker=false", "--skip-tidy")
 	require.NoError(t, patchGeneratedProject(projectDir))
 	discloseLocalReplace(t, projectDir)
 

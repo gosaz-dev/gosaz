@@ -77,7 +77,7 @@ func TestGeneratedConsumerUseCases(t *testing.T) {
 			env["GOFLAGS"] = strings.TrimSpace(os.Getenv("GOFLAGS") + " -buildvcs=false")
 			env["GOSAZ_ADMIN_USERNAME"], env["GOSAZ_ADMIN_PASSWORD"] = "operator", "local-acceptance-only"
 			t.Logf("Generated project: %s", project)
-			app.sazIn(base, "new", spec.Name, "--path", project, "--template", "simple", "--database", "postgres", "--docker=false")
+			app.sazIn(base, "new", spec.Name, "--path", project, "--template", "simple", "--database", "postgres", "--docker=false", "--skip-tidy")
 			require.NoError(t, patchGeneratedProject(project))
 			app.saz("add", "app", "work")
 			models, err := os.ReadFile(filepath.Join("testdata", "usecases", spec.Name, "models.go"))

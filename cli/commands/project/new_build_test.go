@@ -41,6 +41,9 @@ func TestNewProjectCompiles(t *testing.T) {
 		t.Run(string(tpl), func(t *testing.T) {
 			projectPath := filepath.Join(t.TempDir(), "buildcheck")
 			require.NoError(t, createProjectStructure(projectPath, "buildcheck", tpl, "postgres", true))
+			// The real `saz new` runs `go mod tidy` itself to write go.sum.
+			// This test stubs that step (see TestMain) to stay offline, so it
+			// copies the framework's go.sum instead.
 			require.NoError(t, os.WriteFile(filepath.Join(projectPath, "go.sum"), goSum, 0o644))
 
 			run := func(args ...string) {

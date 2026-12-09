@@ -445,6 +445,7 @@ saz new [project-name] [flags]
 | `--database` |  | `string` |  | Database type: postgres or sqlite (default: postgres) |
 | `--docker` |  | `bool` | `false` | Include Docker setup (Dockerfile and compose.yaml) |
 | `--path` |  | `string` |  | Path where project will be created (default: project-name) |
+| `--skip-tidy` |  | `bool` | `false` | Don't run go mod tidy (for offline use); run it yourself before building |
 | `--template` |  | `string` |  | Project template: simple or advanced (default: simple) |
 
 ## `saz runserver`

@@ -23,7 +23,7 @@ func TestRootCommandScaffoldsWithoutPrompts(t *testing.T) {
 	t.Chdir(workdir)
 
 	// --docker=false must skip the Docker prompt; with no terminal the prompt fails.
-	root.SetArgs([]string{"new", "myapp", "--template", "simple", "--database", "sqlite", "--docker=false"})
+	root.SetArgs([]string{"new", "myapp", "--template", "simple", "--database", "sqlite", "--docker=false", "--skip-tidy"})
 	require.NoError(t, root.Execute())
 	require.NoFileExists(t, filepath.Join(workdir, "myapp", "Dockerfile"))
 
