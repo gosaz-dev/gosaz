@@ -2,7 +2,6 @@ package templates
 
 import (
 	"go/token"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -28,15 +27,4 @@ func TestGoIdentifier(t *testing.T) {
 		_, err := GoIdentifier(name)
 		assert.Error(t, err, name)
 	}
-}
-
-func TestAPITemplateConvertsResourceNameToIdentifier(t *testing.T) {
-	out, err := RenderTemplate("api.go.tmpl", TemplateData{
-		AppName: "blog", ModelName: "Post", ResourceName: "blog-posts",
-	})
-	require.NoError(t, err)
-	code := string(out)
-	assert.Contains(t, code, "func RegisterBlogPostsAPI(router *server.Router)")
-	assert.Contains(t, code, `apiRouter.Register("blog-posts", viewset)`)
-	assert.False(t, strings.Contains(code, "Registerblog-posts"))
 }

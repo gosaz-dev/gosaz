@@ -45,15 +45,13 @@ saz add model Product --app catalog \
   --field in_stock:bool:default=true
 ```
 
-`saz add model` accepts repeatable `--field name:type[:opt,...]` flags with types `string`, `int64` (`int`), `bool`, `time`, and `float64` (`float`), and options `required`, `unique`, `max_length=N` (strings only), and `default=V`. Without `--field`, it prompts interactively on a TTY and returns an error on non-TTY stdin unless you pass `--dry-run`.
+`saz add model` is flags-only: pass `--app <name>` (unless running inside `app/<name>`) and at least one repeatable `--field name:type[:opt,...]` flag with types `string`, `int64` (`int`), `bool`, `time`, and `float64` (`float`), and options `required`, `unique`, `max_length=N` (strings only), and `default=V`.
 
 The model is appended to `app/<name>/models.go`, which is created if missing, with the `schema` import added. The struct embeds `<Model>Generated`, and the table name defaults to the snake_case model name plus `s` (`OrderItem` becomes `order_items`) unless you pass `--table`. The scaffold always adds an `int64` auto-increment `id` primary key (passing `--field id:...` is an error) and empty `Relations()` and `Hooks()` methods. It then inserts a commented `admin.Register(&admin.Config[<Model>]{})` hint into `app/<name>/admin.go`, which you enable yourself. If `admin.go` is missing, it still writes `models.go`, leaves `admin.go` untouched, and prints the registration call to add (#621). Run `saz generate` next to create `gen.go`; the model does not compile until `<Model>Generated` exists.
 
-Other scaffolding commands under `saz add` and `saz auth`:
+Other scaffolding commands:
 
-- `saz add api <name>`: adds a ViewSet and serializer scaffold to `app/<app>/api.go`.
-- `saz add handler <name>`: adds an HTTP handler to `app/<app>/handlers.go` (`--method`, `--path`).
-- `saz add service <name>`: adds a service interface and implementation under an app (`--app`) or domain (`--domain`).
+- `saz generate --api`: generates editable ViewSet, serializer, and route registration scaffolds in `app/<app>/api.go` (see [Generate model and API code](#generate-model-and-api-code)).
 - `saz auth`: scaffolds `app/auth` and wires auth routes into `cmd/server/main.go` if that file exists (skipped without error if `cmd/server/main.go` is absent).
 
 ## Generate model and API code
@@ -106,13 +104,8 @@ Other development commands:
 - `saz shell`: starts an interactive prompt with `help`, `history`, `clear`, `models` (parses project models from AST), and `dbinfo` (prints database config).
 - `--as <username>`: persistent root flag that resolves an existing identity user into the command context for CLI commands built on `cli/core.OperationCommand`.
 
-## Stubs and unavailable commands
+## Reserved flags
 
-These commands and flags are registered on the CLI tree, but do not perform the work their names suggest:
-
-- Migration stubs (`saz migrate squash`, `fake`, `force`, and `baseline --adopt`): return unavailable or not-implemented errors; see [Migrations](./migrations.md#cli-subcommands).
-- `saz add api --graphql`: writes a placeholder comment only; GraphQL is not supported.
-- `saz add service --inject`: writes a manual wiring placeholder comment only; there is no automatic dependency injection.
 - `saz makemigrations --verbose`: reserved flag with no effect.
 
 ## Next

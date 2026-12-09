@@ -74,10 +74,7 @@ Every subcommand under `saz migrate` (alias `saz migrations`) as implemented in 
 | `saz migrate makemigrations <name>` | Same command as top-level `saz makemigrations <name>`. |
 | `saz migrate identity` | Applies only the built-in identity stream (`gosaz_identity_migrations`). |
 | `saz migrate recover` | Inspects and resolves incomplete app ledger entries, or runs `--verify`. |
-| `saz migrate baseline` | Verifies recorded app up checksums via `Plan` (`--adopt` unavailable). |
-| `saz migrate force <version>` | Unavailable stub; directs you to `saz migrate recover`. |
-| `saz migrate fake [version]` | Unavailable stub; directs you to `saz migrate up` or `recover`. |
-| `saz migrate squash <start> <end> <name>` | Not implemented stub; returns a not-implemented error. |
+| `saz migrate baseline` | Verifies recorded app up checksums via `Plan`. |
 
 Subcommand notes:
 
@@ -87,8 +84,6 @@ Subcommand notes:
 - `saz migrate show [version]`: with no argument, previews the pending `--auto` diff (`--models`, `--sql`, `--verbose`). With `<version>`, prints that file's metadata, checksum, ledger status, and SQL.
 - `saz migrate lint`: `--verbose` prints SQL parse diagnostics.
 - `saz migrate recover`: resolves entries with `--version <v>` plus `--mark-applied` or `--delete-failed`, or runs `--verify`.
-- `saz migrate baseline`: `--adopt` is unavailable and returns an error.
-- `saz migrate fake [version]`: returns an error directing you to `saz migrate up` or `saz migrate recover`.
 
 Ledger flags shared by `up`, `to`, `rollback`, `status`, `recover`, and `baseline`:
 

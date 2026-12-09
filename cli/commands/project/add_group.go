@@ -18,7 +18,7 @@ func (g *AddGroup) Definition() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "add",
 		Short: "Add components to your project",
-		Long:  "Add apps, models, handlers, APIs, and services to your Gosaz project",
+		Long:  "Add apps and models to your Gosaz project",
 	}
 
 	// Subcommands come from Commands(); the registry attaches them with their
@@ -31,9 +31,6 @@ func (g *AddGroup) Commands() []core.Command {
 	return []core.Command{
 		NewAddAppCommand(),
 		NewAddModelCommand(),
-		NewAddHandlerCommand(),
-		NewAddAPICommand(),
-		NewAddServiceCommand(),
 	}
 }
 

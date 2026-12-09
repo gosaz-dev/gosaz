@@ -49,11 +49,8 @@ This project uses a hybrid architecture:
 # Add an app
 saz add app <appname>
 
-# Add a domain service
-saz add service --domain <domainname> --name <ServiceName>
-
-# Add infrastructure client
-saz add infra <clientname>
+# Add a model to an app
+saz add model <ModelName> --app <appname> --field name:string:required
 ```
 
 

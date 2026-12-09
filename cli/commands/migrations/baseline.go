@@ -32,16 +32,11 @@ func (c *BaselineCommand) Definition() *cobra.Command {
 		},
 	}
 	addLedgerFlags(cmd, c.sourceOpts.Embedded)
-	cmd.Flags().Bool("adopt", false, "Unsupported with the native migration ledger")
 	return cmd
 }
 
 func (c *BaselineCommand) Execute(ctx *core.Context, args []string) error {
 	cmd := ctx.Cmd
-	adopt, _ := cmd.Flags().GetBool("adopt")
-	if adopt {
-		return fmt.Errorf("--adopt is unavailable with gosaz_migrations. Up checksums are recorded when migrations are applied")
-	}
 	if err := validateLedgerFlags(ctx, cmd, c.sourceOpts.Embedded); err != nil {
 		return err
 	}
