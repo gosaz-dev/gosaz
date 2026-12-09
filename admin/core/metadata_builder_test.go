@@ -37,10 +37,10 @@ func TestBuildFiltersMetadata_RelatedModelForRelationFilters(t *testing.T) {
 	}
 
 	config := &Config[struct{}]{
-		ListFilter: []Field{
-			Computed("category_id"),
-			Computed("tags"),
-			Computed("is_active"),
+		ListFilter: []FieldOf[struct{}]{
+			Name[struct{}]("category_id"),
+			Name[struct{}]("tags"),
+			Name[struct{}]("is_active"),
 		},
 	}
 
@@ -137,8 +137,8 @@ func TestBuildMetadata_Fieldsets(t *testing.T) {
 			name: "fieldsets serialized in configured order with attributes",
 			config: &Config[fieldsetTestModel]{
 				Fieldsets: []Fieldset[fieldsetTestModel]{
-					NewFieldset[fieldsetTestModel]("Primary", "name", "email").WithDescription("Main details"),
-					NewFieldset[fieldsetTestModel]("Identity", "id").WithCollapsed(true),
+					NewFieldset[fieldsetTestModel]("Primary", Name[fieldsetTestModel]("name"), Name[fieldsetTestModel]("email")).WithDescription("Main details"),
+					NewFieldset[fieldsetTestModel]("Identity", Name[fieldsetTestModel]("id")).WithCollapsed(true),
 				},
 			},
 			expected: []FieldsetMetadata{
@@ -149,12 +149,12 @@ func TestBuildMetadata_Fieldsets(t *testing.T) {
 		{
 			name: "hidden excluded operation-only and unknown fields removed and empty fieldset dropped",
 			config: &Config[fieldsetTestModel]{
-				Exclude:             []string{"internal"},
-				OperationOnlyFields: []string{"audit_tag"},
+				Exclude:             []FieldOf[fieldsetTestModel]{Name[fieldsetTestModel]("internal")},
+				OperationOnlyFields: []FieldOf[fieldsetTestModel]{Name[fieldsetTestModel]("audit_tag")},
 				Fieldsets: []Fieldset[fieldsetTestModel]{
-					NewFieldset[fieldsetTestModel]("Visible", "name", "secret", "internal", "audit_tag", "op_field", "missing", "email"),
-					NewFieldset[fieldsetTestModel]("AllRestricted", "secret", "internal", "audit_tag", "op_field"),
-					NewFieldset[fieldsetTestModel]("SecondVisible", "id"),
+					NewFieldset[fieldsetTestModel]("Visible", Name[fieldsetTestModel]("name"), Name[fieldsetTestModel]("secret"), Name[fieldsetTestModel]("internal"), Name[fieldsetTestModel]("audit_tag"), Name[fieldsetTestModel]("op_field"), Name[fieldsetTestModel]("missing"), Name[fieldsetTestModel]("email")),
+					NewFieldset[fieldsetTestModel]("AllRestricted", Name[fieldsetTestModel]("secret"), Name[fieldsetTestModel]("internal"), Name[fieldsetTestModel]("audit_tag"), Name[fieldsetTestModel]("op_field")),
+					NewFieldset[fieldsetTestModel]("SecondVisible", Name[fieldsetTestModel]("id")),
 				},
 			},
 			expected: []FieldsetMetadata{
@@ -181,12 +181,12 @@ func TestBuildMetadata_Fieldsets(t *testing.T) {
 
 func TestBuildMetadata_FormSelectionAndListOptions(t *testing.T) {
 	meta, err := buildMetadata(fieldsetTestModel{}, &Config[fieldsetTestModel]{
-		Fields:           []string{"email", "name", "internal"},
-		Exclude:          []string{"internal"},
-		ListDisplay:      []Field{Computed("id"), Computed("name"), Computed("internal")},
-		ListDisplayLinks: []Field{Computed("name")},
-		SortableBy:       []Field{Computed("name"), Computed("missing")},
-		Fieldsets:        []Fieldset[fieldsetTestModel]{NewFieldset[fieldsetTestModel]("Main", "name", "id", "internal")},
+		Fields:           []FieldOf[fieldsetTestModel]{Name[fieldsetTestModel]("email"), Name[fieldsetTestModel]("name"), Name[fieldsetTestModel]("internal")},
+		Exclude:          []FieldOf[fieldsetTestModel]{Name[fieldsetTestModel]("internal")},
+		ListDisplay:      []FieldOf[fieldsetTestModel]{Name[fieldsetTestModel]("id"), Name[fieldsetTestModel]("name"), Name[fieldsetTestModel]("internal")},
+		ListDisplayLinks: []FieldOf[fieldsetTestModel]{Name[fieldsetTestModel]("name")},
+		SortableBy:       []FieldOf[fieldsetTestModel]{Name[fieldsetTestModel]("name"), Name[fieldsetTestModel]("missing")},
+		Fieldsets:        []Fieldset[fieldsetTestModel]{NewFieldset[fieldsetTestModel]("Main", Name[fieldsetTestModel]("name"), Name[fieldsetTestModel]("id"), Name[fieldsetTestModel]("internal"))},
 	}, "fieldset_test_model")
 	require.NoError(t, err)
 	var names []string
@@ -212,8 +212,8 @@ func TestBuildMetadata_FormSelectionAndListOptions(t *testing.T) {
 
 func TestBuildMetadata_EmptyListOptionsDisableLinksAndSorting(t *testing.T) {
 	meta, err := buildMetadata(fieldsetTestModel{}, &Config[fieldsetTestModel]{
-		ListDisplayLinks: []Field{},
-		SortableBy:       []Field{},
+		ListDisplayLinks: []FieldOf[fieldsetTestModel]{},
+		SortableBy:       []FieldOf[fieldsetTestModel]{},
 	}, "fieldset_test_model")
 	require.NoError(t, err)
 	raw, err := json.Marshal(meta)
@@ -237,8 +237,8 @@ func TestBuildMetadata_ConfigureRelationWidgets(t *testing.T) {
 		},
 	}
 	meta, err := buildMetadata(s, &Config[struct{}]{
-		RawIDFields:        []string{"owner", "title"},
-		AutocompleteFields: []string{"owner_id", "reviewer"},
+		RawIDFields:        []FieldOf[struct{}]{Name[struct{}]("owner"), Name[struct{}]("title")},
+		AutocompleteFields: []FieldOf[struct{}]{Name[struct{}]("owner_id"), Name[struct{}]("reviewer")},
 	}, "tasks")
 	require.NoError(t, err)
 	assert.Equal(t, "raw_id", meta.Fields[0].Widget)

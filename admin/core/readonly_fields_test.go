@@ -98,7 +98,7 @@ func TestBuildMetadata_ConfiguredReadOnlyFieldsAreReadOnly(t *testing.T) {
 		},
 	}
 
-	meta, err := buildMetadata[struct{}](s, &Config[struct{}]{ReadOnlyFields: []string{"level", "missing"}}, "Item")
+	meta, err := buildMetadata[struct{}](s, &Config[struct{}]{ReadOnlyFields: []FieldOf[struct{}]{Name[struct{}]("level"), Name[struct{}]("missing")}}, "Item")
 	require.NoError(t, err)
 	require.Len(t, meta.Fields, 3)
 

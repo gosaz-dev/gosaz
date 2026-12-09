@@ -66,7 +66,7 @@ Run `saz generate` to write `gen.go` with `ProductGenerated`, `ProductObjects` a
 A typed query, using the code `saz generate` writes for it:
 
 ```go
-p := catalog.ProductFieldsInstance
+p := catalog.ProductFields
 
 qs, err := catalog.ProductObjects.Filter(orm.And(p.IsActive.Eq(true), p.Price.Lte(150)))
 if err != nil {
@@ -79,8 +79,8 @@ Register the model with the admin site:
 
 ```go
 admin.Register(&admin.Config[catalog.Product]{
-	ListDisplay:  []admin.Field{p.Name, p.Price, p.IsActive},
-	SearchFields: []admin.Field{p.Name},
+	ListDisplay:  []admin.FieldOf[catalog.Product]{p.Name, p.Price, p.IsActive},
+	SearchFields: []admin.FieldOf[catalog.Product]{p.Name},
 })
 ```
 

@@ -44,54 +44,55 @@ func (m *Warehouse) Validate() error {
 // Uses generic orm.Manager[Warehouse] and orm.BaseQuerySet[Warehouse]
 var WarehouseObjects = orm.MustNewManager[Warehouse]("warehouses")
 
-// WarehouseFields provides type-safe field access for Warehouse
-type WarehouseFields struct {
-	Id            orm.Field[int64]
-	Name          orm.Field[string]
-	Code          orm.Field[string]
-	ContactName   orm.Field[string]
-	ContactEmail  orm.Field[string]
-	ContactPhone  orm.Field[string]
-	AddressLine1  orm.Field[string]
-	AddressLine2  orm.Field[string]
-	City          orm.Field[string]
-	State         orm.Field[string]
-	PostalCode    orm.Field[string]
-	CountryCode   orm.Field[string]
-	CountryName   orm.Field[string]
-	Latitude      orm.Field[float64]
-	Longitude     orm.Field[float64]
-	IsActive      orm.Field[bool]
-	IsPrimary     orm.Field[bool]
-	Priority      orm.Field[int32]
-	TotalCapacity orm.Field[int32]
-	CreatedAt     orm.Field[time.Time]
-	UpdatedAt     orm.Field[time.Time]
+// WarehouseFields provides type-safe, model-bound field references for Warehouse.
+var WarehouseFields = struct {
+	Id            orm.ModelField[Warehouse, int64]
+	Name          orm.ModelField[Warehouse, string]
+	Code          orm.ModelField[Warehouse, string]
+	ContactName   orm.ModelField[Warehouse, string]
+	ContactEmail  orm.ModelField[Warehouse, string]
+	ContactPhone  orm.ModelField[Warehouse, string]
+	AddressLine1  orm.ModelField[Warehouse, string]
+	AddressLine2  orm.ModelField[Warehouse, string]
+	City          orm.ModelField[Warehouse, string]
+	State         orm.ModelField[Warehouse, string]
+	PostalCode    orm.ModelField[Warehouse, string]
+	CountryCode   orm.ModelField[Warehouse, string]
+	CountryName   orm.ModelField[Warehouse, string]
+	Latitude      orm.ModelField[Warehouse, float64]
+	Longitude     orm.ModelField[Warehouse, float64]
+	IsActive      orm.ModelField[Warehouse, bool]
+	IsPrimary     orm.ModelField[Warehouse, bool]
+	Priority      orm.ModelField[Warehouse, int32]
+	TotalCapacity orm.ModelField[Warehouse, int32]
+	CreatedAt     orm.ModelField[Warehouse, time.Time]
+	UpdatedAt     orm.ModelField[Warehouse, time.Time]
+}{
+	Id:            orm.NewModelField[Warehouse, int64]("id", "warehouses"),
+	Name:          orm.NewModelField[Warehouse, string]("name", "warehouses"),
+	Code:          orm.NewModelField[Warehouse, string]("code", "warehouses"),
+	ContactName:   orm.NewModelField[Warehouse, string]("contact_name", "warehouses"),
+	ContactEmail:  orm.NewModelField[Warehouse, string]("contact_email", "warehouses"),
+	ContactPhone:  orm.NewModelField[Warehouse, string]("contact_phone", "warehouses"),
+	AddressLine1:  orm.NewModelField[Warehouse, string]("address_line1", "warehouses"),
+	AddressLine2:  orm.NewModelField[Warehouse, string]("address_line2", "warehouses"),
+	City:          orm.NewModelField[Warehouse, string]("city", "warehouses"),
+	State:         orm.NewModelField[Warehouse, string]("state", "warehouses"),
+	PostalCode:    orm.NewModelField[Warehouse, string]("postal_code", "warehouses"),
+	CountryCode:   orm.NewModelField[Warehouse, string]("country_code", "warehouses"),
+	CountryName:   orm.NewModelField[Warehouse, string]("country_name", "warehouses"),
+	Latitude:      orm.NewModelField[Warehouse, float64]("latitude", "warehouses"),
+	Longitude:     orm.NewModelField[Warehouse, float64]("longitude", "warehouses"),
+	IsActive:      orm.NewModelField[Warehouse, bool]("is_active", "warehouses"),
+	IsPrimary:     orm.NewModelField[Warehouse, bool]("is_primary", "warehouses"),
+	Priority:      orm.NewModelField[Warehouse, int32]("priority", "warehouses"),
+	TotalCapacity: orm.NewModelField[Warehouse, int32]("total_capacity", "warehouses"),
+	CreatedAt:     orm.NewModelField[Warehouse, time.Time]("created_at", "warehouses"),
+	UpdatedAt:     orm.NewModelField[Warehouse, time.Time]("updated_at", "warehouses"),
 }
 
-var WarehouseFieldsInstance = WarehouseFields{
-	Id:            orm.NewField[int64]("id", "warehouses"),
-	Name:          orm.NewField[string]("name", "warehouses"),
-	Code:          orm.NewField[string]("code", "warehouses"),
-	ContactName:   orm.NewField[string]("contact_name", "warehouses"),
-	ContactEmail:  orm.NewField[string]("contact_email", "warehouses"),
-	ContactPhone:  orm.NewField[string]("contact_phone", "warehouses"),
-	AddressLine1:  orm.NewField[string]("address_line1", "warehouses"),
-	AddressLine2:  orm.NewField[string]("address_line2", "warehouses"),
-	City:          orm.NewField[string]("city", "warehouses"),
-	State:         orm.NewField[string]("state", "warehouses"),
-	PostalCode:    orm.NewField[string]("postal_code", "warehouses"),
-	CountryCode:   orm.NewField[string]("country_code", "warehouses"),
-	CountryName:   orm.NewField[string]("country_name", "warehouses"),
-	Latitude:      orm.NewField[float64]("latitude", "warehouses"),
-	Longitude:     orm.NewField[float64]("longitude", "warehouses"),
-	IsActive:      orm.NewField[bool]("is_active", "warehouses"),
-	IsPrimary:     orm.NewField[bool]("is_primary", "warehouses"),
-	Priority:      orm.NewField[int32]("priority", "warehouses"),
-	TotalCapacity: orm.NewField[int32]("total_capacity", "warehouses"),
-	CreatedAt:     orm.NewField[time.Time]("created_at", "warehouses"),
-	UpdatedAt:     orm.NewField[time.Time]("updated_at", "warehouses"),
-}
+// Deprecated: use WarehouseFields. Removed in the next release.
+var WarehouseFieldsInstance = WarehouseFields
 
 // StockGenerated struct definition
 type StockGenerated struct {
@@ -122,40 +123,41 @@ func (m *Stock) Validate() error {
 // Uses generic orm.Manager[Stock] and orm.BaseQuerySet[Stock]
 var StockObjects = orm.MustNewManager[Stock]("stock")
 
-// StockFields provides type-safe field access for Stock
-type StockFields struct {
-	Id                orm.Field[int64]
-	ProductVariantId  orm.Field[int64]
-	WarehouseId       orm.Field[int64]
-	Quantity          orm.Field[int32]
-	ReservedQuantity  orm.Field[int32]
-	AvailableQuantity orm.Field[int32]
-	ReorderPoint      orm.Field[int32]
-	ReorderQuantity   orm.Field[int32]
-	BinLocation       orm.Field[string]
-	IsActive          orm.Field[bool]
-	AllowBackorder    orm.Field[bool]
-	CreatedAt         orm.Field[time.Time]
-	UpdatedAt         orm.Field[time.Time]
-	LastCountedAt     orm.Field[time.Time]
+// StockFields provides type-safe, model-bound field references for Stock.
+var StockFields = struct {
+	Id                orm.ModelField[Stock, int64]
+	ProductVariantId  orm.ModelField[Stock, int64]
+	WarehouseId       orm.ModelField[Stock, int64]
+	Quantity          orm.ModelField[Stock, int32]
+	ReservedQuantity  orm.ModelField[Stock, int32]
+	AvailableQuantity orm.ModelField[Stock, int32]
+	ReorderPoint      orm.ModelField[Stock, int32]
+	ReorderQuantity   orm.ModelField[Stock, int32]
+	BinLocation       orm.ModelField[Stock, string]
+	IsActive          orm.ModelField[Stock, bool]
+	AllowBackorder    orm.ModelField[Stock, bool]
+	CreatedAt         orm.ModelField[Stock, time.Time]
+	UpdatedAt         orm.ModelField[Stock, time.Time]
+	LastCountedAt     orm.ModelField[Stock, time.Time]
+}{
+	Id:                orm.NewModelField[Stock, int64]("id", "stock"),
+	ProductVariantId:  orm.NewModelField[Stock, int64]("product_variant_id", "stock"),
+	WarehouseId:       orm.NewModelField[Stock, int64]("warehouse_id", "stock"),
+	Quantity:          orm.NewModelField[Stock, int32]("quantity", "stock"),
+	ReservedQuantity:  orm.NewModelField[Stock, int32]("reserved_quantity", "stock"),
+	AvailableQuantity: orm.NewModelField[Stock, int32]("available_quantity", "stock"),
+	ReorderPoint:      orm.NewModelField[Stock, int32]("reorder_point", "stock"),
+	ReorderQuantity:   orm.NewModelField[Stock, int32]("reorder_quantity", "stock"),
+	BinLocation:       orm.NewModelField[Stock, string]("bin_location", "stock"),
+	IsActive:          orm.NewModelField[Stock, bool]("is_active", "stock"),
+	AllowBackorder:    orm.NewModelField[Stock, bool]("allow_backorder", "stock"),
+	CreatedAt:         orm.NewModelField[Stock, time.Time]("created_at", "stock"),
+	UpdatedAt:         orm.NewModelField[Stock, time.Time]("updated_at", "stock"),
+	LastCountedAt:     orm.NewModelField[Stock, time.Time]("last_counted_at", "stock"),
 }
 
-var StockFieldsInstance = StockFields{
-	Id:                orm.NewField[int64]("id", "stock"),
-	ProductVariantId:  orm.NewField[int64]("product_variant_id", "stock"),
-	WarehouseId:       orm.NewField[int64]("warehouse_id", "stock"),
-	Quantity:          orm.NewField[int32]("quantity", "stock"),
-	ReservedQuantity:  orm.NewField[int32]("reserved_quantity", "stock"),
-	AvailableQuantity: orm.NewField[int32]("available_quantity", "stock"),
-	ReorderPoint:      orm.NewField[int32]("reorder_point", "stock"),
-	ReorderQuantity:   orm.NewField[int32]("reorder_quantity", "stock"),
-	BinLocation:       orm.NewField[string]("bin_location", "stock"),
-	IsActive:          orm.NewField[bool]("is_active", "stock"),
-	AllowBackorder:    orm.NewField[bool]("allow_backorder", "stock"),
-	CreatedAt:         orm.NewField[time.Time]("created_at", "stock"),
-	UpdatedAt:         orm.NewField[time.Time]("updated_at", "stock"),
-	LastCountedAt:     orm.NewField[time.Time]("last_counted_at", "stock"),
-}
+// Deprecated: use StockFields. Removed in the next release.
+var StockFieldsInstance = StockFields
 
 // StockMovementGenerated struct definition
 type StockMovementGenerated struct {
@@ -193,54 +195,55 @@ func (m *StockMovement) Validate() error {
 // Uses generic orm.Manager[StockMovement] and orm.BaseQuerySet[StockMovement]
 var StockMovementObjects = orm.MustNewManager[StockMovement]("stock_movements")
 
-// StockMovementFields provides type-safe field access for StockMovement
-type StockMovementFields struct {
-	Id               orm.Field[int64]
-	StockId          orm.Field[int64]
-	ProductVariantId orm.Field[int64]
-	WarehouseId      orm.Field[int64]
-	Type             orm.Field[string]
-	Quantity         orm.Field[int32]
-	QuantityBefore   orm.Field[int32]
-	QuantityAfter    orm.Field[int32]
-	ReferenceType    orm.Field[string]
-	ReferenceId      orm.Field[int64]
-	ReferenceNumber  orm.Field[string]
-	FromWarehouseId  orm.Field[int64]
-	ToWarehouseId    orm.Field[int64]
-	Reason           orm.Field[string]
-	Notes            orm.Field[string]
-	UserId           orm.Field[int64]
-	UserName         orm.Field[string]
-	UnitCost         orm.Field[float64]
-	TotalCost        orm.Field[float64]
-	CreatedAt        orm.Field[time.Time]
-	MovementDate     orm.Field[time.Time]
+// StockMovementFields provides type-safe, model-bound field references for StockMovement.
+var StockMovementFields = struct {
+	Id               orm.ModelField[StockMovement, int64]
+	StockId          orm.ModelField[StockMovement, int64]
+	ProductVariantId orm.ModelField[StockMovement, int64]
+	WarehouseId      orm.ModelField[StockMovement, int64]
+	Type             orm.ModelField[StockMovement, string]
+	Quantity         orm.ModelField[StockMovement, int32]
+	QuantityBefore   orm.ModelField[StockMovement, int32]
+	QuantityAfter    orm.ModelField[StockMovement, int32]
+	ReferenceType    orm.ModelField[StockMovement, string]
+	ReferenceId      orm.ModelField[StockMovement, int64]
+	ReferenceNumber  orm.ModelField[StockMovement, string]
+	FromWarehouseId  orm.ModelField[StockMovement, int64]
+	ToWarehouseId    orm.ModelField[StockMovement, int64]
+	Reason           orm.ModelField[StockMovement, string]
+	Notes            orm.ModelField[StockMovement, string]
+	UserId           orm.ModelField[StockMovement, int64]
+	UserName         orm.ModelField[StockMovement, string]
+	UnitCost         orm.ModelField[StockMovement, float64]
+	TotalCost        orm.ModelField[StockMovement, float64]
+	CreatedAt        orm.ModelField[StockMovement, time.Time]
+	MovementDate     orm.ModelField[StockMovement, time.Time]
+}{
+	Id:               orm.NewModelField[StockMovement, int64]("id", "stock_movements"),
+	StockId:          orm.NewModelField[StockMovement, int64]("stock_id", "stock_movements"),
+	ProductVariantId: orm.NewModelField[StockMovement, int64]("product_variant_id", "stock_movements"),
+	WarehouseId:      orm.NewModelField[StockMovement, int64]("warehouse_id", "stock_movements"),
+	Type:             orm.NewModelField[StockMovement, string]("type", "stock_movements"),
+	Quantity:         orm.NewModelField[StockMovement, int32]("quantity", "stock_movements"),
+	QuantityBefore:   orm.NewModelField[StockMovement, int32]("quantity_before", "stock_movements"),
+	QuantityAfter:    orm.NewModelField[StockMovement, int32]("quantity_after", "stock_movements"),
+	ReferenceType:    orm.NewModelField[StockMovement, string]("reference_type", "stock_movements"),
+	ReferenceId:      orm.NewModelField[StockMovement, int64]("reference_id", "stock_movements"),
+	ReferenceNumber:  orm.NewModelField[StockMovement, string]("reference_number", "stock_movements"),
+	FromWarehouseId:  orm.NewModelField[StockMovement, int64]("from_warehouse_id", "stock_movements"),
+	ToWarehouseId:    orm.NewModelField[StockMovement, int64]("to_warehouse_id", "stock_movements"),
+	Reason:           orm.NewModelField[StockMovement, string]("reason", "stock_movements"),
+	Notes:            orm.NewModelField[StockMovement, string]("notes", "stock_movements"),
+	UserId:           orm.NewModelField[StockMovement, int64]("user_id", "stock_movements"),
+	UserName:         orm.NewModelField[StockMovement, string]("user_name", "stock_movements"),
+	UnitCost:         orm.NewModelField[StockMovement, float64]("unit_cost", "stock_movements"),
+	TotalCost:        orm.NewModelField[StockMovement, float64]("total_cost", "stock_movements"),
+	CreatedAt:        orm.NewModelField[StockMovement, time.Time]("created_at", "stock_movements"),
+	MovementDate:     orm.NewModelField[StockMovement, time.Time]("movement_date", "stock_movements"),
 }
 
-var StockMovementFieldsInstance = StockMovementFields{
-	Id:               orm.NewField[int64]("id", "stock_movements"),
-	StockId:          orm.NewField[int64]("stock_id", "stock_movements"),
-	ProductVariantId: orm.NewField[int64]("product_variant_id", "stock_movements"),
-	WarehouseId:      orm.NewField[int64]("warehouse_id", "stock_movements"),
-	Type:             orm.NewField[string]("type", "stock_movements"),
-	Quantity:         orm.NewField[int32]("quantity", "stock_movements"),
-	QuantityBefore:   orm.NewField[int32]("quantity_before", "stock_movements"),
-	QuantityAfter:    orm.NewField[int32]("quantity_after", "stock_movements"),
-	ReferenceType:    orm.NewField[string]("reference_type", "stock_movements"),
-	ReferenceId:      orm.NewField[int64]("reference_id", "stock_movements"),
-	ReferenceNumber:  orm.NewField[string]("reference_number", "stock_movements"),
-	FromWarehouseId:  orm.NewField[int64]("from_warehouse_id", "stock_movements"),
-	ToWarehouseId:    orm.NewField[int64]("to_warehouse_id", "stock_movements"),
-	Reason:           orm.NewField[string]("reason", "stock_movements"),
-	Notes:            orm.NewField[string]("notes", "stock_movements"),
-	UserId:           orm.NewField[int64]("user_id", "stock_movements"),
-	UserName:         orm.NewField[string]("user_name", "stock_movements"),
-	UnitCost:         orm.NewField[float64]("unit_cost", "stock_movements"),
-	TotalCost:        orm.NewField[float64]("total_cost", "stock_movements"),
-	CreatedAt:        orm.NewField[time.Time]("created_at", "stock_movements"),
-	MovementDate:     orm.NewField[time.Time]("movement_date", "stock_movements"),
-}
+// Deprecated: use StockMovementFields. Removed in the next release.
+var StockMovementFieldsInstance = StockMovementFields
 
 // StockAlertGenerated struct definition
 type StockAlertGenerated struct {
@@ -274,46 +277,47 @@ func (m *StockAlert) Validate() error {
 // Uses generic orm.Manager[StockAlert] and orm.BaseQuerySet[StockAlert]
 var StockAlertObjects = orm.MustNewManager[StockAlert]("stock_alerts")
 
-// StockAlertFields provides type-safe field access for StockAlert
-type StockAlertFields struct {
-	Id                 orm.Field[int64]
-	StockId            orm.Field[int64]
-	ProductVariantId   orm.Field[int64]
-	WarehouseId        orm.Field[int64]
-	AlertType          orm.Field[string]
-	CurrentQuantity    orm.Field[int32]
-	Threshold          orm.Field[int32]
-	Status             orm.Field[string]
-	ResolvedByUserId   orm.Field[int64]
-	ResolvedByUserName orm.Field[string]
-	ResolutionNotes    orm.Field[string]
-	NotificationSent   orm.Field[bool]
-	NotificationSentAt orm.Field[time.Time]
-	CreatedAt          orm.Field[time.Time]
-	UpdatedAt          orm.Field[time.Time]
-	AcknowledgedAt     orm.Field[time.Time]
-	ResolvedAt         orm.Field[time.Time]
+// StockAlertFields provides type-safe, model-bound field references for StockAlert.
+var StockAlertFields = struct {
+	Id                 orm.ModelField[StockAlert, int64]
+	StockId            orm.ModelField[StockAlert, int64]
+	ProductVariantId   orm.ModelField[StockAlert, int64]
+	WarehouseId        orm.ModelField[StockAlert, int64]
+	AlertType          orm.ModelField[StockAlert, string]
+	CurrentQuantity    orm.ModelField[StockAlert, int32]
+	Threshold          orm.ModelField[StockAlert, int32]
+	Status             orm.ModelField[StockAlert, string]
+	ResolvedByUserId   orm.ModelField[StockAlert, int64]
+	ResolvedByUserName orm.ModelField[StockAlert, string]
+	ResolutionNotes    orm.ModelField[StockAlert, string]
+	NotificationSent   orm.ModelField[StockAlert, bool]
+	NotificationSentAt orm.ModelField[StockAlert, time.Time]
+	CreatedAt          orm.ModelField[StockAlert, time.Time]
+	UpdatedAt          orm.ModelField[StockAlert, time.Time]
+	AcknowledgedAt     orm.ModelField[StockAlert, time.Time]
+	ResolvedAt         orm.ModelField[StockAlert, time.Time]
+}{
+	Id:                 orm.NewModelField[StockAlert, int64]("id", "stock_alerts"),
+	StockId:            orm.NewModelField[StockAlert, int64]("stock_id", "stock_alerts"),
+	ProductVariantId:   orm.NewModelField[StockAlert, int64]("product_variant_id", "stock_alerts"),
+	WarehouseId:        orm.NewModelField[StockAlert, int64]("warehouse_id", "stock_alerts"),
+	AlertType:          orm.NewModelField[StockAlert, string]("alert_type", "stock_alerts"),
+	CurrentQuantity:    orm.NewModelField[StockAlert, int32]("current_quantity", "stock_alerts"),
+	Threshold:          orm.NewModelField[StockAlert, int32]("threshold", "stock_alerts"),
+	Status:             orm.NewModelField[StockAlert, string]("status", "stock_alerts"),
+	ResolvedByUserId:   orm.NewModelField[StockAlert, int64]("resolved_by_user_id", "stock_alerts"),
+	ResolvedByUserName: orm.NewModelField[StockAlert, string]("resolved_by_user_name", "stock_alerts"),
+	ResolutionNotes:    orm.NewModelField[StockAlert, string]("resolution_notes", "stock_alerts"),
+	NotificationSent:   orm.NewModelField[StockAlert, bool]("notification_sent", "stock_alerts"),
+	NotificationSentAt: orm.NewModelField[StockAlert, time.Time]("notification_sent_at", "stock_alerts"),
+	CreatedAt:          orm.NewModelField[StockAlert, time.Time]("created_at", "stock_alerts"),
+	UpdatedAt:          orm.NewModelField[StockAlert, time.Time]("updated_at", "stock_alerts"),
+	AcknowledgedAt:     orm.NewModelField[StockAlert, time.Time]("acknowledged_at", "stock_alerts"),
+	ResolvedAt:         orm.NewModelField[StockAlert, time.Time]("resolved_at", "stock_alerts"),
 }
 
-var StockAlertFieldsInstance = StockAlertFields{
-	Id:                 orm.NewField[int64]("id", "stock_alerts"),
-	StockId:            orm.NewField[int64]("stock_id", "stock_alerts"),
-	ProductVariantId:   orm.NewField[int64]("product_variant_id", "stock_alerts"),
-	WarehouseId:        orm.NewField[int64]("warehouse_id", "stock_alerts"),
-	AlertType:          orm.NewField[string]("alert_type", "stock_alerts"),
-	CurrentQuantity:    orm.NewField[int32]("current_quantity", "stock_alerts"),
-	Threshold:          orm.NewField[int32]("threshold", "stock_alerts"),
-	Status:             orm.NewField[string]("status", "stock_alerts"),
-	ResolvedByUserId:   orm.NewField[int64]("resolved_by_user_id", "stock_alerts"),
-	ResolvedByUserName: orm.NewField[string]("resolved_by_user_name", "stock_alerts"),
-	ResolutionNotes:    orm.NewField[string]("resolution_notes", "stock_alerts"),
-	NotificationSent:   orm.NewField[bool]("notification_sent", "stock_alerts"),
-	NotificationSentAt: orm.NewField[time.Time]("notification_sent_at", "stock_alerts"),
-	CreatedAt:          orm.NewField[time.Time]("created_at", "stock_alerts"),
-	UpdatedAt:          orm.NewField[time.Time]("updated_at", "stock_alerts"),
-	AcknowledgedAt:     orm.NewField[time.Time]("acknowledged_at", "stock_alerts"),
-	ResolvedAt:         orm.NewField[time.Time]("resolved_at", "stock_alerts"),
-}
+// Deprecated: use StockAlertFields. Removed in the next release.
+var StockAlertFieldsInstance = StockAlertFields
 
 // StockTransferGenerated struct definition
 type StockTransferGenerated struct {
@@ -350,49 +354,50 @@ func (m *StockTransfer) Validate() error {
 // Uses generic orm.Manager[StockTransfer] and orm.BaseQuerySet[StockTransfer]
 var StockTransferObjects = orm.MustNewManager[StockTransfer]("stock_transfers")
 
-// StockTransferFields provides type-safe field access for StockTransfer
-type StockTransferFields struct {
-	Id                  orm.Field[int64]
-	TransferNumber      orm.Field[string]
-	FromWarehouseId     orm.Field[int64]
-	ToWarehouseId       orm.Field[int64]
-	ProductVariantId    orm.Field[int64]
-	Quantity            orm.Field[int32]
-	Status              orm.Field[string]
-	TrackingNumber      orm.Field[string]
-	Carrier             orm.Field[string]
-	Notes               orm.Field[string]
-	Reason              orm.Field[string]
-	RequestedByUserId   orm.Field[int64]
-	RequestedByUserName orm.Field[string]
-	ApprovedByUserId    orm.Field[int64]
-	ApprovedByUserName  orm.Field[string]
-	CreatedAt           orm.Field[time.Time]
-	UpdatedAt           orm.Field[time.Time]
-	ShippedAt           orm.Field[time.Time]
-	CompletedAt         orm.Field[time.Time]
-	CancelledAt         orm.Field[time.Time]
+// StockTransferFields provides type-safe, model-bound field references for StockTransfer.
+var StockTransferFields = struct {
+	Id                  orm.ModelField[StockTransfer, int64]
+	TransferNumber      orm.ModelField[StockTransfer, string]
+	FromWarehouseId     orm.ModelField[StockTransfer, int64]
+	ToWarehouseId       orm.ModelField[StockTransfer, int64]
+	ProductVariantId    orm.ModelField[StockTransfer, int64]
+	Quantity            orm.ModelField[StockTransfer, int32]
+	Status              orm.ModelField[StockTransfer, string]
+	TrackingNumber      orm.ModelField[StockTransfer, string]
+	Carrier             orm.ModelField[StockTransfer, string]
+	Notes               orm.ModelField[StockTransfer, string]
+	Reason              orm.ModelField[StockTransfer, string]
+	RequestedByUserId   orm.ModelField[StockTransfer, int64]
+	RequestedByUserName orm.ModelField[StockTransfer, string]
+	ApprovedByUserId    orm.ModelField[StockTransfer, int64]
+	ApprovedByUserName  orm.ModelField[StockTransfer, string]
+	CreatedAt           orm.ModelField[StockTransfer, time.Time]
+	UpdatedAt           orm.ModelField[StockTransfer, time.Time]
+	ShippedAt           orm.ModelField[StockTransfer, time.Time]
+	CompletedAt         orm.ModelField[StockTransfer, time.Time]
+	CancelledAt         orm.ModelField[StockTransfer, time.Time]
+}{
+	Id:                  orm.NewModelField[StockTransfer, int64]("id", "stock_transfers"),
+	TransferNumber:      orm.NewModelField[StockTransfer, string]("transfer_number", "stock_transfers"),
+	FromWarehouseId:     orm.NewModelField[StockTransfer, int64]("from_warehouse_id", "stock_transfers"),
+	ToWarehouseId:       orm.NewModelField[StockTransfer, int64]("to_warehouse_id", "stock_transfers"),
+	ProductVariantId:    orm.NewModelField[StockTransfer, int64]("product_variant_id", "stock_transfers"),
+	Quantity:            orm.NewModelField[StockTransfer, int32]("quantity", "stock_transfers"),
+	Status:              orm.NewModelField[StockTransfer, string]("status", "stock_transfers"),
+	TrackingNumber:      orm.NewModelField[StockTransfer, string]("tracking_number", "stock_transfers"),
+	Carrier:             orm.NewModelField[StockTransfer, string]("carrier", "stock_transfers"),
+	Notes:               orm.NewModelField[StockTransfer, string]("notes", "stock_transfers"),
+	Reason:              orm.NewModelField[StockTransfer, string]("reason", "stock_transfers"),
+	RequestedByUserId:   orm.NewModelField[StockTransfer, int64]("requested_by_user_id", "stock_transfers"),
+	RequestedByUserName: orm.NewModelField[StockTransfer, string]("requested_by_user_name", "stock_transfers"),
+	ApprovedByUserId:    orm.NewModelField[StockTransfer, int64]("approved_by_user_id", "stock_transfers"),
+	ApprovedByUserName:  orm.NewModelField[StockTransfer, string]("approved_by_user_name", "stock_transfers"),
+	CreatedAt:           orm.NewModelField[StockTransfer, time.Time]("created_at", "stock_transfers"),
+	UpdatedAt:           orm.NewModelField[StockTransfer, time.Time]("updated_at", "stock_transfers"),
+	ShippedAt:           orm.NewModelField[StockTransfer, time.Time]("shipped_at", "stock_transfers"),
+	CompletedAt:         orm.NewModelField[StockTransfer, time.Time]("completed_at", "stock_transfers"),
+	CancelledAt:         orm.NewModelField[StockTransfer, time.Time]("cancelled_at", "stock_transfers"),
 }
 
-var StockTransferFieldsInstance = StockTransferFields{
-	Id:                  orm.NewField[int64]("id", "stock_transfers"),
-	TransferNumber:      orm.NewField[string]("transfer_number", "stock_transfers"),
-	FromWarehouseId:     orm.NewField[int64]("from_warehouse_id", "stock_transfers"),
-	ToWarehouseId:       orm.NewField[int64]("to_warehouse_id", "stock_transfers"),
-	ProductVariantId:    orm.NewField[int64]("product_variant_id", "stock_transfers"),
-	Quantity:            orm.NewField[int32]("quantity", "stock_transfers"),
-	Status:              orm.NewField[string]("status", "stock_transfers"),
-	TrackingNumber:      orm.NewField[string]("tracking_number", "stock_transfers"),
-	Carrier:             orm.NewField[string]("carrier", "stock_transfers"),
-	Notes:               orm.NewField[string]("notes", "stock_transfers"),
-	Reason:              orm.NewField[string]("reason", "stock_transfers"),
-	RequestedByUserId:   orm.NewField[int64]("requested_by_user_id", "stock_transfers"),
-	RequestedByUserName: orm.NewField[string]("requested_by_user_name", "stock_transfers"),
-	ApprovedByUserId:    orm.NewField[int64]("approved_by_user_id", "stock_transfers"),
-	ApprovedByUserName:  orm.NewField[string]("approved_by_user_name", "stock_transfers"),
-	CreatedAt:           orm.NewField[time.Time]("created_at", "stock_transfers"),
-	UpdatedAt:           orm.NewField[time.Time]("updated_at", "stock_transfers"),
-	ShippedAt:           orm.NewField[time.Time]("shipped_at", "stock_transfers"),
-	CompletedAt:         orm.NewField[time.Time]("completed_at", "stock_transfers"),
-	CancelledAt:         orm.NewField[time.Time]("cancelled_at", "stock_transfers"),
-}
+// Deprecated: use StockTransferFields. Removed in the next release.
+var StockTransferFieldsInstance = StockTransferFields

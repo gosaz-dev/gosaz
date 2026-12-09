@@ -110,7 +110,7 @@ func (AppUser) Meta() schema.Meta {
 
 	assert.Contains(t, generated, `return schema.Meta{TableName: "users", Extends: schema.ExtendsIdentityUser}`)
 	assert.Contains(t, generated, `var AppUserObjects = orm.MustNewManager[AppUser]("users")`)
-	assert.Contains(t, generated, `orm.NewField[string]("phone", "users")`)
+	assert.Contains(t, generated, `orm.NewModelField[AppUser, string]("phone", "users")`)
 }
 
 func TestGenerateNonExtendingOmitsIdentityModelsImport(t *testing.T) {

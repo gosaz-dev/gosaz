@@ -34,10 +34,10 @@ func (a *Admin[T]) ListObjects(ctx context.Context, params ListParams) (*Paginat
 	}
 
 	if len(a.config.ListSelectRelated) > 0 {
-		pagedQs = pagedQs.SelectRelated(queryArgs(a.config.ListSelectRelated)...)
+		pagedQs = pagedQs.SelectRelated(queryArgs(Paths(a.config.ListSelectRelated))...)
 	}
 	if len(a.config.ListPrefetchRelated) > 0 {
-		pagedQs = pagedQs.PrefetchRelated(queryArgs(a.config.ListPrefetchRelated)...)
+		pagedQs = pagedQs.PrefetchRelated(queryArgs(Paths(a.config.ListPrefetchRelated))...)
 	}
 	return a.serializeListRows(ctx, pagedQs, pagination)
 }
@@ -51,7 +51,7 @@ func (a *Admin[T]) ListResponseHiddenFields() []string {
 	}
 	var hidden []string
 	model := a.ModelType()
-	for _, path := range a.config.ListSelectRelated {
+	for _, path := range Paths(a.config.ListSelectRelated) {
 		relation := a.modelSchema.GetRelation(path)
 		if relation == nil {
 			continue
@@ -69,7 +69,7 @@ func (a *Admin[T]) ListResponseHiddenFields() []string {
 			}
 		}
 	}
-	for _, path := range a.config.ListPrefetchRelated {
+	for _, path := range Paths(a.config.ListPrefetchRelated) {
 		if relation := a.modelSchema.GetRelation(path); relation != nil {
 			if field, ok := model.FieldByName(relation.Name); ok && isAssociationField(field) {
 				hidden = append(hidden, jsonFieldName(field))
@@ -98,9 +98,9 @@ func jsonFieldName(field reflect.StructField) string {
 func (a *Admin[T]) applySearchFilter(qs orm.QuerySet[T], search string) orm.QuerySet[T] {
 	if search != "" && len(a.config.SearchFields) > 0 {
 		searchQueries := make([]orm.Expression, 0, len(a.config.SearchFields))
-		for _, field := range a.config.SearchFields {
+		for _, path := range Paths(a.config.SearchFields) {
 			// Use F() helper for dynamic field names
-			searchQueries = append(searchQueries, orm.F(orm.ExtractPathFromAny(field)).IContains(search))
+			searchQueries = append(searchQueries, orm.F(path).IContains(search))
 		}
 		return qs.Filter(orm.Or(searchQueries...))
 	}
@@ -241,9 +241,9 @@ func (a *Admin[T]) applyOrdering(qs orm.QuerySet[T], reqOrdering []string) orm.Q
 		return qs.OrderBy(queryArgs(validOrdering)...)
 	}
 	if len(a.config.Ordering) > 0 {
-		// The ORM parses the leading "-" on strings. Passing an admin.Field
+		// The ORM parses the leading "-" on strings. Passing a FieldOf[T]
 		// directly makes the ORM treat that prefix as part of the column name.
-		return qs.OrderBy(queryArgs(toStringSlice(a.config.Ordering))...)
+		return qs.OrderBy(queryArgs(Paths(a.config.Ordering))...)
 	}
 	return qs
 }
@@ -333,14 +333,14 @@ func OrderableSchemaFields(s schema.Schema) map[string]bool {
 	return fields
 }
 
-func orderableFields(s schema.Schema, sortableBy []Field) map[string]bool {
+func orderableFields[T any](s schema.Schema, sortableBy []FieldOf[T]) map[string]bool {
 	fields := OrderableSchemaFields(s)
 	if sortableBy == nil {
 		return fields
 	}
 	allowed := make(map[string]bool, len(sortableBy))
-	for _, field := range sortableBy {
-		if name := field.Path(); fields[name] {
+	for _, name := range Paths(sortableBy) {
+		if fields[name] {
 			allowed[name] = true
 		}
 	}
@@ -401,8 +401,8 @@ func (a *Admin[T]) Autocomplete(ctx context.Context, query string, limit int) ([
 	// Apply search
 	if query != "" && len(a.config.SearchFields) > 0 {
 		searchQueries := make([]orm.Expression, 0, len(a.config.SearchFields))
-		for _, field := range a.config.SearchFields {
-			searchQueries = append(searchQueries, orm.F(orm.ExtractPathFromAny(field)).IContains(query))
+		for _, path := range Paths(a.config.SearchFields) {
+			searchQueries = append(searchQueries, orm.F(path).IContains(query))
 		}
 		qs = qs.Filter(orm.Or(searchQueries...))
 	}

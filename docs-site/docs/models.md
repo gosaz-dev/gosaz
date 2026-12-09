@@ -3,7 +3,7 @@ title: Define models
 description: Declare Gosaz models using the functional schema DSL, including fields, choices, defaults, nullability, visibility, Meta options, primary key rules, and validation.
 ---
 
-Gosaz models are Go structs that declare their fields, relations, table metadata, and hooks using `github.com/gosaz-dev/gosaz/schema`. After you write a model, `saz generate` parses the Go source AST and writes `gen.go` with struct fields, typed `orm.Field[T]` query accessors, a `Validate()` method, and a package-level `orm.Manager[T]`.
+Gosaz models are Go structs that declare their fields, relations, table metadata, and hooks using `github.com/gosaz-dev/gosaz/schema`. After you write a model, `saz generate` parses the Go source AST and writes `gen.go` with struct fields, typed `orm.ModelField[M, V]` query accessors, a `Validate()` method, and a package-level `orm.Manager[T]`.
 
 SQL migrations and REST scaffolding are separate commands: `saz makemigrations` generates SQL migrations, and `saz generate --api` scaffolds `api.go`.
 
@@ -40,7 +40,7 @@ func (Product) Meta() schema.Meta {
 }
 ```
 
-Run `saz generate` to create `gen.go` in the same package. `gen.go` defines `ProductGenerated`, `ProductFieldsInstance`, `ProductObjects`, and `(*Product).Validate()`.
+Run `saz generate` to create `gen.go` in the same package. `gen.go` defines `ProductGenerated`, `ProductFields`, `ProductObjects`, and `(*Product).Validate()`.
 
 ### Choosing a database
 

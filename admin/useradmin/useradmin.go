@@ -7,22 +7,19 @@ import (
 
 	"github.com/gosaz-dev/gosaz/admin"
 	"github.com/gosaz-dev/gosaz/admin/core"
-	"github.com/gosaz-dev/gosaz/orm"
 )
-
-const usersTable = "users"
 
 // Config returns the framework's admin configuration for the user model T:
 // identitymodels.User or an app type that embeds it by value. Apps extend the
 // returned config (append list columns, fieldsets, ...) before registering it.
 func Config[T any]() *admin.Config[T] {
-	username := orm.NewField[string]("username", usersTable)
-	email := orm.NewField[string]("email", usersTable)
-	firstName := orm.NewField[string]("first_name", usersTable)
-	lastName := orm.NewField[string]("last_name", usersTable)
-	isStaff := orm.NewField[bool]("is_staff", usersTable)
-	isSuperuser := orm.NewField[bool]("is_superuser", usersTable)
-	isActive := orm.NewField[bool]("is_active", usersTable)
+	username := admin.Name[T]("username")
+	email := admin.Name[T]("email")
+	firstName := admin.Name[T]("first_name")
+	lastName := admin.Name[T]("last_name")
+	isStaff := admin.Name[T]("is_staff")
+	isSuperuser := admin.Name[T]("is_superuser")
+	isActive := admin.Name[T]("is_active")
 
 	return &admin.Config[T]{
 		VerboseName:       "User",
@@ -30,7 +27,7 @@ func Config[T any]() *admin.Config[T] {
 		Group:             "Identity",
 		Icon:              "users",
 
-		ListDisplay: []admin.Field{
+		ListDisplay: []admin.FieldOf[T]{
 			username,
 			email,
 			firstName,
@@ -38,85 +35,85 @@ func Config[T any]() *admin.Config[T] {
 			isStaff,
 			isActive,
 		},
-		ListDisplayLinks: []admin.Field{
+		ListDisplayLinks: []admin.FieldOf[T]{
 			username,
 		},
-		ListFilter: []admin.Field{
+		ListFilter: []admin.FieldOf[T]{
 			isStaff,
 			isSuperuser,
 			isActive,
 		},
-		SearchFields: []admin.Field{
+		SearchFields: []admin.FieldOf[T]{
 			username,
 			email,
 			firstName,
 			lastName,
 		},
-		Ordering: []admin.Field{
+		Ordering: []admin.FieldOf[T]{
 			username,
 		},
 
-		Exclude: []string{
-			"password",
-			"deleted_at",
+		Exclude: []admin.FieldOf[T]{
+			admin.Name[T]("password"),
+			admin.Name[T]("deleted_at"),
 		},
-		ReadOnlyFields: []string{
-			"last_login",
-			"date_joined",
-			"created_at",
-			"updated_at",
-			"failed_login_attempts",
-			"last_failed_login_at",
-			"locked_at",
-			"password_changed_at",
-			"password_expires_at",
-			"email_verified_at",
+		ReadOnlyFields: []admin.FieldOf[T]{
+			admin.Name[T]("last_login"),
+			admin.Name[T]("date_joined"),
+			admin.Name[T]("created_at"),
+			admin.Name[T]("updated_at"),
+			admin.Name[T]("failed_login_attempts"),
+			admin.Name[T]("last_failed_login_at"),
+			admin.Name[T]("locked_at"),
+			admin.Name[T]("password_changed_at"),
+			admin.Name[T]("password_expires_at"),
+			admin.Name[T]("email_verified_at"),
 		},
 		Fieldsets: []admin.Fieldset[T]{
 			admin.NewFieldset[T](
 				"Account",
-				"username",
-				"email",
-				"is_active",
+				username,
+				email,
+				isActive,
 			),
 			admin.NewFieldset[T](
 				"Personal info",
-				"first_name",
-				"last_name",
-				"bio",
-				"website",
-				"location",
-				"avatar",
-				"phone_number",
-				"timezone",
-				"locale",
-				"language",
+				firstName,
+				lastName,
+				admin.Name[T]("bio"),
+				admin.Name[T]("website"),
+				admin.Name[T]("location"),
+				admin.Name[T]("avatar"),
+				admin.Name[T]("phone_number"),
+				admin.Name[T]("timezone"),
+				admin.Name[T]("locale"),
+				admin.Name[T]("language"),
 			),
 			admin.NewFieldset[T](
 				"Permissions",
-				"is_staff",
-				"is_superuser",
+				isStaff,
+				isSuperuser,
 			),
 			admin.NewFieldset[T](
 				"Security",
-				"is_locked",
-				"locked_reason",
-				"locked_at",
-				"failed_login_attempts",
-				"last_failed_login_at",
-				"must_change_password",
-				"password_changed_at",
-				"password_expires_at",
-				"email_verified",
-				"email_verified_at",
-				"phone_verified",
+				admin.Name[T]("is_locked"),
+				admin.Name[T]("locked_reason"),
+				admin.Name[T]("locked_at"),
+				admin.Name[T]("failed_login_attempts"),
+				admin.Name[T]("last_failed_login_at"),
+				admin.Name[T]("must_change_password"),
+				admin.Name[T]("password_changed_at"),
+				admin.Name[T]("password_expires_at"),
+				admin.Name[T]("email_verified"),
+				admin.Name[T]("email_verified_at"),
+				admin.Name[T]("phone_verified"),
 			).WithCollapsed(true),
 			admin.NewFieldset[T](
 				"Dates",
-				"last_login",
-				"date_joined",
-				"created_at",
-				"updated_at",
+				admin.Name[T]("last_login"),
+				admin.Name[T]("date_joined"),
+				admin.Name[T]("created_at"),
+				admin.Name[T]("updated_at"),
 			).WithCollapsed(true),
 		},
 

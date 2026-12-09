@@ -419,9 +419,9 @@ func TestHandleList_RealSQLiteIntegration(t *testing.T) {
 	require.NoError(t, err)
 	childAdmin, err := core.NewAdmin[realChildModel](realChildModel{}, childMgr, &core.Config[realChildModel]{
 		ListPerPage:       2,
-		ListSelectRelated: []string{"parent"},
-		Ordering:          []core.Field{core.Computed("-id")},
-		SortableBy:        []core.Field{core.Computed("title")},
+		ListSelectRelated: []core.FieldOf[realChildModel]{core.Name[realChildModel]("parent")},
+		Ordering:          []core.FieldOf[realChildModel]{core.Desc[realChildModel](core.Name[realChildModel]("id"))},
+		SortableBy:        []core.FieldOf[realChildModel]{core.Name[realChildModel]("title")},
 		HasViewPermission: func(ctx context.Context, admin *core.Admin[realChildModel], user interface{}, obj *realChildModel) bool {
 			return true
 		},

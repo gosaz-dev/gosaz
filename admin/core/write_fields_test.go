@@ -120,7 +120,7 @@ func TestWriteFields_Update_AutoManagedUnchanged(t *testing.T) {
 
 func TestWriteFields_Update_ReadOnlyIgnored(t *testing.T) {
 	cfg := &Config[writeFieldsTestItem]{
-		ReadOnlyFields: []string{"email"},
+		ReadOnlyFields: []FieldOf[writeFieldsTestItem]{Name[writeFieldsTestItem]("email")},
 	}
 	admin, manager, id, _ := setupWriteFieldsDB(t, cfg)
 	ctx := context.Background()
@@ -141,7 +141,7 @@ func TestWriteFields_Update_ReadOnlyIgnored(t *testing.T) {
 
 func TestWriteFields_Create_ExcludeIgnored(t *testing.T) {
 	cfg := &Config[writeFieldsTestItem]{
-		Exclude: []string{"notes"},
+		Exclude: []FieldOf[writeFieldsTestItem]{Name[writeFieldsTestItem]("notes")},
 	}
 	admin, manager, _, _ := setupWriteFieldsDB(t, cfg)
 	ctx := context.Background()
@@ -167,9 +167,9 @@ func TestWriteFields_Create_ExcludeIgnored(t *testing.T) {
 
 func TestWriteFields_GetReadOnlyFields_Precedence(t *testing.T) {
 	cfg := &Config[writeFieldsTestItem]{
-		ReadOnlyFields: []string{"email"},
-		GetReadOnlyFields: func(ctx context.Context, instance *writeFieldsTestItem, isNew bool) []string {
-			return []string{"notes"}
+		ReadOnlyFields: []FieldOf[writeFieldsTestItem]{Name[writeFieldsTestItem]("email")},
+		GetReadOnlyFields: func(ctx context.Context, instance *writeFieldsTestItem, isNew bool) []FieldOf[writeFieldsTestItem] {
+			return []FieldOf[writeFieldsTestItem]{Name[writeFieldsTestItem]("notes")}
 		},
 	}
 	admin, manager, id, _ := setupWriteFieldsDB(t, cfg)
@@ -242,7 +242,7 @@ func TestWriteFields_WritableFields_Unit(t *testing.T) {
 			admin: &Admin[struct{}]{
 				schema: s,
 				config: &Config[struct{}]{
-					Fields: []string{"title", "content", "created_at"},
+					Fields: []FieldOf[struct{}]{Name[struct{}]("title"), Name[struct{}]("content"), Name[struct{}]("created_at")},
 				},
 			},
 			isNew:    false,
@@ -253,9 +253,9 @@ func TestWriteFields_WritableFields_Unit(t *testing.T) {
 			admin: &Admin[struct{}]{
 				schema: s,
 				config: &Config[struct{}]{
-					Fields: []string{"title"},
-					GetFields: func(ctx context.Context, instance *struct{}, isNew bool) []string {
-						return []string{"title", "author"}
+					Fields: []FieldOf[struct{}]{Name[struct{}]("title")},
+					GetFields: func(ctx context.Context, instance *struct{}, isNew bool) []FieldOf[struct{}] {
+						return []FieldOf[struct{}]{Name[struct{}]("title"), Name[struct{}]("author")}
 					},
 				},
 			},
@@ -267,7 +267,7 @@ func TestWriteFields_WritableFields_Unit(t *testing.T) {
 			admin: &Admin[struct{}]{
 				schema: s,
 				config: &Config[struct{}]{
-					Exclude: []string{"author"},
+					Exclude: []FieldOf[struct{}]{Name[struct{}]("author")},
 				},
 			},
 			isNew:    false,
@@ -278,7 +278,7 @@ func TestWriteFields_WritableFields_Unit(t *testing.T) {
 			admin: &Admin[struct{}]{
 				schema: s,
 				config: &Config[struct{}]{
-					ReadOnlyFields: []string{"content"},
+					ReadOnlyFields: []FieldOf[struct{}]{Name[struct{}]("content")},
 				},
 			},
 			isNew:    false,
@@ -289,9 +289,9 @@ func TestWriteFields_WritableFields_Unit(t *testing.T) {
 			admin: &Admin[struct{}]{
 				schema: s,
 				config: &Config[struct{}]{
-					ReadOnlyFields: []string{"title"},
-					GetReadOnlyFields: func(ctx context.Context, instance *struct{}, isNew bool) []string {
-						return []string{"author"}
+					ReadOnlyFields: []FieldOf[struct{}]{Name[struct{}]("title")},
+					GetReadOnlyFields: func(ctx context.Context, instance *struct{}, isNew bool) []FieldOf[struct{}] {
+						return []FieldOf[struct{}]{Name[struct{}]("author")}
 					},
 				},
 			},
@@ -303,8 +303,8 @@ func TestWriteFields_WritableFields_Unit(t *testing.T) {
 			admin: &Admin[struct{}]{
 				schema: s,
 				config: &Config[struct{}]{
-					Exclude:        []string{"author"},
-					ReadOnlyFields: []string{"content"},
+					Exclude:        []FieldOf[struct{}]{Name[struct{}]("author")},
+					ReadOnlyFields: []FieldOf[struct{}]{Name[struct{}]("content")},
 				},
 			},
 			isNew:    false,
@@ -315,7 +315,7 @@ func TestWriteFields_WritableFields_Unit(t *testing.T) {
 			admin: &Admin[struct{}]{
 				schema: s,
 				config: &Config[struct{}]{
-					Fields: []string{"id", "secret_notes", "slug", "created_at", "updated_at"},
+					Fields: []FieldOf[struct{}]{Name[struct{}]("id"), Name[struct{}]("secret_notes"), Name[struct{}]("slug"), Name[struct{}]("created_at"), Name[struct{}]("updated_at")},
 				},
 			},
 			isNew:    false,

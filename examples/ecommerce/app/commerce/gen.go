@@ -37,40 +37,41 @@ func (m *ShippingMethod) Validate() error {
 // Uses generic orm.Manager[ShippingMethod] and orm.BaseQuerySet[ShippingMethod]
 var ShippingMethodObjects = orm.MustNewManager[ShippingMethod]("shipping_methods")
 
-// ShippingMethodFields provides type-safe field access for ShippingMethod
-type ShippingMethodFields struct {
-	Id                orm.Field[int64]
-	Name              orm.Field[string]
-	Code              orm.Field[string]
-	Description       orm.Field[string]
-	BasePrice         orm.Field[float64]
-	PricePerKg        orm.Field[float64]
-	EstimatedDaysMin  orm.Field[int32]
-	EstimatedDaysMax  orm.Field[int32]
-	IsActive          orm.Field[bool]
-	SortOrder         orm.Field[int32]
-	CarrierName       orm.Field[string]
-	TrackingUrlFormat orm.Field[string]
-	CreatedAt         orm.Field[time.Time]
-	UpdatedAt         orm.Field[time.Time]
+// ShippingMethodFields provides type-safe, model-bound field references for ShippingMethod.
+var ShippingMethodFields = struct {
+	Id                orm.ModelField[ShippingMethod, int64]
+	Name              orm.ModelField[ShippingMethod, string]
+	Code              orm.ModelField[ShippingMethod, string]
+	Description       orm.ModelField[ShippingMethod, string]
+	BasePrice         orm.ModelField[ShippingMethod, float64]
+	PricePerKg        orm.ModelField[ShippingMethod, float64]
+	EstimatedDaysMin  orm.ModelField[ShippingMethod, int32]
+	EstimatedDaysMax  orm.ModelField[ShippingMethod, int32]
+	IsActive          orm.ModelField[ShippingMethod, bool]
+	SortOrder         orm.ModelField[ShippingMethod, int32]
+	CarrierName       orm.ModelField[ShippingMethod, string]
+	TrackingUrlFormat orm.ModelField[ShippingMethod, string]
+	CreatedAt         orm.ModelField[ShippingMethod, time.Time]
+	UpdatedAt         orm.ModelField[ShippingMethod, time.Time]
+}{
+	Id:                orm.NewModelField[ShippingMethod, int64]("id", "shipping_methods"),
+	Name:              orm.NewModelField[ShippingMethod, string]("name", "shipping_methods"),
+	Code:              orm.NewModelField[ShippingMethod, string]("code", "shipping_methods"),
+	Description:       orm.NewModelField[ShippingMethod, string]("description", "shipping_methods"),
+	BasePrice:         orm.NewModelField[ShippingMethod, float64]("base_price", "shipping_methods"),
+	PricePerKg:        orm.NewModelField[ShippingMethod, float64]("price_per_kg", "shipping_methods"),
+	EstimatedDaysMin:  orm.NewModelField[ShippingMethod, int32]("estimated_days_min", "shipping_methods"),
+	EstimatedDaysMax:  orm.NewModelField[ShippingMethod, int32]("estimated_days_max", "shipping_methods"),
+	IsActive:          orm.NewModelField[ShippingMethod, bool]("is_active", "shipping_methods"),
+	SortOrder:         orm.NewModelField[ShippingMethod, int32]("sort_order", "shipping_methods"),
+	CarrierName:       orm.NewModelField[ShippingMethod, string]("carrier_name", "shipping_methods"),
+	TrackingUrlFormat: orm.NewModelField[ShippingMethod, string]("tracking_url_format", "shipping_methods"),
+	CreatedAt:         orm.NewModelField[ShippingMethod, time.Time]("created_at", "shipping_methods"),
+	UpdatedAt:         orm.NewModelField[ShippingMethod, time.Time]("updated_at", "shipping_methods"),
 }
 
-var ShippingMethodFieldsInstance = ShippingMethodFields{
-	Id:                orm.NewField[int64]("id", "shipping_methods"),
-	Name:              orm.NewField[string]("name", "shipping_methods"),
-	Code:              orm.NewField[string]("code", "shipping_methods"),
-	Description:       orm.NewField[string]("description", "shipping_methods"),
-	BasePrice:         orm.NewField[float64]("base_price", "shipping_methods"),
-	PricePerKg:        orm.NewField[float64]("price_per_kg", "shipping_methods"),
-	EstimatedDaysMin:  orm.NewField[int32]("estimated_days_min", "shipping_methods"),
-	EstimatedDaysMax:  orm.NewField[int32]("estimated_days_max", "shipping_methods"),
-	IsActive:          orm.NewField[bool]("is_active", "shipping_methods"),
-	SortOrder:         orm.NewField[int32]("sort_order", "shipping_methods"),
-	CarrierName:       orm.NewField[string]("carrier_name", "shipping_methods"),
-	TrackingUrlFormat: orm.NewField[string]("tracking_url_format", "shipping_methods"),
-	CreatedAt:         orm.NewField[time.Time]("created_at", "shipping_methods"),
-	UpdatedAt:         orm.NewField[time.Time]("updated_at", "shipping_methods"),
-}
+// Deprecated: use ShippingMethodFields. Removed in the next release.
+var ShippingMethodFieldsInstance = ShippingMethodFields
 
 // PaymentMethodGenerated struct definition
 type PaymentMethodGenerated struct {
@@ -99,36 +100,37 @@ func (m *PaymentMethod) Validate() error {
 // Uses generic orm.Manager[PaymentMethod] and orm.BaseQuerySet[PaymentMethod]
 var PaymentMethodObjects = orm.MustNewManager[PaymentMethod]("payment_methods")
 
-// PaymentMethodFields provides type-safe field access for PaymentMethod
-type PaymentMethodFields struct {
-	Id             orm.Field[int64]
-	Name           orm.Field[string]
-	Code           orm.Field[string]
-	Description    orm.Field[string]
-	ProcessorName  orm.Field[string]
-	IsActive       orm.Field[bool]
-	SortOrder      orm.Field[int32]
-	RequiresAuth   orm.Field[bool]
-	SupportsRefund orm.Field[bool]
-	IconUrl        orm.Field[string]
-	CreatedAt      orm.Field[time.Time]
-	UpdatedAt      orm.Field[time.Time]
+// PaymentMethodFields provides type-safe, model-bound field references for PaymentMethod.
+var PaymentMethodFields = struct {
+	Id             orm.ModelField[PaymentMethod, int64]
+	Name           orm.ModelField[PaymentMethod, string]
+	Code           orm.ModelField[PaymentMethod, string]
+	Description    orm.ModelField[PaymentMethod, string]
+	ProcessorName  orm.ModelField[PaymentMethod, string]
+	IsActive       orm.ModelField[PaymentMethod, bool]
+	SortOrder      orm.ModelField[PaymentMethod, int32]
+	RequiresAuth   orm.ModelField[PaymentMethod, bool]
+	SupportsRefund orm.ModelField[PaymentMethod, bool]
+	IconUrl        orm.ModelField[PaymentMethod, string]
+	CreatedAt      orm.ModelField[PaymentMethod, time.Time]
+	UpdatedAt      orm.ModelField[PaymentMethod, time.Time]
+}{
+	Id:             orm.NewModelField[PaymentMethod, int64]("id", "payment_methods"),
+	Name:           orm.NewModelField[PaymentMethod, string]("name", "payment_methods"),
+	Code:           orm.NewModelField[PaymentMethod, string]("code", "payment_methods"),
+	Description:    orm.NewModelField[PaymentMethod, string]("description", "payment_methods"),
+	ProcessorName:  orm.NewModelField[PaymentMethod, string]("processor_name", "payment_methods"),
+	IsActive:       orm.NewModelField[PaymentMethod, bool]("is_active", "payment_methods"),
+	SortOrder:      orm.NewModelField[PaymentMethod, int32]("sort_order", "payment_methods"),
+	RequiresAuth:   orm.NewModelField[PaymentMethod, bool]("requires_auth", "payment_methods"),
+	SupportsRefund: orm.NewModelField[PaymentMethod, bool]("supports_refund", "payment_methods"),
+	IconUrl:        orm.NewModelField[PaymentMethod, string]("icon_url", "payment_methods"),
+	CreatedAt:      orm.NewModelField[PaymentMethod, time.Time]("created_at", "payment_methods"),
+	UpdatedAt:      orm.NewModelField[PaymentMethod, time.Time]("updated_at", "payment_methods"),
 }
 
-var PaymentMethodFieldsInstance = PaymentMethodFields{
-	Id:             orm.NewField[int64]("id", "payment_methods"),
-	Name:           orm.NewField[string]("name", "payment_methods"),
-	Code:           orm.NewField[string]("code", "payment_methods"),
-	Description:    orm.NewField[string]("description", "payment_methods"),
-	ProcessorName:  orm.NewField[string]("processor_name", "payment_methods"),
-	IsActive:       orm.NewField[bool]("is_active", "payment_methods"),
-	SortOrder:      orm.NewField[int32]("sort_order", "payment_methods"),
-	RequiresAuth:   orm.NewField[bool]("requires_auth", "payment_methods"),
-	SupportsRefund: orm.NewField[bool]("supports_refund", "payment_methods"),
-	IconUrl:        orm.NewField[string]("icon_url", "payment_methods"),
-	CreatedAt:      orm.NewField[time.Time]("created_at", "payment_methods"),
-	UpdatedAt:      orm.NewField[time.Time]("updated_at", "payment_methods"),
-}
+// Deprecated: use PaymentMethodFields. Removed in the next release.
+var PaymentMethodFieldsInstance = PaymentMethodFields
 
 // TaxRateGenerated struct definition
 type TaxRateGenerated struct {
@@ -160,42 +162,43 @@ func (m *TaxRate) Validate() error {
 // Uses generic orm.Manager[TaxRate] and orm.BaseQuerySet[TaxRate]
 var TaxRateObjects = orm.MustNewManager[TaxRate]("tax_rates")
 
-// TaxRateFields provides type-safe field access for TaxRate
-type TaxRateFields struct {
-	Id              orm.Field[int64]
-	Name            orm.Field[string]
-	Code            orm.Field[string]
-	Rate            orm.Field[float64]
-	Country         orm.Field[string]
-	State           orm.Field[string]
-	City            orm.Field[string]
-	ZipCode         orm.Field[string]
-	IsCompound      orm.Field[bool]
-	IsActive        orm.Field[bool]
-	Priority        orm.Field[int32]
-	ApplyToShipping orm.Field[bool]
-	IncludedInPrice orm.Field[bool]
-	CreatedAt       orm.Field[time.Time]
-	UpdatedAt       orm.Field[time.Time]
+// TaxRateFields provides type-safe, model-bound field references for TaxRate.
+var TaxRateFields = struct {
+	Id              orm.ModelField[TaxRate, int64]
+	Name            orm.ModelField[TaxRate, string]
+	Code            orm.ModelField[TaxRate, string]
+	Rate            orm.ModelField[TaxRate, float64]
+	Country         orm.ModelField[TaxRate, string]
+	State           orm.ModelField[TaxRate, string]
+	City            orm.ModelField[TaxRate, string]
+	ZipCode         orm.ModelField[TaxRate, string]
+	IsCompound      orm.ModelField[TaxRate, bool]
+	IsActive        orm.ModelField[TaxRate, bool]
+	Priority        orm.ModelField[TaxRate, int32]
+	ApplyToShipping orm.ModelField[TaxRate, bool]
+	IncludedInPrice orm.ModelField[TaxRate, bool]
+	CreatedAt       orm.ModelField[TaxRate, time.Time]
+	UpdatedAt       orm.ModelField[TaxRate, time.Time]
+}{
+	Id:              orm.NewModelField[TaxRate, int64]("id", "tax_rates"),
+	Name:            orm.NewModelField[TaxRate, string]("name", "tax_rates"),
+	Code:            orm.NewModelField[TaxRate, string]("code", "tax_rates"),
+	Rate:            orm.NewModelField[TaxRate, float64]("rate", "tax_rates"),
+	Country:         orm.NewModelField[TaxRate, string]("country", "tax_rates"),
+	State:           orm.NewModelField[TaxRate, string]("state", "tax_rates"),
+	City:            orm.NewModelField[TaxRate, string]("city", "tax_rates"),
+	ZipCode:         orm.NewModelField[TaxRate, string]("zip_code", "tax_rates"),
+	IsCompound:      orm.NewModelField[TaxRate, bool]("is_compound", "tax_rates"),
+	IsActive:        orm.NewModelField[TaxRate, bool]("is_active", "tax_rates"),
+	Priority:        orm.NewModelField[TaxRate, int32]("priority", "tax_rates"),
+	ApplyToShipping: orm.NewModelField[TaxRate, bool]("apply_to_shipping", "tax_rates"),
+	IncludedInPrice: orm.NewModelField[TaxRate, bool]("included_in_price", "tax_rates"),
+	CreatedAt:       orm.NewModelField[TaxRate, time.Time]("created_at", "tax_rates"),
+	UpdatedAt:       orm.NewModelField[TaxRate, time.Time]("updated_at", "tax_rates"),
 }
 
-var TaxRateFieldsInstance = TaxRateFields{
-	Id:              orm.NewField[int64]("id", "tax_rates"),
-	Name:            orm.NewField[string]("name", "tax_rates"),
-	Code:            orm.NewField[string]("code", "tax_rates"),
-	Rate:            orm.NewField[float64]("rate", "tax_rates"),
-	Country:         orm.NewField[string]("country", "tax_rates"),
-	State:           orm.NewField[string]("state", "tax_rates"),
-	City:            orm.NewField[string]("city", "tax_rates"),
-	ZipCode:         orm.NewField[string]("zip_code", "tax_rates"),
-	IsCompound:      orm.NewField[bool]("is_compound", "tax_rates"),
-	IsActive:        orm.NewField[bool]("is_active", "tax_rates"),
-	Priority:        orm.NewField[int32]("priority", "tax_rates"),
-	ApplyToShipping: orm.NewField[bool]("apply_to_shipping", "tax_rates"),
-	IncludedInPrice: orm.NewField[bool]("included_in_price", "tax_rates"),
-	CreatedAt:       orm.NewField[time.Time]("created_at", "tax_rates"),
-	UpdatedAt:       orm.NewField[time.Time]("updated_at", "tax_rates"),
-}
+// Deprecated: use TaxRateFields. Removed in the next release.
+var TaxRateFieldsInstance = TaxRateFields
 
 // CurrencyGenerated struct definition
 type CurrencyGenerated struct {
@@ -221,30 +224,31 @@ func (m *Currency) Validate() error {
 // Uses generic orm.Manager[Currency] and orm.BaseQuerySet[Currency]
 var CurrencyObjects = orm.MustNewManager[Currency]("currencies")
 
-// CurrencyFields provides type-safe field access for Currency
-type CurrencyFields struct {
-	Id            orm.Field[int64]
-	Code          orm.Field[string]
-	Name          orm.Field[string]
-	Symbol        orm.Field[string]
-	DecimalPlaces orm.Field[int32]
-	IsActive      orm.Field[bool]
-	IsDefault     orm.Field[bool]
-	CreatedAt     orm.Field[time.Time]
-	UpdatedAt     orm.Field[time.Time]
+// CurrencyFields provides type-safe, model-bound field references for Currency.
+var CurrencyFields = struct {
+	Id            orm.ModelField[Currency, int64]
+	Code          orm.ModelField[Currency, string]
+	Name          orm.ModelField[Currency, string]
+	Symbol        orm.ModelField[Currency, string]
+	DecimalPlaces orm.ModelField[Currency, int32]
+	IsActive      orm.ModelField[Currency, bool]
+	IsDefault     orm.ModelField[Currency, bool]
+	CreatedAt     orm.ModelField[Currency, time.Time]
+	UpdatedAt     orm.ModelField[Currency, time.Time]
+}{
+	Id:            orm.NewModelField[Currency, int64]("id", "currencies"),
+	Code:          orm.NewModelField[Currency, string]("code", "currencies"),
+	Name:          orm.NewModelField[Currency, string]("name", "currencies"),
+	Symbol:        orm.NewModelField[Currency, string]("symbol", "currencies"),
+	DecimalPlaces: orm.NewModelField[Currency, int32]("decimal_places", "currencies"),
+	IsActive:      orm.NewModelField[Currency, bool]("is_active", "currencies"),
+	IsDefault:     orm.NewModelField[Currency, bool]("is_default", "currencies"),
+	CreatedAt:     orm.NewModelField[Currency, time.Time]("created_at", "currencies"),
+	UpdatedAt:     orm.NewModelField[Currency, time.Time]("updated_at", "currencies"),
 }
 
-var CurrencyFieldsInstance = CurrencyFields{
-	Id:            orm.NewField[int64]("id", "currencies"),
-	Code:          orm.NewField[string]("code", "currencies"),
-	Name:          orm.NewField[string]("name", "currencies"),
-	Symbol:        orm.NewField[string]("symbol", "currencies"),
-	DecimalPlaces: orm.NewField[int32]("decimal_places", "currencies"),
-	IsActive:      orm.NewField[bool]("is_active", "currencies"),
-	IsDefault:     orm.NewField[bool]("is_default", "currencies"),
-	CreatedAt:     orm.NewField[time.Time]("created_at", "currencies"),
-	UpdatedAt:     orm.NewField[time.Time]("updated_at", "currencies"),
-}
+// Deprecated: use CurrencyFields. Removed in the next release.
+var CurrencyFieldsInstance = CurrencyFields
 
 // ExchangeRateGenerated struct definition
 type ExchangeRateGenerated struct {
@@ -270,27 +274,28 @@ func (m *ExchangeRate) Validate() error {
 // Uses generic orm.Manager[ExchangeRate] and orm.BaseQuerySet[ExchangeRate]
 var ExchangeRateObjects = orm.MustNewManager[ExchangeRate]("exchange_rates")
 
-// ExchangeRateFields provides type-safe field access for ExchangeRate
-type ExchangeRateFields struct {
-	Id             orm.Field[int64]
-	FromCurrencyId orm.Field[int64]
-	ToCurrencyId   orm.Field[int64]
-	Rate           orm.Field[float64]
-	EffectiveDate  orm.Field[time.Time]
-	Source         orm.Field[string]
-	IsActive       orm.Field[bool]
-	CreatedAt      orm.Field[time.Time]
-	UpdatedAt      orm.Field[time.Time]
+// ExchangeRateFields provides type-safe, model-bound field references for ExchangeRate.
+var ExchangeRateFields = struct {
+	Id             orm.ModelField[ExchangeRate, int64]
+	FromCurrencyId orm.ModelField[ExchangeRate, int64]
+	ToCurrencyId   orm.ModelField[ExchangeRate, int64]
+	Rate           orm.ModelField[ExchangeRate, float64]
+	EffectiveDate  orm.ModelField[ExchangeRate, time.Time]
+	Source         orm.ModelField[ExchangeRate, string]
+	IsActive       orm.ModelField[ExchangeRate, bool]
+	CreatedAt      orm.ModelField[ExchangeRate, time.Time]
+	UpdatedAt      orm.ModelField[ExchangeRate, time.Time]
+}{
+	Id:             orm.NewModelField[ExchangeRate, int64]("id", "exchange_rates"),
+	FromCurrencyId: orm.NewModelField[ExchangeRate, int64]("from_currency_id", "exchange_rates"),
+	ToCurrencyId:   orm.NewModelField[ExchangeRate, int64]("to_currency_id", "exchange_rates"),
+	Rate:           orm.NewModelField[ExchangeRate, float64]("rate", "exchange_rates"),
+	EffectiveDate:  orm.NewModelField[ExchangeRate, time.Time]("effective_date", "exchange_rates"),
+	Source:         orm.NewModelField[ExchangeRate, string]("source", "exchange_rates"),
+	IsActive:       orm.NewModelField[ExchangeRate, bool]("is_active", "exchange_rates"),
+	CreatedAt:      orm.NewModelField[ExchangeRate, time.Time]("created_at", "exchange_rates"),
+	UpdatedAt:      orm.NewModelField[ExchangeRate, time.Time]("updated_at", "exchange_rates"),
 }
 
-var ExchangeRateFieldsInstance = ExchangeRateFields{
-	Id:             orm.NewField[int64]("id", "exchange_rates"),
-	FromCurrencyId: orm.NewField[int64]("from_currency_id", "exchange_rates"),
-	ToCurrencyId:   orm.NewField[int64]("to_currency_id", "exchange_rates"),
-	Rate:           orm.NewField[float64]("rate", "exchange_rates"),
-	EffectiveDate:  orm.NewField[time.Time]("effective_date", "exchange_rates"),
-	Source:         orm.NewField[string]("source", "exchange_rates"),
-	IsActive:       orm.NewField[bool]("is_active", "exchange_rates"),
-	CreatedAt:      orm.NewField[time.Time]("created_at", "exchange_rates"),
-	UpdatedAt:      orm.NewField[time.Time]("updated_at", "exchange_rates"),
-}
+// Deprecated: use ExchangeRateFields. Removed in the next release.
+var ExchangeRateFieldsInstance = ExchangeRateFields

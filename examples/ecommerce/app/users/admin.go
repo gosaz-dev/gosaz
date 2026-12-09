@@ -10,29 +10,29 @@ import (
 func RegisterAdmin(ctx context.Context) error {
 	// User admin
 	_, err := admin.Register(&admin.Config[User]{
-		ListDisplay: []admin.Field{
-			UserFieldsInstance.Username,
-			UserFieldsInstance.Email,
-			UserFieldsInstance.FirstName,
-			UserFieldsInstance.LastName,
-			UserFieldsInstance.IsActive,
-			UserFieldsInstance.IsStaff,
-			UserFieldsInstance.DateJoined,
+		ListDisplay: []admin.FieldOf[User]{
+			UserFields.Username,
+			UserFields.Email,
+			UserFields.FirstName,
+			UserFields.LastName,
+			UserFields.IsActive,
+			UserFields.IsStaff,
+			UserFields.DateJoined,
 		},
-		ListFilter: []admin.Field{
-			UserFieldsInstance.IsActive,
-			UserFieldsInstance.IsStaff,
-			UserFieldsInstance.IsSuperuser,
+		ListFilter: []admin.FieldOf[User]{
+			UserFields.IsActive,
+			UserFields.IsStaff,
+			UserFields.IsSuperuser,
 		},
-		SearchFields: []admin.Field{
-			UserFieldsInstance.Username,
-			UserFieldsInstance.Email,
-			UserFieldsInstance.FirstName,
-			UserFieldsInstance.LastName,
+		SearchFields: []admin.FieldOf[User]{
+			UserFields.Username,
+			UserFields.Email,
+			UserFields.FirstName,
+			UserFields.LastName,
 		},
-		Ordering: []admin.Field{
-			UserFieldsInstance.DateJoined,
-			UserFieldsInstance.Username,
+		Ordering: []admin.FieldOf[User]{
+			UserFields.DateJoined,
+			UserFields.Username,
 		},
 	})
 	if err != nil {
@@ -41,17 +41,17 @@ func RegisterAdmin(ctx context.Context) error {
 
 	// Group admin
 	_, err = admin.Register(&admin.Config[Group]{
-		ListDisplay: []admin.Field{
-			GroupFieldsInstance.Name,
-			GroupFieldsInstance.Description,
-			GroupFieldsInstance.CreatedAt,
+		ListDisplay: []admin.FieldOf[Group]{
+			GroupFields.Name,
+			GroupFields.Description,
+			GroupFields.CreatedAt,
 		},
-		SearchFields: []admin.Field{
-			GroupFieldsInstance.Name,
-			GroupFieldsInstance.Description,
+		SearchFields: []admin.FieldOf[Group]{
+			GroupFields.Name,
+			GroupFields.Description,
 		},
-		Ordering: []admin.Field{
-			GroupFieldsInstance.Name,
+		Ordering: []admin.FieldOf[Group]{
+			GroupFields.Name,
 		},
 	})
 	return err

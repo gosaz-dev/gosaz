@@ -10,30 +10,30 @@ import (
 func RegisterAdmin(ctx context.Context) error {
 	// Promotion Admin
 	_, err := admin.Register(&admin.Config[Promotion]{
-		ListDisplay: []admin.Field{
-			PromotionFieldsInstance.Id,
-			PromotionFieldsInstance.Name,
-			PromotionFieldsInstance.Code,
-			PromotionFieldsInstance.DiscountType,
-			PromotionFieldsInstance.DiscountValue,
-			PromotionFieldsInstance.IsActive,
-			PromotionFieldsInstance.UsageCount,
-			PromotionFieldsInstance.StartDate,
-			PromotionFieldsInstance.EndDate,
+		ListDisplay: []admin.FieldOf[Promotion]{
+			PromotionFields.Id,
+			PromotionFields.Name,
+			PromotionFields.Code,
+			PromotionFields.DiscountType,
+			PromotionFields.DiscountValue,
+			PromotionFields.IsActive,
+			PromotionFields.UsageCount,
+			PromotionFields.StartDate,
+			PromotionFields.EndDate,
 		},
-		SearchFields: []admin.Field{
-			PromotionFieldsInstance.Name,
-			PromotionFieldsInstance.Code,
-			PromotionFieldsInstance.Description,
+		SearchFields: []admin.FieldOf[Promotion]{
+			PromotionFields.Name,
+			PromotionFields.Code,
+			PromotionFields.Description,
 		},
-		ListFilter: []admin.Field{
-			PromotionFieldsInstance.IsActive,
-			PromotionFieldsInstance.DiscountType,
-			PromotionFieldsInstance.IsStackable,
+		ListFilter: []admin.FieldOf[Promotion]{
+			PromotionFields.IsActive,
+			PromotionFields.DiscountType,
+			PromotionFields.IsStackable,
 		},
-		Ordering: []admin.Field{
-			PromotionFieldsInstance.Priority,
-			PromotionFieldsInstance.CreatedAt,
+		Ordering: []admin.FieldOf[Promotion]{
+			PromotionFields.Priority,
+			PromotionFields.CreatedAt,
 		},
 		ListPerPage: 50,
 	})
@@ -43,22 +43,22 @@ func RegisterAdmin(ctx context.Context) error {
 
 	// PromotionRule Admin
 	_, err = admin.Register(&admin.Config[PromotionRule]{
-		ListDisplay: []admin.Field{
-			PromotionRuleFieldsInstance.Id,
-			PromotionRuleFieldsInstance.PromotionId,
-			PromotionRuleFieldsInstance.RuleType,
-			PromotionRuleFieldsInstance.Value,
-			PromotionRuleFieldsInstance.LogicType,
+		ListDisplay: []admin.FieldOf[PromotionRule]{
+			PromotionRuleFields.Id,
+			PromotionRuleFields.PromotionId,
+			PromotionRuleFields.RuleType,
+			PromotionRuleFields.Value,
+			PromotionRuleFields.LogicType,
 		},
-		SearchFields: []admin.Field{
-			PromotionRuleFieldsInstance.RuleType,
-			PromotionRuleFieldsInstance.Value,
+		SearchFields: []admin.FieldOf[PromotionRule]{
+			PromotionRuleFields.RuleType,
+			PromotionRuleFields.Value,
 		},
-		ListFilter: []admin.Field{
-			PromotionRuleFieldsInstance.RuleType,
+		ListFilter: []admin.FieldOf[PromotionRule]{
+			PromotionRuleFields.RuleType,
 		},
-		Ordering: []admin.Field{
-			PromotionRuleFieldsInstance.PromotionId,
+		Ordering: []admin.FieldOf[PromotionRule]{
+			PromotionRuleFields.PromotionId,
 		},
 		ListPerPage: 50,
 	})
@@ -68,28 +68,28 @@ func RegisterAdmin(ctx context.Context) error {
 
 	// Banner Admin
 	_, err = admin.Register(&admin.Config[Banner]{
-		ListDisplay: []admin.Field{
-			BannerFieldsInstance.Id,
-			BannerFieldsInstance.Title,
-			BannerFieldsInstance.Placement,
-			BannerFieldsInstance.IsActive,
-			BannerFieldsInstance.ViewCount,
-			BannerFieldsInstance.ClickCount,
-			BannerFieldsInstance.StartDate,
-			BannerFieldsInstance.EndDate,
+		ListDisplay: []admin.FieldOf[Banner]{
+			BannerFields.Id,
+			BannerFields.Title,
+			BannerFields.Placement,
+			BannerFields.IsActive,
+			BannerFields.ViewCount,
+			BannerFields.ClickCount,
+			BannerFields.StartDate,
+			BannerFields.EndDate,
 		},
-		SearchFields: []admin.Field{
-			BannerFieldsInstance.Title,
-			BannerFieldsInstance.Description,
+		SearchFields: []admin.FieldOf[Banner]{
+			BannerFields.Title,
+			BannerFields.Description,
 		},
-		ListFilter: []admin.Field{
-			BannerFieldsInstance.IsActive,
-			BannerFieldsInstance.Placement,
-			BannerFieldsInstance.TargetGroup,
+		ListFilter: []admin.FieldOf[Banner]{
+			BannerFields.IsActive,
+			BannerFields.Placement,
+			BannerFields.TargetGroup,
 		},
-		Ordering: []admin.Field{
-			BannerFieldsInstance.SortOrder,
-			BannerFieldsInstance.CreatedAt,
+		Ordering: []admin.FieldOf[Banner]{
+			BannerFields.SortOrder,
+			BannerFields.CreatedAt,
 		},
 		ListPerPage: 50,
 	})
@@ -99,27 +99,27 @@ func RegisterAdmin(ctx context.Context) error {
 
 	// NewsletterSubscription Admin
 	_, err = admin.Register(&admin.Config[NewsletterSubscription]{
-		ListDisplay: []admin.Field{
-			NewsletterSubscriptionFieldsInstance.Id,
-			NewsletterSubscriptionFieldsInstance.Email,
-			NewsletterSubscriptionFieldsInstance.FirstName,
-			NewsletterSubscriptionFieldsInstance.LastName,
-			NewsletterSubscriptionFieldsInstance.Status,
-			NewsletterSubscriptionFieldsInstance.Source,
-			NewsletterSubscriptionFieldsInstance.ConfirmedAt,
-			NewsletterSubscriptionFieldsInstance.CreatedAt,
+		ListDisplay: []admin.FieldOf[NewsletterSubscription]{
+			NewsletterSubscriptionFields.Id,
+			NewsletterSubscriptionFields.Email,
+			NewsletterSubscriptionFields.FirstName,
+			NewsletterSubscriptionFields.LastName,
+			NewsletterSubscriptionFields.Status,
+			NewsletterSubscriptionFields.Source,
+			NewsletterSubscriptionFields.ConfirmedAt,
+			NewsletterSubscriptionFields.CreatedAt,
 		},
-		SearchFields: []admin.Field{
-			NewsletterSubscriptionFieldsInstance.Email,
-			NewsletterSubscriptionFieldsInstance.FirstName,
-			NewsletterSubscriptionFieldsInstance.LastName,
+		SearchFields: []admin.FieldOf[NewsletterSubscription]{
+			NewsletterSubscriptionFields.Email,
+			NewsletterSubscriptionFields.FirstName,
+			NewsletterSubscriptionFields.LastName,
 		},
-		ListFilter: []admin.Field{
-			NewsletterSubscriptionFieldsInstance.Status,
-			NewsletterSubscriptionFieldsInstance.Source,
+		ListFilter: []admin.FieldOf[NewsletterSubscription]{
+			NewsletterSubscriptionFields.Status,
+			NewsletterSubscriptionFields.Source,
 		},
-		Ordering: []admin.Field{
-			NewsletterSubscriptionFieldsInstance.CreatedAt,
+		Ordering: []admin.FieldOf[NewsletterSubscription]{
+			NewsletterSubscriptionFields.CreatedAt,
 		},
 		ListPerPage: 100,
 	})
@@ -129,24 +129,24 @@ func RegisterAdmin(ctx context.Context) error {
 
 	// PromotionUsage Admin
 	_, err = admin.Register(&admin.Config[PromotionUsage]{
-		ListDisplay: []admin.Field{
-			PromotionUsageFieldsInstance.Id,
-			PromotionUsageFieldsInstance.PromotionId,
-			PromotionUsageFieldsInstance.CustomerId,
-			PromotionUsageFieldsInstance.OrderId,
-			PromotionUsageFieldsInstance.DiscountAmount,
-			PromotionUsageFieldsInstance.UsedAt,
+		ListDisplay: []admin.FieldOf[PromotionUsage]{
+			PromotionUsageFields.Id,
+			PromotionUsageFields.PromotionId,
+			PromotionUsageFields.CustomerId,
+			PromotionUsageFields.OrderId,
+			PromotionUsageFields.DiscountAmount,
+			PromotionUsageFields.UsedAt,
 		},
-		SearchFields: []admin.Field{
-			PromotionUsageFieldsInstance.PromotionId,
-			PromotionUsageFieldsInstance.CustomerId,
-			PromotionUsageFieldsInstance.OrderId,
+		SearchFields: []admin.FieldOf[PromotionUsage]{
+			PromotionUsageFields.PromotionId,
+			PromotionUsageFields.CustomerId,
+			PromotionUsageFields.OrderId,
 		},
-		ListFilter: []admin.Field{
-			PromotionUsageFieldsInstance.UsedAt,
+		ListFilter: []admin.FieldOf[PromotionUsage]{
+			PromotionUsageFields.UsedAt,
 		},
-		Ordering: []admin.Field{
-			PromotionUsageFieldsInstance.UsedAt,
+		Ordering: []admin.FieldOf[PromotionUsage]{
+			PromotionUsageFields.UsedAt,
 		},
 		ListPerPage: 100,
 	})

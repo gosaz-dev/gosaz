@@ -12,42 +12,42 @@ func RegisterAdmin(ctx context.Context) {
 	// Warehouse admin
 	admin.Register(&admin.Config[Warehouse]{
 		Icon: "Warehouse",
-		ListDisplay: []admin.Field{
-			WarehouseFieldsInstance.Name,
-			WarehouseFieldsInstance.Code,
-			WarehouseFieldsInstance.City,
-			WarehouseFieldsInstance.CountryCode,
-			WarehouseFieldsInstance.IsActive,
-			WarehouseFieldsInstance.IsPrimary,
+		ListDisplay: []admin.FieldOf[Warehouse]{
+			WarehouseFields.Name,
+			WarehouseFields.Code,
+			WarehouseFields.City,
+			WarehouseFields.CountryCode,
+			WarehouseFields.IsActive,
+			WarehouseFields.IsPrimary,
 		},
-		ListFilter: []admin.Field{
-			WarehouseFieldsInstance.IsActive,
-			WarehouseFieldsInstance.IsPrimary,
-			WarehouseFieldsInstance.CountryCode,
+		ListFilter: []admin.FieldOf[Warehouse]{
+			WarehouseFields.IsActive,
+			WarehouseFields.IsPrimary,
+			WarehouseFields.CountryCode,
 		},
-		SearchFields: []admin.Field{
-			WarehouseFieldsInstance.Name,
-			WarehouseFieldsInstance.Code,
-			WarehouseFieldsInstance.City,
+		SearchFields: []admin.FieldOf[Warehouse]{
+			WarehouseFields.Name,
+			WarehouseFields.Code,
+			WarehouseFields.City,
 		},
 		// Fieldsets
 		Fieldsets: []admin.Fieldset[Warehouse]{
 			{
 				Name:   "Basic Information",
-				Fields: []string{"name", "code", "contact_name", "contact_email", "contact_phone"},
+				Fields: []admin.FieldOf[Warehouse]{WarehouseFields.Name, WarehouseFields.Code, WarehouseFields.ContactName, WarehouseFields.ContactEmail, WarehouseFields.ContactPhone},
 			},
 			{
 				Name:   "Address",
-				Fields: []string{"address_line1", "address_line2", "city", "state", "postal_code", "country_code", "country_name"},
+				Fields: []admin.FieldOf[Warehouse]{WarehouseFields.AddressLine1, WarehouseFields.AddressLine2, WarehouseFields.City, WarehouseFields.State, WarehouseFields.PostalCode, WarehouseFields.CountryCode, WarehouseFields.CountryName},
 			},
 			{
 				Name:      "Geolocation",
-				Fields:    []string{"latitude", "longitude"},
+				Fields:    []admin.FieldOf[Warehouse]{WarehouseFields.Latitude, WarehouseFields.Longitude},
 				Collapsed: true,
 			},
 			{
 				Name:   "Settings",
-				Fields: []string{"is_active", "is_primary", "priority", "total_capacity"},
+				Fields: []admin.FieldOf[Warehouse]{WarehouseFields.IsActive, WarehouseFields.IsPrimary, WarehouseFields.Priority, WarehouseFields.TotalCapacity},
 			},
 		},
 		// Inline relations
@@ -76,7 +76,7 @@ func RegisterAdmin(ctx context.Context) {
 			TrackFields: []string{"name", "code", "is_active", "is_primary", "priority"},
 		},
 		// Read-only fields
-		ReadOnlyFields: []string{"created_at", "updated_at"},
+		ReadOnlyFields: []admin.FieldOf[Warehouse]{WarehouseFields.CreatedAt, WarehouseFields.UpdatedAt},
 		// Permission checkers
 		HasAddPermission: func(ctx context.Context, admin *admin.Admin[Warehouse], user interface{}) bool {
 			return true // Authenticated users can add warehouse
@@ -168,40 +168,40 @@ func RegisterAdmin(ctx context.Context) {
 	// Stock admin
 	admin.Register(&admin.Config[Stock]{
 		Icon: "Activity",
-		ListDisplay: []admin.Field{
-			StockFieldsInstance.ProductVariantId,
-			StockFieldsInstance.WarehouseId,
-			StockFieldsInstance.Quantity,
-			StockFieldsInstance.ReservedQuantity,
-			StockFieldsInstance.AvailableQuantity,
-			StockFieldsInstance.IsActive,
+		ListDisplay: []admin.FieldOf[Stock]{
+			StockFields.ProductVariantId,
+			StockFields.WarehouseId,
+			StockFields.Quantity,
+			StockFields.ReservedQuantity,
+			StockFields.AvailableQuantity,
+			StockFields.IsActive,
 		},
-		ListFilter: []admin.Field{
-			StockFieldsInstance.WarehouseId,
-			StockFieldsInstance.IsActive,
+		ListFilter: []admin.FieldOf[Stock]{
+			StockFields.WarehouseId,
+			StockFields.IsActive,
 		},
-		SearchFields: []admin.Field{
-			StockFieldsInstance.ProductVariantId,
-			StockFieldsInstance.BinLocation,
+		SearchFields: []admin.FieldOf[Stock]{
+			StockFields.ProductVariantId,
+			StockFields.BinLocation,
 		},
 		// Fieldsets
 		Fieldsets: []admin.Fieldset[Stock]{
 			{
 				Name:   "Stock Levels",
-				Fields: []string{"product_variant_id", "warehouse_id", "quantity", "reserved_quantity", "available_quantity"},
+				Fields: []admin.FieldOf[Stock]{StockFields.ProductVariantId, StockFields.WarehouseId, StockFields.Quantity, StockFields.ReservedQuantity, StockFields.AvailableQuantity},
 			},
 			{
 				Name:      "Thresholds",
-				Fields:    []string{"reorder_point", "reorder_quantity"},
+				Fields:    []admin.FieldOf[Stock]{StockFields.ReorderPoint, StockFields.ReorderQuantity},
 				Collapsed: true,
 			},
 			{
 				Name:   "Location",
-				Fields: []string{"bin_location"},
+				Fields: []admin.FieldOf[Stock]{StockFields.BinLocation},
 			},
 			{
 				Name:   "Status",
-				Fields: []string{"is_active", "allow_backorder"},
+				Fields: []admin.FieldOf[Stock]{StockFields.IsActive, StockFields.AllowBackorder},
 			},
 		},
 		// Inline relations
@@ -230,7 +230,7 @@ func RegisterAdmin(ctx context.Context) {
 			TrackFields: []string{"quantity", "reserved_quantity", "reorder_point", "is_active"},
 		},
 		// Read-only fields
-		ReadOnlyFields: []string{"created_at", "updated_at", "last_counted_at", "available_quantity"},
+		ReadOnlyFields: []admin.FieldOf[Stock]{StockFields.CreatedAt, StockFields.UpdatedAt, StockFields.LastCountedAt, StockFields.AvailableQuantity},
 		// Permission checkers
 		HasAddPermission: func(ctx context.Context, admin *admin.Admin[Stock], user interface{}) bool {
 			return true // Authenticated users can add stock
@@ -349,45 +349,45 @@ func RegisterAdmin(ctx context.Context) {
 	// StockMovement admin
 	admin.Register(&admin.Config[StockMovement]{
 		Icon: "TrendingUp",
-		ListDisplay: []admin.Field{
-			StockMovementFieldsInstance.ProductVariantId,
-			StockMovementFieldsInstance.WarehouseId,
-			StockMovementFieldsInstance.Type,
-			StockMovementFieldsInstance.Quantity,
-			StockMovementFieldsInstance.MovementDate,
+		ListDisplay: []admin.FieldOf[StockMovement]{
+			StockMovementFields.ProductVariantId,
+			StockMovementFields.WarehouseId,
+			StockMovementFields.Type,
+			StockMovementFields.Quantity,
+			StockMovementFields.MovementDate,
 		},
-		ListFilter: []admin.Field{
-			StockMovementFieldsInstance.Type,
-			StockMovementFieldsInstance.WarehouseId,
-			StockMovementFieldsInstance.MovementDate,
+		ListFilter: []admin.FieldOf[StockMovement]{
+			StockMovementFields.Type,
+			StockMovementFields.WarehouseId,
+			StockMovementFields.MovementDate,
 		},
-		SearchFields: []admin.Field{
-			StockMovementFieldsInstance.ReferenceNumber,
-			StockMovementFieldsInstance.Reason,
+		SearchFields: []admin.FieldOf[StockMovement]{
+			StockMovementFields.ReferenceNumber,
+			StockMovementFields.Reason,
 		},
 		// Fieldsets
 		Fieldsets: []admin.Fieldset[StockMovement]{
 			{
 				Name:   "Movement Details",
-				Fields: []string{"product_variant_id", "warehouse_id", "type", "quantity", "quantity_before", "quantity_after"},
+				Fields: []admin.FieldOf[StockMovement]{StockMovementFields.ProductVariantId, StockMovementFields.WarehouseId, StockMovementFields.Type, StockMovementFields.Quantity, StockMovementFields.QuantityBefore, StockMovementFields.QuantityAfter},
 			},
 			{
 				Name:   "Reference",
-				Fields: []string{"reference_type", "reference_id", "reference_number", "from_warehouse_id", "to_warehouse_id"},
+				Fields: []admin.FieldOf[StockMovement]{StockMovementFields.ReferenceType, StockMovementFields.ReferenceId, StockMovementFields.ReferenceNumber, StockMovementFields.FromWarehouseId, StockMovementFields.ToWarehouseId},
 			},
 			{
 				Name:      "Additional Information",
-				Fields:    []string{"reason", "notes", "user_id", "user_name"},
+				Fields:    []admin.FieldOf[StockMovement]{StockMovementFields.Reason, StockMovementFields.Notes, StockMovementFields.UserId, StockMovementFields.UserName},
 				Collapsed: true,
 			},
 			{
 				Name:      "Cost Information",
-				Fields:    []string{"unit_cost", "total_cost"},
+				Fields:    []admin.FieldOf[StockMovement]{StockMovementFields.UnitCost, StockMovementFields.TotalCost},
 				Collapsed: true,
 			},
 			{
 				Name:   "Date",
-				Fields: []string{"movement_date", "created_at"},
+				Fields: []admin.FieldOf[StockMovement]{StockMovementFields.MovementDate, StockMovementFields.CreatedAt},
 			},
 		},
 		// History manager
@@ -395,7 +395,7 @@ func RegisterAdmin(ctx context.Context) {
 			TrackFields: []string{"type", "quantity", "reason"},
 		},
 		// Read-only fields
-		ReadOnlyFields: []string{"created_at", "quantity_before", "quantity_after"},
+		ReadOnlyFields: []admin.FieldOf[StockMovement]{StockMovementFields.CreatedAt, StockMovementFields.QuantityBefore, StockMovementFields.QuantityAfter},
 		// Permission checkers
 		HasAddPermission: func(ctx context.Context, admin *admin.Admin[StockMovement], user interface{}) bool {
 			return true // Authenticated users can add stockmovement
@@ -495,45 +495,45 @@ func RegisterAdmin(ctx context.Context) {
 	// StockAlert admin
 	admin.Register(&admin.Config[StockAlert]{
 		Icon: "AlertTriangle",
-		ListDisplay: []admin.Field{
-			StockAlertFieldsInstance.ProductVariantId,
-			StockAlertFieldsInstance.WarehouseId,
-			StockAlertFieldsInstance.AlertType,
-			StockAlertFieldsInstance.CurrentQuantity,
-			StockAlertFieldsInstance.Threshold,
-			StockAlertFieldsInstance.Status,
+		ListDisplay: []admin.FieldOf[StockAlert]{
+			StockAlertFields.ProductVariantId,
+			StockAlertFields.WarehouseId,
+			StockAlertFields.AlertType,
+			StockAlertFields.CurrentQuantity,
+			StockAlertFields.Threshold,
+			StockAlertFields.Status,
 		},
-		ListFilter: []admin.Field{
-			StockAlertFieldsInstance.AlertType,
-			StockAlertFieldsInstance.Status,
-			StockAlertFieldsInstance.WarehouseId,
+		ListFilter: []admin.FieldOf[StockAlert]{
+			StockAlertFields.AlertType,
+			StockAlertFields.Status,
+			StockAlertFields.WarehouseId,
 		},
-		SearchFields: []admin.Field{
-			StockAlertFieldsInstance.ProductVariantId,
+		SearchFields: []admin.FieldOf[StockAlert]{
+			StockAlertFields.ProductVariantId,
 		},
 		// Fieldsets
 		Fieldsets: []admin.Fieldset[StockAlert]{
 			{
 				Name:   "Alert Details",
-				Fields: []string{"product_variant_id", "warehouse_id", "alert_type", "current_quantity", "threshold"},
+				Fields: []admin.FieldOf[StockAlert]{StockAlertFields.ProductVariantId, StockAlertFields.WarehouseId, StockAlertFields.AlertType, StockAlertFields.CurrentQuantity, StockAlertFields.Threshold},
 			},
 			{
 				Name:   "Status",
-				Fields: []string{"status", "notification_sent"},
+				Fields: []admin.FieldOf[StockAlert]{StockAlertFields.Status, StockAlertFields.NotificationSent},
 			},
 			{
 				Name:      "Resolution",
-				Fields:    []string{"resolved_by_user_id", "resolved_by_user_name", "resolution_notes", "resolved_at"},
+				Fields:    []admin.FieldOf[StockAlert]{StockAlertFields.ResolvedByUserId, StockAlertFields.ResolvedByUserName, StockAlertFields.ResolutionNotes, StockAlertFields.ResolvedAt},
 				Collapsed: true,
 			},
 			{
 				Name:      "Notification",
-				Fields:    []string{"notification_sent_at"},
+				Fields:    []admin.FieldOf[StockAlert]{StockAlertFields.NotificationSentAt},
 				Collapsed: true,
 			},
 			{
 				Name:   "Timestamps",
-				Fields: []string{"created_at", "updated_at", "acknowledged_at"},
+				Fields: []admin.FieldOf[StockAlert]{StockAlertFields.CreatedAt, StockAlertFields.UpdatedAt, StockAlertFields.AcknowledgedAt},
 			},
 		},
 		// History manager
@@ -541,7 +541,7 @@ func RegisterAdmin(ctx context.Context) {
 			TrackFields: []string{"status", "resolution_notes"},
 		},
 		// Read-only fields
-		ReadOnlyFields: []string{"created_at", "updated_at", "product_variant_id", "warehouse_id", "current_quantity", "threshold"},
+		ReadOnlyFields: []admin.FieldOf[StockAlert]{StockAlertFields.CreatedAt, StockAlertFields.UpdatedAt, StockAlertFields.ProductVariantId, StockAlertFields.WarehouseId, StockAlertFields.CurrentQuantity, StockAlertFields.Threshold},
 		// Permission checkers
 		HasAddPermission: func(ctx context.Context, admin *admin.Admin[StockAlert], user interface{}) bool {
 			return true // Authenticated users can add stockalert
@@ -658,44 +658,44 @@ func RegisterAdmin(ctx context.Context) {
 	// StockTransfer admin
 	admin.Register(&admin.Config[StockTransfer]{
 		Icon: "Repeat",
-		ListDisplay: []admin.Field{
-			StockTransferFieldsInstance.TransferNumber,
-			StockTransferFieldsInstance.FromWarehouseId,
-			StockTransferFieldsInstance.ToWarehouseId,
-			StockTransferFieldsInstance.Quantity,
-			StockTransferFieldsInstance.Status,
+		ListDisplay: []admin.FieldOf[StockTransfer]{
+			StockTransferFields.TransferNumber,
+			StockTransferFields.FromWarehouseId,
+			StockTransferFields.ToWarehouseId,
+			StockTransferFields.Quantity,
+			StockTransferFields.Status,
 		},
-		ListFilter: []admin.Field{
-			StockTransferFieldsInstance.Status,
-			StockTransferFieldsInstance.FromWarehouseId,
-			StockTransferFieldsInstance.ToWarehouseId,
+		ListFilter: []admin.FieldOf[StockTransfer]{
+			StockTransferFields.Status,
+			StockTransferFields.FromWarehouseId,
+			StockTransferFields.ToWarehouseId,
 		},
-		SearchFields: []admin.Field{
-			StockTransferFieldsInstance.TransferNumber,
-			StockTransferFieldsInstance.TrackingNumber,
+		SearchFields: []admin.FieldOf[StockTransfer]{
+			StockTransferFields.TransferNumber,
+			StockTransferFields.TrackingNumber,
 		},
 		// Fieldsets
 		Fieldsets: []admin.Fieldset[StockTransfer]{
 			{
 				Name:   "Transfer Details",
-				Fields: []string{"transfer_number", "from_warehouse_id", "to_warehouse_id", "product_variant_id", "quantity"},
+				Fields: []admin.FieldOf[StockTransfer]{StockTransferFields.TransferNumber, StockTransferFields.FromWarehouseId, StockTransferFields.ToWarehouseId, StockTransferFields.ProductVariantId, StockTransferFields.Quantity},
 			},
 			{
 				Name:   "Status Tracking",
-				Fields: []string{"status", "tracking_number", "carrier"},
+				Fields: []admin.FieldOf[StockTransfer]{StockTransferFields.Status, StockTransferFields.TrackingNumber, StockTransferFields.Carrier},
 			},
 			{
 				Name:   "Notes",
-				Fields: []string{"notes", "reason"},
+				Fields: []admin.FieldOf[StockTransfer]{StockTransferFields.Notes, StockTransferFields.Reason},
 			},
 			{
 				Name:      "User Tracking",
-				Fields:    []string{"requested_by_user_id", "requested_by_user_name", "approved_by_user_id", "approved_by_user_name"},
+				Fields:    []admin.FieldOf[StockTransfer]{StockTransferFields.RequestedByUserId, StockTransferFields.RequestedByUserName, StockTransferFields.ApprovedByUserId, StockTransferFields.ApprovedByUserName},
 				Collapsed: true,
 			},
 			{
 				Name:   "Timestamps",
-				Fields: []string{"created_at", "updated_at", "shipped_at", "completed_at", "cancelled_at"},
+				Fields: []admin.FieldOf[StockTransfer]{StockTransferFields.CreatedAt, StockTransferFields.UpdatedAt, StockTransferFields.ShippedAt, StockTransferFields.CompletedAt, StockTransferFields.CancelledAt},
 			},
 		},
 		// History manager
@@ -703,7 +703,7 @@ func RegisterAdmin(ctx context.Context) {
 			TrackFields: []string{"status", "quantity", "tracking_number"},
 		},
 		// Read-only fields
-		ReadOnlyFields: []string{"created_at", "updated_at", "transfer_number", "requested_by_user_name", "approved_by_user_name"},
+		ReadOnlyFields: []admin.FieldOf[StockTransfer]{StockTransferFields.CreatedAt, StockTransferFields.UpdatedAt, StockTransferFields.TransferNumber, StockTransferFields.RequestedByUserName, StockTransferFields.ApprovedByUserName},
 		// Permission checkers
 		HasAddPermission: func(ctx context.Context, admin *admin.Admin[StockTransfer], user interface{}) bool {
 			return true // Authenticated users can add stocktransfer

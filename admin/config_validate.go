@@ -235,28 +235,28 @@ func validateConfig[T any](cfg *core.Config[T], s schema.Schema) error {
 	// Display-only lists (fields, relations, computed columns, or methods on T / *T).
 	checkList("ListDisplay", fieldEntries(cfg.ListDisplay), checkListOpts{allowComputed: true, allowMethod: true, allowLookupPath: true})
 	checkList("ListDisplayLinks", fieldEntries(cfg.ListDisplayLinks), checkListOpts{allowComputed: true, allowMethod: true, allowLookupPath: true})
-	checkList("ReadOnlyFields", stringEntries(cfg.ReadOnlyFields), checkListOpts{allowMethod: true, allowLookupPath: true})
+	checkList("ReadOnlyFields", fieldEntries(cfg.ReadOnlyFields), checkListOpts{allowMethod: true, allowLookupPath: true})
 	for i, fs := range cfg.Fieldsets {
-		checkList(fmt.Sprintf("Fieldsets[%d].Fields", i), stringEntries(fs.Fields), checkListOpts{allowMethod: true, allowLookupPath: true})
+		checkList(fmt.Sprintf("Fieldsets[%d].Fields", i), fieldEntries(fs.Fields), checkListOpts{allowMethod: true, allowLookupPath: true})
 	}
 
 	// Field-or-relation lists.
 	checkList("ListFilter", fieldEntries(cfg.ListFilter), checkListOpts{allowLookupPath: true, stripFilter: true})
 	checkList("SearchFields", fieldEntries(cfg.SearchFields), checkListOpts{allowLookupPath: true})
-	checkList("Fields", stringEntries(cfg.Fields), checkListOpts{})
-	checkList("Exclude", stringEntries(cfg.Exclude), checkListOpts{})
-	checkList("OperationOnlyFields", stringEntries(cfg.OperationOnlyFields), checkListOpts{})
+	checkList("Fields", fieldEntries(cfg.Fields), checkListOpts{})
+	checkList("Exclude", fieldEntries(cfg.Exclude), checkListOpts{})
+	checkList("OperationOnlyFields", fieldEntries(cfg.OperationOnlyFields), checkListOpts{})
 
 	// Ordering lists: Ordering allows optional leading "-" and relation "__" lookups;
 	// SortableBy mirrors runtime orderableFields (id, pk, and safe schema fields only).
-	checkOrdering("Ordering", fieldPaths(cfg.Ordering))
-	checkSortableBy(fieldPaths(cfg.SortableBy))
+	checkOrdering("Ordering", core.Paths(cfg.Ordering))
+	checkSortableBy(core.Paths(cfg.SortableBy))
 
 	// Relation-only lists.
-	checkRelations("ListSelectRelated", cfg.ListSelectRelated, true)
-	checkRelations("ListPrefetchRelated", cfg.ListPrefetchRelated, true)
-	checkRelations("RawIDFields", cfg.RawIDFields, false)
-	checkRelations("AutocompleteFields", cfg.AutocompleteFields, false)
+	checkRelations("ListSelectRelated", core.Paths(cfg.ListSelectRelated), true)
+	checkRelations("ListPrefetchRelated", core.Paths(cfg.ListPrefetchRelated), true)
+	checkRelations("RawIDFields", core.Paths(cfg.RawIDFields), false)
+	checkRelations("AutocompleteFields", core.Paths(cfg.AutocompleteFields), false)
 
 	// InlineRelations keys must reference a relation (or an explicit reverse inline relation).
 	for _, key := range slices.Sorted(maps.Keys(cfg.InlineRelations)) {
@@ -277,11 +277,11 @@ func validateConfig[T any](cfg *core.Config[T], s schema.Schema) error {
 	// Cross-field checks.
 	if len(cfg.Fields) > 0 && len(cfg.Exclude) > 0 {
 		excluded := make(map[string]bool, len(cfg.Exclude))
-		for _, name := range cfg.Exclude {
+		for _, name := range core.Paths(cfg.Exclude) {
 			excluded[name] = true
 		}
 		reported := make(map[string]bool)
-		for _, name := range cfg.Fields {
+		for _, name := range core.Paths(cfg.Fields) {
 			if excluded[name] && !reported[name] {
 				reported[name] = true
 				addErr("%q is in both Fields and Exclude", name)
@@ -296,43 +296,18 @@ func validateConfig[T any](cfg *core.Config[T], s schema.Schema) error {
 	return errors.Join(errs...)
 }
 
-func fieldPaths(items []core.Field) []string {
-	if len(items) == 0 {
-		return nil
-	}
-	paths := make([]string, len(items))
-	for i, f := range items {
-		if f != nil {
-			paths[i] = f.Path()
-		}
-	}
-	return paths
-}
-
-func fieldEntries(items []core.Field) []fieldEntry {
+func fieldEntries[T any](items []core.FieldOf[T]) []fieldEntry {
 	if len(items) == 0 {
 		return nil
 	}
 	entries := make([]fieldEntry, len(items))
 	for i, f := range items {
 		if f != nil {
-			_, isMethod := f.(core.Method)
 			entries[i] = fieldEntry{
 				name:     f.Path(),
-				computed: isMethod,
+				computed: core.IsComputed(f),
 			}
 		}
-	}
-	return entries
-}
-
-func stringEntries(names []string) []fieldEntry {
-	if len(names) == 0 {
-		return nil
-	}
-	entries := make([]fieldEntry, len(names))
-	for i, name := range names {
-		entries[i] = fieldEntry{name: name}
 	}
 	return entries
 }

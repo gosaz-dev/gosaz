@@ -8,19 +8,63 @@ import (
 	"github.com/gosaz-dev/gosaz/orm"
 )
 
-// Field represents any item that can be displayed or filtered
-// implementation normally provided by orm.Field[T] or admin.Method
-type Field interface {
+// FieldOf is a field reference bound to model T at compile time.
+// Generated model fields (orm.ModelField[T, V]), Name[T], Computed[T], and
+// Desc[T] all satisfy FieldOf[T].
+type FieldOf[T any] interface {
 	Path() string
+	FieldModel() *T
 }
 
-// Method represents a method on type T or a computed field
-type Method string
+type nameRef[T any] string
 
-func (m Method) Path() string { return string(m) }
+func (n nameRef[T]) Path() string { return string(n) }
+func (nameRef[T]) FieldModel() *T { return nil }
 
-// Computed creates a safe reference to a method or computed field
-func Computed(name string) Method { return Method(name) }
+// Name creates a dynamic field or relation reference for model T.
+// Names are validated against T's schema at admin.Register time.
+func Name[T any](name string) FieldOf[T] { return nameRef[T](name) }
+
+type computedRef[T any] string
+
+func (c computedRef[T]) Path() string   { return string(c) }
+func (computedRef[T]) FieldModel() *T   { return nil }
+func (computedRef[T]) isComputed() bool { return true }
+
+// Computed creates a safe reference to a method or computed field on model T.
+func Computed[T any](name string) FieldOf[T] { return computedRef[T](name) }
+
+// IsComputed reports whether f was created with Computed.
+func IsComputed[T any](f FieldOf[T]) bool {
+	if f == nil {
+		return false
+	}
+	c, ok := f.(interface{ isComputed() bool })
+	return ok && c.isComputed()
+}
+
+// Desc returns a descending ordering reference whose Path is "-" + f.Path().
+func Desc[T any](f FieldOf[T]) FieldOf[T] {
+	if f == nil {
+		return nil
+	}
+	return nameRef[T]("-" + f.Path())
+}
+
+// Paths extracts the field paths from refs, preserving order.
+// It is nil-safe and returns nil when refs is empty.
+func Paths[T any](refs []FieldOf[T]) []string {
+	if len(refs) == 0 {
+		return nil
+	}
+	paths := make([]string, len(refs))
+	for i, ref := range refs {
+		if ref != nil {
+			paths[i] = ref.Path()
+		}
+	}
+	return paths
+}
 
 // Config represents the configuration for an admin instance
 type Config[T any] struct {
@@ -40,28 +84,28 @@ type Config[T any] struct {
 	UIOverrides   map[string]string // Target (e.g. "list.actions") -> Component Name in React registry
 
 	// List view configuration
-	ListDisplay         []Field
-	ListDisplayLinks    []Field
-	ListFilter          []Field
-	SearchFields        []Field
-	Ordering            []Field
+	ListDisplay         []FieldOf[T]
+	ListDisplayLinks    []FieldOf[T]
+	ListFilter          []FieldOf[T]
+	SearchFields        []FieldOf[T]
+	Ordering            []FieldOf[T]
 	ListPerPage         int
 	ListMaxShowAll      int
-	ListSelectRelated   []string
-	ListPrefetchRelated []string
-	SortableBy          []Field
+	ListSelectRelated   []FieldOf[T]
+	ListPrefetchRelated []FieldOf[T]
+	SortableBy          []FieldOf[T]
 
 	// Form configuration
-	Fields              []string
-	Exclude             []string
-	ReadOnlyFields      []string
-	OperationOnlyFields []string
-	RawIDFields         []string
-	AutocompleteFields  []string
+	Fields              []FieldOf[T]
+	Exclude             []FieldOf[T]
+	ReadOnlyFields      []FieldOf[T]
+	OperationOnlyFields []FieldOf[T]
+	RawIDFields         []FieldOf[T]
+	AutocompleteFields  []FieldOf[T]
 	Fieldsets           []Fieldset[T]
 	InlineRelations     map[string]InlineRelationConfig
-	GetFields           func(ctx context.Context, instance *T, isNew bool) []string
-	GetReadOnlyFields   func(ctx context.Context, instance *T, isNew bool) []string
+	GetFields           func(ctx context.Context, instance *T, isNew bool) []FieldOf[T]
+	GetReadOnlyFields   func(ctx context.Context, instance *T, isNew bool) []FieldOf[T]
 
 	// Actions
 	Actions []Action[T]
@@ -87,7 +131,7 @@ type Config[T any] struct {
 // Fieldset represents a fieldset for grouping form fields
 type Fieldset[T any] struct {
 	Name        string
-	Fields      []string
+	Fields      []FieldOf[T]
 	Collapsed   bool
 	Description string
 }
@@ -109,7 +153,7 @@ type InlineRelationConfig struct {
 }
 
 // NewFieldset creates a new fieldset
-func NewFieldset[T any](name string, fields ...string) Fieldset[T] {
+func NewFieldset[T any](name string, fields ...FieldOf[T]) Fieldset[T] {
 	return Fieldset[T]{
 		Name:   name,
 		Fields: fields,
@@ -195,7 +239,7 @@ func (c *Config[T]) GetOperationOnlyFields() []string {
 	if c == nil {
 		return nil
 	}
-	return c.OperationOnlyFields
+	return Paths(c.OperationOnlyFields)
 }
 
 // Filter represents a manual filter definition

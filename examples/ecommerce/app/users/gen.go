@@ -35,36 +35,37 @@ func (m *User) Validate() error {
 // Uses generic orm.Manager[User] and orm.BaseQuerySet[User]
 var UserObjects = orm.MustNewManager[User]("users_user")
 
-// UserFields provides type-safe field access for User
-type UserFields struct {
-	Id           orm.Field[int64]
-	Username     orm.Field[string]
-	Email        orm.Field[string]
-	PasswordHash orm.Field[string]
-	FirstName    orm.Field[string]
-	LastName     orm.Field[string]
-	IsActive     orm.Field[bool]
-	IsStaff      orm.Field[bool]
-	IsSuperuser  orm.Field[bool]
-	Avatar       orm.Field[string]
-	LastLogin    orm.Field[time.Time]
-	DateJoined   orm.Field[time.Time]
+// UserFields provides type-safe, model-bound field references for User.
+var UserFields = struct {
+	Id           orm.ModelField[User, int64]
+	Username     orm.ModelField[User, string]
+	Email        orm.ModelField[User, string]
+	PasswordHash orm.ModelField[User, string]
+	FirstName    orm.ModelField[User, string]
+	LastName     orm.ModelField[User, string]
+	IsActive     orm.ModelField[User, bool]
+	IsStaff      orm.ModelField[User, bool]
+	IsSuperuser  orm.ModelField[User, bool]
+	Avatar       orm.ModelField[User, string]
+	LastLogin    orm.ModelField[User, time.Time]
+	DateJoined   orm.ModelField[User, time.Time]
+}{
+	Id:           orm.NewModelField[User, int64]("id", "users_user"),
+	Username:     orm.NewModelField[User, string]("username", "users_user"),
+	Email:        orm.NewModelField[User, string]("email", "users_user"),
+	PasswordHash: orm.NewModelField[User, string]("password_hash", "users_user"),
+	FirstName:    orm.NewModelField[User, string]("first_name", "users_user"),
+	LastName:     orm.NewModelField[User, string]("last_name", "users_user"),
+	IsActive:     orm.NewModelField[User, bool]("is_active", "users_user"),
+	IsStaff:      orm.NewModelField[User, bool]("is_staff", "users_user"),
+	IsSuperuser:  orm.NewModelField[User, bool]("is_superuser", "users_user"),
+	Avatar:       orm.NewModelField[User, string]("avatar", "users_user"),
+	LastLogin:    orm.NewModelField[User, time.Time]("last_login", "users_user"),
+	DateJoined:   orm.NewModelField[User, time.Time]("date_joined", "users_user"),
 }
 
-var UserFieldsInstance = UserFields{
-	Id:           orm.NewField[int64]("id", "users_user"),
-	Username:     orm.NewField[string]("username", "users_user"),
-	Email:        orm.NewField[string]("email", "users_user"),
-	PasswordHash: orm.NewField[string]("password_hash", "users_user"),
-	FirstName:    orm.NewField[string]("first_name", "users_user"),
-	LastName:     orm.NewField[string]("last_name", "users_user"),
-	IsActive:     orm.NewField[bool]("is_active", "users_user"),
-	IsStaff:      orm.NewField[bool]("is_staff", "users_user"),
-	IsSuperuser:  orm.NewField[bool]("is_superuser", "users_user"),
-	Avatar:       orm.NewField[string]("avatar", "users_user"),
-	LastLogin:    orm.NewField[time.Time]("last_login", "users_user"),
-	DateJoined:   orm.NewField[time.Time]("date_joined", "users_user"),
-}
+// Deprecated: use UserFields. Removed in the next release.
+var UserFieldsInstance = UserFields
 
 // GroupGenerated struct definition
 type GroupGenerated struct {
@@ -87,21 +88,22 @@ func (m *Group) Validate() error {
 // Uses generic orm.Manager[Group] and orm.BaseQuerySet[Group]
 var GroupObjects = orm.MustNewManager[Group]("auth_group")
 
-// GroupFields provides type-safe field access for Group
-type GroupFields struct {
-	Id          orm.Field[int64]
-	Name        orm.Field[string]
-	Description orm.Field[string]
-	Permissions orm.Field[[]byte]
-	CreatedAt   orm.Field[time.Time]
-	UpdatedAt   orm.Field[time.Time]
+// GroupFields provides type-safe, model-bound field references for Group.
+var GroupFields = struct {
+	Id          orm.ModelField[Group, int64]
+	Name        orm.ModelField[Group, string]
+	Description orm.ModelField[Group, string]
+	Permissions orm.ModelField[Group, []byte]
+	CreatedAt   orm.ModelField[Group, time.Time]
+	UpdatedAt   orm.ModelField[Group, time.Time]
+}{
+	Id:          orm.NewModelField[Group, int64]("id", "auth_group"),
+	Name:        orm.NewModelField[Group, string]("name", "auth_group"),
+	Description: orm.NewModelField[Group, string]("description", "auth_group"),
+	Permissions: orm.NewModelField[Group, []byte]("permissions", "auth_group"),
+	CreatedAt:   orm.NewModelField[Group, time.Time]("created_at", "auth_group"),
+	UpdatedAt:   orm.NewModelField[Group, time.Time]("updated_at", "auth_group"),
 }
 
-var GroupFieldsInstance = GroupFields{
-	Id:          orm.NewField[int64]("id", "auth_group"),
-	Name:        orm.NewField[string]("name", "auth_group"),
-	Description: orm.NewField[string]("description", "auth_group"),
-	Permissions: orm.NewField[[]byte]("permissions", "auth_group"),
-	CreatedAt:   orm.NewField[time.Time]("created_at", "auth_group"),
-	UpdatedAt:   orm.NewField[time.Time]("updated_at", "auth_group"),
-}
+// Deprecated: use GroupFields. Removed in the next release.
+var GroupFieldsInstance = GroupFields

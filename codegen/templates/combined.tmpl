@@ -72,17 +72,18 @@ func (m *{{ .Name }}) Validate() error {
 // Uses generic orm.Manager[{{ .Name }}] and orm.BaseQuerySet[{{ .Name }}]
 var {{ .Name }}Objects = orm.MustNewManager[{{ .Name }}]("{{ $tableName }}")
 
-// {{.Name}}Fields provides type-safe field access for {{.Name}}
-type {{.Name}}Fields struct {
+// {{.Name}}Fields provides type-safe, model-bound field references for {{.Name}}.
+var {{.Name}}Fields = struct {
 {{- range .Fields }}
-	{{ .Name | ToPascal }} orm.Field[{{ .GoType }}]
+	{{ .Name | ToPascal }} orm.ModelField[{{ $modelName }}, {{ .GoType }}]
+{{- end }}
+}{
+{{- range .Fields }}
+	{{ .Name | ToPascal }}: orm.NewModelField[{{ $modelName }}, {{ .GoType }}]("{{ .Name }}", "{{ $tableName }}"),
 {{- end }}
 }
 
-var {{.Name}}FieldsInstance = {{.Name}}Fields{
-{{- range .Fields }}
-	{{ .Name | ToPascal }}: orm.NewField[{{ .GoType }}]("{{ .Name }}", "{{ $tableName }}"),
-{{- end }}
-}
+// Deprecated: use {{.Name}}Fields. Removed in the next release.
+var {{.Name}}FieldsInstance = {{.Name}}Fields
 
 {{end}}

@@ -10,26 +10,26 @@ import (
 func RegisterAdmin(ctx context.Context) error {
 	// ShippingMethod Admin
 	_, err := admin.Register(&admin.Config[ShippingMethod]{
-		ListDisplay: []admin.Field{
-			ShippingMethodFieldsInstance.Id,
-			ShippingMethodFieldsInstance.Name,
-			ShippingMethodFieldsInstance.Code,
-			ShippingMethodFieldsInstance.BasePrice,
-			ShippingMethodFieldsInstance.CarrierName,
-			ShippingMethodFieldsInstance.IsActive,
-			ShippingMethodFieldsInstance.SortOrder,
+		ListDisplay: []admin.FieldOf[ShippingMethod]{
+			ShippingMethodFields.Id,
+			ShippingMethodFields.Name,
+			ShippingMethodFields.Code,
+			ShippingMethodFields.BasePrice,
+			ShippingMethodFields.CarrierName,
+			ShippingMethodFields.IsActive,
+			ShippingMethodFields.SortOrder,
 		},
-		SearchFields: []admin.Field{
-			ShippingMethodFieldsInstance.Name,
-			ShippingMethodFieldsInstance.Code,
-			ShippingMethodFieldsInstance.CarrierName,
+		SearchFields: []admin.FieldOf[ShippingMethod]{
+			ShippingMethodFields.Name,
+			ShippingMethodFields.Code,
+			ShippingMethodFields.CarrierName,
 		},
-		ListFilter: []admin.Field{
-			ShippingMethodFieldsInstance.IsActive,
+		ListFilter: []admin.FieldOf[ShippingMethod]{
+			ShippingMethodFields.IsActive,
 		},
-		Ordering: []admin.Field{
-			ShippingMethodFieldsInstance.SortOrder,
-			ShippingMethodFieldsInstance.Name,
+		Ordering: []admin.FieldOf[ShippingMethod]{
+			ShippingMethodFields.SortOrder,
+			ShippingMethodFields.Name,
 		},
 		ListPerPage: 50,
 	})
@@ -39,28 +39,28 @@ func RegisterAdmin(ctx context.Context) error {
 
 	// PaymentMethod Admin
 	_, err = admin.Register(&admin.Config[PaymentMethod]{
-		ListDisplay: []admin.Field{
-			PaymentMethodFieldsInstance.Id,
-			PaymentMethodFieldsInstance.Name,
-			PaymentMethodFieldsInstance.Code,
-			PaymentMethodFieldsInstance.ProcessorName,
-			PaymentMethodFieldsInstance.IsActive,
-			PaymentMethodFieldsInstance.SupportsRefund,
-			PaymentMethodFieldsInstance.SortOrder,
+		ListDisplay: []admin.FieldOf[PaymentMethod]{
+			PaymentMethodFields.Id,
+			PaymentMethodFields.Name,
+			PaymentMethodFields.Code,
+			PaymentMethodFields.ProcessorName,
+			PaymentMethodFields.IsActive,
+			PaymentMethodFields.SupportsRefund,
+			PaymentMethodFields.SortOrder,
 		},
-		SearchFields: []admin.Field{
-			PaymentMethodFieldsInstance.Name,
-			PaymentMethodFieldsInstance.Code,
-			PaymentMethodFieldsInstance.ProcessorName,
+		SearchFields: []admin.FieldOf[PaymentMethod]{
+			PaymentMethodFields.Name,
+			PaymentMethodFields.Code,
+			PaymentMethodFields.ProcessorName,
 		},
-		ListFilter: []admin.Field{
-			PaymentMethodFieldsInstance.IsActive,
-			PaymentMethodFieldsInstance.SupportsRefund,
-			PaymentMethodFieldsInstance.RequiresAuth,
+		ListFilter: []admin.FieldOf[PaymentMethod]{
+			PaymentMethodFields.IsActive,
+			PaymentMethodFields.SupportsRefund,
+			PaymentMethodFields.RequiresAuth,
 		},
-		Ordering: []admin.Field{
-			PaymentMethodFieldsInstance.SortOrder,
-			PaymentMethodFieldsInstance.Name,
+		Ordering: []admin.FieldOf[PaymentMethod]{
+			PaymentMethodFields.SortOrder,
+			PaymentMethodFields.Name,
 		},
 		ListPerPage: 50,
 	})
@@ -70,32 +70,32 @@ func RegisterAdmin(ctx context.Context) error {
 
 	// TaxRate Admin
 	_, err = admin.Register(&admin.Config[TaxRate]{
-		ListDisplay: []admin.Field{
-			TaxRateFieldsInstance.Id,
-			TaxRateFieldsInstance.Name,
-			TaxRateFieldsInstance.Code,
-			TaxRateFieldsInstance.Rate,
-			TaxRateFieldsInstance.Country,
-			TaxRateFieldsInstance.State,
-			TaxRateFieldsInstance.IsActive,
-			TaxRateFieldsInstance.Priority,
+		ListDisplay: []admin.FieldOf[TaxRate]{
+			TaxRateFields.Id,
+			TaxRateFields.Name,
+			TaxRateFields.Code,
+			TaxRateFields.Rate,
+			TaxRateFields.Country,
+			TaxRateFields.State,
+			TaxRateFields.IsActive,
+			TaxRateFields.Priority,
 		},
-		SearchFields: []admin.Field{
-			TaxRateFieldsInstance.Name,
-			TaxRateFieldsInstance.Code,
-			TaxRateFieldsInstance.Country,
-			TaxRateFieldsInstance.State,
+		SearchFields: []admin.FieldOf[TaxRate]{
+			TaxRateFields.Name,
+			TaxRateFields.Code,
+			TaxRateFields.Country,
+			TaxRateFields.State,
 		},
-		ListFilter: []admin.Field{
-			TaxRateFieldsInstance.IsActive,
-			TaxRateFieldsInstance.Country,
-			TaxRateFieldsInstance.IsCompound,
-			TaxRateFieldsInstance.ApplyToShipping,
+		ListFilter: []admin.FieldOf[TaxRate]{
+			TaxRateFields.IsActive,
+			TaxRateFields.Country,
+			TaxRateFields.IsCompound,
+			TaxRateFields.ApplyToShipping,
 		},
-		Ordering: []admin.Field{
-			TaxRateFieldsInstance.Priority,
-			TaxRateFieldsInstance.Country,
-			TaxRateFieldsInstance.State,
+		Ordering: []admin.FieldOf[TaxRate]{
+			TaxRateFields.Priority,
+			TaxRateFields.Country,
+			TaxRateFields.State,
 		},
 		ListPerPage: 50,
 	})
@@ -105,25 +105,25 @@ func RegisterAdmin(ctx context.Context) error {
 
 	// Currency Admin
 	_, err = admin.Register(&admin.Config[Currency]{
-		ListDisplay: []admin.Field{
-			CurrencyFieldsInstance.Id,
-			CurrencyFieldsInstance.Code,
-			CurrencyFieldsInstance.Name,
-			CurrencyFieldsInstance.Symbol,
-			CurrencyFieldsInstance.DecimalPlaces,
-			CurrencyFieldsInstance.IsActive,
-			CurrencyFieldsInstance.IsDefault,
+		ListDisplay: []admin.FieldOf[Currency]{
+			CurrencyFields.Id,
+			CurrencyFields.Code,
+			CurrencyFields.Name,
+			CurrencyFields.Symbol,
+			CurrencyFields.DecimalPlaces,
+			CurrencyFields.IsActive,
+			CurrencyFields.IsDefault,
 		},
-		SearchFields: []admin.Field{
-			CurrencyFieldsInstance.Code,
-			CurrencyFieldsInstance.Name,
+		SearchFields: []admin.FieldOf[Currency]{
+			CurrencyFields.Code,
+			CurrencyFields.Name,
 		},
-		ListFilter: []admin.Field{
-			CurrencyFieldsInstance.IsActive,
-			CurrencyFieldsInstance.IsDefault,
+		ListFilter: []admin.FieldOf[Currency]{
+			CurrencyFields.IsActive,
+			CurrencyFields.IsDefault,
 		},
-		Ordering: []admin.Field{
-			CurrencyFieldsInstance.Code,
+		Ordering: []admin.FieldOf[Currency]{
+			CurrencyFields.Code,
 		},
 		ListPerPage: 50,
 	})
@@ -133,24 +133,24 @@ func RegisterAdmin(ctx context.Context) error {
 
 	// ExchangeRate Admin
 	_, err = admin.Register(&admin.Config[ExchangeRate]{
-		ListDisplay: []admin.Field{
-			ExchangeRateFieldsInstance.Id,
-			ExchangeRateFieldsInstance.FromCurrencyId,
-			ExchangeRateFieldsInstance.ToCurrencyId,
-			ExchangeRateFieldsInstance.Rate,
-			ExchangeRateFieldsInstance.EffectiveDate,
-			ExchangeRateFieldsInstance.Source,
-			ExchangeRateFieldsInstance.IsActive,
+		ListDisplay: []admin.FieldOf[ExchangeRate]{
+			ExchangeRateFields.Id,
+			ExchangeRateFields.FromCurrencyId,
+			ExchangeRateFields.ToCurrencyId,
+			ExchangeRateFields.Rate,
+			ExchangeRateFields.EffectiveDate,
+			ExchangeRateFields.Source,
+			ExchangeRateFields.IsActive,
 		},
-		SearchFields: []admin.Field{
-			ExchangeRateFieldsInstance.Source,
+		SearchFields: []admin.FieldOf[ExchangeRate]{
+			ExchangeRateFields.Source,
 		},
-		ListFilter: []admin.Field{
-			ExchangeRateFieldsInstance.IsActive,
-			ExchangeRateFieldsInstance.EffectiveDate,
+		ListFilter: []admin.FieldOf[ExchangeRate]{
+			ExchangeRateFields.IsActive,
+			ExchangeRateFields.EffectiveDate,
 		},
-		Ordering: []admin.Field{
-			ExchangeRateFieldsInstance.EffectiveDate,
+		Ordering: []admin.FieldOf[ExchangeRate]{
+			ExchangeRateFields.EffectiveDate,
 		},
 		ListPerPage: 50,
 	})
