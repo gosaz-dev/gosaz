@@ -84,13 +84,25 @@ func CheckUserModel(setting string) error {
 	return fmt.Errorf("identity.UseUserModel registered %s but auth.user_model is %q; set auth.user_model: %s", registered, want, registered)
 }
 
+const maxUserModelEmbedDepth = 8
+
 func embedsBaseUserByValue(t reflect.Type) bool {
-	if t == nil || t.Kind() != reflect.Struct {
+	return embedsBaseUserByValueDepth(t, 0)
+}
+
+func embedsBaseUserByValueDepth(t reflect.Type, depth int) bool {
+	if t == nil || t.Kind() != reflect.Struct || depth >= maxUserModelEmbedDepth {
 		return false
 	}
 	for i := 0; i < t.NumField(); i++ {
 		f := t.Field(i)
-		if f.Anonymous && f.Type == baseUserType {
+		if !f.Anonymous {
+			continue
+		}
+		if f.Type == baseUserType {
+			return true
+		}
+		if f.Type.Kind() == reflect.Struct && embedsBaseUserByValueDepth(f.Type, depth+1) {
 			return true
 		}
 	}

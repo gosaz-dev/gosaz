@@ -27,6 +27,19 @@ type ptrUser struct {
 	*models.User
 }
 
+type genUser struct {
+	models.User
+	Phone string
+}
+
+type wrappedUser struct {
+	genUser
+}
+
+type wrappedPtr struct {
+	*genUser
+}
+
 func TestUserModelDefault(t *testing.T) {
 	resetUserModelForTest()
 	t.Cleanup(resetUserModelForTest)
@@ -117,4 +130,38 @@ func TestUseUserModelPointerEmbedPanics(t *testing.T) {
 		}
 	}()
 	UseUserModel[ptrUser]()
+}
+
+func TestUseUserModelIndirectEmbed(t *testing.T) {
+	resetUserModelForTest()
+	t.Cleanup(resetUserModelForTest)
+
+	UseUserModel[wrappedUser]()
+
+	if got, want := UserModelName(), "identity.wrappedUser"; got != want {
+		t.Fatalf("UserModelName() = %q, want %q", got, want)
+	}
+	if got, want := UserModel(), reflect.TypeOf(wrappedUser{}); got != want {
+		t.Fatalf("UserModel() = %v, want %v", got, want)
+	}
+	if err := CheckUserModel("identity.wrappedUser"); err != nil {
+		t.Fatalf("CheckUserModel(\"identity.wrappedUser\") = %v, want nil", err)
+	}
+}
+
+func TestUseUserModelIndirectPointerEmbedPanics(t *testing.T) {
+	resetUserModelForTest()
+	t.Cleanup(resetUserModelForTest)
+
+	defer func() {
+		r := recover()
+		if r == nil {
+			t.Fatal("expected panic when embedding *genUser, got nil")
+		}
+		wantPanic := "identity: UseUserModel: identity.wrappedPtr must embed identitymodels.User by value"
+		if got, ok := r.(string); !ok || got != wantPanic {
+			t.Fatalf("panic = %v, want %q", r, wantPanic)
+		}
+	}()
+	UseUserModel[wrappedPtr]()
 }
