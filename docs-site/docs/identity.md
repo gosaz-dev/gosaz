@@ -44,18 +44,29 @@ Inactive and locked users cannot authenticate through password login, `TokenBack
 
 ## Custom user model
 
-To extend the built-in user with application fields, define a struct that embeds `identity/models.User` by value:
+To extend the built-in user with application fields, define a model struct that embeds `UserGenerated`, sets `Meta.Extends` to `schema.ExtendsIdentityUser`, and declares the extra columns in `Fields()` (see [Extending the built-in user](./models.md#extending-the-built-in-user)):
 
 ```go
 package auth
 
-import identitymodels "github.com/gosaz-dev/gosaz/identity/models"
+import "github.com/gosaz-dev/gosaz/schema"
 
 type User struct {
-	identitymodels.User
-	Phone string
+	UserGenerated
+}
+
+func (User) Meta() schema.Meta {
+	return schema.Meta{Extends: schema.ExtendsIdentityUser}
+}
+
+func (User) Fields() []schema.Field {
+	return []schema.Field{
+		schema.StringField("phone", schema.Optional()),
+	}
 }
 ```
+
+`saz generate` writes `UserGenerated`, which embeds `identitymodels.User` and adds the extra fields, along with the `users` table binding.
 
 Register the type in `main.go` and verify it against your loaded settings at startup:
 
@@ -74,7 +85,7 @@ auth:
   user_model: auth.User
 ```
 
-Extra fields added to your custom user struct require database migrations. Base fields inherited from `identity/models.User` cannot be removed or retyped.
+Run `saz generate` and `saz makemigrations` after defining or updating an extending user model. Because `Meta.Extends` is set to `schema.ExtendsIdentityUser`, migrations emit `ALTER TABLE users ADD COLUMN` statements for the extra fields only instead of recreating `users`. Extra fields must be nullable (such as `schema.Optional()`) or declare a default because they are added to an existing table. Base fields inherited from `identity/models.User` cannot be removed, retyped, or redeclared in `Fields()`.
 
 ## User admin
 
