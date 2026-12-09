@@ -22,32 +22,6 @@ func executeMigration(t *testing.T, command interface {
 	return command.Execute(&core.Context{Cmd: def, Config: migrationConfig(dbPath)}, args)
 }
 
-func TestLegacyCommandsCannotFabricateMigrationHistory(t *testing.T) {
-	dir := t.TempDir()
-	dbPath := filepath.Join(dir, "app.db")
-	writeTableMigration(t, dir, "000001", "widgets")
-
-	for _, tc := range []struct {
-		command core.Command
-		flags   []string
-		args    []string
-		message string
-	}{
-		{NewFakeCommand(), nil, []string{"1"}, "fake is unavailable"},
-		{NewFakeCommand(), []string{"--fake-initial"}, nil, "fake is unavailable"},
-		{NewForceCommand(), nil, []string{"1"}, "force is unavailable"},
-		{NewBaselineCommand(), []string{"--adopt"}, nil, "--adopt is unavailable"},
-	} {
-		err := executeMigration(t, tc.command, dbPath, append([]string{"--path", dir}, tc.flags...), tc.args...)
-		if err == nil || !strings.Contains(err.Error(), tc.message) {
-			t.Fatalf("want %q, got %v", tc.message, err)
-		}
-	}
-	if _, err := os.Stat(dbPath); !os.IsNotExist(err) {
-		t.Fatalf("legacy commands touched the database: %v", err)
-	}
-}
-
 // migrate exposes the migration management commands.
 func TestMigrateGroupsMigrationCommands(t *testing.T) {
 	group := NewMigrateGroup()
@@ -58,9 +32,14 @@ func TestMigrateGroupsMigrationCommands(t *testing.T) {
 	for _, c := range group.Commands() {
 		names[strings.Fields(c.Definition().Use)[0]] = true
 	}
-	for _, name := range []string{"up", "rollback", "lint", "makemigrations", "fake", "force", "recover", "baseline"} {
+	for _, name := range []string{"up", "rollback", "lint", "makemigrations", "recover", "baseline"} {
 		if !names[name] {
 			t.Fatalf("missing %s", name)
+		}
+	}
+	for _, removed := range []string{"fake", "force", "squash"} {
+		if names[removed] {
+			t.Fatalf("removed command %s still registered", removed)
 		}
 	}
 }

@@ -265,16 +265,12 @@ func setupTestAppForAddModel(t *testing.T, appName string) string {
 	return root
 }
 
-func TestAddModelNonInteractiveWithFieldFlags(t *testing.T) {
+func TestAddModelWithFieldFlags(t *testing.T) {
 	root := setupTestAppForAddModel(t, "blog")
 	origWD, err := os.Getwd()
 	require.NoError(t, err)
 	require.NoError(t, os.Chdir(root))
 	t.Cleanup(func() { _ = os.Chdir(origWD) })
-
-	origIsTTY := isStdinTerminal
-	isStdinTerminal = func() bool { return false }
-	t.Cleanup(func() { isStdinTerminal = origIsTTY })
 
 	cmd := NewAddModelCommand().Definition()
 	var out bytes.Buffer
@@ -308,10 +304,6 @@ func TestAddModelWithoutAdminGoSkipsRegistration(t *testing.T) {
 	require.NoError(t, os.Chdir(root))
 	t.Cleanup(func() { _ = os.Chdir(origWD) })
 
-	origIsTTY := isStdinTerminal
-	isStdinTerminal = func() bool { return false }
-	t.Cleanup(func() { isStdinTerminal = origIsTTY })
-
 	cmd := NewAddModelCommand().Definition()
 	var out bytes.Buffer
 	cmd.SetOut(&out)
@@ -336,10 +328,6 @@ func TestAddModelInsertsCurrentAdminRegistrationHint(t *testing.T) {
 	require.NoError(t, os.Chdir(root))
 	t.Cleanup(func() { _ = os.Chdir(origWD) })
 
-	origIsTTY := isStdinTerminal
-	isStdinTerminal = func() bool { return false }
-	t.Cleanup(func() { isStdinTerminal = origIsTTY })
-
 	cmd := NewAddModelCommand().Definition()
 	require.NoError(t, cmd.ParseFlags([]string{"--app", "blog", "--field", "title:string:required"}))
 
@@ -354,10 +342,6 @@ func TestAddModelInsertsCurrentAdminRegistrationHint(t *testing.T) {
 func TestAddModelUpdatesScaffoldedAdminForMultipleModelsAndDeduplicates(t *testing.T) {
 	root := scaffoldProject(t)
 	scaffoldRun(t, NewAddAppCommand(), nil, "catalog")
-
-	origIsTTY := isStdinTerminal
-	isStdinTerminal = func() bool { return false }
-	t.Cleanup(func() { isStdinTerminal = origIsTTY })
 
 	scaffoldRun(t, NewAddModelCommand(), []string{"--app", "catalog", "--field", "name:string:required"}, "Product")
 	scaffoldRun(t, NewAddModelCommand(), []string{"--app", "catalog", "--field", "name:string:required"}, "Category")
@@ -394,10 +378,6 @@ func TestAddModelUnreadableAdminLeavesModelsUnchanged(t *testing.T) {
 	require.NoError(t, os.Chdir(root))
 	t.Cleanup(func() { _ = os.Chdir(origWD) })
 
-	origIsTTY := isStdinTerminal
-	isStdinTerminal = func() bool { return false }
-	t.Cleanup(func() { isStdinTerminal = origIsTTY })
-
 	cmd := NewAddModelCommand().Definition()
 	var out bytes.Buffer
 	cmd.SetOut(&out)
@@ -409,24 +389,49 @@ func TestAddModelUnreadableAdminLeavesModelsUnchanged(t *testing.T) {
 	require.Equal(t, beforeModels, readScaffold(t, modelsPath), "models.go must remain unchanged when admin.go cannot be read")
 }
 
-func TestAddModelNonTTYWithoutFieldsReturnsClearError(t *testing.T) {
+func TestAddModelWithoutFieldsReturnsError(t *testing.T) {
 	root := setupTestAppForAddModel(t, "blog")
 	origWD, err := os.Getwd()
 	require.NoError(t, err)
 	require.NoError(t, os.Chdir(root))
 	t.Cleanup(func() { _ = os.Chdir(origWD) })
 
-	origIsTTY := isStdinTerminal
-	isStdinTerminal = func() bool { return false }
-	t.Cleanup(func() { isStdinTerminal = origIsTTY })
-
 	cmd := NewAddModelCommand().Definition()
 	require.NoError(t, cmd.ParseFlags([]string{"--app", "blog"}))
 
 	err = NewAddModelCommand().Execute(&core.Context{Cmd: cmd}, []string{"Post"})
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "--field")
-	require.NotContains(t, err.Error(), "EOF")
+	require.EqualError(t, err, "at least one field required: pass --field name:type[:opt,...] (repeatable)")
+}
+
+func TestAddModelWithoutAppOutsideAppDirReturnsError(t *testing.T) {
+	root := setupTestAppForAddModel(t, "blog")
+	origWD, err := os.Getwd()
+	require.NoError(t, err)
+	require.NoError(t, os.Chdir(root))
+	t.Cleanup(func() { _ = os.Chdir(origWD) })
+
+	cmd := NewAddModelCommand().Definition()
+	require.NoError(t, cmd.ParseFlags([]string{"--field", "title:string:required"}))
+
+	err = NewAddModelCommand().Execute(&core.Context{Cmd: cmd}, []string{"Post"})
+	require.EqualError(t, err, "app name required: pass --app <name>")
+}
+
+func TestAddModelDetectsAppFromAppDir(t *testing.T) {
+	root := setupTestAppForAddModel(t, "blog")
+	origWD, err := os.Getwd()
+	require.NoError(t, err)
+	require.NoError(t, os.Chdir(filepath.Join(root, "app", "blog")))
+	t.Cleanup(func() { _ = os.Chdir(origWD) })
+
+	cmd := NewAddModelCommand().Definition()
+	var out bytes.Buffer
+	cmd.SetOut(&out)
+	require.NoError(t, cmd.ParseFlags([]string{"--field", "title:string:required"}))
+
+	require.NoError(t, NewAddModelCommand().Execute(&core.Context{Cmd: cmd}, []string{"Post"}))
+	models := readScaffold(t, filepath.Join(root, "app", "blog", "models.go"))
+	require.Contains(t, models, "type Post struct")
 }
 
 func TestFormatFieldDefaultPreventsCodeInjection(t *testing.T) {

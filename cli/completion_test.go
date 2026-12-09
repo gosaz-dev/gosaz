@@ -78,11 +78,8 @@ func TestDirectoryFlagCompletions(t *testing.T) {
 		{name: "migrate recover --path", cmd: []string{"migrate", "recover"}, flag: "path"},
 		{name: "migrate baseline --path", cmd: []string{"migrate", "baseline"}, flag: "path"},
 		{name: "migrate lint --path", cmd: []string{"migrate", "lint"}, flag: "path"},
-		{name: "migrate force --path", cmd: []string{"migrate", "force"}, flag: "path"},
 		{name: "migrate show --path", cmd: []string{"migrate", "show"}, flag: "path"},
 		{name: "migrate show --models", cmd: []string{"migrate", "show"}, flag: "models"},
-		{name: "migrate fake --path", cmd: []string{"migrate", "fake"}, flag: "path"},
-		{name: "migrate squash --path", cmd: []string{"migrate", "squash"}, flag: "path"},
 	}
 
 	for _, tc := range tests {

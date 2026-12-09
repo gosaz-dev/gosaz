@@ -118,139 +118,18 @@ func TestAddGroupsScaffoldingCommands(t *testing.T) {
 	if group.Definition().Use != "add" {
 		t.Fatal("wrong group")
 	}
-	want := map[string]bool{"app": false, "model": false, "handler": false, "api": false, "service": false}
+	want := map[string]bool{"app": false, "model": false}
 	for _, command := range group.Commands() {
-		want[strings.Fields(command.Definition().Use)[0]] = true
+		name := strings.Fields(command.Definition().Use)[0]
+		if _, ok := want[name]; !ok {
+			t.Fatalf("unexpected command %s", name)
+		}
+		want[name] = true
 	}
 	for name, found := range want {
 		if !found {
 			t.Fatalf("missing %s", name)
 		}
-	}
-}
-
-func TestAddAPISelectsApp(t *testing.T) {
-	root := scaffoldApp(t)
-	scaffoldRun(t, NewAddAPICommand(), []string{"--app", "blog", "--model", "Post"}, "posts")
-	if !strings.Contains(readScaffold(t, filepath.Join(root, "app", "blog", "api.go")), "RegisterPostsAPI") {
-		t.Fatal("API not written to chosen app")
-	}
-}
-
-func TestAddAPISelectsModel(t *testing.T) {
-	root := scaffoldApp(t)
-	scaffoldRun(t, NewAddAPICommand(), []string{"--app", "blog", "--model", "Article"}, "articles")
-	if !strings.Contains(readScaffold(t, filepath.Join(root, "app", "blog", "api.go")), "ArticleObjects") {
-		t.Fatal("chosen model not used")
-	}
-}
-
-func TestAddAPISelectsResourcePath(t *testing.T) {
-	root := scaffoldApp(t)
-	scaffoldRun(t, NewAddAPICommand(), []string{"--app", "blog", "--model", "Post", "--resource", "published-posts"}, "posts")
-	if !strings.Contains(readScaffold(t, filepath.Join(root, "app", "blog", "api.go")), `Register("published-posts", viewset)`) {
-		t.Fatal("chosen resource missing")
-	}
-}
-
-func TestAddAPIDryRunPreviewsWithoutWriting(t *testing.T) {
-	root := scaffoldApp(t)
-	path := filepath.Join(root, "app", "blog", "api.go")
-	out := scaffoldRun(t, NewAddAPICommand(), []string{"--app", "blog", "--model", "Post", "--dry-run"}, "posts")
-	if !strings.Contains(out, "would create API posts") {
-		t.Fatal("dry-run omitted preview")
-	}
-	if _, err := os.Stat(path); !os.IsNotExist(err) {
-		t.Fatalf("dry-run should not create api.go, got err=%v", err)
-	}
-}
-
-func TestAddHandlerCreatesHTTPHandler(t *testing.T) {
-	root := scaffoldApp(t)
-	scaffoldRun(t, NewAddHandlerCommand(), []string{"--app", "blog", "--path", "/posts"}, "ListPosts")
-	if !strings.Contains(readScaffold(t, filepath.Join(root, "app", "blog", "handlers.go")), "ListPosts") {
-		t.Fatal("handler missing")
-	}
-}
-
-func TestAddHandlerSelectsApp(t *testing.T) {
-	root := scaffoldApp(t)
-	scaffoldRun(t, NewAddHandlerCommand(), []string{"--app", "blog", "--path", "/posts"}, "ListPosts")
-	if _, err := os.Stat(filepath.Join(root, "app", "blog", "handlers.go")); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestAddHandlerSelectsMethod(t *testing.T) {
-	root := scaffoldApp(t)
-	scaffoldRun(t, NewAddHandlerCommand(), []string{"--app", "blog", "--method", "POST", "--path", "/posts"}, "CreatePost")
-	if !strings.Contains(readScaffold(t, filepath.Join(root, "app", "blog", "handlers.go")), "POST") {
-		t.Fatal("method missing")
-	}
-}
-
-func TestAddHandlerSelectsPath(t *testing.T) {
-	root := scaffoldApp(t)
-	scaffoldRun(t, NewAddHandlerCommand(), []string{"--app", "blog", "--path", "/custom-posts"}, "ListPosts")
-	if !strings.Contains(readScaffold(t, filepath.Join(root, "app", "blog", "handlers.go")), "/custom-posts") {
-		t.Fatal("path missing")
-	}
-}
-
-func TestAddHandlerDryRunPreviewsWithoutWriting(t *testing.T) {
-	root := scaffoldApp(t)
-	out := scaffoldRun(t, NewAddHandlerCommand(), []string{"--app", "blog", "--path", "/posts", "--dry-run"}, "ListPosts")
-	if !strings.Contains(out, "would create handler") {
-		t.Fatal(out)
-	}
-	if _, err := os.Stat(filepath.Join(root, "app", "blog", "handlers.go")); !os.IsNotExist(err) {
-		t.Fatalf("dry-run wrote handler: %v", err)
-	}
-}
-
-func TestAddServiceCreatesService(t *testing.T) {
-	root := scaffoldApp(t)
-	scaffoldRun(t, NewAddServiceCommand(), []string{"--app", "blog"}, "PostService")
-	if !strings.Contains(readScaffold(t, filepath.Join(root, "app", "blog", "services.go")), "type PostService interface") {
-		t.Fatal("service missing")
-	}
-}
-
-func TestAddServiceSelectsApp(t *testing.T) {
-	root := scaffoldApp(t)
-	scaffoldRun(t, NewAddServiceCommand(), []string{"--app", "blog"}, "PostService")
-	if _, err := os.Stat(filepath.Join(root, "app", "blog", "services.go")); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestAddServiceSelectsDomain(t *testing.T) {
-	root := scaffoldApp(t)
-	scaffoldRun(t, NewAddServiceCommand(), []string{"--domain", "billing"}, "BillingService")
-	if !strings.Contains(readScaffold(t, filepath.Join(root, "domain", "billing", "service.go")), "package billing") {
-		t.Fatal("domain service missing")
-	}
-}
-
-func TestAddServiceInjectAddsDependencyPlaceholder(t *testing.T) { // wiring is not implemented
-	root := scaffoldApp(t)
-	if !strings.Contains(NewAddServiceCommand().Definition().Flags().Lookup("inject").Usage, "placeholder") {
-		t.Fatal("inject flag promises automatic wiring")
-	}
-	scaffoldRun(t, NewAddServiceCommand(), []string{"--app", "blog", "--inject"}, "PostService")
-	if !strings.Contains(readScaffold(t, filepath.Join(root, "app", "blog", "services.go")), "Add dependencies and wire them manually here") {
-		t.Fatal("dependency placeholder missing")
-	}
-}
-
-func TestAddServiceDryRunPreviewsWithoutWriting(t *testing.T) {
-	root := scaffoldApp(t)
-	out := scaffoldRun(t, NewAddServiceCommand(), []string{"--app", "blog", "--dry-run"}, "PostService")
-	if !strings.Contains(out, "would create service") {
-		t.Fatal(out)
-	}
-	if _, err := os.Stat(filepath.Join(root, "app", "blog", "services.go")); !os.IsNotExist(err) {
-		t.Fatalf("dry-run wrote service: %v", err)
 	}
 }
 
@@ -264,7 +143,7 @@ func TestNewUsesSelectedProjectLocation(t *testing.T) {
 
 func TestAddModelSelectsAppInPreview(t *testing.T) {
 	scaffoldApp(t)
-	out := scaffoldRun(t, NewAddModelCommand(), []string{"--app", "blog", "--dry-run"}, "Post")
+	out := scaffoldRun(t, NewAddModelCommand(), []string{"--app", "blog", "--field", "title:string:required", "--dry-run"}, "Post")
 	if !strings.Contains(out, "model Post in app blog") {
 		t.Fatal(out)
 	}
@@ -272,7 +151,7 @@ func TestAddModelSelectsAppInPreview(t *testing.T) {
 
 func TestAddModelSelectsTableNameInPreview(t *testing.T) {
 	scaffoldApp(t)
-	out := scaffoldRun(t, NewAddModelCommand(), []string{"--app", "blog", "--table", "articles", "--dry-run"}, "Post")
+	out := scaffoldRun(t, NewAddModelCommand(), []string{"--app", "blog", "--table", "articles", "--field", "title:string:required", "--dry-run"}, "Post")
 	if !strings.Contains(out, "Table name: articles") {
 		t.Fatal(out)
 	}
@@ -282,7 +161,7 @@ func TestAddModelDryRunPreviewsWithoutWriting(t *testing.T) {
 	root := scaffoldApp(t)
 	path := filepath.Join(root, "app", "blog", "models.go")
 	before := readScaffold(t, path)
-	out := scaffoldRun(t, NewAddModelCommand(), []string{"--app", "blog", "--dry-run"}, "Post")
+	out := scaffoldRun(t, NewAddModelCommand(), []string{"--app", "blog", "--field", "title:string:required", "--dry-run"}, "Post")
 	if !strings.Contains(out, "would create model") || readScaffold(t, path) != before {
 		t.Fatal("preview missing or model written")
 	}
@@ -291,13 +170,9 @@ func TestAddModelDryRunPreviewsWithoutWriting(t *testing.T) {
 func TestScaffoldedGoFilesAreGofmtClean(t *testing.T) {
 	root := scaffoldProject(t)
 	scaffoldRun(t, NewAddAppCommand(), []string{"--example"}, "blog")
-	scaffoldRun(t, NewAddAPICommand(), []string{"--app", "blog", "--model", "Post"}, "posts")
-	scaffoldRun(t, NewAddAPICommand(), []string{"--app", "blog", "--model", "Comment"}, "comments")
-	scaffoldRun(t, NewAddHandlerCommand(), []string{"--app", "blog", "--path", "/posts"}, "ListPosts")
-	scaffoldRun(t, NewAddHandlerCommand(), []string{"--app", "blog", "--path", "/posts/{id}"}, "GetPost")
-	scaffoldRun(t, NewAddServiceCommand(), []string{"--app", "blog"}, "PostService")
+	scaffoldRun(t, NewAddModelCommand(), []string{"--app", "blog", "--field", "title:string:required"}, "Post")
 
-	for _, name := range []string{"models.go", "admin.go", "api.go", "handlers.go", "services.go"} {
+	for _, name := range []string{"models.go", "admin.go"} {
 		path := filepath.Join(root, "app", "blog", name)
 		got, err := os.ReadFile(path)
 		if err != nil {

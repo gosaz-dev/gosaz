@@ -52,7 +52,6 @@ Gosaz (`github.com/gosaz-dev/gosaz`, CLI `saz`) is a pre-1.0 Go web framework (`
 - Functional schema builders: write `schema.StringField("name", schema.Required(), schema.MaxLength(200))`. Fluent `.Build()` chains do not exist.
 - Static AST parsing: keep `Fields()`, `Relations()`, and `Meta()` to direct `schema.*` calls and literals. Helpers, `for` loops, and `if` branches cannot be evaluated by `saz generate` or `saz makemigrations`.
 - Commit generated files: commit `gen.go`, `api.go`, and `migrations/`; never commit `.env` or local `*.db` files.
-- CLI stubs to avoid: `saz migrate squash`, `saz migrate fake`, `saz migrate force`, `saz migrate baseline --adopt`, `saz add api --graphql`, and `saz add service --inject` do not perform real work.
 
 ## Known gaps in v0.5.0
 

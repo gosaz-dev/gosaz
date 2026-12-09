@@ -25,29 +25,11 @@ saz
 
 Add components to your project
 
-Add apps, models, handlers, APIs, and services to your Gosaz project
+Add apps and models to your Gosaz project
 
 ```text
 saz add
 ```
-
-### `saz add api`
-
-Add a new API endpoint to an app
-
-Add a new REST API endpoint (viewset + serializer) to an app's api.go file
-
-```text
-saz add api [resource-name] [flags]
-```
-
-| Name | Shorthand | Type | Default | Usage |
-| --- | --- | --- | --- | --- |
-| `--app` |  | `string` |  | App name (auto-detected if in app directory) |
-| `--dry-run` |  | `bool` | `false` | Preview changes without writing files |
-| `--graphql` |  | `bool` | `false` | Write a placeholder comment only; GraphQL is not supported |
-| `--model` |  | `string` |  | Model name for the API |
-| `--resource` |  | `string` |  | URL resource path (default: resource-name) |
 
 ### `saz add app`
 
@@ -62,23 +44,6 @@ saz add app [app-name] [flags]
 | Name | Shorthand | Type | Default | Usage |
 | --- | --- | --- | --- | --- |
 | `--example` |  | `bool` | `false` | Include an example model in models.go |
-
-### `saz add handler`
-
-Add a new HTTP handler to an app
-
-Add a new HTTP handler function to an app's handlers.go file
-
-```text
-saz add handler [handler-name] [flags]
-```
-
-| Name | Shorthand | Type | Default | Usage |
-| --- | --- | --- | --- | --- |
-| `--app` |  | `string` |  | App name (auto-detected if in app directory) |
-| `--dry-run` |  | `bool` | `false` | Preview changes without writing files |
-| `--method` |  | `string` | `GET` | HTTP method (GET, POST, PUT, DELETE, PATCH) |
-| `--path` |  | `string` |  | URL path for the handler |
 
 ### `saz add model`
 
@@ -96,23 +61,6 @@ saz add model [model-name] [flags]
 | `--dry-run` |  | `bool` | `false` | Preview changes without writing files |
 | `--field` |  | `stringArray` | `[]` | Field definition in name\:type[\:opt,...] format (repeatable; opts: required, unique, max_length=N, default=V) |
 | `--table` |  | `string` |  | Table name (default: pluralized model name) |
-
-### `saz add service`
-
-Add a new service to an app or domain
-
-Add a new service (business logic layer) to an app or domain
-
-```text
-saz add service [service-name] [flags]
-```
-
-| Name | Shorthand | Type | Default | Usage |
-| --- | --- | --- | --- | --- |
-| `--app` |  | `string` |  | App name (for app-level service) |
-| `--domain` |  | `string` |  | Domain name (for domain-level service) |
-| `--dry-run` |  | `bool` | `false` | Preview changes without writing files |
-| `--inject` |  | `bool` | `false` | Write a manual dependency wiring placeholder only; no automatic injection |
 
 ## `saz auth`
 
@@ -344,7 +292,6 @@ saz migrate baseline [flags]
 
 | Name | Shorthand | Type | Default | Usage |
 | --- | --- | --- | --- | --- |
-| `--adopt` |  | `bool` | `false` | Unsupported with the native migration ledger |
 | `--app-cmd` |  | `string` |  | Go package path for delegating Go migrations (default ./cmd/server) |
 | `--ddl-lock-timeout` |  | `duration` | `0s` | PostgreSQL SET LOCAL lock_timeout per migration |
 | `--direct-dsn` |  | `string` |  | Use a direct PostgreSQL connection for migration streams |
@@ -352,31 +299,6 @@ saz migrate baseline [flags]
 | `--path` |  | `string` | `./migrations` | Path to migrations directory |
 | `--schema` |  | `string` |  | PostgreSQL schema for migration ledger and advisory lock (default current_schema(), or public) |
 | `--statement-timeout` |  | `duration` | `0s` | PostgreSQL statement timeout per migration (default connection setting) |
-
-### `saz migrate fake`
-
-Legacy command unavailable with the native ledger
-
-```text
-saz migrate fake [version] [flags]
-```
-
-| Name | Shorthand | Type | Default | Usage |
-| --- | --- | --- | --- | --- |
-| `--fake-initial` |  | `bool` | `false` | Unsupported with the native migration ledger |
-| `--path` |  | `string` | `./migrations` | Path to migrations directory |
-
-### `saz migrate force`
-
-Use recover to resolve an incomplete migration
-
-```text
-saz migrate force <version> [flags]
-```
-
-| Name | Shorthand | Type | Default | Usage |
-| --- | --- | --- | --- | --- |
-| `--path` |  | `string` | `./migrations` | Path to migrations directory |
 
 ### `saz migrate identity`
 
@@ -482,20 +404,6 @@ saz migrate show [version] [flags]
 | `--path` |  | `string` | `./migrations` | Path to migrations directory |
 | `--sql` |  | `bool` | `false` | Show raw SQL (for specific migration, shows both up and down) |
 | `--verbose` |  | `bool` | `false` | Enable verbose output including parse errors |
-
-### `saz migrate squash`
-
-Migration squashing is not implemented yet
-
-Migration squashing is not implemented yet.
-
-```text
-saz migrate squash <start_version> <end_version> <name> [flags]
-```
-
-| Name | Shorthand | Type | Default | Usage |
-| --- | --- | --- | --- | --- |
-| `--path` |  | `string` | `./migrations` | Reserved migration directory path (squash is not implemented yet) |
 
 ### `saz migrate status`
 

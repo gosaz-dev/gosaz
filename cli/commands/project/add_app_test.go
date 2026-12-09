@@ -170,7 +170,7 @@ func TestAddAppBlankNextSteps(t *testing.T) {
 	require.Contains(t, stdout, "Files: models.go, admin.go\n")
 	wantNextSteps := strings.Join([]string{
 		"Next steps:",
-		"  1. Add a model: saz add model <Name> --app catalog",
+		"  1. Add a model: saz add model <Name> --app catalog --field name:string:required",
 		"  2. Run: saz generate, then saz makemigrations",
 	}, "\n")
 	require.Contains(t, stdout, wantNextSteps)

@@ -15,16 +15,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/AlecAivazis/survey/v2"
 	"github.com/gosaz-dev/gosaz/cli/core"
 	"github.com/gosaz-dev/gosaz/utils"
 	"github.com/spf13/cobra"
-	"golang.org/x/term"
 )
-
-var isStdinTerminal = func() bool {
-	return term.IsTerminal(int(os.Stdin.Fd()))
-}
 
 // AddModelCommand creates the "add model" command
 type AddModelCommand struct{}
@@ -63,12 +57,12 @@ func (c *AddModelCommand) Execute(ctx *core.Context, args []string) error {
 	if err != nil {
 		return fmt.Errorf("failed to read --field flags: %w", err)
 	}
-	var fields []FieldDefinition
-	if len(fieldSpecs) > 0 {
-		fields, err = parseFieldSpecs(fieldSpecs)
-		if err != nil {
-			return fmt.Errorf("invalid --field flag: %w", err)
-		}
+	if len(fieldSpecs) == 0 {
+		return fmt.Errorf("at least one field required: pass --field name:type[:opt,...] (repeatable)")
+	}
+	fields, err := parseFieldSpecs(fieldSpecs)
+	if err != nil {
+		return fmt.Errorf("invalid --field flag: %w", err)
 	}
 
 	// Detect project root and app
@@ -79,7 +73,7 @@ func (c *AddModelCommand) Execute(ctx *core.Context, args []string) error {
 
 	appName, err := detectAppName(ctx, projectRoot)
 	if err != nil {
-		return fmt.Errorf("failed to detect app name: %w", err)
+		return err
 	}
 
 	// Check if app exists
@@ -100,22 +94,8 @@ func (c *AddModelCommand) Execute(ctx *core.Context, args []string) error {
 	if dryRun {
 		fmt.Fprintf(out, "Dry-run mode - would create model %s in app %s\n", modelName, appName)
 		fmt.Fprintf(out, "Table name: %s\n", tableName)
-		if len(fields) > 0 {
-			fmt.Fprintf(out, "Fields: %d\n", len(fields))
-		} else {
-			fmt.Fprintln(out, "Fields: chosen interactively when applied")
-		}
+		fmt.Fprintf(out, "Fields: %d\n", len(fields))
 		return nil
-	}
-
-	if len(fields) == 0 {
-		if !isStdinTerminal() {
-			return fmt.Errorf("cannot prompt for fields without an interactive terminal; pass --field name:type[:opt,...]")
-		}
-		fields, err = promptForFields()
-		if err != nil {
-			return fmt.Errorf("failed to get fields: %w", err)
-		}
 	}
 
 	// Read admin.go before writing models.go so an unreadable admin.go
@@ -178,7 +158,7 @@ func detectAppName(ctx *core.Context, projectRoot string) (string, error) {
 	// Try to detect from current directory
 	cwd, err := os.Getwd()
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("failed to detect app name: %w", err)
 	}
 
 	// Check if we're in an app directory
@@ -191,19 +171,7 @@ func detectAppName(ctx *core.Context, projectRoot string) (string, error) {
 		}
 	}
 
-	// Prompt for app name
-	if !isStdinTerminal() {
-		return "", fmt.Errorf("cannot prompt for app name without an interactive terminal; pass --app <name>")
-	}
-	var appName string
-	prompt := &survey.Input{
-		Message: "Enter app name:",
-	}
-	if err := survey.AskOne(prompt, &appName); err != nil {
-		return "", fmt.Errorf("failed to get app name: %w", err)
-	}
-
-	return appName, nil
+	return "", fmt.Errorf("app name required: pass --app <name>")
 }
 
 // FieldDefinition represents a field in a model
@@ -390,70 +358,6 @@ func formatFieldDefault(fieldType, val string) (string, error) {
 	default:
 		return "", fmt.Errorf("unsupported field type %q for default value", fieldType)
 	}
-}
-
-// promptForFields prompts the user for fields interactively
-func promptForFields() ([]FieldDefinition, error) {
-	var fields []FieldDefinition
-	addMore := true
-
-	for addMore {
-		var field FieldDefinition
-
-		// Field name
-		if err := survey.AskOne(&survey.Input{
-			Message: "Field name:",
-		}, &field.Name); err != nil {
-			return nil, err
-		}
-
-		// Field type
-		if err := survey.AskOne(&survey.Select{
-			Message: "Field type:",
-			Options: []string{"String", "Int64", "Bool", "Time", "Float64"},
-			Default: "String",
-		}, &field.Type); err != nil {
-			return nil, err
-		}
-
-		// Required
-		if err := survey.AskOne(&survey.Confirm{
-			Message: "Required?",
-			Default: false,
-		}, &field.Required); err != nil {
-			return nil, err
-		}
-
-		// Unique
-		if err := survey.AskOne(&survey.Confirm{
-			Message: "Unique?",
-			Default: false,
-		}, &field.Unique); err != nil {
-			return nil, err
-		}
-
-		// MaxLength for String fields
-		if field.Type == "String" {
-			if err := survey.AskOne(&survey.Input{
-				Message: "Max length (0 for unlimited):",
-				Default: "255",
-			}, &field.MaxLength); err != nil {
-				return nil, err
-			}
-		}
-
-		fields = append(fields, field)
-
-		// Add more fields?
-		if err := survey.AskOne(&survey.Confirm{
-			Message: "Add another field?",
-			Default: true,
-		}, &addMore); err != nil {
-			return nil, err
-		}
-	}
-
-	return fields, nil
 }
 
 // generateModelCode generates the model code
