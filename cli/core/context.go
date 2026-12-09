@@ -2,12 +2,10 @@ package core
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/gosaz-dev/gosaz/config"
 	"github.com/gosaz-dev/gosaz/db"
 	"github.com/gosaz-dev/gosaz/identity/principal"
-	"github.com/gosaz-dev/gosaz/identity/repository"
 	"github.com/spf13/cobra"
 )
 
@@ -42,21 +40,6 @@ func NewContextWithConfig(cfg *config.Config) *Context {
 }
 
 func principalPointer(p principal.Principal) *principal.Principal { return &p }
-
-// AssumeUser resolves an explicitly selected account and refuses identities
-// that cannot authenticate.
-func (c *Context) AssumeUser(ctx context.Context, users repository.UserRepository, username string) error {
-	user, err := users.GetByUsername(ctx, username)
-	if err != nil {
-		return fmt.Errorf("resolve CLI principal %q: %w", username, err)
-	}
-	p, err := principal.FromUser(user)
-	if err != nil {
-		return fmt.Errorf("resolve CLI principal %q: %w", username, err)
-	}
-	c.Principal = &p
-	return nil
-}
 
 // WithDatabase sets the database in the context
 func (c *Context) WithDatabase(database *db.DB) *Context {

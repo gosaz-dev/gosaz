@@ -23,6 +23,7 @@ import (
 	"github.com/gosaz-dev/gosaz/cli/core"
 	"github.com/gosaz-dev/gosaz/db"
 	"github.com/gosaz-dev/gosaz/identity/models"
+	"github.com/gosaz-dev/gosaz/identity/principal"
 	"github.com/gosaz-dev/gosaz/identity/repository"
 	gosazhttp "github.com/gosaz-dev/gosaz/server"
 	_ "github.com/mattn/go-sqlite3"
@@ -183,8 +184,8 @@ func (c *sqliteBusinessCommand) Definition() *cobra.Command {
 }
 
 func (c *sqliteBusinessCommand) Execute(ctx *core.Context, _ []string) error {
-	if ctx.Principal == nil || ctx.Principal.Kind != "user" {
-		return errors.New("business command requires a resolved user")
+	if ctx.Principal == nil || ctx.Principal.Kind != principal.KindSystem || ctx.Principal.ID != "cli" {
+		return errors.New("business command requires the cli system principal")
 	}
 	_, err := c.db.Exec("UPDATE entrypoint_targets SET value = 'updated' WHERE id = 1")
 	return err
@@ -303,8 +304,11 @@ func testRESTAPIEntrypoint(t *testing.T, tc principalTestCase) {
 	}
 }
 
-func testCLIBusinessCommandEntrypoint(t *testing.T, tc principalTestCase) {
-	env := setupEntrypointEnv(t, tc)
+func TestCLIBusinessCommandRunsAsSystemPrincipal(t *testing.T) {
+	env := setupEntrypointEnv(t, principalTestCase{
+		name:     "active",
+		username: "active",
+	})
 
 	t.Setenv("GOSAZ_DATABASE_DRIVER", "sqlite")
 	t.Setenv("GOSAZ_DATABASE_NAME", env.dsn)
@@ -316,29 +320,10 @@ func testCLIBusinessCommandEntrypoint(t *testing.T, tc principalTestCase) {
 	root := registry.BuildRootCommand()
 	root.SetOut(io.Discard)
 	root.SetErr(io.Discard)
+	root.SetArgs([]string{"mutate"})
 
-	var err error
-	if root.PersistentFlags().Lookup("as") != nil {
-		root.SetArgs([]string{"--as", tc.username, "mutate"})
-		err = root.Execute()
-	} else {
-		cliCtx := core.NewContext()
-		if tc.username != "unknown" {
-			identityDB := mustGosazDB(t, env.dsn)
-			defer identityDB.Close()
-			userStore := repository.NewUserRepository(identityDB)
-			_ = cliCtx.AssumeUser(context.Background(), userStore, tc.username)
-		}
-		err = businessCmd.Execute(cliCtx, nil)
-	}
-
-	if tc.wantDenied {
-		require.Error(t, err)
-		assertTargetRow(t, env.db, "original", "CLI business command")
-	} else {
-		require.NoError(t, err)
-		assertTargetRow(t, env.db, "updated", "CLI business command")
-	}
+	require.NoError(t, root.Execute())
+	assertTargetRow(t, env.db, "updated", "CLI business command")
 }
 
 func TestPrincipalEntrypoints(t *testing.T) {
@@ -353,10 +338,6 @@ func TestPrincipalEntrypoints(t *testing.T) {
 		{
 			name: "the REST api",
 			run:  testRESTAPIEntrypoint,
-		},
-		{
-			name: "CLI business command",
-			run:  testCLIBusinessCommandEntrypoint,
 		},
 	}
 
