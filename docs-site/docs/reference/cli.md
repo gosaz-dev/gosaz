@@ -148,14 +148,14 @@ Generate the autocompletion script for the specified shell
 
 Generate a shell completion script for saz. Load it into your shell; it is not meant to be read.
 
-  # bash (needs the bash-completion package), current user:
-  echo 'source &lt;(saz completion bash)' &gt;&gt; ~/.bashrc
-  # zsh
-  saz completion zsh &gt; "$\{fpath[1]\}/_saz"
-  # fish
-  saz completion fish &gt; ~/.config/fish/completions/saz.fish
-  # PowerShell
-  saz completion powershell | Out-String | Invoke-Expression
+    # bash (needs the bash-completion package), current user:
+    echo 'source &lt;(saz completion bash)' &gt;&gt; ~/.bashrc
+    # zsh
+    saz completion zsh &gt; "$\{fpath[1]\}/_saz"
+    # fish
+    saz completion fish &gt; ~/.config/fish/completions/saz.fish
+    # PowerShell
+    saz completion powershell | Out-String | Invoke-Expression
 
 ```text
 saz completion
