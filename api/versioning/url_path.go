@@ -44,9 +44,3 @@ func (v *URLPathVersioning) DetermineVersion(r *http.Request) (string, error) {
 
 	return "", nil
 }
-
-// Reverse reverses a URL with version
-func (v *URLPathVersioning) Reverse(name string, version string, args ...interface{}) string {
-	// Simplified - full implementation would use URL reversing
-	return ""
-}

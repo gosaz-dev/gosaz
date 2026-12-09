@@ -85,7 +85,6 @@ If a scheme's `DetermineVersion(r)` returns a non-nil error, `BaseViewSet` abort
 
 ## Limits
 
-- `Reverse(name, version, args...)` on `URLPathVersioning`, `QueryParameterVersioning`, and `HeaderVersioning` is a stub that returns `""`.
 - `api/versioning` does not validate version allowlists or emit `Deprecation` or `Sunset` headers. To reject unknown versions with `404`, implement a custom `versioning.Version` whose `DetermineVersion` returns an error for unsupported values.
 
 ## See also

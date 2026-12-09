@@ -93,14 +93,6 @@ Middleware details:
 
 `RateLimitByIP` and `RateLimitByUser` keep their token buckets in process memory (`server.NewKeyedLimiter`), so limits are per instance. For database-backed throttling shared across instances on REST viewsets, use [API throttling](../api/throttling.md).
 
-## Stubs to avoid
-
-Three functions in `server/middleware.go` are pass-through stubs and should not be used:
-
-- `server.RateLimit(requestsPerMinute)`: does not enforce any limit. Use `RateLimitByIP`, `RateLimitByUser`, or `api/throttling`.
-- `server.Metrics(opts)`: measures duration and discards it.
-- `server.ConditionalGet`: reads `If-Modified-Since` and passes the request through unchanged. Use `ETag` or handle conditional headers in your handler.
-
 ## See also
 
 - [Server overview](./overview.md): creating a server and registering routes
