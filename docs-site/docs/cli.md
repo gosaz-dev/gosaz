@@ -22,6 +22,21 @@ Inside an existing project, pin `saz` to the same version as the `github.com/gos
 go install github.com/gosaz-dev/gosaz/cmd/saz@$(go list -m -f '{{.Version}}' github.com/gosaz-dev/gosaz)
 ```
 
+### Shell completion
+
+Generate and load the completion script into your shell (it is not meant to be read) to complete commands, flags, and the values of `--database`, `--template`, and directory flags:
+
+```bash
+# bash (needs the bash-completion package), current user:
+echo 'source <(saz completion bash)' >> ~/.bashrc
+# zsh
+saz completion zsh > "${fpath[1]}/_saz"
+# fish
+saz completion fish > ~/.config/fish/completions/saz.fish
+# PowerShell
+saz completion powershell | Out-String | Invoke-Expression
+```
+
 ## Create a project and scaffold apps
 
 `saz new` creates a project directory with `cmd/server/main.go`, `config/config.yaml`, a local `.env`, `go.mod`, and `migrations/registry.go`. Without flags, it prompts for template (`simple` or `advanced`), database (`postgres` or `sqlite`), and whether to include Docker files (`Dockerfile` and `compose.yaml`). Pass flags to skip the prompts:

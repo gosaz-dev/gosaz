@@ -49,6 +49,7 @@ func (c *MakeMigrationsCommand) Definition() *cobra.Command {
 	cmd.Flags().Bool("empty", false, "Create an empty SQL migration file")
 	cmd.Flags().Bool("go", false, "Create a Go data migration skeleton")
 	cmd.Flags().Bool("verbose", false, "Print the SQL of each generated migration")
+	core.MustMarkDirFlags(cmd, "path", "models")
 	cmd.MarkFlagsMutuallyExclusive("empty", "go")
 	cmd.MarkFlagsMutuallyExclusive("rename", "no-rename")
 	return cmd

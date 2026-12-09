@@ -30,6 +30,7 @@ func (c *GenerateCommand) Definition() *cobra.Command {
 	cmd.Flags().String("output", "", "Output directory for generated code (default: same as --models)")
 	cmd.Flags().Bool("api", false, "Generate REST API ViewSets, Serializers, and routes")
 	cmd.Flags().Bool("strict", false, "Fail when model expressions cannot be evaluated during generation")
+	core.MustMarkDirFlags(cmd, "models", "output")
 	return cmd
 }
 

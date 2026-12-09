@@ -138,6 +138,23 @@ func (r *Registry) BuildRootCommand() *cobra.Command {
 		}
 	}
 
+	rootCmd.InitDefaultCompletionCmd()
+	for _, sub := range rootCmd.Commands() {
+		if sub.Name() == "completion" {
+			sub.Long = `Generate a shell completion script for saz. Load it into your shell; it is not meant to be read.
+
+    # bash (needs the bash-completion package), current user:
+    echo 'source <(saz completion bash)' >> ~/.bashrc
+    # zsh
+    saz completion zsh > "${fpath[1]}/_saz"
+    # fish
+    saz completion fish > ~/.config/fish/completions/saz.fish
+    # PowerShell
+    saz completion powershell | Out-String | Invoke-Expression`
+			break
+		}
+	}
+
 	return rootCmd
 }
 

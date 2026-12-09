@@ -45,6 +45,15 @@ func (g *registryTestGroup) Definition() *cobra.Command {
 	return &cobra.Command{Use: g.use, RunE: func(*cobra.Command, []string) error { return nil }}
 }
 
+func TestBuildRootCommandEmptyRegistryDoesNotPanic(t *testing.T) {
+	var root *cobra.Command
+	require.NotPanics(t, func() {
+		root = (&Registry{}).BuildRootCommand()
+	})
+	require.NotNil(t, root)
+	require.Empty(t, root.Commands())
+}
+
 func TestBuildRootCommandProvidesContext(t *testing.T) {
 	standalone := &registryTestCommand{use: "standalone"}
 	groupCommand := &registryTestCommand{use: "group"}

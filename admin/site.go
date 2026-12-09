@@ -9,7 +9,10 @@ import (
 	"html"
 	"io/fs"
 	"log"
+	"net"
 	"net/http"
+	"net/http/httputil"
+	"net/url"
 	"regexp"
 	"strings"
 	"sync"
@@ -89,7 +92,7 @@ type UISource string
 const (
 	UISourceEmbedded UISource = "embedded" // Use UI files embedded in the gosaz binary
 	UISourceStatic   UISource = "static"   // Use UI files from a local directory
-	UISourceExternal UISource = "external" // Use UI from an external URL (e.g. dev server)
+	UISourceExternal UISource = "external" // Proxy the UI to a local dev server at ExternalURL (development only)
 )
 
 const adminContentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
@@ -98,10 +101,11 @@ const adminContentSecurityPolicy = "default-src 'self'; script-src 'self'; style
 
 // UIConfig configures the Admin UI
 type UIConfig struct {
-	Source    UISource
-	StaticDir string
-	EmbedFS   fs.FS
-	Prefix    string // URL prefix for the admin site, e.g. "/admin"
+	Source      UISource
+	StaticDir   string
+	EmbedFS     fs.FS
+	Prefix      string // URL prefix for the admin site, e.g. "/admin"
+	ExternalURL string // dev server URL used when Source == UISourceExternal, e.g. http://localhost:3000
 }
 
 func DefaultUIConfig() UIConfig {
@@ -369,13 +373,29 @@ func (s *Site) Handler() http.Handler {
 	// 3. Serve Static UI Assets
 	transformOpt := server.WithIndexTransform(adminIndexTransform(prefix))
 	var handler http.Handler
-	if s.uiConfig.Source == UISourceStatic && s.uiConfig.StaticDir != "" {
-		handler = server.StaticFiles("", s.uiConfig.StaticDir, server.WithPrefix(prefix), server.WithIndexFiles("index.html"), server.WithFallback("index.html"), server.WithDisableCache(true), transformOpt)
-	} else if s.uiConfig.Source == UISourceEmbedded && s.uiConfig.EmbedFS != nil {
-		handler = server.StaticFS("", s.uiConfig.EmbedFS, server.WithPrefix(prefix), server.WithIndexFiles("index.html"), server.WithFallback("index.html"), server.WithDisableCache(true), transformOpt)
+	var wrapCSP bool
+	switch s.uiConfig.Source {
+	case UISourceStatic:
+		if s.uiConfig.StaticDir != "" {
+			handler = server.StaticFiles("", s.uiConfig.StaticDir, server.WithPrefix(prefix), server.WithIndexFiles("index.html"), server.WithFallback("index.html"), server.WithDisableCache(true), transformOpt)
+			wrapCSP = true
+		}
+	case UISourceEmbedded:
+		if s.uiConfig.EmbedFS != nil {
+			handler = server.StaticFS("", s.uiConfig.EmbedFS, server.WithPrefix(prefix), server.WithIndexFiles("index.html"), server.WithFallback("index.html"), server.WithDisableCache(true), transformOpt)
+			wrapCSP = true
+		}
+	case UISourceExternal:
+		target, err := validateExternalUIURL(s.uiConfig.ExternalURL)
+		if err != nil {
+			panic(fmt.Sprintf("admin: %v", err))
+		}
+		handler = httputil.NewSingleHostReverseProxy(target)
 	}
 	if handler != nil {
-		handler = withAdminCSP(handler)
+		if wrapCSP {
+			handler = withAdminCSP(handler)
+		}
 		r.Handle("/*", handler)
 		if prefix == "" {
 			r.Handle("/", handler)
@@ -383,6 +403,24 @@ func (s *Site) Handler() http.Handler {
 	}
 
 	return r
+}
+
+func validateExternalUIURL(raw string) (*url.URL, error) {
+	if strings.TrimSpace(raw) == "" {
+		return nil, errors.New(`admin UI source "external" needs UIConfig.ExternalURL`)
+	}
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
+		return nil, fmt.Errorf("admin UI external URL %q must use http or https", raw)
+	}
+	host := u.Hostname()
+	if !strings.EqualFold(host, "localhost") {
+		ip := net.ParseIP(host)
+		if ip == nil || !ip.IsLoopback() {
+			return nil, fmt.Errorf("admin UI external URL %q must point to localhost: the external source is for local UI development only", raw)
+		}
+	}
+	return u, nil
 }
 
 func withAdminCSP(next http.Handler) http.Handler {

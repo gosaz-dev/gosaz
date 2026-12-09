@@ -60,7 +60,6 @@ Do not rely on these unimplemented or ignored APIs:
 
 - `identity/config.IdentityConfig` fields `LockoutConfig`, `RateLimitConfig`, `SessionTimeout`, `PasswordPolicy.MaxAge`, and `PasswordPolicy.HistoryCount` are not enforced (#610).
 - `api.ViewSetConfig` fields `ListFields`, `DetailFields`, `Searchable`, and `Ordering` are ignored (#611). Use serializer `Fields()`, `api/filters.SearchFilter`, and `api/filters.OrderingFilter`.
-- `admin.UISourceExternal` mounts no UI handler (#617). Use `UISourceEmbedded` or `UISourceStatic`.
 - `server.uploads_path` and `server.uploads_url` are ignored (#618); mount the uploads handler yourself.
 
 ## Docs

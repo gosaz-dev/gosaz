@@ -87,7 +87,7 @@ Notes:
 - `ListFilter`: see [Admin list filters and saved views](./filters.md).
 - `SearchFields`: matched with case-insensitive `IContains` (OR-ed together) for `?search=` and autocomplete queries.
 - `Ordering`: prefix `-` for descending.
-- `SortableBy`: unknown fields are dropped. Set an empty non-nil slice (`[]admin.Field{}`) to disable user-requested sorting.
+- `SortableBy`: `admin.Register` returns an error for duplicates or any entry that is not `id`, `pk`, or a safe schema field name (leading `-`, relation lookup paths, and non-schema relations are rejected). Set an empty non-nil slice (`[]admin.Field{}`) to disable user-requested sorting.
 - `ListMaxShowAll`: list API requests (`parseListParams`) cap `page_size` at `100` even if `ListMaxShowAll` is higher.
 - `ListSelectRelated` and `ListPrefetchRelated`: nested association structs are stripped from REST list JSON; with `ListSelectRelated`, scalar foreign keys and permission-checked display labels remain.
 
@@ -96,7 +96,7 @@ Notes:
 | Field | Type | Default | Effect |
 | :--- | :--- | :--- | :--- |
 | `Fields` | `[]string` | `nil` (all fields) | Static allowlist of fields shown on forms and accepted on writes. |
-| `Exclude` | `[]string` | `nil` | Fields removed from forms and rejected on writes. Wins over `Fields`. |
+| `Exclude` | `[]string` | `nil` | Fields removed from forms and rejected on writes. `admin.Register` returns an error if a field appears in both `Fields` and `Exclude`, or if an entry is unknown, empty, or duplicated. |
 | `ReadOnlyFields` | `[]string` | `nil` | Marked read-only in metadata and silently dropped on writes. |
 | `OperationOnlyFields` | `[]string` | `nil` | Merged with schema operation-only fields; rejected on generic writes. |
 | `RawIDFields` | `[]string` | `nil` | Switches FK/O2O relation widgets to `raw_id`. |
@@ -112,7 +112,7 @@ Notes:
 - `OperationOnlyFields`: generic create, update, and replace requests that include these fields are rejected by `apicore.EnforceOperationOnlyFields`.
 - `RawIDFields`: accepts either the relation name or the `<name>_id` column name. Takes precedence over `AutocompleteFields` when both name the same relation.
 - `AutocompleteFields`: matching uses `SearchFields` and `HasViewPermission` on the related model's admin.
-- `Fieldsets`: built via `admin.NewFieldset[T](name, fields...)` with `.WithCollapsed(bool)` and `.WithDescription(string)`. Hidden, excluded, operation-only, and unknown fields are stripped; empty fieldsets are omitted.
+- `Fieldsets`: built via `admin.NewFieldset[T](name, fields...)` with `.WithCollapsed(bool)` and `.WithDescription(string)`. `admin.Register` returns an error if `Fieldsets` is set alongside `Fields`, or if a fieldset references unknown, empty, duplicate, or non-relation lookup-path entries (schema fields, relations, relation lookup paths, and methods on `T`/`*T` are accepted). Hidden, excluded, and operation-only fields are omitted at render time, and empty fieldsets are omitted.
 - `InlineRelations`: uses `admin.InlineTypeOneToMany`, `admin.InlineTypeOneToOne`, or `admin.InlineTypeManyToMany`.
 - `GetFields` and `GetReadOnlyFields`: enforced during `CreateObject` and `UpdateObject` (`GetReadOnlyFields` replaces static `ReadOnlyFields` during write filtering). Neither changes cached `GetMetadata` form fields.
 

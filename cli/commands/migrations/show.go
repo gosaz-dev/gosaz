@@ -34,6 +34,7 @@ func (c *ShowCommand) Definition() *cobra.Command {
 	cmd.Flags().String("models", "", "Directory containing the apps' models (default: apps.dir from config, else ./app)")
 	cmd.Flags().Bool("sql", false, "Show raw SQL (for specific migration, shows both up and down)")
 	cmd.Flags().Bool("verbose", false, "Enable verbose output including parse errors")
+	core.MustMarkDirFlags(cmd, "path", "models")
 	return cmd
 }
 

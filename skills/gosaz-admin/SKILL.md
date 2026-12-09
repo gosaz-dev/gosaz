@@ -54,7 +54,7 @@ r.Mount("/admin", site.Handler())
 ## UI build, dashboard, plugins, and extensions
 
 - Embedded UI: `admin/ui/dist` is embedded into Go binaries by default (`admin.UISourceEmbedded`), so downstream apps do not need Node.js. Pass `-tags noadminui` (`go build -tags noadminui ./cmd/server`) to omit the bundle.
-- `UISourceExternal` gap (#617): `admin.UISourceExternal` mounts no UI handler on `Site.Handler()`. Use `admin.UISourceEmbedded` or `admin.UISourceStatic` (with `StaticDir`), and set `UIConfig.Prefix` to match your mount path.
+- Static and dev-proxy UI: use `admin.UISourceStatic` (with `StaticDir`) to serve prebuilt assets from disk, or `admin.UISourceExternal` (with a localhost `ExternalURL`, enabled via `admin.ui_dev_url` when `app.debug: true`) to proxy to a local dev server in development; set `UIConfig.Prefix` to match your mount path.
 - Server-driven dashboard and plugins: call `core.SetDashboard` with `admin/components` (`Page`, `Card`, `Grid`, `Text`, `Button`, `Stats`, `Chart`, `Container`). `components.TypeTable` and `components.TypeForm` have no frontend renderer. Register server-driven plugin pages with `site.RegisterPlugin(ctx, plugin)` (`core.Plugin`).
 - UI extensions: embed compiled ES modules in `fs.FS` with a root `index.js`, and call `site.RegisterExtension(admin.Extension{Name: "analytics", Assets: distFS, Version: admin.ExtensionAPIVersion})`. `Name` must match `^[a-z0-9-]+$` and `Version` must be `1`; invalid extensions panic in `Site.Handler()`. Client modules receive `window.GosazAdmin` (`registerWidget`, `registerPage`, `registerField`, `registerActionForm`).
 

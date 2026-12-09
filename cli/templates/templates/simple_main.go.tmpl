@@ -45,6 +45,14 @@ func main() {
 	adminSite := admin.DefaultSite
 	uiConfig := adminSite.GetUIConfig()
 	uiConfig.Prefix = settings.Admin.Path
+	if settings.Admin.UIDevURL != "" {
+		if settings.App.Debug {
+			uiConfig.Source = admin.UISourceExternal
+			uiConfig.ExternalURL = settings.Admin.UIDevURL
+		} else {
+			stdlog.Printf("admin.ui_dev_url is ignored because app.debug is off")
+		}
+	}
 	adminSite.WithUIConfig(uiConfig)
 
 	// Create server

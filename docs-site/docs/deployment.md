@@ -96,7 +96,7 @@ By default, the compiled React admin frontend in `admin/ui/dist` is embedded int
 Two build and runtime alternatives exist:
 
 - Build with `-tags noadminui` (`go build -tags noadminui -o server ./cmd/server`) to replace the embedded bundle with the placeholder in `admin/ui/stub/index.html` when the service does not serve the admin UI.
-- Set `admin.UIConfig{Source: admin.UISourceStatic, StaticDir: "/path/to/dist", Prefix: "/admin"}` on the admin `Site` to serve prebuilt admin assets from disk instead of the embedded filesystem. (`admin.UISourceExternal` exists as a constant, but `Site.Handler()` does not mount a UI handler for it.)
+- Set `admin.UIConfig{Source: admin.UISourceStatic, StaticDir: "/path/to/dist", Prefix: "/admin"}` on the admin `Site` to serve prebuilt admin assets from disk instead of the embedded filesystem. `admin.UISourceExternal` proxies the UI to a local dev server for development only (localhost URLs, enabled via `admin.ui_dev_url` with `app.debug: true`); production uses embedded or static.
 
 For general application static files, setting `server.static_files_path` mounts that directory at `server.static_files_url` (default `/static`; it must start with `/` and cannot be `/`).
 
