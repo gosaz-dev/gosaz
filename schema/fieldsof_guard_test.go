@@ -27,6 +27,7 @@ func TestRuntimeUsesFieldsOf(t *testing.T) {
 	}
 
 	dirs := []string{
+		"schema",
 		"orm",
 		"admin",
 		"api",
@@ -35,9 +36,11 @@ func TestRuntimeUsesFieldsOf(t *testing.T) {
 	}
 
 	// Explicit allowlist of non-model .Fields() calls (e.g. serializer
-	// field-whitelist interfaces), keyed by "<slash-rel-path>:<expr>".
+	// field-whitelist interfaces) and FieldsOf's own implementation, keyed by
+	// "<slash-rel-path>:<expr>".
 	allowlist := map[string]bool{
 		"api/serializer_fields.go:p.Fields()": true,
+		"schema/extends.go:s.Fields()":        true,
 	}
 	matchedAllowlist := map[string]bool{}
 

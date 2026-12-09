@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/gosaz-dev/gosaz/schema"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -184,6 +185,8 @@ func TestValidateAPIModels_AcceptsOnlyInt64IDPrimaryKey(t *testing.T) {
 		wantErr string
 	}{
 		{name: "auto-increment int64 id", model: &ModelDefinition{Name: "Product", Fields: []FieldDefinition{{Name: "id", Type: "Int64", GoType: "int64", PrimaryKey: true, AutoIncrement: true}}}},
+		{name: "extending identity user with extra fields only", model: &ModelDefinition{Name: "User", Meta: MetaDefinition{Extends: schema.ExtendsIdentityUser}, Fields: []FieldDefinition{{Name: "phone", Type: "String", GoType: "string"}}}},
+		{name: "extending identity user with extra primary key", model: &ModelDefinition{Name: "User", Meta: MetaDefinition{Extends: schema.ExtendsIdentityUser}, Fields: []FieldDefinition{{Name: "other_id", Type: "Int64", GoType: "int64", PrimaryKey: true}}}, wantErr: "more than one primary key"},
 		{name: "non-auto-increment int64 id", model: &ModelDefinition{Name: "Manual", Fields: []FieldDefinition{{Name: "id", Type: "Int64", GoType: "int64", PrimaryKey: true}}}, wantErr: "model Manual"},
 		{name: "no primary key", model: &ModelDefinition{Name: "Log", Fields: []FieldDefinition{{Name: "message", Type: "String", GoType: "string"}}}, wantErr: "has no primary key"},
 		{name: "int32 id", model: &ModelDefinition{Name: "Counter", Fields: []FieldDefinition{{Name: "id", Type: "Int32", GoType: "int32", PrimaryKey: true}}}, wantErr: "require an int64 primary key"},

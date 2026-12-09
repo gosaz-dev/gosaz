@@ -88,6 +88,33 @@ func validateModelExtends(def *ModelDefinition) []extendsIssue {
 	return issues
 }
 
+// primaryKeyFields returns the primary key fields declared on def, prefixed by
+// the inherited auto-increment int64 id primary key when def extends a
+// supported framework model.
+func primaryKeyFields(def *ModelDefinition) []FieldDefinition {
+	if def == nil {
+		return nil
+	}
+	var primaryKeys []FieldDefinition
+	if def.Meta.Extends != "" {
+		if _, ok := schema.ExtendableTables[def.Meta.Extends]; ok {
+			primaryKeys = append(primaryKeys, FieldDefinition{
+				Name:          "id",
+				Type:          "Int64",
+				GoType:        "int64",
+				PrimaryKey:    true,
+				AutoIncrement: true,
+			})
+		}
+	}
+	for _, f := range def.Fields {
+		if f.PrimaryKey {
+			primaryKeys = append(primaryKeys, f)
+		}
+	}
+	return primaryKeys
+}
+
 func extendableBaseColumns(extends string) map[string]bool {
 	cols := make(map[string]bool)
 	switch extends {

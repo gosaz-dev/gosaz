@@ -293,3 +293,27 @@ func (User) Meta() schema.Meta {
 	require.NoError(t, gen.Generate())
 	require.Empty(t, gen.Diagnostics())
 }
+
+func TestValidateRelationColumnsSeesExtendedPrimaryKey(t *testing.T) {
+	defs := []*ModelDefinition{
+		{
+			Name:   "User",
+			Meta:   MetaDefinition{Extends: schema.ExtendsIdentityUser},
+			Fields: []FieldDefinition{{Name: "phone", Type: "String", GoType: "string"}},
+		},
+		{
+			Name: "Post",
+			Fields: []FieldDefinition{
+				{Name: "id", Type: "Int64", GoType: "int64", PrimaryKey: true, AutoIncrement: true},
+				{Name: "user_id", Type: "String", GoType: "string"},
+			},
+			Relations: []RelationDefinition{
+				{Name: "user_id", Type: "ForeignKey", To: "users"},
+			},
+		},
+	}
+
+	err := ValidateRelationColumns(defs)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `use schema.Int64Field("user_id") to match the primary key of "users"`)
+}

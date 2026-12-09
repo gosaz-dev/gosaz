@@ -1,6 +1,7 @@
 package schema
 
 import (
+	"slices"
 	"testing"
 )
 
@@ -118,6 +119,36 @@ func TestRegisterExtendableFieldsPanicsOnDuplicate(t *testing.T) {
 	RegisterExtendableFields(name, func() []Field {
 		return []Field{Int64Field("id", Primary())}
 	})
+}
+
+func TestVisibilityFieldNamesIncludeExtendedBase(t *testing.T) {
+	const name = "test.VisibilityBase"
+	cleanupExtendableRegistration(t, name)
+
+	RegisterExtendableFields(name, func() []Field {
+		return []Field{
+			Int64Field("id", Primary()),
+			StringField("password", WriteOnly()),
+			StringField("internal_token", OperationOnly()),
+		}
+	})
+
+	m := testExtendsModel{
+		extends: name,
+		fields: []Field{
+			StringField("department"),
+		},
+	}
+
+	nonSer := NonSerializableFieldNames(m)
+	if !slices.Contains(nonSer, "password") {
+		t.Fatalf("NonSerializableFieldNames(extending) = %v, want it to contain %q", nonSer, "password")
+	}
+
+	opOnly := OperationOnlyFieldNames(m)
+	if !slices.Contains(opOnly, "internal_token") {
+		t.Fatalf("OperationOnlyFieldNames(extending) = %v, want it to contain %q", opOnly, "internal_token")
+	}
 }
 
 func fieldNames(fields []Field) []string {

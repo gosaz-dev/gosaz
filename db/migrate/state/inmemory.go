@@ -192,22 +192,30 @@ func extendableModelForTable(tableName string) (string, bool) {
 	return "", false
 }
 
+func (s *InMemoryState) tableForChange(name string) (*TableState, error) {
+	if table, exists := s.state.Tables[name]; exists {
+		return table, nil
+	}
+	extends, ok := extendableModelForTable(name)
+	if !ok {
+		return nil, fmt.Errorf("table %s does not exist", name)
+	}
+	table := &TableState{
+		Name:        name,
+		Extends:     extends,
+		Columns:     make(map[string]*ColumnState),
+		Indexes:     make(map[string]*IndexState),
+		ForeignKeys: make(map[string]*ForeignKeyState),
+		Constraints: make(map[string]*ConstraintState),
+	}
+	s.state.Tables[name] = table
+	return table, nil
+}
+
 func (s *InMemoryState) applyAddColumn(c *core.AddColumn) error {
-	table, exists := s.state.Tables[c.Table]
-	if !exists {
-		extends, ok := extendableModelForTable(c.Table)
-		if !ok {
-			return fmt.Errorf("table %s does not exist", c.Table)
-		}
-		table = &TableState{
-			Name:        c.Table,
-			Extends:     extends,
-			Columns:     make(map[string]*ColumnState),
-			Indexes:     make(map[string]*IndexState),
-			ForeignKeys: make(map[string]*ForeignKeyState),
-			Constraints: make(map[string]*ConstraintState),
-		}
-		s.state.Tables[c.Table] = table
+	table, err := s.tableForChange(c.Table)
+	if err != nil {
+		return err
 	}
 
 	options := maps.Clone(c.Column.Options)
@@ -231,9 +239,9 @@ func (s *InMemoryState) applyAddColumn(c *core.AddColumn) error {
 }
 
 func (s *InMemoryState) applyModifyColumn(c *core.ModifyColumn) error {
-	table, exists := s.state.Tables[c.Table]
-	if !exists {
-		return fmt.Errorf("table %s does not exist", c.Table)
+	table, err := s.tableForChange(c.Table)
+	if err != nil {
+		return err
 	}
 
 	var existingComment string
@@ -284,9 +292,9 @@ var typeOptionKeys = []string{core.SQLTypeOption, core.DBTypeOption, core.SQLite
 var defaultOptionKeys = []string{"db_default", "auto_now", "auto_now_add"}
 
 func (s *InMemoryState) applyAlterColumn(c *core.AlterColumn) error {
-	table, exists := s.state.Tables[c.Table]
-	if !exists {
-		return fmt.Errorf("table %s does not exist", c.Table)
+	table, err := s.tableForChange(c.Table)
+	if err != nil {
+		return err
 	}
 	col, exists := table.Columns[c.Column]
 	if !exists {
@@ -328,9 +336,9 @@ func (s *InMemoryState) applyAlterColumn(c *core.AlterColumn) error {
 }
 
 func (s *InMemoryState) applyAddIndex(c *core.AddIndex) error {
-	table, exists := s.state.Tables[c.Table]
-	if !exists {
-		return fmt.Errorf("table %s does not exist", c.Table)
+	table, err := s.tableForChange(c.Table)
+	if err != nil {
+		return err
 	}
 
 	idxState := &IndexState{
@@ -346,18 +354,18 @@ func (s *InMemoryState) applyAddIndex(c *core.AddIndex) error {
 }
 
 func (s *InMemoryState) applyModifyIndex(c *core.ModifyIndex) error {
-	table, exists := s.state.Tables[c.Table]
-	if !exists {
-		return fmt.Errorf("table %s does not exist", c.Table)
+	table, err := s.tableForChange(c.Table)
+	if err != nil {
+		return err
 	}
 	delete(table.Indexes, c.OldIndex.Name)
 	return s.applyAddIndex(&core.AddIndex{Table: c.Table, Index: c.NewIndex})
 }
 
 func (s *InMemoryState) applyAddForeignKey(c *core.AddForeignKey) error {
-	table, exists := s.state.Tables[c.Table]
-	if !exists {
-		return fmt.Errorf("table %s does not exist", c.Table)
+	table, err := s.tableForChange(c.Table)
+	if err != nil {
+		return err
 	}
 
 	fkName := fmt.Sprintf("fk_%s_%s", c.Table, c.Relation.Name)
@@ -382,18 +390,18 @@ func (s *InMemoryState) applyAddForeignKey(c *core.AddForeignKey) error {
 }
 
 func (s *InMemoryState) applyModifyForeignKey(c *core.ModifyForeignKey) error {
-	table, exists := s.state.Tables[c.Table]
-	if !exists {
-		return fmt.Errorf("table %s does not exist", c.Table)
+	table, err := s.tableForChange(c.Table)
+	if err != nil {
+		return err
 	}
 	delete(table.ForeignKeys, fmt.Sprintf("fk_%s_%s", c.Table, c.OldFK.Name))
 	return s.applyAddForeignKey(&core.AddForeignKey{Table: c.Table, Relation: c.NewFK, TargetTable: c.TargetTable})
 }
 
 func (s *InMemoryState) applyAddConstraint(c *core.AddConstraint) error {
-	table, exists := s.state.Tables[c.Table]
-	if !exists {
-		return fmt.Errorf("table %s does not exist", c.Table)
+	table, err := s.tableForChange(c.Table)
+	if err != nil {
+		return err
 	}
 
 	constrState := &ConstraintState{
@@ -407,9 +415,9 @@ func (s *InMemoryState) applyAddConstraint(c *core.AddConstraint) error {
 }
 
 func (s *InMemoryState) applySetTableComment(c *core.SetTableComment) error {
-	table, exists := s.state.Tables[c.Table]
-	if !exists {
-		return fmt.Errorf("table %s does not exist", c.Table)
+	table, err := s.tableForChange(c.Table)
+	if err != nil {
+		return err
 	}
 	if c.Comment == nil {
 		table.Comment = ""
@@ -420,9 +428,9 @@ func (s *InMemoryState) applySetTableComment(c *core.SetTableComment) error {
 }
 
 func (s *InMemoryState) applySetColumnComment(c *core.SetColumnComment) error {
-	table, exists := s.state.Tables[c.Table]
-	if !exists {
-		return fmt.Errorf("table %s does not exist", c.Table)
+	table, err := s.tableForChange(c.Table)
+	if err != nil {
+		return err
 	}
 	col := findColumnByPhysicalName(table, c.Column)
 	if col == nil {
