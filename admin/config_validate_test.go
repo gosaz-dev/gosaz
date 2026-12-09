@@ -66,27 +66,27 @@ func TestValidateConfig(t *testing.T) {
 		{
 			name: "fully valid config with fieldsets",
 			cfg: &core.Config[validateTestArticle]{
-				ListDisplay: []core.Field{
-					orm.NewField[int64]("id", "validate_test_articles"),
-					Computed("title"),
-					Computed("author"),
-					Computed("Summary"),
-					Computed("PtrSummary"),
+				ListDisplay: []core.FieldOf[validateTestArticle]{
+					orm.NewModelField[validateTestArticle, int64]("id", "validate_test_articles"),
+					Name[validateTestArticle]("title"),
+					Name[validateTestArticle]("author"),
+					Computed[validateTestArticle]("Summary"),
+					Computed[validateTestArticle]("PtrSummary"),
 				},
-				ListDisplayLinks:    []core.Field{Computed("title"), Computed("Summary")},
-				ListFilter:          []core.Field{Computed("status"), Computed("author")},
-				SearchFields:        []core.Field{Computed("title"), Computed("body")},
-				Ordering:            []core.Field{Computed("-title"), Computed("author__name")},
-				SortableBy:          []core.Field{Computed("id"), Computed("pk"), Computed("status")},
-				ListSelectRelated:   []string{"author"},
-				ListPrefetchRelated: []string{"tags"},
-				Exclude:             []string{"body"},
-				ReadOnlyFields:      []string{"id", "Summary"},
-				OperationOnlyFields: []string{"status"},
-				RawIDFields:         []string{"author"},
-				AutocompleteFields:  []string{"tags"},
+				ListDisplayLinks:    []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("title"), Computed[validateTestArticle]("Summary")},
+				ListFilter:          []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("status"), Name[validateTestArticle]("author")},
+				SearchFields:        []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("title"), Name[validateTestArticle]("body")},
+				Ordering:            []core.FieldOf[validateTestArticle]{Desc[validateTestArticle](Name[validateTestArticle]("title")), Name[validateTestArticle]("author__name")},
+				SortableBy:          []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("id"), Name[validateTestArticle]("pk"), Name[validateTestArticle]("status")},
+				ListSelectRelated:   []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("author")},
+				ListPrefetchRelated: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("tags")},
+				Exclude:             []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("body")},
+				ReadOnlyFields:      []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("id"), Name[validateTestArticle]("Summary")},
+				OperationOnlyFields: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("status")},
+				RawIDFields:         []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("author")},
+				AutocompleteFields:  []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("tags")},
 				Fieldsets: []core.Fieldset[validateTestArticle]{
-					NewFieldset[validateTestArticle]("Main", "title", "Summary"),
+					NewFieldset[validateTestArticle]("Main", Name[validateTestArticle]("title"), Name[validateTestArticle]("Summary")),
 				},
 				InlineRelations: map[string]core.InlineRelationConfig{
 					"tags": {Type: InlineTypeManyToMany},
@@ -101,105 +101,105 @@ func TestValidateConfig(t *testing.T) {
 		{
 			name: "valid config with Fields instead of Fieldsets",
 			cfg: &core.Config[validateTestArticle]{
-				Fields:  []string{"title", "status"},
-				Exclude: []string{"body"},
+				Fields:  []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("title"), Name[validateTestArticle]("status")},
+				Exclude: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("body")},
 			},
 		},
 		{
 			name: "unknown field in ListDisplay",
 			cfg: &core.Config[validateTestArticle]{
-				ListDisplay: []core.Field{orm.NewField[string]("bogus", "validate_test_articles")},
+				ListDisplay: []core.FieldOf[validateTestArticle]{orm.NewModelField[validateTestArticle, string]("bogus", "validate_test_articles")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: ListDisplay: unknown field "bogus"`},
 		},
 		{
 			name: "unknown field in ListDisplayLinks",
 			cfg: &core.Config[validateTestArticle]{
-				ListDisplayLinks: []core.Field{orm.NewField[string]("bogus", "validate_test_articles")},
+				ListDisplayLinks: []core.FieldOf[validateTestArticle]{orm.NewModelField[validateTestArticle, string]("bogus", "validate_test_articles")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: ListDisplayLinks: unknown field "bogus"`},
 		},
 		{
 			name: "unknown field in ListFilter",
 			cfg: &core.Config[validateTestArticle]{
-				ListFilter: []core.Field{Computed("bogus")},
+				ListFilter: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("bogus")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: ListFilter: unknown field "bogus"`},
 		},
 		{
 			name: "unknown field in SearchFields",
 			cfg: &core.Config[validateTestArticle]{
-				SearchFields: []core.Field{Computed("bogus")},
+				SearchFields: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("bogus")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: SearchFields: unknown field "bogus"`},
 		},
 		{
 			name: "unknown field in Ordering",
 			cfg: &core.Config[validateTestArticle]{
-				Ordering: []core.Field{Computed("-bogus")},
+				Ordering: []core.FieldOf[validateTestArticle]{Desc[validateTestArticle](Name[validateTestArticle]("bogus"))},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: Ordering: unknown field "-bogus"`},
 		},
 		{
 			name: "unknown field in SortableBy",
 			cfg: &core.Config[validateTestArticle]{
-				SortableBy: []core.Field{Computed("bogus")},
+				SortableBy: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("bogus")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: SortableBy: unknown or unsortable field "bogus"`},
 		},
 		{
 			name: "unknown field in ListSelectRelated",
 			cfg: &core.Config[validateTestArticle]{
-				ListSelectRelated: []string{"bogus"},
+				ListSelectRelated: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("bogus")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: ListSelectRelated: unknown field "bogus"`},
 		},
 		{
 			name: "unknown field in ListPrefetchRelated",
 			cfg: &core.Config[validateTestArticle]{
-				ListPrefetchRelated: []string{"bogus"},
+				ListPrefetchRelated: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("bogus")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: ListPrefetchRelated: unknown field "bogus"`},
 		},
 		{
 			name: "unknown field in Fields",
 			cfg: &core.Config[validateTestArticle]{
-				Fields: []string{"bogus"},
+				Fields: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("bogus")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: Fields: unknown field "bogus"`},
 		},
 		{
 			name: "unknown field in Exclude",
 			cfg: &core.Config[validateTestArticle]{
-				Exclude: []string{"bogus"},
+				Exclude: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("bogus")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: Exclude: unknown field "bogus"`},
 		},
 		{
 			name: "unknown field in ReadOnlyFields",
 			cfg: &core.Config[validateTestArticle]{
-				ReadOnlyFields: []string{"bogus"},
+				ReadOnlyFields: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("bogus")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: ReadOnlyFields: unknown field "bogus"`},
 		},
 		{
 			name: "unknown field in OperationOnlyFields",
 			cfg: &core.Config[validateTestArticle]{
-				OperationOnlyFields: []string{"bogus"},
+				OperationOnlyFields: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("bogus")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: OperationOnlyFields: unknown field "bogus"`},
 		},
 		{
 			name: "unknown field in RawIDFields",
 			cfg: &core.Config[validateTestArticle]{
-				RawIDFields: []string{"bogus"},
+				RawIDFields: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("bogus")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: RawIDFields: unknown field "bogus"`},
 		},
 		{
 			name: "unknown field in AutocompleteFields",
 			cfg: &core.Config[validateTestArticle]{
-				AutocompleteFields: []string{"bogus"},
+				AutocompleteFields: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("bogus")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: AutocompleteFields: unknown field "bogus"`},
 		},
@@ -207,7 +207,7 @@ func TestValidateConfig(t *testing.T) {
 			name: "unknown field in Fieldsets",
 			cfg: &core.Config[validateTestArticle]{
 				Fieldsets: []core.Fieldset[validateTestArticle]{
-					NewFieldset[validateTestArticle]("Main", "title", "bogus"),
+					NewFieldset[validateTestArticle]("Main", Name[validateTestArticle]("title"), Name[validateTestArticle]("bogus")),
 				},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: Fieldsets[0].Fields: unknown field "bogus"`},
@@ -224,28 +224,28 @@ func TestValidateConfig(t *testing.T) {
 		{
 			name: "plain field in ListSelectRelated is rejected",
 			cfg: &core.Config[validateTestArticle]{
-				ListSelectRelated: []string{"title"},
+				ListSelectRelated: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("title")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: ListSelectRelated: "title" is not a relation`},
 		},
 		{
 			name: "plain field in ListPrefetchRelated is rejected",
 			cfg: &core.Config[validateTestArticle]{
-				ListPrefetchRelated: []string{"title"},
+				ListPrefetchRelated: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("title")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: ListPrefetchRelated: "title" is not a relation`},
 		},
 		{
 			name: "plain field in RawIDFields is rejected",
 			cfg: &core.Config[validateTestArticle]{
-				RawIDFields: []string{"title"},
+				RawIDFields: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("title")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: RawIDFields: "title" is not a relation`},
 		},
 		{
 			name: "plain field in AutocompleteFields is rejected",
 			cfg: &core.Config[validateTestArticle]{
-				AutocompleteFields: []string{"title"},
+				AutocompleteFields: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("title")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: AutocompleteFields: "title" is not a relation`},
 		},
@@ -261,18 +261,18 @@ func TestValidateConfig(t *testing.T) {
 		{
 			name: "method accepted in ListDisplay",
 			cfg: &core.Config[validateTestArticle]{
-				ListDisplay: []core.Field{
-					orm.NewField[string]("Summary", "validate_test_articles"),
-					orm.NewField[string]("PtrSummary", "validate_test_articles"),
-					orm.NewField[string]("full_name", "validate_test_articles"),
+				ListDisplay: []core.FieldOf[validateTestArticle]{
+					orm.NewModelField[validateTestArticle, string]("Summary", "validate_test_articles"),
+					orm.NewModelField[validateTestArticle, string]("PtrSummary", "validate_test_articles"),
+					orm.NewModelField[validateTestArticle, string]("full_name", "validate_test_articles"),
 				},
 			},
 		},
 		{
 			name: "missing method rejected in ListDisplay",
 			cfg: &core.Config[validateTestArticle]{
-				ListDisplay: []core.Field{
-					orm.NewField[string]("NoSuchMethod", "validate_test_articles"),
+				ListDisplay: []core.FieldOf[validateTestArticle]{
+					orm.NewModelField[validateTestArticle, string]("NoSuchMethod", "validate_test_articles"),
 				},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: ListDisplay: unknown field "NoSuchMethod"`},
@@ -280,37 +280,37 @@ func TestValidateConfig(t *testing.T) {
 		{
 			name: "method rejected in SearchFields",
 			cfg: &core.Config[validateTestArticle]{
-				SearchFields: []core.Field{Computed("Summary")},
+				SearchFields: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("Summary")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: SearchFields: unknown field "Summary"`},
 		},
 		{
 			name: "descending field accepted in Ordering",
 			cfg: &core.Config[validateTestArticle]{
-				Ordering: []core.Field{Computed("-title")},
+				Ordering: []core.FieldOf[validateTestArticle]{Desc[validateTestArticle](Name[validateTestArticle]("title"))},
 			},
 		},
 		{
 			name: "Fields and Exclude conflict",
 			cfg: &core.Config[validateTestArticle]{
-				Fields:  []string{"title", "status"},
-				Exclude: []string{"title"},
+				Fields:  []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("title"), Name[validateTestArticle]("status")},
+				Exclude: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("title")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: "title" is in both Fields and Exclude`},
 		},
 		{
 			name: "duplicate in list",
 			cfg: &core.Config[validateTestArticle]{
-				ListDisplay: []core.Field{Computed("title"), Computed("title")},
+				ListDisplay: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("title"), Name[validateTestArticle]("title")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: ListDisplay: duplicate "title"`},
 		},
 		{
 			name: "Fieldsets and Fields both set",
 			cfg: &core.Config[validateTestArticle]{
-				Fields: []string{"title"},
+				Fields: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("title")},
 				Fieldsets: []core.Fieldset[validateTestArticle]{
-					NewFieldset[validateTestArticle]("Main", "title"),
+					NewFieldset[validateTestArticle]("Main", Name[validateTestArticle]("title")),
 				},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: Fieldsets and Fields are both set; use one`},
@@ -318,13 +318,13 @@ func TestValidateConfig(t *testing.T) {
 		{
 			name: "multiple problems reported in one error",
 			cfg: &core.Config[validateTestArticle]{
-				ListDisplay:  []core.Field{orm.NewField[string]("missing_col", "validate_test_articles")},
-				SearchFields: []core.Field{Computed("title"), Computed("title")},
-				RawIDFields:  []string{"title"},
-				Fields:       []string{"title"},
-				Exclude:      []string{"title"},
+				ListDisplay:  []core.FieldOf[validateTestArticle]{orm.NewModelField[validateTestArticle, string]("missing_col", "validate_test_articles")},
+				SearchFields: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("title"), Name[validateTestArticle]("title")},
+				RawIDFields:  []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("title")},
+				Fields:       []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("title")},
+				Exclude:      []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("title")},
 				Fieldsets: []core.Fieldset[validateTestArticle]{
-					NewFieldset[validateTestArticle]("Main", "title"),
+					NewFieldset[validateTestArticle]("Main", Name[validateTestArticle]("title")),
 				},
 			},
 			wantErrs: []string{
@@ -338,189 +338,189 @@ func TestValidateConfig(t *testing.T) {
 		{
 			name: "SearchFields accepts relation lookup path",
 			cfg: &core.Config[validateTestArticle]{
-				SearchFields: []core.Field{Computed("author__name")},
+				SearchFields: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("author__name")},
 			},
 		},
 		{
 			name: "SearchFields rejects lookup path on plain field",
 			cfg: &core.Config[validateTestArticle]{
-				SearchFields: []core.Field{Computed("title__x")},
+				SearchFields: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("title__x")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: SearchFields: "title__x": "title" is not a relation`},
 		},
 		{
 			name: "SearchFields rejects lookup path on unknown field",
 			cfg: &core.Config[validateTestArticle]{
-				SearchFields: []core.Field{Computed("bogus__x")},
+				SearchFields: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("bogus__x")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: SearchFields: unknown field "bogus__x"`},
 		},
 		{
 			name: "ListFilter accepts field with lookup suffix",
 			cfg: &core.Config[validateTestArticle]{
-				ListFilter: []core.Field{Computed("price__gte")},
+				ListFilter: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("price__gte")},
 			},
 		},
 		{
 			name: "ListFilter accepts relation lookup path with lookup suffix",
 			cfg: &core.Config[validateTestArticle]{
-				ListFilter: []core.Field{Computed("author__name__icontains")},
+				ListFilter: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("author__name__icontains")},
 			},
 		},
 		{
 			name: "ListFilter rejects lookup path on plain field",
 			cfg: &core.Config[validateTestArticle]{
-				ListFilter: []core.Field{Computed("title__x")},
+				ListFilter: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("title__x")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: ListFilter: "title__x": "title" is not a relation`},
 		},
 		{
 			name: "ListDisplay accepts core.Computed column without lookup",
 			cfg: &core.Config[validateTestArticle]{
-				ListDisplay: []core.Field{core.Computed("anything")},
+				ListDisplay: []core.FieldOf[validateTestArticle]{core.Computed[validateTestArticle]("anything")},
 			},
 		},
 		{
 			name: "ListDisplay rejects duplicate core.Computed column",
 			cfg: &core.Config[validateTestArticle]{
-				ListDisplay: []core.Field{core.Computed("anything"), core.Computed("anything")},
+				ListDisplay: []core.FieldOf[validateTestArticle]{core.Computed[validateTestArticle]("anything"), core.Computed[validateTestArticle]("anything")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: ListDisplay: duplicate "anything"`},
 		},
 		{
 			name: "ListDisplayLinks accepts core.Computed column without lookup",
 			cfg: &core.Config[validateTestArticle]{
-				ListDisplayLinks: []core.Field{core.Computed("anything")},
+				ListDisplayLinks: []core.FieldOf[validateTestArticle]{core.Computed[validateTestArticle]("anything")},
 			},
 		},
 		{
 			name: "ReadOnlyFields accepts snake_case method name",
 			cfg: &core.Config[validateTestArticle]{
-				ReadOnlyFields: []string{"full_name"},
+				ReadOnlyFields: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("full_name")},
 			},
 		},
 		{
 			name: "Fieldsets accepts snake_case method name",
 			cfg: &core.Config[validateTestArticle]{
 				Fieldsets: []core.Fieldset[validateTestArticle]{
-					NewFieldset[validateTestArticle]("Main", "title", "full_name"),
+					NewFieldset[validateTestArticle]("Main", Name[validateTestArticle]("title"), Name[validateTestArticle]("full_name")),
 				},
 			},
 		},
 		{
 			name: "Fields rejects relation lookup path",
 			cfg: &core.Config[validateTestArticle]{
-				Fields: []string{"author__name"},
+				Fields: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("author__name")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: Fields: unknown field "author__name"`},
 		},
 		{
 			name: "Exclude rejects relation lookup path",
 			cfg: &core.Config[validateTestArticle]{
-				Exclude: []string{"author__name"},
+				Exclude: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("author__name")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: Exclude: unknown field "author__name"`},
 		},
 		{
 			name: "OperationOnlyFields rejects relation lookup path",
 			cfg: &core.Config[validateTestArticle]{
-				OperationOnlyFields: []string{"author__name"},
+				OperationOnlyFields: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("author__name")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: OperationOnlyFields: unknown field "author__name"`},
 		},
 		{
 			name: "Ordering rejects lookup path on plain field",
 			cfg: &core.Config[validateTestArticle]{
-				Ordering: []core.Field{Computed("title__bogus")},
+				Ordering: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("title__bogus")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: Ordering: "title__bogus": "title" is not a relation`},
 		},
 		{
 			name: "Ordering rejects descending lookup path on plain field",
 			cfg: &core.Config[validateTestArticle]{
-				Ordering: []core.Field{Computed("-title__bogus")},
+				Ordering: []core.FieldOf[validateTestArticle]{Desc[validateTestArticle](Name[validateTestArticle]("title__bogus"))},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: Ordering: "-title__bogus": "title" is not a relation`},
 		},
 		{
 			name: "Ordering rejects trailing lookup separator",
 			cfg: &core.Config[validateTestArticle]{
-				Ordering: []core.Field{Computed("author__")},
+				Ordering: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("author__")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: Ordering: invalid lookup path "author__"`},
 		},
 		{
 			name: "Ordering rejects empty middle lookup segment",
 			cfg: &core.Config[validateTestArticle]{
-				Ordering: []core.Field{Computed("author____name")},
+				Ordering: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("author____name")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: Ordering: invalid lookup path "author____name"`},
 		},
 		{
 			name: "Ordering rejects leading lookup separator",
 			cfg: &core.Config[validateTestArticle]{
-				Ordering: []core.Field{Computed("__name")},
+				Ordering: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("__name")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: Ordering: invalid lookup path "__name"`},
 		},
 		{
 			name: "Ordering accepts plain field and relation lookup path",
 			cfg: &core.Config[validateTestArticle]{
-				Ordering: []core.Field{Computed("title"), Computed("-author__name")},
+				Ordering: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("title"), Desc[validateTestArticle](Name[validateTestArticle]("author__name"))},
 			},
 		},
 		{
 			name: "SortableBy accepts id, pk, and safe schema fields",
 			cfg: &core.Config[validateTestArticle]{
-				SortableBy: []core.Field{Computed("id"), Computed("pk"), Computed("title"), Computed("price")},
+				SortableBy: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("id"), Name[validateTestArticle]("pk"), Name[validateTestArticle]("title"), Name[validateTestArticle]("price")},
 			},
 		},
 		{
 			name: "SortableBy rejects leading dash",
 			cfg: &core.Config[validateTestArticle]{
-				SortableBy: []core.Field{Computed("-status")},
+				SortableBy: []core.FieldOf[validateTestArticle]{Desc[validateTestArticle](Name[validateTestArticle]("status"))},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: SortableBy: unknown or unsortable field "-status"`},
 		},
 		{
 			name: "SortableBy rejects relation lookup path",
 			cfg: &core.Config[validateTestArticle]{
-				SortableBy: []core.Field{Computed("author__name")},
+				SortableBy: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("author__name")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: SortableBy: unknown or unsortable field "author__name"`},
 		},
 		{
 			name: "SortableBy rejects relation name not in schema fields",
 			cfg: &core.Config[validateTestArticle]{
-				SortableBy: []core.Field{Computed("author")},
+				SortableBy: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("author")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: SortableBy: unknown or unsortable field "author"`},
 		},
 		{
 			name: "SortableBy rejects duplicate",
 			cfg: &core.Config[validateTestArticle]{
-				SortableBy: []core.Field{Computed("title"), Computed("title")},
+				SortableBy: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("title"), Name[validateTestArticle]("title")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: SortableBy: duplicate "title"`},
 		},
 		{
 			name: "ListDisplay rejects empty Computed name",
 			cfg: &core.Config[validateTestArticle]{
-				ListDisplay: []core.Field{Computed("")},
+				ListDisplay: []core.FieldOf[validateTestArticle]{Computed[validateTestArticle]("")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: ListDisplay: empty field name`},
 		},
 		{
 			name: "ListDisplayLinks rejects empty Computed name",
 			cfg: &core.Config[validateTestArticle]{
-				ListDisplayLinks: []core.Field{Computed("")},
+				ListDisplayLinks: []core.FieldOf[validateTestArticle]{Computed[validateTestArticle]("")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: ListDisplayLinks: empty field name`},
 		},
 		{
 			name: "Fields rejects empty field name",
 			cfg: &core.Config[validateTestArticle]{
-				Fields: []string{""},
+				Fields: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("")},
 			},
 			wantErrs: []string{`admin config for validateTestArticle: Fields: empty field name`},
 		},
@@ -546,15 +546,15 @@ func TestRegisterWithSite_ValidatesConfigBeforeRegistering(t *testing.T) {
 	site := NewSite("validate-test")
 
 	_, err := RegisterWithSite(site, &core.Config[validateTestArticle]{
-		ListDisplay: []core.Field{orm.NewField[string]("does_not_exist", "validate_test_articles")},
+		ListDisplay: []core.FieldOf[validateTestArticle]{orm.NewModelField[validateTestArticle, string]("does_not_exist", "validate_test_articles")},
 	})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), `admin config for validateTestArticle: ListDisplay: unknown field "does_not_exist"`)
 	assert.Empty(t, site.GetRegistry().GetAll(), "invalid config must not register the model")
 
 	registered, err := RegisterWithSite(site, &core.Config[validateTestArticle]{
-		ListDisplay: []core.Field{Computed("title"), Computed("Summary")},
-		Ordering:    []core.Field{Computed("-title")},
+		ListDisplay: []core.FieldOf[validateTestArticle]{Name[validateTestArticle]("title"), Computed[validateTestArticle]("Summary")},
+		Ordering:    []core.FieldOf[validateTestArticle]{Desc[validateTestArticle](Name[validateTestArticle]("title"))},
 	})
 	require.NoError(t, err)
 	require.NotNil(t, registered)
@@ -579,13 +579,13 @@ func (unsafeFieldSchema) Fields() []schema.Field {
 
 func TestValidateConfig_SortableByRejectsUnsafeSchemaField(t *testing.T) {
 	err := validateConfig(&core.Config[unsafeFieldSchema]{
-		SortableBy: []core.Field{Computed("bad-field")},
+		SortableBy: []core.FieldOf[unsafeFieldSchema]{Name[unsafeFieldSchema]("bad-field")},
 	}, unsafeFieldSchema{})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), `admin config for unsafeFieldSchema: SortableBy: unknown or unsortable field "bad-field"`)
 
 	err = validateConfig(&core.Config[unsafeFieldSchema]{
-		SortableBy: []core.Field{Computed("id"), Computed("pk"), Computed("good_field")},
+		SortableBy: []core.FieldOf[unsafeFieldSchema]{Name[unsafeFieldSchema]("id"), Name[unsafeFieldSchema]("pk"), Name[unsafeFieldSchema]("good_field")},
 	}, unsafeFieldSchema{})
 	require.NoError(t, err)
 }
@@ -610,9 +610,9 @@ func (validateTestExtUser) Fields() []schema.Field {
 
 func TestValidateConfig_ExtendedIdentityUserIncludesBaseFields(t *testing.T) {
 	err := validateConfig(&core.Config[validateTestExtUser]{
-		ListDisplay: []core.Field{
-			orm.NewField[string]("email", "users"),
-			orm.NewField[string]("phone", "users"),
+		ListDisplay: []core.FieldOf[validateTestExtUser]{
+			orm.NewModelField[validateTestExtUser, string]("email", "users"),
+			orm.NewModelField[validateTestExtUser, string]("phone", "users"),
 		},
 	}, validateTestExtUser{})
 	require.NoError(t, err)

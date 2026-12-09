@@ -39,7 +39,7 @@ func TestArticleQuery(t *testing.T) {
 	ArticleObjects.SetDB(database)
 	ctx := context.Background()
 	if err := ArticleObjects.Create(ctx, &Article{ArticleGenerated: ArticleGenerated{Title: "Go", Body: "sample", Published: true}}); err != nil { t.Fatal(err) }
-	f := ArticleFieldsInstance
+	f := ArticleFields
 	qs, err := ArticleObjects.Filter(f.Published.Eq(true))
 	if err != nil { t.Fatal(err) }
 	articles, err := qs.OrderBy(f.Id.Desc()).Limit(10).All(ctx)
@@ -82,7 +82,7 @@ func TestArticleQuery(t *testing.T) {
 	ArticleObjects.SetDB(database)
 	ctx := context.Background()
 	if err := ArticleObjects.Create(ctx, &Article{ArticleGenerated: ArticleGenerated{Title: "Go", Content: "sample"}}); err != nil { t.Fatal(err) }
-	a := ArticleFieldsInstance
+	a := ArticleFields
 	qs, err := ArticleObjects.Filter(a.Title.Contains("Go"))
 	if err != nil { t.Fatal(err) }
 	articles, err := qs.OrderBy(a.PublishedAt.Desc()).Limit(10).All(ctx)

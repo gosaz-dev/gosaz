@@ -50,7 +50,7 @@ func TestRegisterExtendedUserOnIsolatedSite(t *testing.T) {
 func TestConfigExcludesPassword(t *testing.T) {
 	cfg := useradmin.Config[identitymodels.User]()
 
-	assert.Contains(t, cfg.Exclude, "password")
+	assert.Contains(t, admin.Paths(cfg.Exclude), "password")
 
 	for _, f := range cfg.ListDisplay {
 		assert.NotEqual(t, "password", f.Path(), "password must not appear in ListDisplay")
@@ -68,7 +68,7 @@ func TestConfigExcludesPassword(t *testing.T) {
 		assert.NotEqual(t, "password", f.Path(), "password must not appear in Ordering")
 	}
 	for _, fs := range cfg.Fieldsets {
-		assert.NotContains(t, fs.Fields, "password", "password must not appear in Fieldset %q", fs.Name)
+		assert.NotContains(t, admin.Paths(fs.Fields), "password", "password must not appear in Fieldset %q", fs.Name)
 	}
 }
 
@@ -91,8 +91,8 @@ func TestAddPermissionIsAlwaysFalse(t *testing.T) {
 
 func TestExtendedUserConfigCustomization(t *testing.T) {
 	cfg := useradmin.Config[extUser]()
-	cfg.ListDisplay = append(cfg.ListDisplay, orm.NewField[string]("phone2", "users"))
-	cfg.Fieldsets = append(cfg.Fieldsets, admin.NewFieldset[extUser]("Contact", "phone2"))
+	cfg.ListDisplay = append(cfg.ListDisplay, orm.NewModelField[extUser, string]("phone2", "users"))
+	cfg.Fieldsets = append(cfg.Fieldsets, admin.NewFieldset[extUser]("Contact", admin.Name[extUser]("phone2")))
 
 	site := admin.NewSite("useradmin-ext-custom-test")
 	registered, err := admin.RegisterWithSite(site, cfg)

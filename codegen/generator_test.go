@@ -534,12 +534,12 @@ func (Customer) Meta() schema.Meta {
 	genFile := filepath.Join(tmpDir, "gen.go")
 	contents, err := os.ReadFile(genFile)
 	require.NoError(t, err)
-	assert.Contains(t, string(contents), "type CustomerFields struct")
-	assert.Contains(t, string(contents), "Id    orm.Field[int64]")
-	assert.Contains(t, string(contents), "Email orm.Field[string]")
-	assert.Contains(t, string(contents), "var CustomerFieldsInstance = CustomerFields{")
-	assert.Contains(t, string(contents), `Id:    orm.NewField[int64]("id", "customers")`)
-	assert.Contains(t, string(contents), `Email: orm.NewField[string]("email", "customers")`)
+	assert.Contains(t, string(contents), "var CustomerFields = struct {")
+	assert.Contains(t, string(contents), "Id    orm.ModelField[Customer, int64]")
+	assert.Contains(t, string(contents), "Email orm.ModelField[Customer, string]")
+	assert.Contains(t, string(contents), `Id:    orm.NewModelField[Customer, int64]("id", "customers")`)
+	assert.Contains(t, string(contents), `Email: orm.NewModelField[Customer, string]("email", "customers")`)
+	assert.Contains(t, string(contents), "var CustomerFieldsInstance = CustomerFields")
 }
 
 func TestGeneratorForeignKeyAndStructLiteralRelationsCompile(t *testing.T) {

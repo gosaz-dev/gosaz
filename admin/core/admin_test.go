@@ -96,19 +96,19 @@ func TestAction_WithUIComponent(t *testing.T) {
 func TestNewFieldset(t *testing.T) {
 	tests := []struct {
 		name   string
-		fields []string
+		fields []FieldOf[struct{}]
 	}{
 		{
 			name:   "empty fieldset",
-			fields: []string{},
+			fields: []FieldOf[struct{}]{},
 		},
 		{
 			name:   "single field",
-			fields: []string{"name"},
+			fields: []FieldOf[struct{}]{Name[struct{}]("name")},
 		},
 		{
 			name:   "multiple fields",
-			fields: []string{"name", "email", "created_at"},
+			fields: []FieldOf[struct{}]{Name[struct{}]("name"), Name[struct{}]("email"), Name[struct{}]("created_at")},
 		},
 	}
 
@@ -142,16 +142,16 @@ func TestFieldset_WithDescription(t *testing.T) {
 }
 
 func TestComputed(t *testing.T) {
-	method := Computed("get_full_name")
+	method := Computed[struct{}]("get_full_name")
 	if method.Path() != "get_full_name" {
-		t.Errorf("Method.Path() = %q, want %q", method.Path(), "get_full_name")
+		t.Errorf("Computed.Path() = %q, want %q", method.Path(), "get_full_name")
 	}
 }
 
-func TestMethod_Path(t *testing.T) {
-	method := Method("custom_method")
-	if method.Path() != "custom_method" {
-		t.Errorf("Method.Path() = %q, want %q", method.Path(), "custom_method")
+func TestName_Path(t *testing.T) {
+	ref := Name[struct{}]("custom_method")
+	if ref.Path() != "custom_method" {
+		t.Errorf("Name.Path() = %q, want %q", ref.Path(), "custom_method")
 	}
 }
 
@@ -284,7 +284,7 @@ func setupListObjectsDB(t *testing.T) *Admin[listObjectsTestModel] {
 	require.NoError(t, err)
 
 	cfg := &Config[listObjectsTestModel]{
-		SearchFields: []Field{Method("name"), Method("email")},
+		SearchFields: []FieldOf[listObjectsTestModel]{Name[listObjectsTestModel]("name"), Name[listObjectsTestModel]("email")},
 		ListPerPage:  10,
 	}
 

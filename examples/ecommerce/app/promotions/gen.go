@@ -43,52 +43,53 @@ func (m *Promotion) Validate() error {
 // Uses generic orm.Manager[Promotion] and orm.BaseQuerySet[Promotion]
 var PromotionObjects = orm.MustNewManager[Promotion]("promotions")
 
-// PromotionFields provides type-safe field access for Promotion
-type PromotionFields struct {
-	Id               orm.Field[int64]
-	Name             orm.Field[string]
-	Code             orm.Field[string]
-	Description      orm.Field[string]
-	DiscountType     orm.Field[string]
-	DiscountValue    orm.Field[float64]
-	MinPurchase      orm.Field[float64]
-	MaxDiscount      orm.Field[float64]
-	StartDate        orm.Field[time.Time]
-	EndDate          orm.Field[time.Time]
-	UsageLimit       orm.Field[int32]
-	UsageCount       orm.Field[int32]
-	PerCustomerLimit orm.Field[int32]
-	IsActive         orm.Field[bool]
-	IsStackable      orm.Field[bool]
-	Priority         orm.Field[int32]
-	AppliesTo        orm.Field[string]
-	TargetEntityIds  orm.Field[string]
-	CreatedAt        orm.Field[time.Time]
-	UpdatedAt        orm.Field[time.Time]
+// PromotionFields provides type-safe, model-bound field references for Promotion.
+var PromotionFields = struct {
+	Id               orm.ModelField[Promotion, int64]
+	Name             orm.ModelField[Promotion, string]
+	Code             orm.ModelField[Promotion, string]
+	Description      orm.ModelField[Promotion, string]
+	DiscountType     orm.ModelField[Promotion, string]
+	DiscountValue    orm.ModelField[Promotion, float64]
+	MinPurchase      orm.ModelField[Promotion, float64]
+	MaxDiscount      orm.ModelField[Promotion, float64]
+	StartDate        orm.ModelField[Promotion, time.Time]
+	EndDate          orm.ModelField[Promotion, time.Time]
+	UsageLimit       orm.ModelField[Promotion, int32]
+	UsageCount       orm.ModelField[Promotion, int32]
+	PerCustomerLimit orm.ModelField[Promotion, int32]
+	IsActive         orm.ModelField[Promotion, bool]
+	IsStackable      orm.ModelField[Promotion, bool]
+	Priority         orm.ModelField[Promotion, int32]
+	AppliesTo        orm.ModelField[Promotion, string]
+	TargetEntityIds  orm.ModelField[Promotion, string]
+	CreatedAt        orm.ModelField[Promotion, time.Time]
+	UpdatedAt        orm.ModelField[Promotion, time.Time]
+}{
+	Id:               orm.NewModelField[Promotion, int64]("id", "promotions"),
+	Name:             orm.NewModelField[Promotion, string]("name", "promotions"),
+	Code:             orm.NewModelField[Promotion, string]("code", "promotions"),
+	Description:      orm.NewModelField[Promotion, string]("description", "promotions"),
+	DiscountType:     orm.NewModelField[Promotion, string]("discount_type", "promotions"),
+	DiscountValue:    orm.NewModelField[Promotion, float64]("discount_value", "promotions"),
+	MinPurchase:      orm.NewModelField[Promotion, float64]("min_purchase", "promotions"),
+	MaxDiscount:      orm.NewModelField[Promotion, float64]("max_discount", "promotions"),
+	StartDate:        orm.NewModelField[Promotion, time.Time]("start_date", "promotions"),
+	EndDate:          orm.NewModelField[Promotion, time.Time]("end_date", "promotions"),
+	UsageLimit:       orm.NewModelField[Promotion, int32]("usage_limit", "promotions"),
+	UsageCount:       orm.NewModelField[Promotion, int32]("usage_count", "promotions"),
+	PerCustomerLimit: orm.NewModelField[Promotion, int32]("per_customer_limit", "promotions"),
+	IsActive:         orm.NewModelField[Promotion, bool]("is_active", "promotions"),
+	IsStackable:      orm.NewModelField[Promotion, bool]("is_stackable", "promotions"),
+	Priority:         orm.NewModelField[Promotion, int32]("priority", "promotions"),
+	AppliesTo:        orm.NewModelField[Promotion, string]("applies_to", "promotions"),
+	TargetEntityIds:  orm.NewModelField[Promotion, string]("target_entity_ids", "promotions"),
+	CreatedAt:        orm.NewModelField[Promotion, time.Time]("created_at", "promotions"),
+	UpdatedAt:        orm.NewModelField[Promotion, time.Time]("updated_at", "promotions"),
 }
 
-var PromotionFieldsInstance = PromotionFields{
-	Id:               orm.NewField[int64]("id", "promotions"),
-	Name:             orm.NewField[string]("name", "promotions"),
-	Code:             orm.NewField[string]("code", "promotions"),
-	Description:      orm.NewField[string]("description", "promotions"),
-	DiscountType:     orm.NewField[string]("discount_type", "promotions"),
-	DiscountValue:    orm.NewField[float64]("discount_value", "promotions"),
-	MinPurchase:      orm.NewField[float64]("min_purchase", "promotions"),
-	MaxDiscount:      orm.NewField[float64]("max_discount", "promotions"),
-	StartDate:        orm.NewField[time.Time]("start_date", "promotions"),
-	EndDate:          orm.NewField[time.Time]("end_date", "promotions"),
-	UsageLimit:       orm.NewField[int32]("usage_limit", "promotions"),
-	UsageCount:       orm.NewField[int32]("usage_count", "promotions"),
-	PerCustomerLimit: orm.NewField[int32]("per_customer_limit", "promotions"),
-	IsActive:         orm.NewField[bool]("is_active", "promotions"),
-	IsStackable:      orm.NewField[bool]("is_stackable", "promotions"),
-	Priority:         orm.NewField[int32]("priority", "promotions"),
-	AppliesTo:        orm.NewField[string]("applies_to", "promotions"),
-	TargetEntityIds:  orm.NewField[string]("target_entity_ids", "promotions"),
-	CreatedAt:        orm.NewField[time.Time]("created_at", "promotions"),
-	UpdatedAt:        orm.NewField[time.Time]("updated_at", "promotions"),
-}
+// Deprecated: use PromotionFields. Removed in the next release.
+var PromotionFieldsInstance = PromotionFields
 
 // PromotionRuleGenerated struct definition
 type PromotionRuleGenerated struct {
@@ -115,32 +116,33 @@ func (m *PromotionRule) Validate() error {
 // Uses generic orm.Manager[PromotionRule] and orm.BaseQuerySet[PromotionRule]
 var PromotionRuleObjects = orm.MustNewManager[PromotionRule]("promotion_rules")
 
-// PromotionRuleFields provides type-safe field access for PromotionRule
-type PromotionRuleFields struct {
-	Id          orm.Field[int64]
-	PromotionId orm.Field[int64]
-	RuleType    orm.Field[string]
-	Field       orm.Field[string]
-	Operator    orm.Field[string]
-	Value       orm.Field[string]
-	LogicType   orm.Field[string]
-	SortOrder   orm.Field[int32]
-	CreatedAt   orm.Field[time.Time]
-	UpdatedAt   orm.Field[time.Time]
+// PromotionRuleFields provides type-safe, model-bound field references for PromotionRule.
+var PromotionRuleFields = struct {
+	Id          orm.ModelField[PromotionRule, int64]
+	PromotionId orm.ModelField[PromotionRule, int64]
+	RuleType    orm.ModelField[PromotionRule, string]
+	Field       orm.ModelField[PromotionRule, string]
+	Operator    orm.ModelField[PromotionRule, string]
+	Value       orm.ModelField[PromotionRule, string]
+	LogicType   orm.ModelField[PromotionRule, string]
+	SortOrder   orm.ModelField[PromotionRule, int32]
+	CreatedAt   orm.ModelField[PromotionRule, time.Time]
+	UpdatedAt   orm.ModelField[PromotionRule, time.Time]
+}{
+	Id:          orm.NewModelField[PromotionRule, int64]("id", "promotion_rules"),
+	PromotionId: orm.NewModelField[PromotionRule, int64]("promotion_id", "promotion_rules"),
+	RuleType:    orm.NewModelField[PromotionRule, string]("rule_type", "promotion_rules"),
+	Field:       orm.NewModelField[PromotionRule, string]("field", "promotion_rules"),
+	Operator:    orm.NewModelField[PromotionRule, string]("operator", "promotion_rules"),
+	Value:       orm.NewModelField[PromotionRule, string]("value", "promotion_rules"),
+	LogicType:   orm.NewModelField[PromotionRule, string]("logic_type", "promotion_rules"),
+	SortOrder:   orm.NewModelField[PromotionRule, int32]("sort_order", "promotion_rules"),
+	CreatedAt:   orm.NewModelField[PromotionRule, time.Time]("created_at", "promotion_rules"),
+	UpdatedAt:   orm.NewModelField[PromotionRule, time.Time]("updated_at", "promotion_rules"),
 }
 
-var PromotionRuleFieldsInstance = PromotionRuleFields{
-	Id:          orm.NewField[int64]("id", "promotion_rules"),
-	PromotionId: orm.NewField[int64]("promotion_id", "promotion_rules"),
-	RuleType:    orm.NewField[string]("rule_type", "promotion_rules"),
-	Field:       orm.NewField[string]("field", "promotion_rules"),
-	Operator:    orm.NewField[string]("operator", "promotion_rules"),
-	Value:       orm.NewField[string]("value", "promotion_rules"),
-	LogicType:   orm.NewField[string]("logic_type", "promotion_rules"),
-	SortOrder:   orm.NewField[int32]("sort_order", "promotion_rules"),
-	CreatedAt:   orm.NewField[time.Time]("created_at", "promotion_rules"),
-	UpdatedAt:   orm.NewField[time.Time]("updated_at", "promotion_rules"),
-}
+// Deprecated: use PromotionRuleFields. Removed in the next release.
+var PromotionRuleFieldsInstance = PromotionRuleFields
 
 // BannerGenerated struct definition
 type BannerGenerated struct {
@@ -172,42 +174,43 @@ func (m *Banner) Validate() error {
 // Uses generic orm.Manager[Banner] and orm.BaseQuerySet[Banner]
 var BannerObjects = orm.MustNewManager[Banner]("banners")
 
-// BannerFields provides type-safe field access for Banner
-type BannerFields struct {
-	Id          orm.Field[int64]
-	Title       orm.Field[string]
-	Description orm.Field[string]
-	ImageUrl    orm.Field[string]
-	LinkUrl     orm.Field[string]
-	Placement   orm.Field[string]
-	StartDate   orm.Field[time.Time]
-	EndDate     orm.Field[time.Time]
-	IsActive    orm.Field[bool]
-	SortOrder   orm.Field[int32]
-	ClickCount  orm.Field[int32]
-	ViewCount   orm.Field[int32]
-	TargetGroup orm.Field[string]
-	CreatedAt   orm.Field[time.Time]
-	UpdatedAt   orm.Field[time.Time]
+// BannerFields provides type-safe, model-bound field references for Banner.
+var BannerFields = struct {
+	Id          orm.ModelField[Banner, int64]
+	Title       orm.ModelField[Banner, string]
+	Description orm.ModelField[Banner, string]
+	ImageUrl    orm.ModelField[Banner, string]
+	LinkUrl     orm.ModelField[Banner, string]
+	Placement   orm.ModelField[Banner, string]
+	StartDate   orm.ModelField[Banner, time.Time]
+	EndDate     orm.ModelField[Banner, time.Time]
+	IsActive    orm.ModelField[Banner, bool]
+	SortOrder   orm.ModelField[Banner, int32]
+	ClickCount  orm.ModelField[Banner, int32]
+	ViewCount   orm.ModelField[Banner, int32]
+	TargetGroup orm.ModelField[Banner, string]
+	CreatedAt   orm.ModelField[Banner, time.Time]
+	UpdatedAt   orm.ModelField[Banner, time.Time]
+}{
+	Id:          orm.NewModelField[Banner, int64]("id", "banners"),
+	Title:       orm.NewModelField[Banner, string]("title", "banners"),
+	Description: orm.NewModelField[Banner, string]("description", "banners"),
+	ImageUrl:    orm.NewModelField[Banner, string]("image_url", "banners"),
+	LinkUrl:     orm.NewModelField[Banner, string]("link_url", "banners"),
+	Placement:   orm.NewModelField[Banner, string]("placement", "banners"),
+	StartDate:   orm.NewModelField[Banner, time.Time]("start_date", "banners"),
+	EndDate:     orm.NewModelField[Banner, time.Time]("end_date", "banners"),
+	IsActive:    orm.NewModelField[Banner, bool]("is_active", "banners"),
+	SortOrder:   orm.NewModelField[Banner, int32]("sort_order", "banners"),
+	ClickCount:  orm.NewModelField[Banner, int32]("click_count", "banners"),
+	ViewCount:   orm.NewModelField[Banner, int32]("view_count", "banners"),
+	TargetGroup: orm.NewModelField[Banner, string]("target_group", "banners"),
+	CreatedAt:   orm.NewModelField[Banner, time.Time]("created_at", "banners"),
+	UpdatedAt:   orm.NewModelField[Banner, time.Time]("updated_at", "banners"),
 }
 
-var BannerFieldsInstance = BannerFields{
-	Id:          orm.NewField[int64]("id", "banners"),
-	Title:       orm.NewField[string]("title", "banners"),
-	Description: orm.NewField[string]("description", "banners"),
-	ImageUrl:    orm.NewField[string]("image_url", "banners"),
-	LinkUrl:     orm.NewField[string]("link_url", "banners"),
-	Placement:   orm.NewField[string]("placement", "banners"),
-	StartDate:   orm.NewField[time.Time]("start_date", "banners"),
-	EndDate:     orm.NewField[time.Time]("end_date", "banners"),
-	IsActive:    orm.NewField[bool]("is_active", "banners"),
-	SortOrder:   orm.NewField[int32]("sort_order", "banners"),
-	ClickCount:  orm.NewField[int32]("click_count", "banners"),
-	ViewCount:   orm.NewField[int32]("view_count", "banners"),
-	TargetGroup: orm.NewField[string]("target_group", "banners"),
-	CreatedAt:   orm.NewField[time.Time]("created_at", "banners"),
-	UpdatedAt:   orm.NewField[time.Time]("updated_at", "banners"),
-}
+// Deprecated: use BannerFields. Removed in the next release.
+var BannerFieldsInstance = BannerFields
 
 // NewsletterSubscriptionGenerated struct definition
 type NewsletterSubscriptionGenerated struct {
@@ -237,38 +240,39 @@ func (m *NewsletterSubscription) Validate() error {
 // Uses generic orm.Manager[NewsletterSubscription] and orm.BaseQuerySet[NewsletterSubscription]
 var NewsletterSubscriptionObjects = orm.MustNewManager[NewsletterSubscription]("newsletter_subscriptions")
 
-// NewsletterSubscriptionFields provides type-safe field access for NewsletterSubscription
-type NewsletterSubscriptionFields struct {
-	Id             orm.Field[int64]
-	Email          orm.Field[string]
-	FirstName      orm.Field[string]
-	LastName       orm.Field[string]
-	CustomerId     orm.Field[int64]
-	Status         orm.Field[string]
-	Source         orm.Field[string]
-	IpAddress      orm.Field[string]
-	ConfirmedAt    orm.Field[time.Time]
-	UnsubscribedAt orm.Field[time.Time]
-	Preferences    orm.Field[string]
-	CreatedAt      orm.Field[time.Time]
-	UpdatedAt      orm.Field[time.Time]
+// NewsletterSubscriptionFields provides type-safe, model-bound field references for NewsletterSubscription.
+var NewsletterSubscriptionFields = struct {
+	Id             orm.ModelField[NewsletterSubscription, int64]
+	Email          orm.ModelField[NewsletterSubscription, string]
+	FirstName      orm.ModelField[NewsletterSubscription, string]
+	LastName       orm.ModelField[NewsletterSubscription, string]
+	CustomerId     orm.ModelField[NewsletterSubscription, int64]
+	Status         orm.ModelField[NewsletterSubscription, string]
+	Source         orm.ModelField[NewsletterSubscription, string]
+	IpAddress      orm.ModelField[NewsletterSubscription, string]
+	ConfirmedAt    orm.ModelField[NewsletterSubscription, time.Time]
+	UnsubscribedAt orm.ModelField[NewsletterSubscription, time.Time]
+	Preferences    orm.ModelField[NewsletterSubscription, string]
+	CreatedAt      orm.ModelField[NewsletterSubscription, time.Time]
+	UpdatedAt      orm.ModelField[NewsletterSubscription, time.Time]
+}{
+	Id:             orm.NewModelField[NewsletterSubscription, int64]("id", "newsletter_subscriptions"),
+	Email:          orm.NewModelField[NewsletterSubscription, string]("email", "newsletter_subscriptions"),
+	FirstName:      orm.NewModelField[NewsletterSubscription, string]("first_name", "newsletter_subscriptions"),
+	LastName:       orm.NewModelField[NewsletterSubscription, string]("last_name", "newsletter_subscriptions"),
+	CustomerId:     orm.NewModelField[NewsletterSubscription, int64]("customer_id", "newsletter_subscriptions"),
+	Status:         orm.NewModelField[NewsletterSubscription, string]("status", "newsletter_subscriptions"),
+	Source:         orm.NewModelField[NewsletterSubscription, string]("source", "newsletter_subscriptions"),
+	IpAddress:      orm.NewModelField[NewsletterSubscription, string]("ip_address", "newsletter_subscriptions"),
+	ConfirmedAt:    orm.NewModelField[NewsletterSubscription, time.Time]("confirmed_at", "newsletter_subscriptions"),
+	UnsubscribedAt: orm.NewModelField[NewsletterSubscription, time.Time]("unsubscribed_at", "newsletter_subscriptions"),
+	Preferences:    orm.NewModelField[NewsletterSubscription, string]("preferences", "newsletter_subscriptions"),
+	CreatedAt:      orm.NewModelField[NewsletterSubscription, time.Time]("created_at", "newsletter_subscriptions"),
+	UpdatedAt:      orm.NewModelField[NewsletterSubscription, time.Time]("updated_at", "newsletter_subscriptions"),
 }
 
-var NewsletterSubscriptionFieldsInstance = NewsletterSubscriptionFields{
-	Id:             orm.NewField[int64]("id", "newsletter_subscriptions"),
-	Email:          orm.NewField[string]("email", "newsletter_subscriptions"),
-	FirstName:      orm.NewField[string]("first_name", "newsletter_subscriptions"),
-	LastName:       orm.NewField[string]("last_name", "newsletter_subscriptions"),
-	CustomerId:     orm.NewField[int64]("customer_id", "newsletter_subscriptions"),
-	Status:         orm.NewField[string]("status", "newsletter_subscriptions"),
-	Source:         orm.NewField[string]("source", "newsletter_subscriptions"),
-	IpAddress:      orm.NewField[string]("ip_address", "newsletter_subscriptions"),
-	ConfirmedAt:    orm.NewField[time.Time]("confirmed_at", "newsletter_subscriptions"),
-	UnsubscribedAt: orm.NewField[time.Time]("unsubscribed_at", "newsletter_subscriptions"),
-	Preferences:    orm.NewField[string]("preferences", "newsletter_subscriptions"),
-	CreatedAt:      orm.NewField[time.Time]("created_at", "newsletter_subscriptions"),
-	UpdatedAt:      orm.NewField[time.Time]("updated_at", "newsletter_subscriptions"),
-}
+// Deprecated: use NewsletterSubscriptionFields. Removed in the next release.
+var NewsletterSubscriptionFieldsInstance = NewsletterSubscriptionFields
 
 // PromotionUsageGenerated struct definition
 type PromotionUsageGenerated struct {
@@ -292,23 +296,24 @@ func (m *PromotionUsage) Validate() error {
 // Uses generic orm.Manager[PromotionUsage] and orm.BaseQuerySet[PromotionUsage]
 var PromotionUsageObjects = orm.MustNewManager[PromotionUsage]("promotion_usages")
 
-// PromotionUsageFields provides type-safe field access for PromotionUsage
-type PromotionUsageFields struct {
-	Id             orm.Field[int64]
-	PromotionId    orm.Field[int64]
-	CustomerId     orm.Field[int64]
-	OrderId        orm.Field[int64]
-	UsedAt         orm.Field[time.Time]
-	DiscountAmount orm.Field[float64]
-	CreatedAt      orm.Field[time.Time]
+// PromotionUsageFields provides type-safe, model-bound field references for PromotionUsage.
+var PromotionUsageFields = struct {
+	Id             orm.ModelField[PromotionUsage, int64]
+	PromotionId    orm.ModelField[PromotionUsage, int64]
+	CustomerId     orm.ModelField[PromotionUsage, int64]
+	OrderId        orm.ModelField[PromotionUsage, int64]
+	UsedAt         orm.ModelField[PromotionUsage, time.Time]
+	DiscountAmount orm.ModelField[PromotionUsage, float64]
+	CreatedAt      orm.ModelField[PromotionUsage, time.Time]
+}{
+	Id:             orm.NewModelField[PromotionUsage, int64]("id", "promotion_usages"),
+	PromotionId:    orm.NewModelField[PromotionUsage, int64]("promotion_id", "promotion_usages"),
+	CustomerId:     orm.NewModelField[PromotionUsage, int64]("customer_id", "promotion_usages"),
+	OrderId:        orm.NewModelField[PromotionUsage, int64]("order_id", "promotion_usages"),
+	UsedAt:         orm.NewModelField[PromotionUsage, time.Time]("used_at", "promotion_usages"),
+	DiscountAmount: orm.NewModelField[PromotionUsage, float64]("discount_amount", "promotion_usages"),
+	CreatedAt:      orm.NewModelField[PromotionUsage, time.Time]("created_at", "promotion_usages"),
 }
 
-var PromotionUsageFieldsInstance = PromotionUsageFields{
-	Id:             orm.NewField[int64]("id", "promotion_usages"),
-	PromotionId:    orm.NewField[int64]("promotion_id", "promotion_usages"),
-	CustomerId:     orm.NewField[int64]("customer_id", "promotion_usages"),
-	OrderId:        orm.NewField[int64]("order_id", "promotion_usages"),
-	UsedAt:         orm.NewField[time.Time]("used_at", "promotion_usages"),
-	DiscountAmount: orm.NewField[float64]("discount_amount", "promotion_usages"),
-	CreatedAt:      orm.NewField[time.Time]("created_at", "promotion_usages"),
-}
+// Deprecated: use PromotionUsageFields. Removed in the next release.
+var PromotionUsageFieldsInstance = PromotionUsageFields

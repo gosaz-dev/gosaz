@@ -104,7 +104,7 @@ saz makemigrations
 saz migrate up
 ```
 
-`saz generate` writes `app/catalog/gen.go`, which holds the generated structs, the `CategoryObjects` and `ProductObjects` managers, and the typed query fields `CategoryFieldsInstance` and `ProductFieldsInstance`. It overwrites `gen.go` on every run.
+`saz generate` writes `app/catalog/gen.go`, which holds the generated structs, the `CategoryObjects` and `ProductObjects` managers, and the typed query fields `CategoryFields` and `ProductFields`. It overwrites `gen.go` on every run.
 
 With `--api` it also creates `app/catalog/api.go` with serializers, viewsets and `RegisterAPIRoutes`. That file is yours to edit: later runs leave it alone.
 
@@ -115,7 +115,7 @@ With `--api` it also creates `app/catalog/api.go` with serializers, viewsets and
 The generated fields check value types at compile time:
 
 ```go
-f := catalog.ProductFieldsInstance
+f := catalog.ProductFields
 
 qs, err := catalog.ProductObjects.Filter(
 	orm.And(
@@ -164,31 +164,31 @@ import "github.com/gosaz-dev/gosaz/admin"
 
 func RegisterAdmin() error {
 	if _, err := admin.Register(&admin.Config[Category]{
-		ListDisplay: []admin.Field{
-			CategoryFieldsInstance.Name,
-			CategoryFieldsInstance.Slug,
+		ListDisplay: []admin.FieldOf[Category]{
+			CategoryFields.Name,
+			CategoryFields.Slug,
 		},
-		SearchFields: []admin.Field{
-			CategoryFieldsInstance.Name,
-			CategoryFieldsInstance.Slug,
+		SearchFields: []admin.FieldOf[Category]{
+			CategoryFields.Name,
+			CategoryFields.Slug,
 		},
 	}); err != nil {
 		return err
 	}
 
 	if _, err := admin.Register(&admin.Config[Product]{
-		ListDisplay: []admin.Field{
-			ProductFieldsInstance.Sku,
-			ProductFieldsInstance.Name,
-			ProductFieldsInstance.Price,
-			ProductFieldsInstance.IsActive,
+		ListDisplay: []admin.FieldOf[Product]{
+			ProductFields.Sku,
+			ProductFields.Name,
+			ProductFields.Price,
+			ProductFields.IsActive,
 		},
-		ListFilter: []admin.Field{
-			ProductFieldsInstance.IsActive,
+		ListFilter: []admin.FieldOf[Product]{
+			ProductFields.IsActive,
 		},
-		SearchFields: []admin.Field{
-			ProductFieldsInstance.Sku,
-			ProductFieldsInstance.Name,
+		SearchFields: []admin.FieldOf[Product]{
+			ProductFields.Sku,
+			ProductFields.Name,
 		},
 	}); err != nil {
 		return err

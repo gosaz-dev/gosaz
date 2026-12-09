@@ -79,8 +79,7 @@ type Config[T any] = core.Config[T]
 type Action[T any] = core.Action[T]
 type Filter[T any] = core.Filter[T]
 type Plugin = core.Plugin
-type Field = core.Field
-type Method = core.Method
+type FieldOf[T any] = core.FieldOf[T]
 type Fieldset[T any] = core.Fieldset[T]
 type Admin[T any] = core.Admin[T]
 type InlineRelationConfig = core.InlineRelationConfig
@@ -106,12 +105,30 @@ const (
 )
 
 // NewFieldset creates a new fieldset for admin forms.
-func NewFieldset[T any](name string, fields ...string) core.Fieldset[T] {
+func NewFieldset[T any](name string, fields ...core.FieldOf[T]) core.Fieldset[T] {
 	return core.NewFieldset[T](name, fields...)
 }
 
-// Computed creates a safe reference to a method or computed field
-var Computed = core.Computed
+// Name creates a dynamic field or relation reference for model T.
+// Names are validated against T's schema at Register time.
+func Name[T any](name string) core.FieldOf[T] {
+	return core.Name[T](name)
+}
+
+// Computed creates a safe reference to a method or computed field on model T.
+func Computed[T any](name string) core.FieldOf[T] {
+	return core.Computed[T](name)
+}
+
+// Desc returns a descending ordering reference whose Path is "-" + f.Path().
+func Desc[T any](f core.FieldOf[T]) core.FieldOf[T] {
+	return core.Desc(f)
+}
+
+// Paths extracts the field paths from refs, preserving order.
+func Paths[T any](refs []core.FieldOf[T]) []string {
+	return core.Paths(refs)
+}
 
 // NewAction creates a new admin action.
 func NewAction[T any](name, label string, handler func(ctx context.Context, instances []*T) error) core.Action[T] {

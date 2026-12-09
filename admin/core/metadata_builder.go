@@ -19,11 +19,11 @@ func buildMetadata[T any](s schema.Schema, config *Config[T], name string) (*Met
 	if err != nil {
 		return nil, err
 	}
-	markConfiguredReadOnly(fieldsMetadata, config.ReadOnlyFields)
+	markConfiguredReadOnly(fieldsMetadata, Paths(config.ReadOnlyFields))
 
 	// Build relations metadata
 	relationsMetadata := buildRelationsMetadata(s, config)
-	configureRelationWidgets(fieldsMetadata, relationsMetadata, config.RawIDFields, config.AutocompleteFields)
+	configureRelationWidgets(fieldsMetadata, relationsMetadata, Paths(config.RawIDFields), Paths(config.AutocompleteFields))
 
 	// Build actions metadata
 	actionsMetadata := buildActionsMetadata(config)
@@ -32,26 +32,25 @@ func buildMetadata[T any](s schema.Schema, config *Config[T], name string) (*Met
 	filtersMetadata := buildFiltersMetadata(s, config)
 
 	// Build fieldsets metadata
-	formFields := selectFormFields(fieldsMetadata, config.Fields, config.Exclude)
+	formFields := selectFormFields(fieldsMetadata, Paths(config.Fields), Paths(config.Exclude))
 	fieldsetsMetadata := buildFieldsetsMetadata(s, config, formFields)
 
 	// Determine list display
-	listDisplay := config.ListDisplay
-	if len(listDisplay) == 0 {
-		listDisplay = toFieldSlice(inferListDisplay(fieldsMetadata))
+	display := Paths(config.ListDisplay)
+	if len(display) == 0 {
+		display = inferListDisplay(fieldsMetadata)
 	}
 
-	display := toStringSlice(listDisplay)
 	var links []string
 	if config.ListDisplayLinks != nil {
 		// Keep configured links by name so a saved view can reorder its columns.
-		links = toStringSlice(config.ListDisplayLinks)
+		links = nonNilPaths(config.ListDisplayLinks)
 	}
 
 	// Determine search fields
-	searchFields := config.SearchFields
+	searchFields := Paths(config.SearchFields)
 	if len(searchFields) == 0 {
-		searchFields = toFieldSlice(inferSearchFields(fieldsMetadata))
+		searchFields = inferSearchFields(fieldsMetadata)
 	}
 
 	group := config.Group
@@ -81,9 +80,9 @@ func buildMetadata[T any](s schema.Schema, config *Config[T], name string) (*Met
 		ListDisplay:       display,
 		ListDisplayLinks:  links,
 		SortableBy:        sortable,
-		ListFilter:        toStringSlice(config.ListFilter),
-		SearchFields:      toStringSlice(searchFields),
-		Ordering:          toStringSlice(config.Ordering),
+		ListFilter:        nonNilPaths(config.ListFilter),
+		SearchFields:      searchFields,
+		Ordering:          nonNilPaths(config.Ordering),
 		Pagination: PaginationConfig{
 			PageSize:    config.ListPerPage,
 			MaxPageSize: config.ListMaxShowAll,
@@ -288,7 +287,7 @@ func buildFieldsetsMetadata[T any](
 	result := make([]FieldsetMetadata, 0, len(configured))
 	for _, fs := range configured {
 		filtered := make([]string, 0, len(fs.Fields))
-		for _, name := range fs.Fields {
+		for _, name := range Paths(fs.Fields) {
 			if !visibleFields[name] || disallowed[strings.ToLower(name)] {
 				continue
 			}
@@ -321,8 +320,8 @@ func buildDisallowedFieldsetNames[T any](s schema.Schema, config *Config[T]) map
 	}
 
 	if config != nil {
-		addNames(config.Exclude...)
-		addNames(config.OperationOnlyFields...)
+		addNames(Paths(config.Exclude)...)
+		addNames(Paths(config.OperationOnlyFields)...)
 	}
 
 	if s != nil {
@@ -461,9 +460,7 @@ func buildFiltersMetadata[T any](s schema.Schema, config *Config[T]) []FilterMet
 	}
 
 	result := make([]FilterMetadata, 0, len(config.ListFilter))
-	for _, filterField := range config.ListFilter {
-		filterName := filterField.Path()
-
+	for _, filterName := range Paths(config.ListFilter) {
 		field, ok := fieldMap[filterName]
 		if !ok {
 			continue
@@ -691,23 +688,9 @@ func humanizeFieldLabel(name string) string {
 	return strings.Join(parts, " ")
 }
 
-// toStringSlice converts a slice of Field to a slice of strings
-func toStringSlice(input []Field) []string {
-	if len(input) == 0 {
-		return []string{}
+func nonNilPaths[T any](refs []FieldOf[T]) []string {
+	if p := Paths(refs); p != nil {
+		return p
 	}
-	result := make([]string, len(input))
-	for i, v := range input {
-		result[i] = v.Path()
-	}
-	return result
-}
-
-// toFieldSlice converts a string slice to a Field slice
-func toFieldSlice(input []string) []Field {
-	result := make([]Field, len(input))
-	for i, v := range input {
-		result[i] = Computed(v)
-	}
-	return result
+	return []string{}
 }

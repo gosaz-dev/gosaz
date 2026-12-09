@@ -13,44 +13,44 @@ func RegisterAdmin(ctx context.Context) {
 	// Cart admin
 	admin.Register(&admin.Config[Cart]{
 		Icon: "ShoppingCart",
-		ListDisplay: []admin.Field{
-			CartFieldsInstance.Id,
-			CartFieldsInstance.CustomerId,
-			CartFieldsInstance.GuestEmail,
-			CartFieldsInstance.Total,
-			CartFieldsInstance.Status,
-			CartFieldsInstance.IsAbandoned,
-			CartFieldsInstance.LastActivityAt,
-			CartFieldsInstance.CreatedAt,
+		ListDisplay: []admin.FieldOf[Cart]{
+			CartFields.Id,
+			CartFields.CustomerId,
+			CartFields.GuestEmail,
+			CartFields.Total,
+			CartFields.Status,
+			CartFields.IsAbandoned,
+			CartFields.LastActivityAt,
+			CartFields.CreatedAt,
 		},
-		ListFilter: []admin.Field{
-			CartFieldsInstance.Status,
-			CartFieldsInstance.IsAbandoned,
+		ListFilter: []admin.FieldOf[Cart]{
+			CartFields.Status,
+			CartFields.IsAbandoned,
 		},
-		SearchFields: []admin.Field{
-			CartFieldsInstance.GuestEmail,
-			CartFieldsInstance.CustomerId,
+		SearchFields: []admin.FieldOf[Cart]{
+			CartFields.GuestEmail,
+			CartFields.CustomerId,
 		},
 		Fieldsets: []admin.Fieldset[Cart]{
 			{
 				Name:   "Cart Information",
-				Fields: []string{"customer_id", "session_id", "guest_email"},
+				Fields: []admin.FieldOf[Cart]{CartFields.CustomerId, CartFields.SessionId, CartFields.GuestEmail},
 			},
 			{
 				Name:   "Pricing",
-				Fields: []string{"subtotal", "discount_amount", "tax_amount", "shipping_amount", "total"},
+				Fields: []admin.FieldOf[Cart]{CartFields.Subtotal, CartFields.DiscountAmount, CartFields.TaxAmount, CartFields.ShippingAmount, CartFields.Total},
 			},
 			{
 				Name:   "Coupon",
-				Fields: []string{"coupon_id", "coupon_code"},
+				Fields: []admin.FieldOf[Cart]{CartFields.CouponId, CartFields.CouponCode},
 			},
 			{
 				Name:   "Status",
-				Fields: []string{"status", "is_abandoned"},
+				Fields: []admin.FieldOf[Cart]{CartFields.Status, CartFields.IsAbandoned},
 			},
 			{
 				Name:   "Timestamps",
-				Fields: []string{"created_at", "updated_at", "last_activity_at", "converted_at"},
+				Fields: []admin.FieldOf[Cart]{CartFields.CreatedAt, CartFields.UpdatedAt, CartFields.LastActivityAt, CartFields.ConvertedAt},
 			},
 		},
 		InlineRelations: map[string]admin.InlineRelationConfig{
@@ -62,8 +62,8 @@ func RegisterAdmin(ctx context.Context) {
 				InlineConfig: admin.InlineConfig{
 					ListDisplay: []string{"product_name", "quantity", "unit_price", "total"},
 					Fieldsets: []admin.Fieldset[CartItem]{
-						{Name: "Product", Fields: []string{"product_id", "variant_id", "product_name", "variant_name"}},
-						{Name: "Pricing", Fields: []string{"quantity", "unit_price", "discount_amount", "tax_amount", "total"}},
+						{Name: "Product", Fields: []admin.FieldOf[CartItem]{CartItemFields.ProductId, CartItemFields.VariantId, CartItemFields.ProductName, CartItemFields.VariantName}},
+						{Name: "Pricing", Fields: []admin.FieldOf[CartItem]{CartItemFields.Quantity, CartItemFields.UnitPrice, CartItemFields.DiscountAmount, CartItemFields.TaxAmount, CartItemFields.Total}},
 					},
 				},
 			},
@@ -71,7 +71,7 @@ func RegisterAdmin(ctx context.Context) {
 		HistoryManager: &admin.HistoryManager{
 			TrackFields: []string{"status", "is_abandoned", "total"},
 		},
-		ReadOnlyFields: []string{"created_at", "updated_at", "converted_at"},
+		ReadOnlyFields: []admin.FieldOf[Cart]{CartFields.CreatedAt, CartFields.UpdatedAt, CartFields.ConvertedAt},
 		HasAddPermission: func(ctx context.Context, admin *admin.Admin[Cart], user interface{}) bool {
 			return true // Authenticated users can add cart
 		},
@@ -145,40 +145,40 @@ func RegisterAdmin(ctx context.Context) {
 	// CartItem admin
 	admin.Register(&admin.Config[CartItem]{
 		Icon: "ShoppingBag",
-		ListDisplay: []admin.Field{
-			CartItemFieldsInstance.CartId,
-			CartItemFieldsInstance.ProductName,
-			CartItemFieldsInstance.VariantName,
-			CartItemFieldsInstance.Quantity,
-			CartItemFieldsInstance.UnitPrice,
-			CartItemFieldsInstance.Total,
+		ListDisplay: []admin.FieldOf[CartItem]{
+			CartItemFields.CartId,
+			CartItemFields.ProductName,
+			CartItemFields.VariantName,
+			CartItemFields.Quantity,
+			CartItemFields.UnitPrice,
+			CartItemFields.Total,
 		},
-		ListFilter: []admin.Field{
-			CartItemFieldsInstance.CartId,
-			CartItemFieldsInstance.ProductId,
+		ListFilter: []admin.FieldOf[CartItem]{
+			CartItemFields.CartId,
+			CartItemFields.ProductId,
 		},
 		Fieldsets: []admin.Fieldset[CartItem]{
 			{
 				Name:   "Item",
-				Fields: []string{"cart_id", "product_id", "variant_id"},
+				Fields: []admin.FieldOf[CartItem]{CartItemFields.CartId, CartItemFields.ProductId, CartItemFields.VariantId},
 			},
 			{
 				Name:   "Product Snapshot",
-				Fields: []string{"product_name", "variant_name", "image_url"},
+				Fields: []admin.FieldOf[CartItem]{CartItemFields.ProductName, CartItemFields.VariantName, CartItemFields.ImageUrl},
 			},
 			{
 				Name:   "Pricing",
-				Fields: []string{"quantity", "unit_price", "discount_amount", "tax_amount", "total"},
+				Fields: []admin.FieldOf[CartItem]{CartItemFields.Quantity, CartItemFields.UnitPrice, CartItemFields.DiscountAmount, CartItemFields.TaxAmount, CartItemFields.Total},
 			},
 			{
 				Name:   "Timestamps",
-				Fields: []string{"created_at", "updated_at"},
+				Fields: []admin.FieldOf[CartItem]{CartItemFields.CreatedAt, CartItemFields.UpdatedAt},
 			},
 		},
 		HistoryManager: &admin.HistoryManager{
 			TrackFields: []string{"quantity", "unit_price", "discount_amount"},
 		},
-		ReadOnlyFields: []string{"created_at", "updated_at", "total"},
+		ReadOnlyFields: []admin.FieldOf[CartItem]{CartItemFields.CreatedAt, CartItemFields.UpdatedAt, CartItemFields.Total},
 		HasAddPermission: func(ctx context.Context, admin *admin.Admin[CartItem], user interface{}) bool {
 			return true // Authenticated users can add cartitem
 		},
@@ -224,70 +224,70 @@ func RegisterAdmin(ctx context.Context) {
 	// Order admin
 	admin.Register(&admin.Config[Order]{
 		Icon: "ClipboardList",
-		ListDisplay: []admin.Field{
-			OrderFieldsInstance.OrderNumber,
-			OrderFieldsInstance.CustomerEmail,
-			OrderFieldsInstance.Total,
-			OrderFieldsInstance.Status,
-			OrderFieldsInstance.PaymentStatus,
-			OrderFieldsInstance.FulfillmentStatus,
-			OrderFieldsInstance.CreatedAt,
+		ListDisplay: []admin.FieldOf[Order]{
+			OrderFields.OrderNumber,
+			OrderFields.CustomerEmail,
+			OrderFields.Total,
+			OrderFields.Status,
+			OrderFields.PaymentStatus,
+			OrderFields.FulfillmentStatus,
+			OrderFields.CreatedAt,
 		},
-		ListFilter: []admin.Field{
-			OrderFieldsInstance.Status,
-			OrderFieldsInstance.PaymentStatus,
-			OrderFieldsInstance.FulfillmentStatus,
+		ListFilter: []admin.FieldOf[Order]{
+			OrderFields.Status,
+			OrderFields.PaymentStatus,
+			OrderFields.FulfillmentStatus,
 		},
-		SearchFields: []admin.Field{
-			OrderFieldsInstance.OrderNumber,
-			OrderFieldsInstance.CustomerEmail,
-			OrderFieldsInstance.CustomerFirstName,
-			OrderFieldsInstance.CustomerLastName,
+		SearchFields: []admin.FieldOf[Order]{
+			OrderFields.OrderNumber,
+			OrderFields.CustomerEmail,
+			OrderFields.CustomerFirstName,
+			OrderFields.CustomerLastName,
 		},
 		Fieldsets: []admin.Fieldset[Order]{
 			{
 				Name:   "Order Information",
-				Fields: []string{"order_number", "customer_id", "customer_email", "customer_first_name", "customer_last_name", "customer_phone"},
+				Fields: []admin.FieldOf[Order]{OrderFields.OrderNumber, OrderFields.CustomerId, OrderFields.CustomerEmail, OrderFields.CustomerFirstName, OrderFields.CustomerLastName, OrderFields.CustomerPhone},
 			},
 			{
 				Name:   "Pricing",
-				Fields: []string{"subtotal", "discount_amount", "tax_amount", "shipping_amount", "total"},
+				Fields: []admin.FieldOf[Order]{OrderFields.Subtotal, OrderFields.DiscountAmount, OrderFields.TaxAmount, OrderFields.ShippingAmount, OrderFields.Total},
 			},
 			{
 				Name:   "Coupon",
-				Fields: []string{"coupon_id", "coupon_code", "coupon_discount"},
+				Fields: []admin.FieldOf[Order]{OrderFields.CouponId, OrderFields.CouponCode, OrderFields.CouponDiscount},
 			},
 			{
 				Name:   "Status",
-				Fields: []string{"status", "payment_status", "fulfillment_status"},
+				Fields: []admin.FieldOf[Order]{OrderFields.Status, OrderFields.PaymentStatus, OrderFields.FulfillmentStatus},
 			},
 			{
 				Name:   "Shipping Address",
-				Fields: []string{"shipping_first_name", "shipping_last_name", "shipping_company", "shipping_address_line1", "shipping_address_line2", "shipping_city", "shipping_state", "shipping_postal_code", "shipping_country_code", "shipping_phone"},
+				Fields: []admin.FieldOf[Order]{OrderFields.ShippingFirstName, OrderFields.ShippingLastName, OrderFields.ShippingCompany, OrderFields.ShippingAddressLine1, OrderFields.ShippingAddressLine2, OrderFields.ShippingCity, OrderFields.ShippingState, OrderFields.ShippingPostalCode, OrderFields.ShippingCountryCode, OrderFields.ShippingPhone},
 			},
 			{
 				Name:   "Billing Address",
-				Fields: []string{"billing_first_name", "billing_last_name", "billing_company", "billing_address_line1", "billing_address_line2", "billing_city", "billing_state", "billing_postal_code", "billing_country_code"},
+				Fields: []admin.FieldOf[Order]{OrderFields.BillingFirstName, OrderFields.BillingLastName, OrderFields.BillingCompany, OrderFields.BillingAddressLine1, OrderFields.BillingAddressLine2, OrderFields.BillingCity, OrderFields.BillingState, OrderFields.BillingPostalCode, OrderFields.BillingCountryCode},
 			},
 			{
 				Name:   "Payment",
-				Fields: []string{"payment_method", "payment_transaction_id"},
+				Fields: []admin.FieldOf[Order]{OrderFields.PaymentMethod, OrderFields.PaymentTransactionId},
 			},
 			{
 				Name:   "Shipping",
-				Fields: []string{"shipping_method", "tracking_number", "carrier"},
+				Fields: []admin.FieldOf[Order]{OrderFields.ShippingMethod, OrderFields.TrackingNumber, OrderFields.Carrier},
 			},
 			{
 				Name:   "Notes",
-				Fields: []string{"customer_notes", "admin_notes"},
+				Fields: []admin.FieldOf[Order]{OrderFields.CustomerNotes, OrderFields.AdminNotes},
 			},
 			{
 				Name:   "Technical",
-				Fields: []string{"ip_address", "user_agent"},
+				Fields: []admin.FieldOf[Order]{OrderFields.IpAddress, OrderFields.UserAgent},
 			},
 			{
 				Name:   "Timestamps",
-				Fields: []string{"created_at", "updated_at", "paid_at", "shipped_at", "delivered_at", "cancelled_at", "expires_at"},
+				Fields: []admin.FieldOf[Order]{OrderFields.CreatedAt, OrderFields.UpdatedAt, OrderFields.PaidAt, OrderFields.ShippedAt, OrderFields.DeliveredAt, OrderFields.CancelledAt, OrderFields.ExpiresAt},
 			},
 		},
 		InlineRelations: map[string]admin.InlineRelationConfig{
@@ -299,9 +299,9 @@ func RegisterAdmin(ctx context.Context) {
 				InlineConfig: admin.InlineConfig{
 					ListDisplay: []string{"product_name", "quantity", "unit_price", "total", "fulfillment_status"},
 					Fieldsets: []admin.Fieldset[OrderItem]{
-						{Name: "Product", Fields: []string{"product_id", "variant_id", "product_name", "product_sku", "variant_name", "variant_sku", "image_url"}},
-						{Name: "Pricing", Fields: []string{"quantity", "unit_price", "discount_amount", "tax_amount", "total"}},
-						{Name: "Fulfillment", Fields: []string{"quantity_fulfilled", "quantity_refunded", "fulfillment_status"}},
+						{Name: "Product", Fields: []admin.FieldOf[OrderItem]{OrderItemFields.ProductId, OrderItemFields.VariantId, OrderItemFields.ProductName, OrderItemFields.ProductSku, OrderItemFields.VariantName, OrderItemFields.VariantSku, OrderItemFields.ImageUrl}},
+						{Name: "Pricing", Fields: []admin.FieldOf[OrderItem]{OrderItemFields.Quantity, OrderItemFields.UnitPrice, OrderItemFields.DiscountAmount, OrderItemFields.TaxAmount, OrderItemFields.Total}},
+						{Name: "Fulfillment", Fields: []admin.FieldOf[OrderItem]{OrderItemFields.QuantityFulfilled, OrderItemFields.QuantityRefunded, OrderItemFields.FulfillmentStatus}},
 					},
 				},
 			},
@@ -327,7 +327,7 @@ func RegisterAdmin(ctx context.Context) {
 		HistoryManager: &admin.HistoryManager{
 			TrackFields: []string{"status", "payment_status", "fulfillment_status", "total", "admin_notes"},
 		},
-		ReadOnlyFields: []string{"created_at", "updated_at", "order_number", "paid_at", "shipped_at", "delivered_at", "cancelled_at"},
+		ReadOnlyFields: []admin.FieldOf[Order]{OrderFields.CreatedAt, OrderFields.UpdatedAt, OrderFields.OrderNumber, OrderFields.PaidAt, OrderFields.ShippedAt, OrderFields.DeliveredAt, OrderFields.CancelledAt},
 		HasAddPermission: func(ctx context.Context, admin *admin.Admin[Order], user interface{}) bool {
 			return true // Authenticated users can add order
 		},
@@ -510,52 +510,52 @@ func RegisterAdmin(ctx context.Context) {
 	// OrderItem admin
 	admin.Register(&admin.Config[OrderItem]{
 		Icon: "Package",
-		ListDisplay: []admin.Field{
-			OrderItemFieldsInstance.OrderId,
-			OrderItemFieldsInstance.ProductName,
-			OrderItemFieldsInstance.Quantity,
-			OrderItemFieldsInstance.UnitPrice,
-			OrderItemFieldsInstance.Total,
-			OrderItemFieldsInstance.FulfillmentStatus,
+		ListDisplay: []admin.FieldOf[OrderItem]{
+			OrderItemFields.OrderId,
+			OrderItemFields.ProductName,
+			OrderItemFields.Quantity,
+			OrderItemFields.UnitPrice,
+			OrderItemFields.Total,
+			OrderItemFields.FulfillmentStatus,
 		},
-		ListFilter: []admin.Field{
-			OrderItemFieldsInstance.OrderId,
-			OrderItemFieldsInstance.FulfillmentStatus,
+		ListFilter: []admin.FieldOf[OrderItem]{
+			OrderItemFields.OrderId,
+			OrderItemFields.FulfillmentStatus,
 		},
-		SearchFields: []admin.Field{
-			OrderItemFieldsInstance.ProductName,
-			OrderItemFieldsInstance.ProductSku,
+		SearchFields: []admin.FieldOf[OrderItem]{
+			OrderItemFields.ProductName,
+			OrderItemFields.ProductSku,
 		},
 		Fieldsets: []admin.Fieldset[OrderItem]{
 			{
 				Name:   "Order Reference",
-				Fields: []string{"order_id"},
+				Fields: []admin.FieldOf[OrderItem]{OrderItemFields.OrderId},
 			},
 			{
 				Name:   "Product Information",
-				Fields: []string{"product_id", "variant_id", "product_name", "product_sku", "variant_name", "variant_sku", "image_url"},
+				Fields: []admin.FieldOf[OrderItem]{OrderItemFields.ProductId, OrderItemFields.VariantId, OrderItemFields.ProductName, OrderItemFields.ProductSku, OrderItemFields.VariantName, OrderItemFields.VariantSku, OrderItemFields.ImageUrl},
 			},
 			{
 				Name:   "Pricing",
-				Fields: []string{"quantity", "unit_price", "discount_amount", "tax_amount", "total"},
+				Fields: []admin.FieldOf[OrderItem]{OrderItemFields.Quantity, OrderItemFields.UnitPrice, OrderItemFields.DiscountAmount, OrderItemFields.TaxAmount, OrderItemFields.Total},
 			},
 			{
 				Name:   "Fulfillment",
-				Fields: []string{"quantity_fulfilled", "quantity_refunded", "fulfillment_status"},
+				Fields: []admin.FieldOf[OrderItem]{OrderItemFields.QuantityFulfilled, OrderItemFields.QuantityRefunded, OrderItemFields.FulfillmentStatus},
 			},
 			{
 				Name:   "Shipping",
-				Fields: []string{"weight"},
+				Fields: []admin.FieldOf[OrderItem]{OrderItemFields.Weight},
 			},
 			{
 				Name:   "Timestamps",
-				Fields: []string{"created_at", "updated_at"},
+				Fields: []admin.FieldOf[OrderItem]{OrderItemFields.CreatedAt, OrderItemFields.UpdatedAt},
 			},
 		},
 		HistoryManager: &admin.HistoryManager{
 			TrackFields: []string{"fulfillment_status", "quantity_fulfilled"},
 		},
-		ReadOnlyFields: []string{"created_at", "updated_at", "total"},
+		ReadOnlyFields: []admin.FieldOf[OrderItem]{OrderItemFields.CreatedAt, OrderItemFields.UpdatedAt, OrderItemFields.Total},
 		HasAddPermission: func(ctx context.Context, admin *admin.Admin[OrderItem], user interface{}) bool {
 			return true // Authenticated users can add orderitem
 		},
@@ -628,52 +628,52 @@ func RegisterAdmin(ctx context.Context) {
 	// Payment admin
 	admin.Register(&admin.Config[Payment]{
 		Icon: "CreditCard",
-		ListDisplay: []admin.Field{
-			PaymentFieldsInstance.OrderId,
-			PaymentFieldsInstance.Amount,
-			PaymentFieldsInstance.Currency,
-			PaymentFieldsInstance.PaymentMethod,
-			PaymentFieldsInstance.Status,
-			PaymentFieldsInstance.TransactionId,
+		ListDisplay: []admin.FieldOf[Payment]{
+			PaymentFields.OrderId,
+			PaymentFields.Amount,
+			PaymentFields.Currency,
+			PaymentFields.PaymentMethod,
+			PaymentFields.Status,
+			PaymentFields.TransactionId,
 		},
-		ListFilter: []admin.Field{
-			PaymentFieldsInstance.Status,
-			PaymentFieldsInstance.PaymentMethod,
+		ListFilter: []admin.FieldOf[Payment]{
+			PaymentFields.Status,
+			PaymentFields.PaymentMethod,
 		},
-		SearchFields: []admin.Field{
-			PaymentFieldsInstance.TransactionId,
-			PaymentFieldsInstance.OrderId,
+		SearchFields: []admin.FieldOf[Payment]{
+			PaymentFields.TransactionId,
+			PaymentFields.OrderId,
 		},
 		Fieldsets: []admin.Fieldset[Payment]{
 			{
 				Name:   "Transaction",
-				Fields: []string{"order_id", "transaction_id"},
+				Fields: []admin.FieldOf[Payment]{PaymentFields.OrderId, PaymentFields.TransactionId},
 			},
 			{
 				Name:   "Amount",
-				Fields: []string{"amount", "currency"},
+				Fields: []admin.FieldOf[Payment]{PaymentFields.Amount, PaymentFields.Currency},
 			},
 			{
 				Name:   "Payment Method",
-				Fields: []string{"payment_method", "payment_gateway", "card_last4", "card_brand"},
+				Fields: []admin.FieldOf[Payment]{PaymentFields.PaymentMethod, PaymentFields.PaymentGateway, PaymentFields.CardLast4, PaymentFields.CardBrand},
 			},
 			{
 				Name:   "Status",
-				Fields: []string{"status"},
+				Fields: []admin.FieldOf[Payment]{PaymentFields.Status},
 			},
 			{
 				Name:   "Gateway Response",
-				Fields: []string{"gateway_response", "failure_reason"},
+				Fields: []admin.FieldOf[Payment]{PaymentFields.GatewayResponse, PaymentFields.FailureReason},
 			},
 			{
 				Name:   "Timestamps",
-				Fields: []string{"created_at", "updated_at", "completed_at", "failed_at", "refunded_at"},
+				Fields: []admin.FieldOf[Payment]{PaymentFields.CreatedAt, PaymentFields.UpdatedAt, PaymentFields.CompletedAt, PaymentFields.FailedAt, PaymentFields.RefundedAt},
 			},
 		},
 		HistoryManager: &admin.HistoryManager{
 			TrackFields: []string{"status", "transaction_id"},
 		},
-		ReadOnlyFields: []string{"created_at", "updated_at", "completed_at", "failed_at", "refunded_at"},
+		ReadOnlyFields: []admin.FieldOf[Payment]{PaymentFields.CreatedAt, PaymentFields.UpdatedAt, PaymentFields.CompletedAt, PaymentFields.FailedAt, PaymentFields.RefundedAt},
 		HasAddPermission: func(ctx context.Context, admin *admin.Admin[Payment], user interface{}) bool {
 			return true // Authenticated users can add payment
 		},
@@ -770,47 +770,47 @@ func RegisterAdmin(ctx context.Context) {
 	// Shipment admin
 	admin.Register(&admin.Config[Shipment]{
 		Icon: "Truck",
-		ListDisplay: []admin.Field{
-			ShipmentFieldsInstance.OrderId,
-			ShipmentFieldsInstance.TrackingNumber,
-			ShipmentFieldsInstance.Carrier,
-			ShipmentFieldsInstance.Status,
-			ShipmentFieldsInstance.ShippedAt,
+		ListDisplay: []admin.FieldOf[Shipment]{
+			ShipmentFields.OrderId,
+			ShipmentFields.TrackingNumber,
+			ShipmentFields.Carrier,
+			ShipmentFields.Status,
+			ShipmentFields.ShippedAt,
 		},
-		ListFilter: []admin.Field{
-			ShipmentFieldsInstance.Status,
-			ShipmentFieldsInstance.Carrier,
+		ListFilter: []admin.FieldOf[Shipment]{
+			ShipmentFields.Status,
+			ShipmentFields.Carrier,
 		},
-		SearchFields: []admin.Field{
-			ShipmentFieldsInstance.TrackingNumber,
-			ShipmentFieldsInstance.OrderId,
+		SearchFields: []admin.FieldOf[Shipment]{
+			ShipmentFields.TrackingNumber,
+			ShipmentFields.OrderId,
 		},
 		Fieldsets: []admin.Fieldset[Shipment]{
 			{
 				Name:   "Shipment Details",
-				Fields: []string{"order_id", "tracking_number", "carrier"},
+				Fields: []admin.FieldOf[Shipment]{ShipmentFields.OrderId, ShipmentFields.TrackingNumber, ShipmentFields.Carrier},
 			},
 			{
 				Name:   "Status",
-				Fields: []string{"status"},
+				Fields: []admin.FieldOf[Shipment]{ShipmentFields.Status},
 			},
 			{
 				Name:   "Address",
-				Fields: []string{"recipient_name", "address_line1", "address_line2", "city", "state", "postal_code", "country_code"},
+				Fields: []admin.FieldOf[Shipment]{ShipmentFields.RecipientName, ShipmentFields.AddressLine1, ShipmentFields.AddressLine2, ShipmentFields.City, ShipmentFields.State, ShipmentFields.PostalCode, ShipmentFields.CountryCode},
 			},
 			{
 				Name:   "Dates",
-				Fields: []string{"shipped_at", "delivered_at", "estimated_delivery_at"},
+				Fields: []admin.FieldOf[Shipment]{ShipmentFields.ShippedAt, ShipmentFields.DeliveredAt, ShipmentFields.EstimatedDeliveryAt},
 			},
 			{
 				Name:   "Notes",
-				Fields: []string{"notes"},
+				Fields: []admin.FieldOf[Shipment]{ShipmentFields.Notes},
 			},
 		},
 		HistoryManager: &admin.HistoryManager{
 			TrackFields: []string{"status", "tracking_number"},
 		},
-		ReadOnlyFields: []string{"created_at", "updated_at", "shipped_at", "delivered_at"},
+		ReadOnlyFields: []admin.FieldOf[Shipment]{ShipmentFields.CreatedAt, ShipmentFields.UpdatedAt, ShipmentFields.ShippedAt, ShipmentFields.DeliveredAt},
 		HasAddPermission: func(ctx context.Context, admin *admin.Admin[Shipment], user interface{}) bool {
 			return true // Authenticated users can add shipment
 		},

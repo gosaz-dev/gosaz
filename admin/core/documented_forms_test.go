@@ -7,7 +7,7 @@ import (
 
 // Fieldset configuration retains grouping data, but form rendering does not use it yet.
 func TestAdminFormFieldsetsGroupConfiguredFields(t *testing.T) {
-	cfg := Config[struct{}]{Fieldsets: []Fieldset[struct{}]{NewFieldset[struct{}]("Details", "name", "description").WithCollapsed(true).WithDescription("Main fields")}}
+	cfg := Config[struct{}]{Fieldsets: []Fieldset[struct{}]{NewFieldset[struct{}]("Details", Name[struct{}]("name"), Name[struct{}]("description")).WithCollapsed(true).WithDescription("Main fields")}}
 	if len(cfg.Fieldsets) != 1 || cfg.Fieldsets[0].Name != "Details" || len(cfg.Fieldsets[0].Fields) != 2 || !cfg.Fieldsets[0].Collapsed || cfg.Fieldsets[0].Description != "Main fields" {
 		t.Fatalf("fieldsets=%+v", cfg.Fieldsets)
 	}

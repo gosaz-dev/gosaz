@@ -48,62 +48,63 @@ func (m *Coupon) Validate() error {
 // Uses generic orm.Manager[Coupon] and orm.BaseQuerySet[Coupon]
 var CouponObjects = orm.MustNewManager[Coupon]("coupons")
 
-// CouponFields provides type-safe field access for Coupon
-type CouponFields struct {
-	Id                    orm.Field[int64]
-	Code                  orm.Field[string]
-	Name                  orm.Field[string]
-	Description           orm.Field[string]
-	DiscountType          orm.Field[string]
-	DiscountValue         orm.Field[float64]
-	MinimumPurchaseAmount orm.Field[float64]
-	MaximumDiscountAmount orm.Field[float64]
-	UsageLimit            orm.Field[int32]
-	UsageLimitPerCustomer orm.Field[int32]
-	UsageCount            orm.Field[int32]
-	AppliesToAllProducts  orm.Field[bool]
-	ProductIds            orm.Field[string]
-	CategoryIds           orm.Field[string]
-	ExcludedProductIds    orm.Field[string]
-	AppliesToAllCustomers orm.Field[bool]
-	CustomerGroupIds      orm.Field[string]
-	CustomerEmailList     orm.Field[string]
-	ValidFrom             orm.Field[time.Time]
-	ValidUntil            orm.Field[time.Time]
-	IsActive              orm.Field[bool]
-	IsPublic              orm.Field[bool]
-	Priority              orm.Field[int32]
-	CreatedAt             orm.Field[time.Time]
-	UpdatedAt             orm.Field[time.Time]
+// CouponFields provides type-safe, model-bound field references for Coupon.
+var CouponFields = struct {
+	Id                    orm.ModelField[Coupon, int64]
+	Code                  orm.ModelField[Coupon, string]
+	Name                  orm.ModelField[Coupon, string]
+	Description           orm.ModelField[Coupon, string]
+	DiscountType          orm.ModelField[Coupon, string]
+	DiscountValue         orm.ModelField[Coupon, float64]
+	MinimumPurchaseAmount orm.ModelField[Coupon, float64]
+	MaximumDiscountAmount orm.ModelField[Coupon, float64]
+	UsageLimit            orm.ModelField[Coupon, int32]
+	UsageLimitPerCustomer orm.ModelField[Coupon, int32]
+	UsageCount            orm.ModelField[Coupon, int32]
+	AppliesToAllProducts  orm.ModelField[Coupon, bool]
+	ProductIds            orm.ModelField[Coupon, string]
+	CategoryIds           orm.ModelField[Coupon, string]
+	ExcludedProductIds    orm.ModelField[Coupon, string]
+	AppliesToAllCustomers orm.ModelField[Coupon, bool]
+	CustomerGroupIds      orm.ModelField[Coupon, string]
+	CustomerEmailList     orm.ModelField[Coupon, string]
+	ValidFrom             orm.ModelField[Coupon, time.Time]
+	ValidUntil            orm.ModelField[Coupon, time.Time]
+	IsActive              orm.ModelField[Coupon, bool]
+	IsPublic              orm.ModelField[Coupon, bool]
+	Priority              orm.ModelField[Coupon, int32]
+	CreatedAt             orm.ModelField[Coupon, time.Time]
+	UpdatedAt             orm.ModelField[Coupon, time.Time]
+}{
+	Id:                    orm.NewModelField[Coupon, int64]("id", "coupons"),
+	Code:                  orm.NewModelField[Coupon, string]("code", "coupons"),
+	Name:                  orm.NewModelField[Coupon, string]("name", "coupons"),
+	Description:           orm.NewModelField[Coupon, string]("description", "coupons"),
+	DiscountType:          orm.NewModelField[Coupon, string]("discount_type", "coupons"),
+	DiscountValue:         orm.NewModelField[Coupon, float64]("discount_value", "coupons"),
+	MinimumPurchaseAmount: orm.NewModelField[Coupon, float64]("minimum_purchase_amount", "coupons"),
+	MaximumDiscountAmount: orm.NewModelField[Coupon, float64]("maximum_discount_amount", "coupons"),
+	UsageLimit:            orm.NewModelField[Coupon, int32]("usage_limit", "coupons"),
+	UsageLimitPerCustomer: orm.NewModelField[Coupon, int32]("usage_limit_per_customer", "coupons"),
+	UsageCount:            orm.NewModelField[Coupon, int32]("usage_count", "coupons"),
+	AppliesToAllProducts:  orm.NewModelField[Coupon, bool]("applies_to_all_products", "coupons"),
+	ProductIds:            orm.NewModelField[Coupon, string]("product_ids", "coupons"),
+	CategoryIds:           orm.NewModelField[Coupon, string]("category_ids", "coupons"),
+	ExcludedProductIds:    orm.NewModelField[Coupon, string]("excluded_product_ids", "coupons"),
+	AppliesToAllCustomers: orm.NewModelField[Coupon, bool]("applies_to_all_customers", "coupons"),
+	CustomerGroupIds:      orm.NewModelField[Coupon, string]("customer_group_ids", "coupons"),
+	CustomerEmailList:     orm.NewModelField[Coupon, string]("customer_email_list", "coupons"),
+	ValidFrom:             orm.NewModelField[Coupon, time.Time]("valid_from", "coupons"),
+	ValidUntil:            orm.NewModelField[Coupon, time.Time]("valid_until", "coupons"),
+	IsActive:              orm.NewModelField[Coupon, bool]("is_active", "coupons"),
+	IsPublic:              orm.NewModelField[Coupon, bool]("is_public", "coupons"),
+	Priority:              orm.NewModelField[Coupon, int32]("priority", "coupons"),
+	CreatedAt:             orm.NewModelField[Coupon, time.Time]("created_at", "coupons"),
+	UpdatedAt:             orm.NewModelField[Coupon, time.Time]("updated_at", "coupons"),
 }
 
-var CouponFieldsInstance = CouponFields{
-	Id:                    orm.NewField[int64]("id", "coupons"),
-	Code:                  orm.NewField[string]("code", "coupons"),
-	Name:                  orm.NewField[string]("name", "coupons"),
-	Description:           orm.NewField[string]("description", "coupons"),
-	DiscountType:          orm.NewField[string]("discount_type", "coupons"),
-	DiscountValue:         orm.NewField[float64]("discount_value", "coupons"),
-	MinimumPurchaseAmount: orm.NewField[float64]("minimum_purchase_amount", "coupons"),
-	MaximumDiscountAmount: orm.NewField[float64]("maximum_discount_amount", "coupons"),
-	UsageLimit:            orm.NewField[int32]("usage_limit", "coupons"),
-	UsageLimitPerCustomer: orm.NewField[int32]("usage_limit_per_customer", "coupons"),
-	UsageCount:            orm.NewField[int32]("usage_count", "coupons"),
-	AppliesToAllProducts:  orm.NewField[bool]("applies_to_all_products", "coupons"),
-	ProductIds:            orm.NewField[string]("product_ids", "coupons"),
-	CategoryIds:           orm.NewField[string]("category_ids", "coupons"),
-	ExcludedProductIds:    orm.NewField[string]("excluded_product_ids", "coupons"),
-	AppliesToAllCustomers: orm.NewField[bool]("applies_to_all_customers", "coupons"),
-	CustomerGroupIds:      orm.NewField[string]("customer_group_ids", "coupons"),
-	CustomerEmailList:     orm.NewField[string]("customer_email_list", "coupons"),
-	ValidFrom:             orm.NewField[time.Time]("valid_from", "coupons"),
-	ValidUntil:            orm.NewField[time.Time]("valid_until", "coupons"),
-	IsActive:              orm.NewField[bool]("is_active", "coupons"),
-	IsPublic:              orm.NewField[bool]("is_public", "coupons"),
-	Priority:              orm.NewField[int32]("priority", "coupons"),
-	CreatedAt:             orm.NewField[time.Time]("created_at", "coupons"),
-	UpdatedAt:             orm.NewField[time.Time]("updated_at", "coupons"),
-}
+// Deprecated: use CouponFields. Removed in the next release.
+var CouponFieldsInstance = CouponFields
 
 // CouponUsageGenerated struct definition
 type CouponUsageGenerated struct {
@@ -126,24 +127,25 @@ func (m *CouponUsage) Validate() error {
 // Uses generic orm.Manager[CouponUsage] and orm.BaseQuerySet[CouponUsage]
 var CouponUsageObjects = orm.MustNewManager[CouponUsage]("coupon_usage")
 
-// CouponUsageFields provides type-safe field access for CouponUsage
-type CouponUsageFields struct {
-	Id             orm.Field[int64]
-	CouponId       orm.Field[int64]
-	OrderId        orm.Field[int64]
-	CustomerId     orm.Field[int64]
-	DiscountAmount orm.Field[float64]
-	CreatedAt      orm.Field[time.Time]
+// CouponUsageFields provides type-safe, model-bound field references for CouponUsage.
+var CouponUsageFields = struct {
+	Id             orm.ModelField[CouponUsage, int64]
+	CouponId       orm.ModelField[CouponUsage, int64]
+	OrderId        orm.ModelField[CouponUsage, int64]
+	CustomerId     orm.ModelField[CouponUsage, int64]
+	DiscountAmount orm.ModelField[CouponUsage, float64]
+	CreatedAt      orm.ModelField[CouponUsage, time.Time]
+}{
+	Id:             orm.NewModelField[CouponUsage, int64]("id", "coupon_usage"),
+	CouponId:       orm.NewModelField[CouponUsage, int64]("coupon_id", "coupon_usage"),
+	OrderId:        orm.NewModelField[CouponUsage, int64]("order_id", "coupon_usage"),
+	CustomerId:     orm.NewModelField[CouponUsage, int64]("customer_id", "coupon_usage"),
+	DiscountAmount: orm.NewModelField[CouponUsage, float64]("discount_amount", "coupon_usage"),
+	CreatedAt:      orm.NewModelField[CouponUsage, time.Time]("created_at", "coupon_usage"),
 }
 
-var CouponUsageFieldsInstance = CouponUsageFields{
-	Id:             orm.NewField[int64]("id", "coupon_usage"),
-	CouponId:       orm.NewField[int64]("coupon_id", "coupon_usage"),
-	OrderId:        orm.NewField[int64]("order_id", "coupon_usage"),
-	CustomerId:     orm.NewField[int64]("customer_id", "coupon_usage"),
-	DiscountAmount: orm.NewField[float64]("discount_amount", "coupon_usage"),
-	CreatedAt:      orm.NewField[time.Time]("created_at", "coupon_usage"),
-}
+// Deprecated: use CouponUsageFields. Removed in the next release.
+var CouponUsageFieldsInstance = CouponUsageFields
 
 // ReviewGenerated struct definition
 type ReviewGenerated struct {
@@ -180,52 +182,53 @@ func (m *Review) Validate() error {
 // Uses generic orm.Manager[Review] and orm.BaseQuerySet[Review]
 var ReviewObjects = orm.MustNewManager[Review]("reviews")
 
-// ReviewFields provides type-safe field access for Review
-type ReviewFields struct {
-	Id                       orm.Field[int64]
-	ProductId                orm.Field[int64]
-	CustomerId               orm.Field[int64]
-	OrderId                  orm.Field[int64]
-	Title                    orm.Field[string]
-	Content                  orm.Field[string]
-	Rating                   orm.Field[int32]
-	IsVerifiedPurchase       orm.Field[bool]
-	Status                   orm.Field[string]
-	IsFeatured               orm.Field[bool]
-	HelpfulCount             orm.Field[int32]
-	NotHelpfulCount          orm.Field[int32]
-	MerchantResponse         orm.Field[string]
-	MerchantResponseAt       orm.Field[time.Time]
-	MerchantResponseByUserId orm.Field[int64]
-	ReportCount              orm.Field[int32]
-	ReportReasons            orm.Field[string]
-	CreatedAt                orm.Field[time.Time]
-	UpdatedAt                orm.Field[time.Time]
-	ApprovedAt               orm.Field[time.Time]
+// ReviewFields provides type-safe, model-bound field references for Review.
+var ReviewFields = struct {
+	Id                       orm.ModelField[Review, int64]
+	ProductId                orm.ModelField[Review, int64]
+	CustomerId               orm.ModelField[Review, int64]
+	OrderId                  orm.ModelField[Review, int64]
+	Title                    orm.ModelField[Review, string]
+	Content                  orm.ModelField[Review, string]
+	Rating                   orm.ModelField[Review, int32]
+	IsVerifiedPurchase       orm.ModelField[Review, bool]
+	Status                   orm.ModelField[Review, string]
+	IsFeatured               orm.ModelField[Review, bool]
+	HelpfulCount             orm.ModelField[Review, int32]
+	NotHelpfulCount          orm.ModelField[Review, int32]
+	MerchantResponse         orm.ModelField[Review, string]
+	MerchantResponseAt       orm.ModelField[Review, time.Time]
+	MerchantResponseByUserId orm.ModelField[Review, int64]
+	ReportCount              orm.ModelField[Review, int32]
+	ReportReasons            orm.ModelField[Review, string]
+	CreatedAt                orm.ModelField[Review, time.Time]
+	UpdatedAt                orm.ModelField[Review, time.Time]
+	ApprovedAt               orm.ModelField[Review, time.Time]
+}{
+	Id:                       orm.NewModelField[Review, int64]("id", "reviews"),
+	ProductId:                orm.NewModelField[Review, int64]("product_id", "reviews"),
+	CustomerId:               orm.NewModelField[Review, int64]("customer_id", "reviews"),
+	OrderId:                  orm.NewModelField[Review, int64]("order_id", "reviews"),
+	Title:                    orm.NewModelField[Review, string]("title", "reviews"),
+	Content:                  orm.NewModelField[Review, string]("content", "reviews"),
+	Rating:                   orm.NewModelField[Review, int32]("rating", "reviews"),
+	IsVerifiedPurchase:       orm.NewModelField[Review, bool]("is_verified_purchase", "reviews"),
+	Status:                   orm.NewModelField[Review, string]("status", "reviews"),
+	IsFeatured:               orm.NewModelField[Review, bool]("is_featured", "reviews"),
+	HelpfulCount:             orm.NewModelField[Review, int32]("helpful_count", "reviews"),
+	NotHelpfulCount:          orm.NewModelField[Review, int32]("not_helpful_count", "reviews"),
+	MerchantResponse:         orm.NewModelField[Review, string]("merchant_response", "reviews"),
+	MerchantResponseAt:       orm.NewModelField[Review, time.Time]("merchant_response_at", "reviews"),
+	MerchantResponseByUserId: orm.NewModelField[Review, int64]("merchant_response_by_user_id", "reviews"),
+	ReportCount:              orm.NewModelField[Review, int32]("report_count", "reviews"),
+	ReportReasons:            orm.NewModelField[Review, string]("report_reasons", "reviews"),
+	CreatedAt:                orm.NewModelField[Review, time.Time]("created_at", "reviews"),
+	UpdatedAt:                orm.NewModelField[Review, time.Time]("updated_at", "reviews"),
+	ApprovedAt:               orm.NewModelField[Review, time.Time]("approved_at", "reviews"),
 }
 
-var ReviewFieldsInstance = ReviewFields{
-	Id:                       orm.NewField[int64]("id", "reviews"),
-	ProductId:                orm.NewField[int64]("product_id", "reviews"),
-	CustomerId:               orm.NewField[int64]("customer_id", "reviews"),
-	OrderId:                  orm.NewField[int64]("order_id", "reviews"),
-	Title:                    orm.NewField[string]("title", "reviews"),
-	Content:                  orm.NewField[string]("content", "reviews"),
-	Rating:                   orm.NewField[int32]("rating", "reviews"),
-	IsVerifiedPurchase:       orm.NewField[bool]("is_verified_purchase", "reviews"),
-	Status:                   orm.NewField[string]("status", "reviews"),
-	IsFeatured:               orm.NewField[bool]("is_featured", "reviews"),
-	HelpfulCount:             orm.NewField[int32]("helpful_count", "reviews"),
-	NotHelpfulCount:          orm.NewField[int32]("not_helpful_count", "reviews"),
-	MerchantResponse:         orm.NewField[string]("merchant_response", "reviews"),
-	MerchantResponseAt:       orm.NewField[time.Time]("merchant_response_at", "reviews"),
-	MerchantResponseByUserId: orm.NewField[int64]("merchant_response_by_user_id", "reviews"),
-	ReportCount:              orm.NewField[int32]("report_count", "reviews"),
-	ReportReasons:            orm.NewField[string]("report_reasons", "reviews"),
-	CreatedAt:                orm.NewField[time.Time]("created_at", "reviews"),
-	UpdatedAt:                orm.NewField[time.Time]("updated_at", "reviews"),
-	ApprovedAt:               orm.NewField[time.Time]("approved_at", "reviews"),
-}
+// Deprecated: use ReviewFields. Removed in the next release.
+var ReviewFieldsInstance = ReviewFields
 
 // ReviewImageGenerated struct definition
 type ReviewImageGenerated struct {
@@ -249,26 +252,27 @@ func (m *ReviewImage) Validate() error {
 // Uses generic orm.Manager[ReviewImage] and orm.BaseQuerySet[ReviewImage]
 var ReviewImageObjects = orm.MustNewManager[ReviewImage]("review_images")
 
-// ReviewImageFields provides type-safe field access for ReviewImage
-type ReviewImageFields struct {
-	Id           orm.Field[int64]
-	ReviewId     orm.Field[int64]
-	ImageUrl     orm.Field[string]
-	ThumbnailUrl orm.Field[string]
-	AltText      orm.Field[string]
-	SortOrder    orm.Field[int32]
-	CreatedAt    orm.Field[time.Time]
+// ReviewImageFields provides type-safe, model-bound field references for ReviewImage.
+var ReviewImageFields = struct {
+	Id           orm.ModelField[ReviewImage, int64]
+	ReviewId     orm.ModelField[ReviewImage, int64]
+	ImageUrl     orm.ModelField[ReviewImage, string]
+	ThumbnailUrl orm.ModelField[ReviewImage, string]
+	AltText      orm.ModelField[ReviewImage, string]
+	SortOrder    orm.ModelField[ReviewImage, int32]
+	CreatedAt    orm.ModelField[ReviewImage, time.Time]
+}{
+	Id:           orm.NewModelField[ReviewImage, int64]("id", "review_images"),
+	ReviewId:     orm.NewModelField[ReviewImage, int64]("review_id", "review_images"),
+	ImageUrl:     orm.NewModelField[ReviewImage, string]("image_url", "review_images"),
+	ThumbnailUrl: orm.NewModelField[ReviewImage, string]("thumbnail_url", "review_images"),
+	AltText:      orm.NewModelField[ReviewImage, string]("alt_text", "review_images"),
+	SortOrder:    orm.NewModelField[ReviewImage, int32]("sort_order", "review_images"),
+	CreatedAt:    orm.NewModelField[ReviewImage, time.Time]("created_at", "review_images"),
 }
 
-var ReviewImageFieldsInstance = ReviewImageFields{
-	Id:           orm.NewField[int64]("id", "review_images"),
-	ReviewId:     orm.NewField[int64]("review_id", "review_images"),
-	ImageUrl:     orm.NewField[string]("image_url", "review_images"),
-	ThumbnailUrl: orm.NewField[string]("thumbnail_url", "review_images"),
-	AltText:      orm.NewField[string]("alt_text", "review_images"),
-	SortOrder:    orm.NewField[int32]("sort_order", "review_images"),
-	CreatedAt:    orm.NewField[time.Time]("created_at", "review_images"),
-}
+// Deprecated: use ReviewImageFields. Removed in the next release.
+var ReviewImageFieldsInstance = ReviewImageFields
 
 // ReviewHelpfulnessGenerated struct definition
 type ReviewHelpfulnessGenerated struct {
@@ -291,24 +295,25 @@ func (m *ReviewHelpfulness) Validate() error {
 // Uses generic orm.Manager[ReviewHelpfulness] and orm.BaseQuerySet[ReviewHelpfulness]
 var ReviewHelpfulnessObjects = orm.MustNewManager[ReviewHelpfulness]("review_helpfulness")
 
-// ReviewHelpfulnessFields provides type-safe field access for ReviewHelpfulness
-type ReviewHelpfulnessFields struct {
-	Id         orm.Field[int64]
-	ReviewId   orm.Field[int64]
-	CustomerId orm.Field[int64]
-	IsHelpful  orm.Field[bool]
-	IpAddress  orm.Field[string]
-	CreatedAt  orm.Field[time.Time]
+// ReviewHelpfulnessFields provides type-safe, model-bound field references for ReviewHelpfulness.
+var ReviewHelpfulnessFields = struct {
+	Id         orm.ModelField[ReviewHelpfulness, int64]
+	ReviewId   orm.ModelField[ReviewHelpfulness, int64]
+	CustomerId orm.ModelField[ReviewHelpfulness, int64]
+	IsHelpful  orm.ModelField[ReviewHelpfulness, bool]
+	IpAddress  orm.ModelField[ReviewHelpfulness, string]
+	CreatedAt  orm.ModelField[ReviewHelpfulness, time.Time]
+}{
+	Id:         orm.NewModelField[ReviewHelpfulness, int64]("id", "review_helpfulness"),
+	ReviewId:   orm.NewModelField[ReviewHelpfulness, int64]("review_id", "review_helpfulness"),
+	CustomerId: orm.NewModelField[ReviewHelpfulness, int64]("customer_id", "review_helpfulness"),
+	IsHelpful:  orm.NewModelField[ReviewHelpfulness, bool]("is_helpful", "review_helpfulness"),
+	IpAddress:  orm.NewModelField[ReviewHelpfulness, string]("ip_address", "review_helpfulness"),
+	CreatedAt:  orm.NewModelField[ReviewHelpfulness, time.Time]("created_at", "review_helpfulness"),
 }
 
-var ReviewHelpfulnessFieldsInstance = ReviewHelpfulnessFields{
-	Id:         orm.NewField[int64]("id", "review_helpfulness"),
-	ReviewId:   orm.NewField[int64]("review_id", "review_helpfulness"),
-	CustomerId: orm.NewField[int64]("customer_id", "review_helpfulness"),
-	IsHelpful:  orm.NewField[bool]("is_helpful", "review_helpfulness"),
-	IpAddress:  orm.NewField[string]("ip_address", "review_helpfulness"),
-	CreatedAt:  orm.NewField[time.Time]("created_at", "review_helpfulness"),
-}
+// Deprecated: use ReviewHelpfulnessFields. Removed in the next release.
+var ReviewHelpfulnessFieldsInstance = ReviewHelpfulnessFields
 
 // ProductQuestionGenerated struct definition
 type ProductQuestionGenerated struct {
@@ -338,35 +343,36 @@ func (m *ProductQuestion) Validate() error {
 // Uses generic orm.Manager[ProductQuestion] and orm.BaseQuerySet[ProductQuestion]
 var ProductQuestionObjects = orm.MustNewManager[ProductQuestion]("product_questions")
 
-// ProductQuestionFields provides type-safe field access for ProductQuestion
-type ProductQuestionFields struct {
-	Id                 orm.Field[int64]
-	ProductId          orm.Field[int64]
-	CustomerId         orm.Field[int64]
-	Question           orm.Field[string]
-	Answer             orm.Field[string]
-	AnsweredAt         orm.Field[time.Time]
-	AnsweredByUserId   orm.Field[int64]
-	AnsweredByUserName orm.Field[string]
-	Status             orm.Field[string]
-	IsPublic           orm.Field[bool]
-	HelpfulCount       orm.Field[int32]
-	CreatedAt          orm.Field[time.Time]
-	UpdatedAt          orm.Field[time.Time]
+// ProductQuestionFields provides type-safe, model-bound field references for ProductQuestion.
+var ProductQuestionFields = struct {
+	Id                 orm.ModelField[ProductQuestion, int64]
+	ProductId          orm.ModelField[ProductQuestion, int64]
+	CustomerId         orm.ModelField[ProductQuestion, int64]
+	Question           orm.ModelField[ProductQuestion, string]
+	Answer             orm.ModelField[ProductQuestion, string]
+	AnsweredAt         orm.ModelField[ProductQuestion, time.Time]
+	AnsweredByUserId   orm.ModelField[ProductQuestion, int64]
+	AnsweredByUserName orm.ModelField[ProductQuestion, string]
+	Status             orm.ModelField[ProductQuestion, string]
+	IsPublic           orm.ModelField[ProductQuestion, bool]
+	HelpfulCount       orm.ModelField[ProductQuestion, int32]
+	CreatedAt          orm.ModelField[ProductQuestion, time.Time]
+	UpdatedAt          orm.ModelField[ProductQuestion, time.Time]
+}{
+	Id:                 orm.NewModelField[ProductQuestion, int64]("id", "product_questions"),
+	ProductId:          orm.NewModelField[ProductQuestion, int64]("product_id", "product_questions"),
+	CustomerId:         orm.NewModelField[ProductQuestion, int64]("customer_id", "product_questions"),
+	Question:           orm.NewModelField[ProductQuestion, string]("question", "product_questions"),
+	Answer:             orm.NewModelField[ProductQuestion, string]("answer", "product_questions"),
+	AnsweredAt:         orm.NewModelField[ProductQuestion, time.Time]("answered_at", "product_questions"),
+	AnsweredByUserId:   orm.NewModelField[ProductQuestion, int64]("answered_by_user_id", "product_questions"),
+	AnsweredByUserName: orm.NewModelField[ProductQuestion, string]("answered_by_user_name", "product_questions"),
+	Status:             orm.NewModelField[ProductQuestion, string]("status", "product_questions"),
+	IsPublic:           orm.NewModelField[ProductQuestion, bool]("is_public", "product_questions"),
+	HelpfulCount:       orm.NewModelField[ProductQuestion, int32]("helpful_count", "product_questions"),
+	CreatedAt:          orm.NewModelField[ProductQuestion, time.Time]("created_at", "product_questions"),
+	UpdatedAt:          orm.NewModelField[ProductQuestion, time.Time]("updated_at", "product_questions"),
 }
 
-var ProductQuestionFieldsInstance = ProductQuestionFields{
-	Id:                 orm.NewField[int64]("id", "product_questions"),
-	ProductId:          orm.NewField[int64]("product_id", "product_questions"),
-	CustomerId:         orm.NewField[int64]("customer_id", "product_questions"),
-	Question:           orm.NewField[string]("question", "product_questions"),
-	Answer:             orm.NewField[string]("answer", "product_questions"),
-	AnsweredAt:         orm.NewField[time.Time]("answered_at", "product_questions"),
-	AnsweredByUserId:   orm.NewField[int64]("answered_by_user_id", "product_questions"),
-	AnsweredByUserName: orm.NewField[string]("answered_by_user_name", "product_questions"),
-	Status:             orm.NewField[string]("status", "product_questions"),
-	IsPublic:           orm.NewField[bool]("is_public", "product_questions"),
-	HelpfulCount:       orm.NewField[int32]("helpful_count", "product_questions"),
-	CreatedAt:          orm.NewField[time.Time]("created_at", "product_questions"),
-	UpdatedAt:          orm.NewField[time.Time]("updated_at", "product_questions"),
-}
+// Deprecated: use ProductQuestionFields. Removed in the next release.
+var ProductQuestionFieldsInstance = ProductQuestionFields

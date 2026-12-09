@@ -34,34 +34,35 @@ func (m *Category) Validate() error {
 // Uses generic orm.Manager[Category] and orm.BaseQuerySet[Category]
 var CategoryObjects = orm.MustNewManager[Category]("categories")
 
-// CategoryFields provides type-safe field access for Category
-type CategoryFields struct {
-	Id          orm.Field[int64]
-	Name        orm.Field[string]
-	Slug        orm.Field[string]
-	Description orm.Field[string]
-	ParentId    orm.Field[int64]
-	ImageUrl    orm.Field[string]
-	SortOrder   orm.Field[int32]
-	IsActive    orm.Field[bool]
-	Level       orm.Field[int32]
-	CreatedAt   orm.Field[time.Time]
-	UpdatedAt   orm.Field[time.Time]
+// CategoryFields provides type-safe, model-bound field references for Category.
+var CategoryFields = struct {
+	Id          orm.ModelField[Category, int64]
+	Name        orm.ModelField[Category, string]
+	Slug        orm.ModelField[Category, string]
+	Description orm.ModelField[Category, string]
+	ParentId    orm.ModelField[Category, int64]
+	ImageUrl    orm.ModelField[Category, string]
+	SortOrder   orm.ModelField[Category, int32]
+	IsActive    orm.ModelField[Category, bool]
+	Level       orm.ModelField[Category, int32]
+	CreatedAt   orm.ModelField[Category, time.Time]
+	UpdatedAt   orm.ModelField[Category, time.Time]
+}{
+	Id:          orm.NewModelField[Category, int64]("id", "categories"),
+	Name:        orm.NewModelField[Category, string]("name", "categories"),
+	Slug:        orm.NewModelField[Category, string]("slug", "categories"),
+	Description: orm.NewModelField[Category, string]("description", "categories"),
+	ParentId:    orm.NewModelField[Category, int64]("parent_id", "categories"),
+	ImageUrl:    orm.NewModelField[Category, string]("image_url", "categories"),
+	SortOrder:   orm.NewModelField[Category, int32]("sort_order", "categories"),
+	IsActive:    orm.NewModelField[Category, bool]("is_active", "categories"),
+	Level:       orm.NewModelField[Category, int32]("level", "categories"),
+	CreatedAt:   orm.NewModelField[Category, time.Time]("created_at", "categories"),
+	UpdatedAt:   orm.NewModelField[Category, time.Time]("updated_at", "categories"),
 }
 
-var CategoryFieldsInstance = CategoryFields{
-	Id:          orm.NewField[int64]("id", "categories"),
-	Name:        orm.NewField[string]("name", "categories"),
-	Slug:        orm.NewField[string]("slug", "categories"),
-	Description: orm.NewField[string]("description", "categories"),
-	ParentId:    orm.NewField[int64]("parent_id", "categories"),
-	ImageUrl:    orm.NewField[string]("image_url", "categories"),
-	SortOrder:   orm.NewField[int32]("sort_order", "categories"),
-	IsActive:    orm.NewField[bool]("is_active", "categories"),
-	Level:       orm.NewField[int32]("level", "categories"),
-	CreatedAt:   orm.NewField[time.Time]("created_at", "categories"),
-	UpdatedAt:   orm.NewField[time.Time]("updated_at", "categories"),
-}
+// Deprecated: use CategoryFields. Removed in the next release.
+var CategoryFieldsInstance = CategoryFields
 
 // BrandGenerated struct definition
 type BrandGenerated struct {
@@ -87,30 +88,31 @@ func (m *Brand) Validate() error {
 // Uses generic orm.Manager[Brand] and orm.BaseQuerySet[Brand]
 var BrandObjects = orm.MustNewManager[Brand]("brands")
 
-// BrandFields provides type-safe field access for Brand
-type BrandFields struct {
-	Id          orm.Field[int64]
-	Name        orm.Field[string]
-	Slug        orm.Field[string]
-	Description orm.Field[string]
-	LogoUrl     orm.Field[string]
-	WebsiteUrl  orm.Field[string]
-	IsActive    orm.Field[bool]
-	CreatedAt   orm.Field[time.Time]
-	UpdatedAt   orm.Field[time.Time]
+// BrandFields provides type-safe, model-bound field references for Brand.
+var BrandFields = struct {
+	Id          orm.ModelField[Brand, int64]
+	Name        orm.ModelField[Brand, string]
+	Slug        orm.ModelField[Brand, string]
+	Description orm.ModelField[Brand, string]
+	LogoUrl     orm.ModelField[Brand, string]
+	WebsiteUrl  orm.ModelField[Brand, string]
+	IsActive    orm.ModelField[Brand, bool]
+	CreatedAt   orm.ModelField[Brand, time.Time]
+	UpdatedAt   orm.ModelField[Brand, time.Time]
+}{
+	Id:          orm.NewModelField[Brand, int64]("id", "brands"),
+	Name:        orm.NewModelField[Brand, string]("name", "brands"),
+	Slug:        orm.NewModelField[Brand, string]("slug", "brands"),
+	Description: orm.NewModelField[Brand, string]("description", "brands"),
+	LogoUrl:     orm.NewModelField[Brand, string]("logo_url", "brands"),
+	WebsiteUrl:  orm.NewModelField[Brand, string]("website_url", "brands"),
+	IsActive:    orm.NewModelField[Brand, bool]("is_active", "brands"),
+	CreatedAt:   orm.NewModelField[Brand, time.Time]("created_at", "brands"),
+	UpdatedAt:   orm.NewModelField[Brand, time.Time]("updated_at", "brands"),
 }
 
-var BrandFieldsInstance = BrandFields{
-	Id:          orm.NewField[int64]("id", "brands"),
-	Name:        orm.NewField[string]("name", "brands"),
-	Slug:        orm.NewField[string]("slug", "brands"),
-	Description: orm.NewField[string]("description", "brands"),
-	LogoUrl:     orm.NewField[string]("logo_url", "brands"),
-	WebsiteUrl:  orm.NewField[string]("website_url", "brands"),
-	IsActive:    orm.NewField[bool]("is_active", "brands"),
-	CreatedAt:   orm.NewField[time.Time]("created_at", "brands"),
-	UpdatedAt:   orm.NewField[time.Time]("updated_at", "brands"),
-}
+// Deprecated: use BrandFields. Removed in the next release.
+var BrandFieldsInstance = BrandFields
 
 // ProductGenerated struct definition
 type ProductGenerated struct {
@@ -158,74 +160,75 @@ func (m *Product) Validate() error {
 // Uses generic orm.Manager[Product] and orm.BaseQuerySet[Product]
 var ProductObjects = orm.MustNewManager[Product]("products")
 
-// ProductFields provides type-safe field access for Product
-type ProductFields struct {
-	Id               orm.Field[int64]
-	Name             orm.Field[string]
-	Slug             orm.Field[string]
-	Sku              orm.Field[string]
-	Description      orm.Field[string]
-	ShortDescription orm.Field[string]
-	CategoryId       orm.Field[int64]
-	BrandId          orm.Field[int64]
-	Price            orm.Field[float64]
-	CostPrice        orm.Field[float64]
-	CompareAtPrice   orm.Field[float64]
-	StockQuantity    orm.Field[int32]
-	TrackInventory   orm.Field[bool]
-	AllowBackorder   orm.Field[bool]
-	Weight           orm.Field[float64]
-	Length           orm.Field[float64]
-	Width            orm.Field[float64]
-	Height           orm.Field[float64]
-	IsActive         orm.Field[bool]
-	IsFeatured       orm.Field[bool]
-	IsDigital        orm.Field[bool]
-	MetaTitle        orm.Field[string]
-	MetaDescription  orm.Field[string]
-	MetaKeywords     orm.Field[string]
-	ViewCount        orm.Field[int32]
-	OrderCount       orm.Field[int32]
-	RatingAverage    orm.Field[float64]
-	RatingCount      orm.Field[int32]
-	CreatedAt        orm.Field[time.Time]
-	UpdatedAt        orm.Field[time.Time]
-	PublishedAt      orm.Field[time.Time]
+// ProductFields provides type-safe, model-bound field references for Product.
+var ProductFields = struct {
+	Id               orm.ModelField[Product, int64]
+	Name             orm.ModelField[Product, string]
+	Slug             orm.ModelField[Product, string]
+	Sku              orm.ModelField[Product, string]
+	Description      orm.ModelField[Product, string]
+	ShortDescription orm.ModelField[Product, string]
+	CategoryId       orm.ModelField[Product, int64]
+	BrandId          orm.ModelField[Product, int64]
+	Price            orm.ModelField[Product, float64]
+	CostPrice        orm.ModelField[Product, float64]
+	CompareAtPrice   orm.ModelField[Product, float64]
+	StockQuantity    orm.ModelField[Product, int32]
+	TrackInventory   orm.ModelField[Product, bool]
+	AllowBackorder   orm.ModelField[Product, bool]
+	Weight           orm.ModelField[Product, float64]
+	Length           orm.ModelField[Product, float64]
+	Width            orm.ModelField[Product, float64]
+	Height           orm.ModelField[Product, float64]
+	IsActive         orm.ModelField[Product, bool]
+	IsFeatured       orm.ModelField[Product, bool]
+	IsDigital        orm.ModelField[Product, bool]
+	MetaTitle        orm.ModelField[Product, string]
+	MetaDescription  orm.ModelField[Product, string]
+	MetaKeywords     orm.ModelField[Product, string]
+	ViewCount        orm.ModelField[Product, int32]
+	OrderCount       orm.ModelField[Product, int32]
+	RatingAverage    orm.ModelField[Product, float64]
+	RatingCount      orm.ModelField[Product, int32]
+	CreatedAt        orm.ModelField[Product, time.Time]
+	UpdatedAt        orm.ModelField[Product, time.Time]
+	PublishedAt      orm.ModelField[Product, time.Time]
+}{
+	Id:               orm.NewModelField[Product, int64]("id", "products"),
+	Name:             orm.NewModelField[Product, string]("name", "products"),
+	Slug:             orm.NewModelField[Product, string]("slug", "products"),
+	Sku:              orm.NewModelField[Product, string]("sku", "products"),
+	Description:      orm.NewModelField[Product, string]("description", "products"),
+	ShortDescription: orm.NewModelField[Product, string]("short_description", "products"),
+	CategoryId:       orm.NewModelField[Product, int64]("category_id", "products"),
+	BrandId:          orm.NewModelField[Product, int64]("brand_id", "products"),
+	Price:            orm.NewModelField[Product, float64]("price", "products"),
+	CostPrice:        orm.NewModelField[Product, float64]("cost_price", "products"),
+	CompareAtPrice:   orm.NewModelField[Product, float64]("compare_at_price", "products"),
+	StockQuantity:    orm.NewModelField[Product, int32]("stock_quantity", "products"),
+	TrackInventory:   orm.NewModelField[Product, bool]("track_inventory", "products"),
+	AllowBackorder:   orm.NewModelField[Product, bool]("allow_backorder", "products"),
+	Weight:           orm.NewModelField[Product, float64]("weight", "products"),
+	Length:           orm.NewModelField[Product, float64]("length", "products"),
+	Width:            orm.NewModelField[Product, float64]("width", "products"),
+	Height:           orm.NewModelField[Product, float64]("height", "products"),
+	IsActive:         orm.NewModelField[Product, bool]("is_active", "products"),
+	IsFeatured:       orm.NewModelField[Product, bool]("is_featured", "products"),
+	IsDigital:        orm.NewModelField[Product, bool]("is_digital", "products"),
+	MetaTitle:        orm.NewModelField[Product, string]("meta_title", "products"),
+	MetaDescription:  orm.NewModelField[Product, string]("meta_description", "products"),
+	MetaKeywords:     orm.NewModelField[Product, string]("meta_keywords", "products"),
+	ViewCount:        orm.NewModelField[Product, int32]("view_count", "products"),
+	OrderCount:       orm.NewModelField[Product, int32]("order_count", "products"),
+	RatingAverage:    orm.NewModelField[Product, float64]("rating_average", "products"),
+	RatingCount:      orm.NewModelField[Product, int32]("rating_count", "products"),
+	CreatedAt:        orm.NewModelField[Product, time.Time]("created_at", "products"),
+	UpdatedAt:        orm.NewModelField[Product, time.Time]("updated_at", "products"),
+	PublishedAt:      orm.NewModelField[Product, time.Time]("published_at", "products"),
 }
 
-var ProductFieldsInstance = ProductFields{
-	Id:               orm.NewField[int64]("id", "products"),
-	Name:             orm.NewField[string]("name", "products"),
-	Slug:             orm.NewField[string]("slug", "products"),
-	Sku:              orm.NewField[string]("sku", "products"),
-	Description:      orm.NewField[string]("description", "products"),
-	ShortDescription: orm.NewField[string]("short_description", "products"),
-	CategoryId:       orm.NewField[int64]("category_id", "products"),
-	BrandId:          orm.NewField[int64]("brand_id", "products"),
-	Price:            orm.NewField[float64]("price", "products"),
-	CostPrice:        orm.NewField[float64]("cost_price", "products"),
-	CompareAtPrice:   orm.NewField[float64]("compare_at_price", "products"),
-	StockQuantity:    orm.NewField[int32]("stock_quantity", "products"),
-	TrackInventory:   orm.NewField[bool]("track_inventory", "products"),
-	AllowBackorder:   orm.NewField[bool]("allow_backorder", "products"),
-	Weight:           orm.NewField[float64]("weight", "products"),
-	Length:           orm.NewField[float64]("length", "products"),
-	Width:            orm.NewField[float64]("width", "products"),
-	Height:           orm.NewField[float64]("height", "products"),
-	IsActive:         orm.NewField[bool]("is_active", "products"),
-	IsFeatured:       orm.NewField[bool]("is_featured", "products"),
-	IsDigital:        orm.NewField[bool]("is_digital", "products"),
-	MetaTitle:        orm.NewField[string]("meta_title", "products"),
-	MetaDescription:  orm.NewField[string]("meta_description", "products"),
-	MetaKeywords:     orm.NewField[string]("meta_keywords", "products"),
-	ViewCount:        orm.NewField[int32]("view_count", "products"),
-	OrderCount:       orm.NewField[int32]("order_count", "products"),
-	RatingAverage:    orm.NewField[float64]("rating_average", "products"),
-	RatingCount:      orm.NewField[int32]("rating_count", "products"),
-	CreatedAt:        orm.NewField[time.Time]("created_at", "products"),
-	UpdatedAt:        orm.NewField[time.Time]("updated_at", "products"),
-	PublishedAt:      orm.NewField[time.Time]("published_at", "products"),
-}
+// Deprecated: use ProductFields. Removed in the next release.
+var ProductFieldsInstance = ProductFields
 
 // ProductVariantGenerated struct definition
 type ProductVariantGenerated struct {
@@ -268,64 +271,65 @@ func (m *ProductVariant) Validate() error {
 // Uses generic orm.Manager[ProductVariant] and orm.BaseQuerySet[ProductVariant]
 var ProductVariantObjects = orm.MustNewManager[ProductVariant]("product_variants")
 
-// ProductVariantFields provides type-safe field access for ProductVariant
-type ProductVariantFields struct {
-	Id               orm.Field[int64]
-	ProductId        orm.Field[int64]
-	Sku              orm.Field[string]
-	Name             orm.Field[string]
-	Option1Name      orm.Field[string]
-	Option1Value     orm.Field[string]
-	Option2Name      orm.Field[string]
-	Option2Value     orm.Field[string]
-	Option3Name      orm.Field[string]
-	Option3Value     orm.Field[string]
-	Price            orm.Field[float64]
-	CompareAtPrice   orm.Field[float64]
-	CostPrice        orm.Field[float64]
-	StockQuantity    orm.Field[int32]
-	ReservedQuantity orm.Field[int32]
-	TrackInventory   orm.Field[bool]
-	Weight           orm.Field[float64]
-	Length           orm.Field[float64]
-	Width            orm.Field[float64]
-	Height           orm.Field[float64]
-	IsActive         orm.Field[bool]
-	IsDefault        orm.Field[bool]
-	ImageUrl         orm.Field[string]
-	SortOrder        orm.Field[int32]
-	CreatedAt        orm.Field[time.Time]
-	UpdatedAt        orm.Field[time.Time]
+// ProductVariantFields provides type-safe, model-bound field references for ProductVariant.
+var ProductVariantFields = struct {
+	Id               orm.ModelField[ProductVariant, int64]
+	ProductId        orm.ModelField[ProductVariant, int64]
+	Sku              orm.ModelField[ProductVariant, string]
+	Name             orm.ModelField[ProductVariant, string]
+	Option1Name      orm.ModelField[ProductVariant, string]
+	Option1Value     orm.ModelField[ProductVariant, string]
+	Option2Name      orm.ModelField[ProductVariant, string]
+	Option2Value     orm.ModelField[ProductVariant, string]
+	Option3Name      orm.ModelField[ProductVariant, string]
+	Option3Value     orm.ModelField[ProductVariant, string]
+	Price            orm.ModelField[ProductVariant, float64]
+	CompareAtPrice   orm.ModelField[ProductVariant, float64]
+	CostPrice        orm.ModelField[ProductVariant, float64]
+	StockQuantity    orm.ModelField[ProductVariant, int32]
+	ReservedQuantity orm.ModelField[ProductVariant, int32]
+	TrackInventory   orm.ModelField[ProductVariant, bool]
+	Weight           orm.ModelField[ProductVariant, float64]
+	Length           orm.ModelField[ProductVariant, float64]
+	Width            orm.ModelField[ProductVariant, float64]
+	Height           orm.ModelField[ProductVariant, float64]
+	IsActive         orm.ModelField[ProductVariant, bool]
+	IsDefault        orm.ModelField[ProductVariant, bool]
+	ImageUrl         orm.ModelField[ProductVariant, string]
+	SortOrder        orm.ModelField[ProductVariant, int32]
+	CreatedAt        orm.ModelField[ProductVariant, time.Time]
+	UpdatedAt        orm.ModelField[ProductVariant, time.Time]
+}{
+	Id:               orm.NewModelField[ProductVariant, int64]("id", "product_variants"),
+	ProductId:        orm.NewModelField[ProductVariant, int64]("product_id", "product_variants"),
+	Sku:              orm.NewModelField[ProductVariant, string]("sku", "product_variants"),
+	Name:             orm.NewModelField[ProductVariant, string]("name", "product_variants"),
+	Option1Name:      orm.NewModelField[ProductVariant, string]("option1_name", "product_variants"),
+	Option1Value:     orm.NewModelField[ProductVariant, string]("option1_value", "product_variants"),
+	Option2Name:      orm.NewModelField[ProductVariant, string]("option2_name", "product_variants"),
+	Option2Value:     orm.NewModelField[ProductVariant, string]("option2_value", "product_variants"),
+	Option3Name:      orm.NewModelField[ProductVariant, string]("option3_name", "product_variants"),
+	Option3Value:     orm.NewModelField[ProductVariant, string]("option3_value", "product_variants"),
+	Price:            orm.NewModelField[ProductVariant, float64]("price", "product_variants"),
+	CompareAtPrice:   orm.NewModelField[ProductVariant, float64]("compare_at_price", "product_variants"),
+	CostPrice:        orm.NewModelField[ProductVariant, float64]("cost_price", "product_variants"),
+	StockQuantity:    orm.NewModelField[ProductVariant, int32]("stock_quantity", "product_variants"),
+	ReservedQuantity: orm.NewModelField[ProductVariant, int32]("reserved_quantity", "product_variants"),
+	TrackInventory:   orm.NewModelField[ProductVariant, bool]("track_inventory", "product_variants"),
+	Weight:           orm.NewModelField[ProductVariant, float64]("weight", "product_variants"),
+	Length:           orm.NewModelField[ProductVariant, float64]("length", "product_variants"),
+	Width:            orm.NewModelField[ProductVariant, float64]("width", "product_variants"),
+	Height:           orm.NewModelField[ProductVariant, float64]("height", "product_variants"),
+	IsActive:         orm.NewModelField[ProductVariant, bool]("is_active", "product_variants"),
+	IsDefault:        orm.NewModelField[ProductVariant, bool]("is_default", "product_variants"),
+	ImageUrl:         orm.NewModelField[ProductVariant, string]("image_url", "product_variants"),
+	SortOrder:        orm.NewModelField[ProductVariant, int32]("sort_order", "product_variants"),
+	CreatedAt:        orm.NewModelField[ProductVariant, time.Time]("created_at", "product_variants"),
+	UpdatedAt:        orm.NewModelField[ProductVariant, time.Time]("updated_at", "product_variants"),
 }
 
-var ProductVariantFieldsInstance = ProductVariantFields{
-	Id:               orm.NewField[int64]("id", "product_variants"),
-	ProductId:        orm.NewField[int64]("product_id", "product_variants"),
-	Sku:              orm.NewField[string]("sku", "product_variants"),
-	Name:             orm.NewField[string]("name", "product_variants"),
-	Option1Name:      orm.NewField[string]("option1_name", "product_variants"),
-	Option1Value:     orm.NewField[string]("option1_value", "product_variants"),
-	Option2Name:      orm.NewField[string]("option2_name", "product_variants"),
-	Option2Value:     orm.NewField[string]("option2_value", "product_variants"),
-	Option3Name:      orm.NewField[string]("option3_name", "product_variants"),
-	Option3Value:     orm.NewField[string]("option3_value", "product_variants"),
-	Price:            orm.NewField[float64]("price", "product_variants"),
-	CompareAtPrice:   orm.NewField[float64]("compare_at_price", "product_variants"),
-	CostPrice:        orm.NewField[float64]("cost_price", "product_variants"),
-	StockQuantity:    orm.NewField[int32]("stock_quantity", "product_variants"),
-	ReservedQuantity: orm.NewField[int32]("reserved_quantity", "product_variants"),
-	TrackInventory:   orm.NewField[bool]("track_inventory", "product_variants"),
-	Weight:           orm.NewField[float64]("weight", "product_variants"),
-	Length:           orm.NewField[float64]("length", "product_variants"),
-	Width:            orm.NewField[float64]("width", "product_variants"),
-	Height:           orm.NewField[float64]("height", "product_variants"),
-	IsActive:         orm.NewField[bool]("is_active", "product_variants"),
-	IsDefault:        orm.NewField[bool]("is_default", "product_variants"),
-	ImageUrl:         orm.NewField[string]("image_url", "product_variants"),
-	SortOrder:        orm.NewField[int32]("sort_order", "product_variants"),
-	CreatedAt:        orm.NewField[time.Time]("created_at", "product_variants"),
-	UpdatedAt:        orm.NewField[time.Time]("updated_at", "product_variants"),
-}
+// Deprecated: use ProductVariantFields. Removed in the next release.
+var ProductVariantFieldsInstance = ProductVariantFields
 
 // ProductImageGenerated struct definition
 type ProductImageGenerated struct {
@@ -352,32 +356,33 @@ func (m *ProductImage) Validate() error {
 // Uses generic orm.Manager[ProductImage] and orm.BaseQuerySet[ProductImage]
 var ProductImageObjects = orm.MustNewManager[ProductImage]("product_images")
 
-// ProductImageFields provides type-safe field access for ProductImage
-type ProductImageFields struct {
-	Id           orm.Field[int64]
-	ProductId    orm.Field[int64]
-	VariantId    orm.Field[int64]
-	ImageUrl     orm.Field[string]
-	ThumbnailUrl orm.Field[string]
-	AltText      orm.Field[string]
-	SortOrder    orm.Field[int32]
-	IsPrimary    orm.Field[bool]
-	CreatedAt    orm.Field[time.Time]
-	UpdatedAt    orm.Field[time.Time]
+// ProductImageFields provides type-safe, model-bound field references for ProductImage.
+var ProductImageFields = struct {
+	Id           orm.ModelField[ProductImage, int64]
+	ProductId    orm.ModelField[ProductImage, int64]
+	VariantId    orm.ModelField[ProductImage, int64]
+	ImageUrl     orm.ModelField[ProductImage, string]
+	ThumbnailUrl orm.ModelField[ProductImage, string]
+	AltText      orm.ModelField[ProductImage, string]
+	SortOrder    orm.ModelField[ProductImage, int32]
+	IsPrimary    orm.ModelField[ProductImage, bool]
+	CreatedAt    orm.ModelField[ProductImage, time.Time]
+	UpdatedAt    orm.ModelField[ProductImage, time.Time]
+}{
+	Id:           orm.NewModelField[ProductImage, int64]("id", "product_images"),
+	ProductId:    orm.NewModelField[ProductImage, int64]("product_id", "product_images"),
+	VariantId:    orm.NewModelField[ProductImage, int64]("variant_id", "product_images"),
+	ImageUrl:     orm.NewModelField[ProductImage, string]("image_url", "product_images"),
+	ThumbnailUrl: orm.NewModelField[ProductImage, string]("thumbnail_url", "product_images"),
+	AltText:      orm.NewModelField[ProductImage, string]("alt_text", "product_images"),
+	SortOrder:    orm.NewModelField[ProductImage, int32]("sort_order", "product_images"),
+	IsPrimary:    orm.NewModelField[ProductImage, bool]("is_primary", "product_images"),
+	CreatedAt:    orm.NewModelField[ProductImage, time.Time]("created_at", "product_images"),
+	UpdatedAt:    orm.NewModelField[ProductImage, time.Time]("updated_at", "product_images"),
 }
 
-var ProductImageFieldsInstance = ProductImageFields{
-	Id:           orm.NewField[int64]("id", "product_images"),
-	ProductId:    orm.NewField[int64]("product_id", "product_images"),
-	VariantId:    orm.NewField[int64]("variant_id", "product_images"),
-	ImageUrl:     orm.NewField[string]("image_url", "product_images"),
-	ThumbnailUrl: orm.NewField[string]("thumbnail_url", "product_images"),
-	AltText:      orm.NewField[string]("alt_text", "product_images"),
-	SortOrder:    orm.NewField[int32]("sort_order", "product_images"),
-	IsPrimary:    orm.NewField[bool]("is_primary", "product_images"),
-	CreatedAt:    orm.NewField[time.Time]("created_at", "product_images"),
-	UpdatedAt:    orm.NewField[time.Time]("updated_at", "product_images"),
-}
+// Deprecated: use ProductImageFields. Removed in the next release.
+var ProductImageFieldsInstance = ProductImageFields
 
 // ProductAttributeGenerated struct definition
 type ProductAttributeGenerated struct {
@@ -402,28 +407,29 @@ func (m *ProductAttribute) Validate() error {
 // Uses generic orm.Manager[ProductAttribute] and orm.BaseQuerySet[ProductAttribute]
 var ProductAttributeObjects = orm.MustNewManager[ProductAttribute]("product_attributes")
 
-// ProductAttributeFields provides type-safe field access for ProductAttribute
-type ProductAttributeFields struct {
-	Id           orm.Field[int64]
-	Name         orm.Field[string]
-	Code         orm.Field[string]
-	Type         orm.Field[string]
-	IsFilterable orm.Field[bool]
-	IsVisible    orm.Field[bool]
-	SortOrder    orm.Field[int32]
-	CreatedAt    orm.Field[time.Time]
+// ProductAttributeFields provides type-safe, model-bound field references for ProductAttribute.
+var ProductAttributeFields = struct {
+	Id           orm.ModelField[ProductAttribute, int64]
+	Name         orm.ModelField[ProductAttribute, string]
+	Code         orm.ModelField[ProductAttribute, string]
+	Type         orm.ModelField[ProductAttribute, string]
+	IsFilterable orm.ModelField[ProductAttribute, bool]
+	IsVisible    orm.ModelField[ProductAttribute, bool]
+	SortOrder    orm.ModelField[ProductAttribute, int32]
+	CreatedAt    orm.ModelField[ProductAttribute, time.Time]
+}{
+	Id:           orm.NewModelField[ProductAttribute, int64]("id", "product_attributes"),
+	Name:         orm.NewModelField[ProductAttribute, string]("name", "product_attributes"),
+	Code:         orm.NewModelField[ProductAttribute, string]("code", "product_attributes"),
+	Type:         orm.NewModelField[ProductAttribute, string]("type", "product_attributes"),
+	IsFilterable: orm.NewModelField[ProductAttribute, bool]("is_filterable", "product_attributes"),
+	IsVisible:    orm.NewModelField[ProductAttribute, bool]("is_visible", "product_attributes"),
+	SortOrder:    orm.NewModelField[ProductAttribute, int32]("sort_order", "product_attributes"),
+	CreatedAt:    orm.NewModelField[ProductAttribute, time.Time]("created_at", "product_attributes"),
 }
 
-var ProductAttributeFieldsInstance = ProductAttributeFields{
-	Id:           orm.NewField[int64]("id", "product_attributes"),
-	Name:         orm.NewField[string]("name", "product_attributes"),
-	Code:         orm.NewField[string]("code", "product_attributes"),
-	Type:         orm.NewField[string]("type", "product_attributes"),
-	IsFilterable: orm.NewField[bool]("is_filterable", "product_attributes"),
-	IsVisible:    orm.NewField[bool]("is_visible", "product_attributes"),
-	SortOrder:    orm.NewField[int32]("sort_order", "product_attributes"),
-	CreatedAt:    orm.NewField[time.Time]("created_at", "product_attributes"),
-}
+// Deprecated: use ProductAttributeFields. Removed in the next release.
+var ProductAttributeFieldsInstance = ProductAttributeFields
 
 // ProductAttributeValueGenerated struct definition
 type ProductAttributeValueGenerated struct {
@@ -445,19 +451,20 @@ func (m *ProductAttributeValue) Validate() error {
 // Uses generic orm.Manager[ProductAttributeValue] and orm.BaseQuerySet[ProductAttributeValue]
 var ProductAttributeValueObjects = orm.MustNewManager[ProductAttributeValue]("product_attribute_values")
 
-// ProductAttributeValueFields provides type-safe field access for ProductAttributeValue
-type ProductAttributeValueFields struct {
-	Id          orm.Field[int64]
-	ProductId   orm.Field[int64]
-	AttributeId orm.Field[int64]
-	Value       orm.Field[string]
-	CreatedAt   orm.Field[time.Time]
+// ProductAttributeValueFields provides type-safe, model-bound field references for ProductAttributeValue.
+var ProductAttributeValueFields = struct {
+	Id          orm.ModelField[ProductAttributeValue, int64]
+	ProductId   orm.ModelField[ProductAttributeValue, int64]
+	AttributeId orm.ModelField[ProductAttributeValue, int64]
+	Value       orm.ModelField[ProductAttributeValue, string]
+	CreatedAt   orm.ModelField[ProductAttributeValue, time.Time]
+}{
+	Id:          orm.NewModelField[ProductAttributeValue, int64]("id", "product_attribute_values"),
+	ProductId:   orm.NewModelField[ProductAttributeValue, int64]("product_id", "product_attribute_values"),
+	AttributeId: orm.NewModelField[ProductAttributeValue, int64]("attribute_id", "product_attribute_values"),
+	Value:       orm.NewModelField[ProductAttributeValue, string]("value", "product_attribute_values"),
+	CreatedAt:   orm.NewModelField[ProductAttributeValue, time.Time]("created_at", "product_attribute_values"),
 }
 
-var ProductAttributeValueFieldsInstance = ProductAttributeValueFields{
-	Id:          orm.NewField[int64]("id", "product_attribute_values"),
-	ProductId:   orm.NewField[int64]("product_id", "product_attribute_values"),
-	AttributeId: orm.NewField[int64]("attribute_id", "product_attribute_values"),
-	Value:       orm.NewField[string]("value", "product_attribute_values"),
-	CreatedAt:   orm.NewField[time.Time]("created_at", "product_attribute_values"),
-}
+// Deprecated: use ProductAttributeValueFields. Removed in the next release.
+var ProductAttributeValueFieldsInstance = ProductAttributeValueFields

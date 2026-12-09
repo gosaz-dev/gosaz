@@ -55,7 +55,7 @@ func (ownerPolicy) GetCode() string { return "permission_denied" }
 
 func memberForToken(token string) (interface{}, error) {
     digest := sha256.Sum256([]byte(token))
-    qs, err := MemberObjects.Filter(MemberFieldsInstance.ApiToken.Eq(hex.EncodeToString(digest[:])))
+    qs, err := MemberObjects.Filter(MemberFields.ApiToken.Eq(hex.EncodeToString(digest[:])))
     if err != nil { return nil, err }
     rows, err := qs.Limit(1).All(context.Background())
     if err != nil || len(rows) == 0 { return nil, err }
@@ -83,8 +83,8 @@ func Register(router *server.Router, database *db.DB) {
 
     {{range .Models}}
     {{if .Primary}}_, err{{.Name}} := admin.Register[{{.Name}}](&admincore.Config[{{.Name}}]{
-        ListDisplay: []admincore.Field{ {{.Name}}FieldsInstance.Id, {{.Name}}FieldsInstance.Name },
-        SearchFields: []admincore.Field{ {{.Name}}FieldsInstance.Name },
+        ListDisplay: []admincore.FieldOf[{{.Name}}]{ {{.Name}}Fields.Id, {{.Name}}Fields.Name },
+        SearchFields: []admincore.FieldOf[{{.Name}}]{ {{.Name}}Fields.Name },
         ListPerPage: 2,
     })
     {{else}}_, err{{.Name}} := admin.Register[{{.Name}}](&admincore.Config[{{.Name}}]{})

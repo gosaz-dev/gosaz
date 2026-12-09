@@ -31,28 +31,29 @@ func (m *CustomerGroup) Validate() error {
 // Uses generic orm.Manager[CustomerGroup] and orm.BaseQuerySet[CustomerGroup]
 var CustomerGroupObjects = orm.MustNewManager[CustomerGroup]("customer_groups")
 
-// CustomerGroupFields provides type-safe field access for CustomerGroup
-type CustomerGroupFields struct {
-	Id                 orm.Field[int64]
-	Name               orm.Field[string]
-	Code               orm.Field[string]
-	Description        orm.Field[string]
-	DiscountPercentage orm.Field[float64]
-	IsActive           orm.Field[bool]
-	CreatedAt          orm.Field[time.Time]
-	UpdatedAt          orm.Field[time.Time]
+// CustomerGroupFields provides type-safe, model-bound field references for CustomerGroup.
+var CustomerGroupFields = struct {
+	Id                 orm.ModelField[CustomerGroup, int64]
+	Name               orm.ModelField[CustomerGroup, string]
+	Code               orm.ModelField[CustomerGroup, string]
+	Description        orm.ModelField[CustomerGroup, string]
+	DiscountPercentage orm.ModelField[CustomerGroup, float64]
+	IsActive           orm.ModelField[CustomerGroup, bool]
+	CreatedAt          orm.ModelField[CustomerGroup, time.Time]
+	UpdatedAt          orm.ModelField[CustomerGroup, time.Time]
+}{
+	Id:                 orm.NewModelField[CustomerGroup, int64]("id", "customer_groups"),
+	Name:               orm.NewModelField[CustomerGroup, string]("name", "customer_groups"),
+	Code:               orm.NewModelField[CustomerGroup, string]("code", "customer_groups"),
+	Description:        orm.NewModelField[CustomerGroup, string]("description", "customer_groups"),
+	DiscountPercentage: orm.NewModelField[CustomerGroup, float64]("discount_percentage", "customer_groups"),
+	IsActive:           orm.NewModelField[CustomerGroup, bool]("is_active", "customer_groups"),
+	CreatedAt:          orm.NewModelField[CustomerGroup, time.Time]("created_at", "customer_groups"),
+	UpdatedAt:          orm.NewModelField[CustomerGroup, time.Time]("updated_at", "customer_groups"),
 }
 
-var CustomerGroupFieldsInstance = CustomerGroupFields{
-	Id:                 orm.NewField[int64]("id", "customer_groups"),
-	Name:               orm.NewField[string]("name", "customer_groups"),
-	Code:               orm.NewField[string]("code", "customer_groups"),
-	Description:        orm.NewField[string]("description", "customer_groups"),
-	DiscountPercentage: orm.NewField[float64]("discount_percentage", "customer_groups"),
-	IsActive:           orm.NewField[bool]("is_active", "customer_groups"),
-	CreatedAt:          orm.NewField[time.Time]("created_at", "customer_groups"),
-	UpdatedAt:          orm.NewField[time.Time]("updated_at", "customer_groups"),
-}
+// Deprecated: use CustomerGroupFields. Removed in the next release.
+var CustomerGroupFieldsInstance = CustomerGroupFields
 
 // CustomerGenerated struct definition
 type CustomerGenerated struct {
@@ -96,66 +97,67 @@ func (m *Customer) Validate() error {
 // Uses generic orm.Manager[Customer] and orm.BaseQuerySet[Customer]
 var CustomerObjects = orm.MustNewManager[Customer]("customers")
 
-// CustomerFields provides type-safe field access for Customer
-type CustomerFields struct {
-	Id                     orm.Field[int64]
-	Email                  orm.Field[string]
-	PasswordHash           orm.Field[string]
-	FirstName              orm.Field[string]
-	LastName               orm.Field[string]
-	Phone                  orm.Field[string]
-	DateOfBirth            orm.Field[time.Time]
-	Gender                 orm.Field[string]
-	CompanyName            orm.Field[string]
-	TaxId                  orm.Field[string]
-	CustomerGroupId        orm.Field[int64]
-	IsActive               orm.Field[bool]
-	IsVerified             orm.Field[bool]
-	AcceptsMarketing       orm.Field[bool]
-	VerificationToken      orm.Field[string]
-	ResetPasswordToken     orm.Field[string]
-	ResetPasswordExpiresAt orm.Field[time.Time]
-	LastLoginAt            orm.Field[time.Time]
-	LastLoginIp            orm.Field[string]
-	TotalOrders            orm.Field[int32]
-	TotalSpent             orm.Field[float64]
-	AverageOrderValue      orm.Field[float64]
-	PreferredLanguage      orm.Field[string]
-	PreferredCurrency      orm.Field[string]
-	Notes                  orm.Field[string]
-	CreatedAt              orm.Field[time.Time]
-	UpdatedAt              orm.Field[time.Time]
+// CustomerFields provides type-safe, model-bound field references for Customer.
+var CustomerFields = struct {
+	Id                     orm.ModelField[Customer, int64]
+	Email                  orm.ModelField[Customer, string]
+	PasswordHash           orm.ModelField[Customer, string]
+	FirstName              orm.ModelField[Customer, string]
+	LastName               orm.ModelField[Customer, string]
+	Phone                  orm.ModelField[Customer, string]
+	DateOfBirth            orm.ModelField[Customer, time.Time]
+	Gender                 orm.ModelField[Customer, string]
+	CompanyName            orm.ModelField[Customer, string]
+	TaxId                  orm.ModelField[Customer, string]
+	CustomerGroupId        orm.ModelField[Customer, int64]
+	IsActive               orm.ModelField[Customer, bool]
+	IsVerified             orm.ModelField[Customer, bool]
+	AcceptsMarketing       orm.ModelField[Customer, bool]
+	VerificationToken      orm.ModelField[Customer, string]
+	ResetPasswordToken     orm.ModelField[Customer, string]
+	ResetPasswordExpiresAt orm.ModelField[Customer, time.Time]
+	LastLoginAt            orm.ModelField[Customer, time.Time]
+	LastLoginIp            orm.ModelField[Customer, string]
+	TotalOrders            orm.ModelField[Customer, int32]
+	TotalSpent             orm.ModelField[Customer, float64]
+	AverageOrderValue      orm.ModelField[Customer, float64]
+	PreferredLanguage      orm.ModelField[Customer, string]
+	PreferredCurrency      orm.ModelField[Customer, string]
+	Notes                  orm.ModelField[Customer, string]
+	CreatedAt              orm.ModelField[Customer, time.Time]
+	UpdatedAt              orm.ModelField[Customer, time.Time]
+}{
+	Id:                     orm.NewModelField[Customer, int64]("id", "customers"),
+	Email:                  orm.NewModelField[Customer, string]("email", "customers"),
+	PasswordHash:           orm.NewModelField[Customer, string]("password_hash", "customers"),
+	FirstName:              orm.NewModelField[Customer, string]("first_name", "customers"),
+	LastName:               orm.NewModelField[Customer, string]("last_name", "customers"),
+	Phone:                  orm.NewModelField[Customer, string]("phone", "customers"),
+	DateOfBirth:            orm.NewModelField[Customer, time.Time]("date_of_birth", "customers"),
+	Gender:                 orm.NewModelField[Customer, string]("gender", "customers"),
+	CompanyName:            orm.NewModelField[Customer, string]("company_name", "customers"),
+	TaxId:                  orm.NewModelField[Customer, string]("tax_id", "customers"),
+	CustomerGroupId:        orm.NewModelField[Customer, int64]("customer_group_id", "customers"),
+	IsActive:               orm.NewModelField[Customer, bool]("is_active", "customers"),
+	IsVerified:             orm.NewModelField[Customer, bool]("is_verified", "customers"),
+	AcceptsMarketing:       orm.NewModelField[Customer, bool]("accepts_marketing", "customers"),
+	VerificationToken:      orm.NewModelField[Customer, string]("verification_token", "customers"),
+	ResetPasswordToken:     orm.NewModelField[Customer, string]("reset_password_token", "customers"),
+	ResetPasswordExpiresAt: orm.NewModelField[Customer, time.Time]("reset_password_expires_at", "customers"),
+	LastLoginAt:            orm.NewModelField[Customer, time.Time]("last_login_at", "customers"),
+	LastLoginIp:            orm.NewModelField[Customer, string]("last_login_ip", "customers"),
+	TotalOrders:            orm.NewModelField[Customer, int32]("total_orders", "customers"),
+	TotalSpent:             orm.NewModelField[Customer, float64]("total_spent", "customers"),
+	AverageOrderValue:      orm.NewModelField[Customer, float64]("average_order_value", "customers"),
+	PreferredLanguage:      orm.NewModelField[Customer, string]("preferred_language", "customers"),
+	PreferredCurrency:      orm.NewModelField[Customer, string]("preferred_currency", "customers"),
+	Notes:                  orm.NewModelField[Customer, string]("notes", "customers"),
+	CreatedAt:              orm.NewModelField[Customer, time.Time]("created_at", "customers"),
+	UpdatedAt:              orm.NewModelField[Customer, time.Time]("updated_at", "customers"),
 }
 
-var CustomerFieldsInstance = CustomerFields{
-	Id:                     orm.NewField[int64]("id", "customers"),
-	Email:                  orm.NewField[string]("email", "customers"),
-	PasswordHash:           orm.NewField[string]("password_hash", "customers"),
-	FirstName:              orm.NewField[string]("first_name", "customers"),
-	LastName:               orm.NewField[string]("last_name", "customers"),
-	Phone:                  orm.NewField[string]("phone", "customers"),
-	DateOfBirth:            orm.NewField[time.Time]("date_of_birth", "customers"),
-	Gender:                 orm.NewField[string]("gender", "customers"),
-	CompanyName:            orm.NewField[string]("company_name", "customers"),
-	TaxId:                  orm.NewField[string]("tax_id", "customers"),
-	CustomerGroupId:        orm.NewField[int64]("customer_group_id", "customers"),
-	IsActive:               orm.NewField[bool]("is_active", "customers"),
-	IsVerified:             orm.NewField[bool]("is_verified", "customers"),
-	AcceptsMarketing:       orm.NewField[bool]("accepts_marketing", "customers"),
-	VerificationToken:      orm.NewField[string]("verification_token", "customers"),
-	ResetPasswordToken:     orm.NewField[string]("reset_password_token", "customers"),
-	ResetPasswordExpiresAt: orm.NewField[time.Time]("reset_password_expires_at", "customers"),
-	LastLoginAt:            orm.NewField[time.Time]("last_login_at", "customers"),
-	LastLoginIp:            orm.NewField[string]("last_login_ip", "customers"),
-	TotalOrders:            orm.NewField[int32]("total_orders", "customers"),
-	TotalSpent:             orm.NewField[float64]("total_spent", "customers"),
-	AverageOrderValue:      orm.NewField[float64]("average_order_value", "customers"),
-	PreferredLanguage:      orm.NewField[string]("preferred_language", "customers"),
-	PreferredCurrency:      orm.NewField[string]("preferred_currency", "customers"),
-	Notes:                  orm.NewField[string]("notes", "customers"),
-	CreatedAt:              orm.NewField[time.Time]("created_at", "customers"),
-	UpdatedAt:              orm.NewField[time.Time]("updated_at", "customers"),
-}
+// Deprecated: use CustomerFields. Removed in the next release.
+var CustomerFieldsInstance = CustomerFields
 
 // AddressGenerated struct definition
 type AddressGenerated struct {
@@ -193,54 +195,55 @@ func (m *Address) Validate() error {
 // Uses generic orm.Manager[Address] and orm.BaseQuerySet[Address]
 var AddressObjects = orm.MustNewManager[Address]("addresses")
 
-// AddressFields provides type-safe field access for Address
-type AddressFields struct {
-	Id                   orm.Field[int64]
-	CustomerId           orm.Field[int64]
-	AddressType          orm.Field[string]
-	FirstName            orm.Field[string]
-	LastName             orm.Field[string]
-	CompanyName          orm.Field[string]
-	Phone                orm.Field[string]
-	AddressLine1         orm.Field[string]
-	AddressLine2         orm.Field[string]
-	City                 orm.Field[string]
-	StateProvince        orm.Field[string]
-	PostalCode           orm.Field[string]
-	CountryCode          orm.Field[string]
-	CountryName          orm.Field[string]
-	Latitude             orm.Field[float64]
-	Longitude            orm.Field[float64]
-	IsDefaultShipping    orm.Field[bool]
-	IsDefaultBilling     orm.Field[bool]
-	DeliveryInstructions orm.Field[string]
-	CreatedAt            orm.Field[time.Time]
-	UpdatedAt            orm.Field[time.Time]
+// AddressFields provides type-safe, model-bound field references for Address.
+var AddressFields = struct {
+	Id                   orm.ModelField[Address, int64]
+	CustomerId           orm.ModelField[Address, int64]
+	AddressType          orm.ModelField[Address, string]
+	FirstName            orm.ModelField[Address, string]
+	LastName             orm.ModelField[Address, string]
+	CompanyName          orm.ModelField[Address, string]
+	Phone                orm.ModelField[Address, string]
+	AddressLine1         orm.ModelField[Address, string]
+	AddressLine2         orm.ModelField[Address, string]
+	City                 orm.ModelField[Address, string]
+	StateProvince        orm.ModelField[Address, string]
+	PostalCode           orm.ModelField[Address, string]
+	CountryCode          orm.ModelField[Address, string]
+	CountryName          orm.ModelField[Address, string]
+	Latitude             orm.ModelField[Address, float64]
+	Longitude            orm.ModelField[Address, float64]
+	IsDefaultShipping    orm.ModelField[Address, bool]
+	IsDefaultBilling     orm.ModelField[Address, bool]
+	DeliveryInstructions orm.ModelField[Address, string]
+	CreatedAt            orm.ModelField[Address, time.Time]
+	UpdatedAt            orm.ModelField[Address, time.Time]
+}{
+	Id:                   orm.NewModelField[Address, int64]("id", "addresses"),
+	CustomerId:           orm.NewModelField[Address, int64]("customer_id", "addresses"),
+	AddressType:          orm.NewModelField[Address, string]("address_type", "addresses"),
+	FirstName:            orm.NewModelField[Address, string]("first_name", "addresses"),
+	LastName:             orm.NewModelField[Address, string]("last_name", "addresses"),
+	CompanyName:          orm.NewModelField[Address, string]("company_name", "addresses"),
+	Phone:                orm.NewModelField[Address, string]("phone", "addresses"),
+	AddressLine1:         orm.NewModelField[Address, string]("address_line1", "addresses"),
+	AddressLine2:         orm.NewModelField[Address, string]("address_line2", "addresses"),
+	City:                 orm.NewModelField[Address, string]("city", "addresses"),
+	StateProvince:        orm.NewModelField[Address, string]("state_province", "addresses"),
+	PostalCode:           orm.NewModelField[Address, string]("postal_code", "addresses"),
+	CountryCode:          orm.NewModelField[Address, string]("country_code", "addresses"),
+	CountryName:          orm.NewModelField[Address, string]("country_name", "addresses"),
+	Latitude:             orm.NewModelField[Address, float64]("latitude", "addresses"),
+	Longitude:            orm.NewModelField[Address, float64]("longitude", "addresses"),
+	IsDefaultShipping:    orm.NewModelField[Address, bool]("is_default_shipping", "addresses"),
+	IsDefaultBilling:     orm.NewModelField[Address, bool]("is_default_billing", "addresses"),
+	DeliveryInstructions: orm.NewModelField[Address, string]("delivery_instructions", "addresses"),
+	CreatedAt:            orm.NewModelField[Address, time.Time]("created_at", "addresses"),
+	UpdatedAt:            orm.NewModelField[Address, time.Time]("updated_at", "addresses"),
 }
 
-var AddressFieldsInstance = AddressFields{
-	Id:                   orm.NewField[int64]("id", "addresses"),
-	CustomerId:           orm.NewField[int64]("customer_id", "addresses"),
-	AddressType:          orm.NewField[string]("address_type", "addresses"),
-	FirstName:            orm.NewField[string]("first_name", "addresses"),
-	LastName:             orm.NewField[string]("last_name", "addresses"),
-	CompanyName:          orm.NewField[string]("company_name", "addresses"),
-	Phone:                orm.NewField[string]("phone", "addresses"),
-	AddressLine1:         orm.NewField[string]("address_line1", "addresses"),
-	AddressLine2:         orm.NewField[string]("address_line2", "addresses"),
-	City:                 orm.NewField[string]("city", "addresses"),
-	StateProvince:        orm.NewField[string]("state_province", "addresses"),
-	PostalCode:           orm.NewField[string]("postal_code", "addresses"),
-	CountryCode:          orm.NewField[string]("country_code", "addresses"),
-	CountryName:          orm.NewField[string]("country_name", "addresses"),
-	Latitude:             orm.NewField[float64]("latitude", "addresses"),
-	Longitude:            orm.NewField[float64]("longitude", "addresses"),
-	IsDefaultShipping:    orm.NewField[bool]("is_default_shipping", "addresses"),
-	IsDefaultBilling:     orm.NewField[bool]("is_default_billing", "addresses"),
-	DeliveryInstructions: orm.NewField[string]("delivery_instructions", "addresses"),
-	CreatedAt:            orm.NewField[time.Time]("created_at", "addresses"),
-	UpdatedAt:            orm.NewField[time.Time]("updated_at", "addresses"),
-}
+// Deprecated: use AddressFields. Removed in the next release.
+var AddressFieldsInstance = AddressFields
 
 // WishListGenerated struct definition
 type WishListGenerated struct {
@@ -266,30 +269,31 @@ func (m *WishList) Validate() error {
 // Uses generic orm.Manager[WishList] and orm.BaseQuerySet[WishList]
 var WishListObjects = orm.MustNewManager[WishList]("wish_lists")
 
-// WishListFields provides type-safe field access for WishList
-type WishListFields struct {
-	Id          orm.Field[int64]
-	CustomerId  orm.Field[int64]
-	Name        orm.Field[string]
-	Description orm.Field[string]
-	IsPublic    orm.Field[bool]
-	ShareToken  orm.Field[string]
-	IsDefault   orm.Field[bool]
-	CreatedAt   orm.Field[time.Time]
-	UpdatedAt   orm.Field[time.Time]
+// WishListFields provides type-safe, model-bound field references for WishList.
+var WishListFields = struct {
+	Id          orm.ModelField[WishList, int64]
+	CustomerId  orm.ModelField[WishList, int64]
+	Name        orm.ModelField[WishList, string]
+	Description orm.ModelField[WishList, string]
+	IsPublic    orm.ModelField[WishList, bool]
+	ShareToken  orm.ModelField[WishList, string]
+	IsDefault   orm.ModelField[WishList, bool]
+	CreatedAt   orm.ModelField[WishList, time.Time]
+	UpdatedAt   orm.ModelField[WishList, time.Time]
+}{
+	Id:          orm.NewModelField[WishList, int64]("id", "wish_lists"),
+	CustomerId:  orm.NewModelField[WishList, int64]("customer_id", "wish_lists"),
+	Name:        orm.NewModelField[WishList, string]("name", "wish_lists"),
+	Description: orm.NewModelField[WishList, string]("description", "wish_lists"),
+	IsPublic:    orm.NewModelField[WishList, bool]("is_public", "wish_lists"),
+	ShareToken:  orm.NewModelField[WishList, string]("share_token", "wish_lists"),
+	IsDefault:   orm.NewModelField[WishList, bool]("is_default", "wish_lists"),
+	CreatedAt:   orm.NewModelField[WishList, time.Time]("created_at", "wish_lists"),
+	UpdatedAt:   orm.NewModelField[WishList, time.Time]("updated_at", "wish_lists"),
 }
 
-var WishListFieldsInstance = WishListFields{
-	Id:          orm.NewField[int64]("id", "wish_lists"),
-	CustomerId:  orm.NewField[int64]("customer_id", "wish_lists"),
-	Name:        orm.NewField[string]("name", "wish_lists"),
-	Description: orm.NewField[string]("description", "wish_lists"),
-	IsPublic:    orm.NewField[bool]("is_public", "wish_lists"),
-	ShareToken:  orm.NewField[string]("share_token", "wish_lists"),
-	IsDefault:   orm.NewField[bool]("is_default", "wish_lists"),
-	CreatedAt:   orm.NewField[time.Time]("created_at", "wish_lists"),
-	UpdatedAt:   orm.NewField[time.Time]("updated_at", "wish_lists"),
-}
+// Deprecated: use WishListFields. Removed in the next release.
+var WishListFieldsInstance = WishListFields
 
 // WishListItemGenerated struct definition
 type WishListItemGenerated struct {
@@ -316,29 +320,30 @@ func (m *WishListItem) Validate() error {
 // Uses generic orm.Manager[WishListItem] and orm.BaseQuerySet[WishListItem]
 var WishListItemObjects = orm.MustNewManager[WishListItem]("wish_list_items")
 
-// WishListItemFields provides type-safe field access for WishListItem
-type WishListItemFields struct {
-	Id              orm.Field[int64]
-	WishListId      orm.Field[int64]
-	ProductId       orm.Field[int64]
-	VariantId       orm.Field[int64]
-	DesiredQuantity orm.Field[int32]
-	PriceWhenAdded  orm.Field[float64]
-	Notes           orm.Field[string]
-	Priority        orm.Field[int32]
-	CreatedAt       orm.Field[time.Time]
-	UpdatedAt       orm.Field[time.Time]
+// WishListItemFields provides type-safe, model-bound field references for WishListItem.
+var WishListItemFields = struct {
+	Id              orm.ModelField[WishListItem, int64]
+	WishListId      orm.ModelField[WishListItem, int64]
+	ProductId       orm.ModelField[WishListItem, int64]
+	VariantId       orm.ModelField[WishListItem, int64]
+	DesiredQuantity orm.ModelField[WishListItem, int32]
+	PriceWhenAdded  orm.ModelField[WishListItem, float64]
+	Notes           orm.ModelField[WishListItem, string]
+	Priority        orm.ModelField[WishListItem, int32]
+	CreatedAt       orm.ModelField[WishListItem, time.Time]
+	UpdatedAt       orm.ModelField[WishListItem, time.Time]
+}{
+	Id:              orm.NewModelField[WishListItem, int64]("id", "wish_list_items"),
+	WishListId:      orm.NewModelField[WishListItem, int64]("wish_list_id", "wish_list_items"),
+	ProductId:       orm.NewModelField[WishListItem, int64]("product_id", "wish_list_items"),
+	VariantId:       orm.NewModelField[WishListItem, int64]("variant_id", "wish_list_items"),
+	DesiredQuantity: orm.NewModelField[WishListItem, int32]("desired_quantity", "wish_list_items"),
+	PriceWhenAdded:  orm.NewModelField[WishListItem, float64]("price_when_added", "wish_list_items"),
+	Notes:           orm.NewModelField[WishListItem, string]("notes", "wish_list_items"),
+	Priority:        orm.NewModelField[WishListItem, int32]("priority", "wish_list_items"),
+	CreatedAt:       orm.NewModelField[WishListItem, time.Time]("created_at", "wish_list_items"),
+	UpdatedAt:       orm.NewModelField[WishListItem, time.Time]("updated_at", "wish_list_items"),
 }
 
-var WishListItemFieldsInstance = WishListItemFields{
-	Id:              orm.NewField[int64]("id", "wish_list_items"),
-	WishListId:      orm.NewField[int64]("wish_list_id", "wish_list_items"),
-	ProductId:       orm.NewField[int64]("product_id", "wish_list_items"),
-	VariantId:       orm.NewField[int64]("variant_id", "wish_list_items"),
-	DesiredQuantity: orm.NewField[int32]("desired_quantity", "wish_list_items"),
-	PriceWhenAdded:  orm.NewField[float64]("price_when_added", "wish_list_items"),
-	Notes:           orm.NewField[string]("notes", "wish_list_items"),
-	Priority:        orm.NewField[int32]("priority", "wish_list_items"),
-	CreatedAt:       orm.NewField[time.Time]("created_at", "wish_list_items"),
-	UpdatedAt:       orm.NewField[time.Time]("updated_at", "wish_list_items"),
-}
+// Deprecated: use WishListItemFields. Removed in the next release.
+var WishListItemFieldsInstance = WishListItemFields

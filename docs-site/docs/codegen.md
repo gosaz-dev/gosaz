@@ -3,7 +3,7 @@ title: Code generation
 description: Run saz generate to build gen.go and optional api.go files from Go model schemas, including CLI flags, writable-ID rules, file ownership, and unsupported DSL diagnostics.
 ---
 
-`saz generate` parses your Go model source files using Go's AST parser and writes `gen.go` with struct fields, typed `orm.Field[T]` query accessors, `Validate()`, and an `orm.Manager[T]` per model. With `--api`, it can also scaffold an editable `api.go` file for REST endpoints.
+`saz generate` parses your Go model source files using Go's AST parser and writes `gen.go` with struct fields, typed `orm.ModelField[M, V]` query accessors, `Validate()`, and an `orm.Manager[T]` per model. With `--api`, it can also scaffold an editable `api.go` file for REST endpoints.
 
 ## Run `saz generate`
 
@@ -49,7 +49,7 @@ For each parsed model (for example `Product` in package `catalog`), `gen.go` def
 - `(ProductGenerated) Fields()`, `Relations()`, and `Meta()`: return the parsed schema metadata (`Meta()` carries `TableName`). `gen.go` does not emit a `Hooks()` override.
 - `(*Product) Validate() error`: runs `validate.ValidateModel` against the struct tags.
 - `var ProductObjects = orm.MustNewManager[Product]("<table_name>")`: package-level manager using `Meta.TableName`, or `<snake_case_name>s` when `TableName` is empty. It uses the ORM's default database (see [Choosing a database](./models.md#choosing-a-database)).
-- `ProductFields` and `var ProductFieldsInstance`: typed `orm.Field[T]` accessors for every field in `Fields()`.
+- `var ProductFields`: typed, model-bound `orm.ModelField[Product, V]` accessors for every field in `Fields()`. `ProductFieldsInstance` is kept as a deprecated alias of `ProductFields` and will be removed in the next release.
 
 Code generation avoids runtime reflection during parsing, while ORM query scanning still uses reflection to scan rows into model structs.
 

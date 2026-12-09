@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"text/template"
+
+	"github.com/gosaz-dev/gosaz/utils"
 )
 
 // AdminGenerator generates admin code from templates
@@ -59,16 +61,16 @@ func init() {
 		VerboseNamePlural: {{printf "%q" (printf "%ss" .ModelName)}},
 		ListPerPage:       20,
 {{- if .Fields}}
-		ListDisplay: []admin.Field{
+		ListDisplay: []admin.FieldOf[{{.ModelName}}]{
 {{- range .Fields}}
-			admin.Computed({{printf "%q" .Name}}),
+			{{$.ModelName}}Fields.{{ToPascal .Name}},
 {{- end}}
 		},
 {{- end}}
 {{- if .SearchFields}}
-		SearchFields: []admin.Field{
+		SearchFields: []admin.FieldOf[{{.ModelName}}]{
 {{- range .SearchFields}}
-			admin.Computed({{printf "%q" .}}),
+			{{$.ModelName}}Fields.{{ToPascal .}},
 {{- end}}
 		},
 {{- end}}
@@ -78,7 +80,9 @@ func init() {
 }
 `
 
-	t := template.Must(template.New("admin").Parse(tmpl))
+	t := template.Must(template.New("admin").Funcs(template.FuncMap{
+		"ToPascal": utils.ToPascal,
+	}).Parse(tmpl))
 
 	var searchFields []string
 	for _, field := range fields {
