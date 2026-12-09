@@ -116,7 +116,7 @@ ORM notes:
 | Caching (`api/caching`) | Partially tested | In-memory only | `TestMemoryCache_*` |
 | Health, readiness, and liveness endpoints | Supported | `/health/ready` pings DB when wired in `NewServer` | `TestHealthHandlers` |
 | Graceful shutdown | Supported | Drains in-flight requests on `SIGINT`/`SIGTERM` | `TestServeUntilDrainsInFlightRequests` |
-| Idempotency keys (`api/errors`) | Partially tested | `DatabaseStore` (PG/SQLite); `RedisStore` unsupported | `TestDatabaseStoreFrameworkMigrationsSQLite` |
+| Idempotency keys (`api/errors`) | Partially tested | `DatabaseStore` (PG/SQLite); `InMemoryStore` for tests | `TestDatabaseStoreFrameworkMigrationsSQLite` |
 | Log outputs `console` and `file` | Supported | `remote` output returns `NotImplemented` | `log` tests, `remote_output_not_implemented_test.go` |
 
 Subsystem notes:
@@ -131,7 +131,7 @@ Subsystem notes:
 - Shared stores (database): sessions, throttling counters, and admin tokens, login lockout, saved views, and history live in PostgreSQL or SQLite; two instances on one PostgreSQL database are tested end to end.
 - Health, readiness, and liveness endpoints: `/health/ready` pings the configured database automatically when wired into `server.NewServer`; `/health` and standalone `ReadinessHandler()` run only registered checks; `/health/live` returns a static success response without running checks.
 - Graceful shutdown: `Server.StartWithGracefulShutdown` drains requests on `SIGINT`/`SIGTERM`; generated projects use it.
-- Idempotency keys (`api/errors`): `DatabaseStore` stores keys in `idempotency_keys` (PostgreSQL or SQLite); `InMemoryStore` is for tests. `RedisStore` is an unsupported stub. In-flight deduplication in the stock middleware is process-local.
+- Idempotency keys (`api/errors`): `DatabaseStore` stores keys in `idempotency_keys` (PostgreSQL or SQLite); `InMemoryStore` is for tests. In-flight deduplication in the stock middleware is process-local.
 
 ## Extension points
 

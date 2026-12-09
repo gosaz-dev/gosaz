@@ -129,7 +129,7 @@ When `security.session_secret` is non-empty, `server.NewServer` mounts `server.S
 
 `server.RealIP` is mounted by `server.NewServer`, and `server.RateLimitByIP`, `server.RateLimitByUser`, and admin login lockout use the same client-IP resolver. Forwarding headers (`X-Forwarded-For`, `X-Real-IP`, `X-Forwarded-Proto`) are ignored unless the direct TCP peer matches an IP or CIDR in `server.trusted_proxies`. Leaving `server.trusted_proxies` empty trusts no proxy.
 
-For HTTP rate limiting, use `server.RateLimitByIP(requests, window)` or `server.RateLimitByUser(requests, window)`. Do not use `server.RateLimit(requestsPerMinute)`; it is a no-op stub. For REST API throttling, see [Throttling](./api/throttling.md).
+For HTTP rate limiting, use `server.RateLimitByIP(requests, window)` or `server.RateLimitByUser(requests, window)`. For REST API throttling, see [Throttling](./api/throttling.md).
 
 ## Password storage and authentication
 

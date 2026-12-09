@@ -6,8 +6,6 @@ import "net/http"
 type Version interface {
 	// DetermineVersion determines the API version from the request
 	DetermineVersion(r *http.Request) (string, error)
-	// Reverse reverses a URL with version
-	Reverse(name string, version string, args ...interface{}) string
 }
 
 // VersioningList is a list of versioning schemes
