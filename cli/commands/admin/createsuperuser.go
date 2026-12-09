@@ -129,7 +129,7 @@ func (c *CreateSuperUserCommand) Execute(ctx *core.Context, args []string) error
 
 // errNoUsersTable is returned when the users table owned by the identity
 // system is missing from the database.
-var errNoUsersTable = errors.New(`users table not found: run "saz auth", then "saz makemigrations auth --auto --models ./app" and "saz migrate up" before creating a superuser`)
+var errNoUsersTable = errors.New(`users table not found: run "saz auth", then "saz makemigrations" and "saz migrate up" before creating a superuser`)
 
 // checkUsersTableExists reports whether the users table is present in the
 // database, querying the driver's catalog: information_schema on PostgreSQL,

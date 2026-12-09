@@ -91,7 +91,7 @@ Create a staff superuser in the identity tables with `saz createsuperuser`:
 saz createsuperuser
 ```
 
-`saz createsuperuser` writes a superuser through `identity.SetupIdentitySystem`. Admin login uses that account only when your app wires an identity-backed login authenticator; the default `saz new` scaffold uses `GOSAZ_ADMIN_USERNAME` and `GOSAZ_ADMIN_PASSWORD` instead. If the database has no `users` table yet, the command fails before prompting with `users table not found: run "saz auth", then "saz makemigrations auth --auto --models ./app" and "saz migrate up" before creating a superuser`.
+`saz createsuperuser` writes a superuser through `identity.SetupIdentitySystem`. Admin login uses that account only when your app wires an identity-backed login authenticator; the default `saz new` scaffold uses `GOSAZ_ADMIN_USERNAME` and `GOSAZ_ADMIN_PASSWORD` instead. If the database has no `users` table yet, the command fails before prompting with `users table not found: run "saz auth", then "saz makemigrations" and "saz migrate up" before creating a superuser`.
 
 Run the local server from the project root:
 

@@ -32,7 +32,7 @@ func TestCreateSuperuserFailsWithoutUsersTable(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected an error when the users table is missing")
 	}
-	want := `users table not found: run "saz auth", then "saz makemigrations auth --auto --models ./app" and "saz migrate up" before creating a superuser`
+	want := `users table not found: run "saz auth", then "saz makemigrations" and "saz migrate up" before creating a superuser`
 	if !strings.Contains(err.Error(), want) {
 		t.Fatalf("error = %q, want it to contain %q", err, want)
 	}
