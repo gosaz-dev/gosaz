@@ -190,7 +190,7 @@ func (c *NewCommand) Execute(ctx *core.Context, args []string) error {
 		fmt.Printf("  go mod tidy\n")
 	}
 	fmt.Printf("  saz generate\n")
-	fmt.Printf("  saz makemigrations initial --auto --models ./app\n")
+	fmt.Printf("  saz makemigrations\n")
 	fmt.Printf("  saz migrate up\n")
 	fmt.Printf("  saz runserver\n")
 

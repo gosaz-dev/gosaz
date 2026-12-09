@@ -36,7 +36,7 @@ Gosaz (`github.com/gosaz-dev/gosaz`, CLI `saz`) is a pre-1.0 Go web framework (`
 3. Generate struct fields, managers, and typed field accessors into `gen.go`:
    `saz generate --strict`
 4. Generate a sequential SQL migration from model diffs:
-   `saz makemigrations initial --auto --models ./app --with-down`
+   `saz makemigrations --with-down`
 5. Preview and apply framework, optional identity, audit, and app migrations:
    `saz migrate up --dry-run && saz migrate up`
 6. Scaffold editable REST serializers, viewsets, and route registration into `api.go`:
@@ -50,7 +50,7 @@ Gosaz (`github.com/gosaz-dev/gosaz`, CLI `saz`) is a pre-1.0 Go web framework (`
 - Never edit `gen.go`: `saz generate` overwrites `gen.go` on every run and refuses to overwrite it if the generated header is removed.
 - Own `api.go`: `saz generate --api` creates `api.go` once when absent and leaves it untouched on later runs. When you add or rename models later, update `api.go` by hand.
 - Functional schema builders: write `schema.StringField("name", schema.Required(), schema.MaxLength(200))`. Fluent `.Build()` chains do not exist.
-- Static AST parsing: keep `Fields()`, `Relations()`, and `Meta()` to direct `schema.*` calls and literals. Helpers, `for` loops, and `if` branches cannot be evaluated by `saz generate` or `saz makemigrations --auto`.
+- Static AST parsing: keep `Fields()`, `Relations()`, and `Meta()` to direct `schema.*` calls and literals. Helpers, `for` loops, and `if` branches cannot be evaluated by `saz generate` or `saz makemigrations`.
 - Commit generated files: commit `gen.go`, `api.go`, and `migrations/`; never commit `.env` or local `*.db` files.
 - CLI stubs to avoid: `saz migrate squash`, `saz migrate fake`, `saz migrate force`, `saz migrate baseline --adopt`, `saz add api --graphql`, and `saz add service --inject` do not perform real work.
 

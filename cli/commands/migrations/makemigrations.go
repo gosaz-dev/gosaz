@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/gosaz-dev/gosaz/cli/core"
@@ -28,10 +29,10 @@ func NewMakeMigrationsCommand() *MakeMigrationsCommand {
 // Definition returns the cobra command definition
 func (c *MakeMigrationsCommand) Definition() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "makemigrations <name>",
+		Use:   "makemigrations [name]",
 		Short: "Create a new migration file",
-		Long:  "Create a sequential migration file (for example, 000001_name.sql). Use --auto to generate SQL from models or --go for a Go data migration.",
-		Args:  cobra.ExactArgs(1),
+		Long:  "Detect model changes and create a sequential migration file (for example, 000001_initial.sql). Pass a name to override the default, --empty for a blank SQL file, or --go for a Go data migration.",
+		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := core.NewContext()
 			ctx.Cmd = cmd
@@ -39,15 +40,16 @@ func (c *MakeMigrationsCommand) Definition() *cobra.Command {
 		},
 	}
 	cmd.Flags().String("path", "./migrations", "Path to migrations directory")
-	cmd.Flags().String("models", "./models", "Directory containing model definitions (used with --auto)")
+	cmd.Flags().String("models", "", "Directory containing the apps' models (default: apps.dir from config, else ./app)")
 	cmd.Flags().Bool("with-down", false, "Include a rollback section or Go down callback")
 	cmd.Flags().Bool("auto", false, "Generate SQL from models automatically")
+	_ = cmd.Flags().MarkHidden("auto")
 	cmd.Flags().StringSlice("rename", nil, "Treat a column change as a rename (table.old:new); repeat for multiple columns")
 	cmd.Flags().Bool("no-rename", false, "Keep add/drop SQL for probable column renames")
 	cmd.Flags().Bool("empty", false, "Create an empty SQL migration file")
 	cmd.Flags().Bool("go", false, "Create a Go data migration skeleton")
-	cmd.Flags().Bool("verbose", false, "Reserved for future diagnostic output")
-	cmd.MarkFlagsMutuallyExclusive("auto", "empty", "go")
+	cmd.Flags().Bool("verbose", false, "Print the SQL of each generated migration")
+	cmd.MarkFlagsMutuallyExclusive("empty", "go")
 	cmd.MarkFlagsMutuallyExclusive("rename", "no-rename")
 	return cmd
 }
@@ -61,56 +63,80 @@ func (c *MakeMigrationsCommand) Execute(ctx *core.Context, args []string) error 
 	dir := migrationPath(cmd)
 	out := cmd.OutOrStdout()
 	withDown, _ := cmd.Flags().GetBool("with-down")
-	auto, _ := cmd.Flags().GetBool("auto")
+	emptyMig, _ := cmd.Flags().GetBool("empty")
 	goMig, _ := cmd.Flags().GetBool("go")
 	renames, _ := cmd.Flags().GetStringSlice("rename")
 	noRename, _ := cmd.Flags().GetBool("no-rename")
+	verbose, _ := cmd.Flags().GetBool("verbose")
 
 	before, err := loadCatalog(dir)
 	if err != nil {
 		return err
 	}
-	name := args[0]
-	if goMig {
-		regPath, migPath, err := createGoMigrationFile(dir, name, withDown)
+
+	var name string
+	if len(args) > 0 {
+		name = args[0]
+	}
+
+	if emptyMig || goMig {
+		if name == "" {
+			return fmt.Errorf("migration name required with --empty/--go: saz makemigrations <name> --empty")
+		}
+		if goMig {
+			regPath, migPath, err := createGoMigrationFile(dir, name, withDown)
+			if err != nil {
+				return fmt.Errorf("failed to create Go migration: %w", err)
+			}
+			if regPath != "" {
+				fmt.Fprintf(out, "✓ Created migration registry %s\n", regPath)
+			}
+			fmt.Fprintf(out, "✓ Created Go migration file %s\n", migPath)
+			return nil
+		}
+		var downSQL string
+		if withDown {
+			downSQL = "-- Add your rollback SQL here"
+		}
+		path, err := createMigrationFile(dir, name, "", downSQL)
 		if err != nil {
-			return fmt.Errorf("failed to create Go migration: %w", err)
+			return fmt.Errorf("failed to create migration file: %w", err)
 		}
-		if regPath != "" {
-			fmt.Fprintf(out, "✓ Created migration registry %s\n", regPath)
-		}
-		fmt.Fprintf(out, "✓ Created Go migration file %s\n", migPath)
+		fmt.Fprintf(out, "✓ Created migration file %s\n", path)
 		return nil
 	}
 
-	var upSQL, downSQL string
-	if auto {
-		models, _ := cmd.Flags().GetString("models")
-		if models == "" {
-			models = "./models"
+	if name == "" {
+		if len(before) == 0 {
+			name = "initial"
+		} else {
+			name = "auto_" + time.Now().UTC().Format("20060102_1504")
 		}
-		gen, err := generate.NewMigrationGeneratorForDriver(models, dir, migratecore.Driver(ctx.Config.GetDriver()))
-		if err != nil {
-			return fmt.Errorf("failed to create migration generator: %w", err)
-		}
-		if err := gen.GenerateMigrationsWithOptions(name, generate.GenerateOptions{
-			WithDown: withDown,
-			Renames:  renames,
-			NoRename: noRename,
-		}); err != nil {
-			return fmt.Errorf("failed to generate migrations: %w", err)
-		}
-		return printGeneratedMigrations(ctx, dir, before)
 	}
-	if withDown {
-		downSQL = "-- Add your rollback SQL here"
+
+	models := core.ModelsDir(ctx)
+	if _, err := os.Stat(models); err != nil {
+		if os.IsNotExist(err) {
+			return fmt.Errorf("models directory %q not found: create an app with 'saz add app <name>', or pass --models <dir> / set apps.dir in config.yaml", models)
+		}
+		return fmt.Errorf("check models directory %q: %w", models, err)
 	}
-	path, err := createMigrationFile(dir, name, upSQL, downSQL)
+	driver := ""
+	if ctx.Config != nil {
+		driver = ctx.Config.GetDriver()
+	}
+	gen, err := generate.NewMigrationGeneratorForDriver(models, dir, migratecore.Driver(driver))
 	if err != nil {
-		return fmt.Errorf("failed to create migration file: %w", err)
+		return fmt.Errorf("failed to create migration generator: %w", err)
 	}
-	fmt.Fprintf(out, "✓ Created migration file %s\n", path)
-	return nil
+	if err := gen.GenerateMigrationsWithOptions(name, generate.GenerateOptions{
+		WithDown: withDown,
+		Renames:  renames,
+		NoRename: noRename,
+	}); err != nil {
+		return fmt.Errorf("failed to generate migrations: %w", err)
+	}
+	return printGeneratedMigrations(ctx, dir, before, verbose)
 }
 
 func goPackageName(dir string) string {
@@ -231,7 +257,7 @@ func Source() runner.Source {
 	return registryPath, migFile, nil
 }
 
-func printGeneratedMigrations(ctx *core.Context, dir string, before []sqlfile.ParsedFile) error {
+func printGeneratedMigrations(ctx *core.Context, dir string, before []sqlfile.ParsedFile, verbose bool) error {
 	after, err := loadCatalog(dir)
 	if err != nil {
 		return err
@@ -249,6 +275,11 @@ func printGeneratedMigrations(ctx *core.Context, dir string, before []sqlfile.Pa
 		}
 		wrote = true
 		fmt.Fprintf(out, "✓ Generated migration file %s\n", filepath.Join(dir, file.Filename))
+		if verbose && strings.TrimSpace(file.UpSQL) != "" {
+			for _, line := range strings.Split(strings.TrimRight(file.UpSQL, "\n"), "\n") {
+				fmt.Fprintf(out, "  %s\n", line)
+			}
+		}
 		operations, err := parse.DestructiveOperations(file.UpSQL)
 		if err != nil {
 			return fmt.Errorf("inspect generated migration %s: %w", file.Filename, err)

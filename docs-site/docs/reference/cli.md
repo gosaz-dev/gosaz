@@ -173,22 +173,21 @@ saz generate [flags]
 
 Create a new migration file
 
-Create a sequential migration file (for example, 000001_name.sql). Use --auto to generate SQL from models or --go for a Go data migration.
+Detect model changes and create a sequential migration file (for example, 000001_initial.sql). Pass a name to override the default, --empty for a blank SQL file, or --go for a Go data migration.
 
 ```text
-saz makemigrations <name> [flags]
+saz makemigrations [name] [flags]
 ```
 
 | Name | Shorthand | Type | Default | Usage |
 | --- | --- | --- | --- | --- |
-| `--auto` |  | `bool` | `false` | Generate SQL from models automatically |
 | `--empty` |  | `bool` | `false` | Create an empty SQL migration file |
 | `--go` |  | `bool` | `false` | Create a Go data migration skeleton |
-| `--models` |  | `string` | `./models` | Directory containing model definitions (used with --auto) |
+| `--models` |  | `string` |  | Directory containing the apps' models (default: apps.dir from config, else ./app) |
 | `--no-rename` |  | `bool` | `false` | Keep add/drop SQL for probable column renames |
 | `--path` |  | `string` | `./migrations` | Path to migrations directory |
 | `--rename` |  | `stringSlice` | `[]` | Treat a column change as a rename (table.old\:new); repeat for multiple columns |
-| `--verbose` |  | `bool` | `false` | Reserved for future diagnostic output |
+| `--verbose` |  | `bool` | `false` | Print the SQL of each generated migration |
 | `--with-down` |  | `bool` | `false` | Include a rollback section or Go down callback |
 
 ## `saz migrate`
@@ -276,22 +275,21 @@ saz migrate lint [flags]
 
 Create a new migration file
 
-Create a sequential migration file (for example, 000001_name.sql). Use --auto to generate SQL from models or --go for a Go data migration.
+Detect model changes and create a sequential migration file (for example, 000001_initial.sql). Pass a name to override the default, --empty for a blank SQL file, or --go for a Go data migration.
 
 ```text
-saz migrate makemigrations <name> [flags]
+saz migrate makemigrations [name] [flags]
 ```
 
 | Name | Shorthand | Type | Default | Usage |
 | --- | --- | --- | --- | --- |
-| `--auto` |  | `bool` | `false` | Generate SQL from models automatically |
 | `--empty` |  | `bool` | `false` | Create an empty SQL migration file |
 | `--go` |  | `bool` | `false` | Create a Go data migration skeleton |
-| `--models` |  | `string` | `./models` | Directory containing model definitions (used with --auto) |
+| `--models` |  | `string` |  | Directory containing the apps' models (default: apps.dir from config, else ./app) |
 | `--no-rename` |  | `bool` | `false` | Keep add/drop SQL for probable column renames |
 | `--path` |  | `string` | `./migrations` | Path to migrations directory |
 | `--rename` |  | `stringSlice` | `[]` | Treat a column change as a rename (table.old\:new); repeat for multiple columns |
-| `--verbose` |  | `bool` | `false` | Reserved for future diagnostic output |
+| `--verbose` |  | `bool` | `false` | Print the SQL of each generated migration |
 | `--with-down` |  | `bool` | `false` | Include a rollback section or Go down callback |
 
 ### `saz migrate recover`
@@ -348,7 +346,7 @@ saz migrate show [version] [flags]
 
 | Name | Shorthand | Type | Default | Usage |
 | --- | --- | --- | --- | --- |
-| `--models` |  | `string` | `./models` | Directory containing model definitions |
+| `--models` |  | `string` |  | Directory containing the apps' models (default: apps.dir from config, else ./app) |
 | `--path` |  | `string` | `./migrations` | Path to migrations directory |
 | `--sql` |  | `bool` | `false` | Show raw SQL (for specific migration, shows both up and down) |
 | `--verbose` |  | `bool` | `false` | Enable verbose output including parse errors |

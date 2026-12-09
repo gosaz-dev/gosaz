@@ -31,7 +31,7 @@ func (c *ShowCommand) Definition() *cobra.Command {
 		Long:  "Display the migration plan that would be generated, or show a specific migration file",
 	}
 	cmd.Flags().String("path", "./migrations", "Path to migrations directory")
-	cmd.Flags().String("models", "./models", "Directory containing model definitions")
+	cmd.Flags().String("models", "", "Directory containing the apps' models (default: apps.dir from config, else ./app)")
 	cmd.Flags().Bool("sql", false, "Show raw SQL (for specific migration, shows both up and down)")
 	cmd.Flags().Bool("verbose", false, "Enable verbose output including parse errors")
 	return cmd
@@ -42,13 +42,7 @@ func (c *ShowCommand) Execute(ctx *core.Context, args []string) error {
 	out := ctx.Cmd.OutOrStdout()
 	migrationsPath := migrationPath(ctx.Cmd)
 	// Get models directory
-	modelsDir, err := ctx.Cmd.Flags().GetString("models")
-	if err != nil {
-		return fmt.Errorf("failed to get models flag: %w", err)
-	}
-	if modelsDir == "" {
-		modelsDir = "./models"
-	}
+	modelsDir := core.ModelsDir(ctx)
 
 	// Check if --sql flag is set
 	showSQL, err := ctx.Cmd.Flags().GetBool("sql")

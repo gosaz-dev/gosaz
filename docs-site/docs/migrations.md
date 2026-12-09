@@ -9,18 +9,18 @@ Gosaz manages schema changes with single-file numbered migrations (`000001_name.
 
 ## Generate migrations with `saz makemigrations`
 
-`saz makemigrations <name>` writes the next sequential file into `./migrations` (override with `--path`). Choose one mode:
+`saz makemigrations [name]` detects model changes and writes the next sequential file into `./migrations` (override with `--path`). Choose one mode:
 
-- Default (no mode flag) or `--empty`: creates a blank SQL migration file.
-- `--auto`: diffs model ASTs under `--models` (default `./models`, walked recursively) against replayed up SQL from `--path`. Writes nothing if no executable changes are detected.
-- `--go`: creates a Go data-migration skeleton (`00000N_<name>.go`) and generates `registry.go` in the migrations directory if absent.
+- Default (no mode flag): diffs model ASTs under `--models` (defaults to `apps.dir` from config, else `./app`, walked recursively) against replayed up SQL from `--path`. Writes nothing if no executable changes are detected. When `[name]` is omitted, uses `initial` for the first migration and `auto_YYYYMMDD_HHMM` (UTC) for later migrations. Pass `--verbose` to print the generated up SQL.
+- `--empty`: creates a blank SQL migration file (requires `<name>`).
+- `--go`: creates a Go data-migration skeleton (`00000N_<name>.go`) and generates `registry.go` in the migrations directory if absent (requires `<name>`).
 
-`--auto`, `--empty`, and `--go` are mutually exclusive. Pass `--with-down` to include a `-- gosaz:down` section (or a Go down callback); without it, the generated migration is forward-only.
+`--empty` and `--go` are mutually exclusive. Pass `--with-down` to include a `-- gosaz:down` section (or a Go down callback); without it, the generated migration is forward-only.
 
-When `--auto` detects a dropped and added column with a matching definition, it stops before writing a file. Confirm a rename with `--rename table.old:new` (repeatable), or pass `--no-rename` to keep the add/drop SQL. For multi-package apps, point `--models` at the parent directory containing all model packages so sibling tables are not treated as removals.
+When `saz makemigrations` detects a dropped and added column with a matching definition, it stops before writing a file. Confirm a rename with `--rename table.old:new` (repeatable), or pass `--no-rename` to keep the add/drop SQL. By default, `--models` scans `./app` (or `apps.dir` from config) so all apps in a multi-package project are included together and sibling tables are not treated as removals.
 
 ```bash
-saz makemigrations initial --auto --models ./app --with-down
+saz makemigrations --with-down
 saz migrate up --dry-run
 saz migrate up
 saz migrate status
@@ -69,9 +69,9 @@ Every subcommand under `saz migrate` (alias `saz migrations`) as implemented in 
 | `saz migrate to <version>` | Applies all streams through `<version>`; fails if below current version. |
 | `saz migrate rollback` | Reverts applied app migrations via `--steps N` or `--to <version>`. |
 | `saz migrate status` | Lists migration files and app, framework, and identity ledger status. |
-| `saz migrate show [version]` | Previews pending `--auto` diff, or prints one version's details and SQL. |
+| `saz migrate show [version]` | Previews pending model diff, or prints one version's details and SQL. |
 | `saz migrate lint` | Runs offline checks on `--path` and exits non-zero on errors. |
-| `saz migrate makemigrations <name>` | Same command as top-level `saz makemigrations <name>`. |
+| `saz migrate makemigrations [name]` | Same command as top-level `saz makemigrations [name]`. |
 | `saz migrate identity` | Applies only the built-in identity stream (`gosaz_identity_migrations`). |
 | `saz migrate recover` | Inspects and resolves incomplete app ledger entries, or runs `--verify`. |
 | `saz migrate baseline` | Verifies recorded app up checksums via `Plan` (`--adopt` unavailable). |
@@ -84,7 +84,7 @@ Subcommand notes:
 - `saz migrate up`: accepts `--dry-run`, `--allow-destructive`, `--allow-out-of-order`, `--identity`, and the shared ledger flags below.
 - `saz migrate rollback`: defaults to `--steps 1`. `--to 0` reverts all; a nonzero `--to <version>` must already be applied. Requires down SQL or a Go down callback for every reverted version.
 - `saz migrate status`: falls back to file-only output if the DB is unavailable; does not report audit stream status.
-- `saz migrate show [version]`: with no argument, previews the pending `--auto` diff (`--models`, `--sql`, `--verbose`). With `<version>`, prints that file's metadata, checksum, ledger status, and SQL.
+- `saz migrate show [version]`: with no argument, previews the pending model diff (`--models`, `--sql`, `--verbose`). With `<version>`, prints that file's metadata, checksum, ledger status, and SQL.
 - `saz migrate lint`: `--verbose` prints SQL parse diagnostics.
 - `saz migrate recover`: resolves entries with `--version <v>` plus `--mark-applied` or `--delete-failed`, or runs `--verify`.
 - `saz migrate baseline`: `--adopt` is unavailable and returns an error.
@@ -104,7 +104,7 @@ Ledger flags shared by `up`, `to`, `rollback`, `status`, `recover`, and `baselin
 
 ## Go migrations
 
-Use `--go` for data backfills that need Go logic. Keep schema DDL in `.sql` files because `--auto` replays only `.sql` files.
+Use `--go` for data backfills that need Go logic. Keep schema DDL in `.sql` files because `saz makemigrations` replays only `.sql` files.
 
 ```go
 package migrations
@@ -180,6 +180,6 @@ Programmatic callers can preview diffs with `generate.MigrationGenerator.Plan` a
 
 ## Next
 
-- [Models](./models.md): schema declarations that feed `makemigrations --auto`
+- [Models](./models.md): schema declarations that feed `saz makemigrations`
 - [Support contract](./status.md): PostgreSQL vs SQLite migration guarantees
 - [CLI reference](./reference/cli.md): full `saz` command list
