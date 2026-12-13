@@ -27,7 +27,7 @@ func Config[T any]() *admin.Config[T] {
 		Group:             "Identity",
 		Icon:              "users",
 
-		ListDisplay: []admin.FieldOf[T]{
+		ListDisplay: []admin.Field[T]{
 			username,
 			email,
 			firstName,
@@ -35,29 +35,29 @@ func Config[T any]() *admin.Config[T] {
 			isStaff,
 			isActive,
 		},
-		ListDisplayLinks: []admin.FieldOf[T]{
+		ListDisplayLinks: []admin.Field[T]{
 			username,
 		},
-		ListFilter: []admin.FieldOf[T]{
+		ListFilter: []admin.Field[T]{
 			isStaff,
 			isSuperuser,
 			isActive,
 		},
-		SearchFields: []admin.FieldOf[T]{
+		SearchFields: []admin.Field[T]{
 			username,
 			email,
 			firstName,
 			lastName,
 		},
-		Ordering: []admin.FieldOf[T]{
+		Ordering: []admin.Field[T]{
 			username,
 		},
 
-		Exclude: []admin.FieldOf[T]{
+		Exclude: []admin.Field[T]{
 			admin.Name[T]("password"),
 			admin.Name[T]("deleted_at"),
 		},
-		ReadOnlyFields: []admin.FieldOf[T]{
+		ReadOnlyFields: []admin.Field[T]{
 			admin.Name[T]("last_login"),
 			admin.Name[T]("date_joined"),
 			admin.Name[T]("created_at"),

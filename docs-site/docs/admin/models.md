@@ -12,21 +12,21 @@ _, err := admin.RegisterWithSite(site, &admin.Config[catalog.Product]{
 	VerboseName:       "Product",
 	VerboseNamePlural: "Products",
 	Icon:              "Package",
-	ListDisplay: []admin.FieldOf[catalog.Product]{
+	ListDisplay: []admin.Field[catalog.Product]{
 		catalog.ProductFields.Name,
 		catalog.ProductFields.Price,
 		catalog.ProductFields.IsActive,
 	},
-	SearchFields: []admin.FieldOf[catalog.Product]{
+	SearchFields: []admin.Field[catalog.Product]{
 		catalog.ProductFields.Name,
 		catalog.ProductFields.Sku,
 	},
-	ListFilter: []admin.FieldOf[catalog.Product]{
+	ListFilter: []admin.Field[catalog.Product]{
 		catalog.ProductFields.IsActive,
 	},
-	Ordering:    []admin.FieldOf[catalog.Product]{admin.Desc(catalog.ProductFields.CreatedAt)},
+	Ordering:    []admin.Field[catalog.Product]{admin.Desc(catalog.ProductFields.CreatedAt)},
 	ListPerPage: 25,
-	ReadOnlyFields: []admin.FieldOf[catalog.Product]{
+	ReadOnlyFields: []admin.Field[catalog.Product]{
 		catalog.ProductFields.CreatedAt,
 		catalog.ProductFields.UpdatedAt,
 	},
@@ -35,7 +35,7 @@ _, err := admin.RegisterWithSite(site, &admin.Config[catalog.Product]{
 
 ## Field references
 
-Every field list on `admin.Config[T]` and `admin.Fieldset[T]` takes `[]admin.FieldOf[T]`:
+Every field list on `admin.Config[T]` and `admin.Fieldset[T]` takes `[]admin.Field[T]`:
 
 - Generated references (`catalog.ProductFields.Name`) are bound to `T` at compile time, so a field from another model does not compile.
 - `admin.Name[T]("category")` references a relation or dynamic field name and is checked against `T`'s schema at `admin.Register`.
@@ -79,25 +79,25 @@ Notes:
 
 | Field | Type | Default | Effect |
 | :--- | :--- | :--- | :--- |
-| `ListDisplay` | `[]admin.FieldOf[T]` | Up to 5 inferred fields, or `["id"]` | Columns shown in the list table and CSV/JSON exports. |
-| `ListDisplayLinks` | `[]admin.FieldOf[T]` | `nil` (first visible column links) | Columns rendered as links to the record page. |
-| `ListFilter` | `[]admin.FieldOf[T]` | `nil` | Schema fields emitted in `metadata.filters` for UI filters. |
-| `SearchFields` | `[]admin.FieldOf[T]` | All inferred `string`/`text`/`email` | Fields matched with `IContains` for `?search=` and autocomplete. |
-| `Ordering` | `[]admin.FieldOf[T]` | `nil` | Default `ORDER BY` paths when `?ordering=` is absent or invalid. |
-| `SortableBy` | `[]admin.FieldOf[T]` | `nil` (all schema fields + `id`, `pk`) | Allowlist for user-requested `?ordering=` parameters. |
+| `ListDisplay` | `[]admin.Field[T]` | Up to 5 inferred fields, or `["id"]` | Columns shown in the list table and CSV/JSON exports. |
+| `ListDisplayLinks` | `[]admin.Field[T]` | `nil` (first visible column links) | Columns rendered as links to the record page. |
+| `ListFilter` | `[]admin.Field[T]` | `nil` | Schema fields emitted in `metadata.filters` for UI filters. |
+| `SearchFields` | `[]admin.Field[T]` | All inferred `string`/`text`/`email` | Fields matched with `IContains` for `?search=` and autocomplete. |
+| `Ordering` | `[]admin.Field[T]` | `nil` | Default `ORDER BY` paths when `?ordering=` is absent or invalid. |
+| `SortableBy` | `[]admin.Field[T]` | `nil` (all schema fields + `id`, `pk`) | Allowlist for user-requested `?ordering=` parameters. |
 | `ListPerPage` | `int` | `25` | Page size used when `?page_size=` is omitted. |
 | `ListMaxShowAll` | `int` | `100` | `pagination.max_page_size` and export batch page size. |
-| `ListSelectRelated` | `[]admin.FieldOf[T]` | `nil` | Relation names passed to `QuerySet.SelectRelated` on lists. |
-| `ListPrefetchRelated` | `[]admin.FieldOf[T]` | `nil` | Relation names passed to `QuerySet.PrefetchRelated` on lists. |
+| `ListSelectRelated` | `[]admin.Field[T]` | `nil` | Relation names passed to `QuerySet.SelectRelated` on lists. |
+| `ListPrefetchRelated` | `[]admin.Field[T]` | `nil` | Relation names passed to `QuerySet.PrefetchRelated` on lists. |
 
 Notes:
 
 - `ListDisplay` infers up to 5 non-text, non-file, non-`*_at`/`*_by` fields when unset, falling back to `["id"]`.
-- `ListDisplayLinks`: set an empty non-nil slice (`[]admin.FieldOf[T]{}`) to disable links.
+- `ListDisplayLinks`: set an empty non-nil slice (`[]admin.Field[T]{}`) to disable links.
 - `ListFilter`: see [Admin list filters and saved views](./filters.md).
 - `SearchFields`: matched with case-insensitive `IContains` (OR-ed together) for `?search=` and autocomplete queries.
 - `Ordering`: use `admin.Desc(ref)` for descending order.
-- `SortableBy`: `admin.Register` returns an error for duplicates or any entry that is not `id`, `pk`, or a safe schema field name (leading `-`, relation lookup paths, and non-schema relations are rejected). Set an empty non-nil slice (`[]admin.FieldOf[T]{}`) to disable user-requested sorting.
+- `SortableBy`: `admin.Register` returns an error for duplicates or any entry that is not `id`, `pk`, or a safe schema field name (leading `-`, relation lookup paths, and non-schema relations are rejected). Set an empty non-nil slice (`[]admin.Field[T]{}`) to disable user-requested sorting.
 - `ListMaxShowAll`: list API requests (`parseListParams`) cap `page_size` at `100` even if `ListMaxShowAll` is higher.
 - `ListSelectRelated` and `ListPrefetchRelated`: nested association structs are stripped from REST list JSON; with `ListSelectRelated`, scalar foreign keys and permission-checked display labels remain.
 
@@ -105,16 +105,16 @@ Notes:
 
 | Field | Type | Default | Effect |
 | :--- | :--- | :--- | :--- |
-| `Fields` | `[]admin.FieldOf[T]` | `nil` (all fields) | Static allowlist of fields shown on forms and accepted on writes. |
-| `Exclude` | `[]admin.FieldOf[T]` | `nil` | Fields removed from forms and rejected on writes. `admin.Register` returns an error if a field appears in both `Fields` and `Exclude`, or if an entry is unknown, empty, or duplicated. |
-| `ReadOnlyFields` | `[]admin.FieldOf[T]` | `nil` | Marked read-only in metadata and silently dropped on writes. |
-| `OperationOnlyFields` | `[]admin.FieldOf[T]` | `nil` | Merged with schema operation-only fields; rejected on generic writes. |
-| `RawIDFields` | `[]admin.FieldOf[T]` | `nil` | Switches FK/O2O relation widgets to `raw_id`. |
-| `AutocompleteFields` | `[]admin.FieldOf[T]` | `nil` | Switches FK/O2O/M2M relation widgets to `autocomplete`. |
+| `Fields` | `[]admin.Field[T]` | `nil` (all fields) | Static allowlist of fields shown on forms and accepted on writes. |
+| `Exclude` | `[]admin.Field[T]` | `nil` | Fields removed from forms and rejected on writes. `admin.Register` returns an error if a field appears in both `Fields` and `Exclude`, or if an entry is unknown, empty, or duplicated. |
+| `ReadOnlyFields` | `[]admin.Field[T]` | `nil` | Marked read-only in metadata and silently dropped on writes. |
+| `OperationOnlyFields` | `[]admin.Field[T]` | `nil` | Merged with schema operation-only fields; rejected on generic writes. |
+| `RawIDFields` | `[]admin.Field[T]` | `nil` | Switches FK/O2O relation widgets to `raw_id`. |
+| `AutocompleteFields` | `[]admin.Field[T]` | `nil` | Switches FK/O2O/M2M relation widgets to `autocomplete`. |
 | `Fieldsets` | `[]admin.Fieldset[T]` | `nil` | Groups form fields into named sections. |
 | `InlineRelations` | `map[string]admin.InlineRelationConfig` | `nil` | Configures inline relation sections on record forms. |
-| `GetFields` | `func(ctx context.Context, instance *T, isNew bool) []admin.FieldOf[T]` | `nil` | Per-request writable field allowlist for create and update. |
-| `GetReadOnlyFields` | `func(ctx context.Context, instance *T, isNew bool) []admin.FieldOf[T]` | `nil` | Per-request read-only field list dropped during writes. |
+| `GetFields` | `func(ctx context.Context, instance *T, isNew bool) []admin.Field[T]` | `nil` | Per-request writable field allowlist for create and update. |
+| `GetReadOnlyFields` | `func(ctx context.Context, instance *T, isNew bool) []admin.Field[T]` | `nil` | Per-request read-only field list dropped during writes. |
 
 Notes:
 

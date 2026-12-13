@@ -10,7 +10,7 @@ import (
 func RegisterAdmin(ctx context.Context) error {
 	// ShippingMethod Admin
 	_, err := admin.Register(&admin.Config[ShippingMethod]{
-		ListDisplay: []admin.FieldOf[ShippingMethod]{
+		ListDisplay: []admin.Field[ShippingMethod]{
 			ShippingMethodFields.Id,
 			ShippingMethodFields.Name,
 			ShippingMethodFields.Code,
@@ -19,15 +19,15 @@ func RegisterAdmin(ctx context.Context) error {
 			ShippingMethodFields.IsActive,
 			ShippingMethodFields.SortOrder,
 		},
-		SearchFields: []admin.FieldOf[ShippingMethod]{
+		SearchFields: []admin.Field[ShippingMethod]{
 			ShippingMethodFields.Name,
 			ShippingMethodFields.Code,
 			ShippingMethodFields.CarrierName,
 		},
-		ListFilter: []admin.FieldOf[ShippingMethod]{
+		ListFilter: []admin.Field[ShippingMethod]{
 			ShippingMethodFields.IsActive,
 		},
-		Ordering: []admin.FieldOf[ShippingMethod]{
+		Ordering: []admin.Field[ShippingMethod]{
 			ShippingMethodFields.SortOrder,
 			ShippingMethodFields.Name,
 		},
@@ -39,7 +39,7 @@ func RegisterAdmin(ctx context.Context) error {
 
 	// PaymentMethod Admin
 	_, err = admin.Register(&admin.Config[PaymentMethod]{
-		ListDisplay: []admin.FieldOf[PaymentMethod]{
+		ListDisplay: []admin.Field[PaymentMethod]{
 			PaymentMethodFields.Id,
 			PaymentMethodFields.Name,
 			PaymentMethodFields.Code,
@@ -48,17 +48,17 @@ func RegisterAdmin(ctx context.Context) error {
 			PaymentMethodFields.SupportsRefund,
 			PaymentMethodFields.SortOrder,
 		},
-		SearchFields: []admin.FieldOf[PaymentMethod]{
+		SearchFields: []admin.Field[PaymentMethod]{
 			PaymentMethodFields.Name,
 			PaymentMethodFields.Code,
 			PaymentMethodFields.ProcessorName,
 		},
-		ListFilter: []admin.FieldOf[PaymentMethod]{
+		ListFilter: []admin.Field[PaymentMethod]{
 			PaymentMethodFields.IsActive,
 			PaymentMethodFields.SupportsRefund,
 			PaymentMethodFields.RequiresAuth,
 		},
-		Ordering: []admin.FieldOf[PaymentMethod]{
+		Ordering: []admin.Field[PaymentMethod]{
 			PaymentMethodFields.SortOrder,
 			PaymentMethodFields.Name,
 		},
@@ -70,7 +70,7 @@ func RegisterAdmin(ctx context.Context) error {
 
 	// TaxRate Admin
 	_, err = admin.Register(&admin.Config[TaxRate]{
-		ListDisplay: []admin.FieldOf[TaxRate]{
+		ListDisplay: []admin.Field[TaxRate]{
 			TaxRateFields.Id,
 			TaxRateFields.Name,
 			TaxRateFields.Code,
@@ -80,19 +80,19 @@ func RegisterAdmin(ctx context.Context) error {
 			TaxRateFields.IsActive,
 			TaxRateFields.Priority,
 		},
-		SearchFields: []admin.FieldOf[TaxRate]{
+		SearchFields: []admin.Field[TaxRate]{
 			TaxRateFields.Name,
 			TaxRateFields.Code,
 			TaxRateFields.Country,
 			TaxRateFields.State,
 		},
-		ListFilter: []admin.FieldOf[TaxRate]{
+		ListFilter: []admin.Field[TaxRate]{
 			TaxRateFields.IsActive,
 			TaxRateFields.Country,
 			TaxRateFields.IsCompound,
 			TaxRateFields.ApplyToShipping,
 		},
-		Ordering: []admin.FieldOf[TaxRate]{
+		Ordering: []admin.Field[TaxRate]{
 			TaxRateFields.Priority,
 			TaxRateFields.Country,
 			TaxRateFields.State,
@@ -105,7 +105,7 @@ func RegisterAdmin(ctx context.Context) error {
 
 	// Currency Admin
 	_, err = admin.Register(&admin.Config[Currency]{
-		ListDisplay: []admin.FieldOf[Currency]{
+		ListDisplay: []admin.Field[Currency]{
 			CurrencyFields.Id,
 			CurrencyFields.Code,
 			CurrencyFields.Name,
@@ -114,15 +114,15 @@ func RegisterAdmin(ctx context.Context) error {
 			CurrencyFields.IsActive,
 			CurrencyFields.IsDefault,
 		},
-		SearchFields: []admin.FieldOf[Currency]{
+		SearchFields: []admin.Field[Currency]{
 			CurrencyFields.Code,
 			CurrencyFields.Name,
 		},
-		ListFilter: []admin.FieldOf[Currency]{
+		ListFilter: []admin.Field[Currency]{
 			CurrencyFields.IsActive,
 			CurrencyFields.IsDefault,
 		},
-		Ordering: []admin.FieldOf[Currency]{
+		Ordering: []admin.Field[Currency]{
 			CurrencyFields.Code,
 		},
 		ListPerPage: 50,
@@ -133,7 +133,7 @@ func RegisterAdmin(ctx context.Context) error {
 
 	// ExchangeRate Admin
 	_, err = admin.Register(&admin.Config[ExchangeRate]{
-		ListDisplay: []admin.FieldOf[ExchangeRate]{
+		ListDisplay: []admin.Field[ExchangeRate]{
 			ExchangeRateFields.Id,
 			ExchangeRateFields.FromCurrencyId,
 			ExchangeRateFields.ToCurrencyId,
@@ -142,14 +142,14 @@ func RegisterAdmin(ctx context.Context) error {
 			ExchangeRateFields.Source,
 			ExchangeRateFields.IsActive,
 		},
-		SearchFields: []admin.FieldOf[ExchangeRate]{
+		SearchFields: []admin.Field[ExchangeRate]{
 			ExchangeRateFields.Source,
 		},
-		ListFilter: []admin.FieldOf[ExchangeRate]{
+		ListFilter: []admin.Field[ExchangeRate]{
 			ExchangeRateFields.IsActive,
 			ExchangeRateFields.EffectiveDate,
 		},
-		Ordering: []admin.FieldOf[ExchangeRate]{
+		Ordering: []admin.Field[ExchangeRate]{
 			ExchangeRateFields.EffectiveDate,
 		},
 		ListPerPage: 50,

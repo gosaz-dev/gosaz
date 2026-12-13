@@ -17,7 +17,7 @@ type otherModel struct {
 	Name string
 }
 
-func TestFieldOf_CompileTimeBindingAndHelpers(t *testing.T) {
+func TestField_CompileTimeBindingAndHelpers(t *testing.T) {
 	postTitle := orm.NewModelField[post, string]("title", "posts")
 	postID := orm.NewModelField[post, int64]("id", "posts")
 	_ = orm.NewModelField[otherModel, string]("name", "others")
@@ -25,16 +25,16 @@ func TestFieldOf_CompileTimeBindingAndHelpers(t *testing.T) {
 	// Compile-time safety: referencing another model's field does not compile,
 	// because orm.ModelField[otherModel, string].FieldModel() returns *otherModel
 	// rather than *post:
-	//   cfg.ListDisplay = []FieldOf[post]{orm.NewModelField[otherModel, string]("name", "others")}
+	//   cfg.ListDisplay = []Field[post]{orm.NewModelField[otherModel, string]("name", "others")}
 
 	cfg := Config[post]{
-		ListDisplay: []FieldOf[post]{
+		ListDisplay: []Field[post]{
 			postID,
 			postTitle,
 			Name[post]("body"),
 			Computed[post]("Summary"),
 		},
-		Ordering: []FieldOf[post]{
+		Ordering: []Field[post]{
 			Desc[post](postID),
 			postTitle,
 		},
@@ -53,7 +53,7 @@ func TestFieldOf_CompileTimeBindingAndHelpers(t *testing.T) {
 	assert.False(t, IsComputed[post](nil))
 
 	assert.Nil(t, Paths[post](nil))
-	assert.Nil(t, Paths([]FieldOf[post]{}))
+	assert.Nil(t, Paths([]Field[post]{}))
 	assert.Nil(t, Desc[post](nil))
-	assert.Equal(t, []string{"title", ""}, Paths([]FieldOf[post]{postTitle, nil}))
+	assert.Equal(t, []string{"title", ""}, Paths([]Field[post]{postTitle, nil}))
 }

@@ -8,10 +8,10 @@ import (
 	"github.com/gosaz-dev/gosaz/orm"
 )
 
-// FieldOf is a field reference bound to model T at compile time.
+// Field is a field reference bound to model T at compile time.
 // Generated model fields (orm.ModelField[T, V]), Name[T], Computed[T], and
-// Desc[T] all satisfy FieldOf[T].
-type FieldOf[T any] interface {
+// Desc[T] all satisfy Field[T].
+type Field[T any] interface {
 	Path() string
 	FieldModel() *T
 }
@@ -23,7 +23,7 @@ func (nameRef[T]) FieldModel() *T { return nil }
 
 // Name creates a dynamic field or relation reference for model T.
 // Names are validated against T's schema at admin.Register time.
-func Name[T any](name string) FieldOf[T] { return nameRef[T](name) }
+func Name[T any](name string) Field[T] { return nameRef[T](name) }
 
 type computedRef[T any] string
 
@@ -32,10 +32,10 @@ func (computedRef[T]) FieldModel() *T   { return nil }
 func (computedRef[T]) isComputed() bool { return true }
 
 // Computed creates a safe reference to a method or computed field on model T.
-func Computed[T any](name string) FieldOf[T] { return computedRef[T](name) }
+func Computed[T any](name string) Field[T] { return computedRef[T](name) }
 
 // IsComputed reports whether f was created with Computed.
-func IsComputed[T any](f FieldOf[T]) bool {
+func IsComputed[T any](f Field[T]) bool {
 	if f == nil {
 		return false
 	}
@@ -44,7 +44,7 @@ func IsComputed[T any](f FieldOf[T]) bool {
 }
 
 // Desc returns a descending ordering reference whose Path is "-" + f.Path().
-func Desc[T any](f FieldOf[T]) FieldOf[T] {
+func Desc[T any](f Field[T]) Field[T] {
 	if f == nil {
 		return nil
 	}
@@ -53,7 +53,7 @@ func Desc[T any](f FieldOf[T]) FieldOf[T] {
 
 // Paths extracts the field paths from refs, preserving order.
 // It is nil-safe and returns nil when refs is empty.
-func Paths[T any](refs []FieldOf[T]) []string {
+func Paths[T any](refs []Field[T]) []string {
 	if len(refs) == 0 {
 		return nil
 	}
@@ -84,28 +84,28 @@ type Config[T any] struct {
 	UIOverrides   map[string]string // Target (e.g. "list.actions") -> Component Name in React registry
 
 	// List view configuration
-	ListDisplay         []FieldOf[T]
-	ListDisplayLinks    []FieldOf[T]
-	ListFilter          []FieldOf[T]
-	SearchFields        []FieldOf[T]
-	Ordering            []FieldOf[T]
+	ListDisplay         []Field[T]
+	ListDisplayLinks    []Field[T]
+	ListFilter          []Field[T]
+	SearchFields        []Field[T]
+	Ordering            []Field[T]
 	ListPerPage         int
 	ListMaxShowAll      int
-	ListSelectRelated   []FieldOf[T]
-	ListPrefetchRelated []FieldOf[T]
-	SortableBy          []FieldOf[T]
+	ListSelectRelated   []Field[T]
+	ListPrefetchRelated []Field[T]
+	SortableBy          []Field[T]
 
 	// Form configuration
-	Fields              []FieldOf[T]
-	Exclude             []FieldOf[T]
-	ReadOnlyFields      []FieldOf[T]
-	OperationOnlyFields []FieldOf[T]
-	RawIDFields         []FieldOf[T]
-	AutocompleteFields  []FieldOf[T]
+	Fields              []Field[T]
+	Exclude             []Field[T]
+	ReadOnlyFields      []Field[T]
+	OperationOnlyFields []Field[T]
+	RawIDFields         []Field[T]
+	AutocompleteFields  []Field[T]
 	Fieldsets           []Fieldset[T]
 	InlineRelations     map[string]InlineRelationConfig
-	GetFields           func(ctx context.Context, instance *T, isNew bool) []FieldOf[T]
-	GetReadOnlyFields   func(ctx context.Context, instance *T, isNew bool) []FieldOf[T]
+	GetFields           func(ctx context.Context, instance *T, isNew bool) []Field[T]
+	GetReadOnlyFields   func(ctx context.Context, instance *T, isNew bool) []Field[T]
 
 	// Actions
 	Actions []Action[T]
@@ -131,7 +131,7 @@ type Config[T any] struct {
 // Fieldset represents a fieldset for grouping form fields
 type Fieldset[T any] struct {
 	Name        string
-	Fields      []FieldOf[T]
+	Fields      []Field[T]
 	Collapsed   bool
 	Description string
 }
@@ -153,7 +153,7 @@ type InlineRelationConfig struct {
 }
 
 // NewFieldset creates a new fieldset
-func NewFieldset[T any](name string, fields ...FieldOf[T]) Fieldset[T] {
+func NewFieldset[T any](name string, fields ...Field[T]) Fieldset[T] {
 	return Fieldset[T]{
 		Name:   name,
 		Fields: fields,

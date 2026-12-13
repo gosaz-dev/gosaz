@@ -30,8 +30,8 @@ ui.Prefix = "/admin"
 site.WithUIConfig(ui)
 
 _, err := admin.RegisterWithSite(site, &admin.Config[catalog.Product]{
-	ListDisplay:  []admin.FieldOf[catalog.Product]{catalog.ProductFields.Name, catalog.ProductFields.Price},
-	SearchFields: []admin.FieldOf[catalog.Product]{catalog.ProductFields.Name},
+	ListDisplay:  []admin.Field[catalog.Product]{catalog.ProductFields.Name, catalog.ProductFields.Price},
+	SearchFields: []admin.Field[catalog.Product]{catalog.ProductFields.Name},
 })
 r.Mount("/admin", site.Handler())
 ```

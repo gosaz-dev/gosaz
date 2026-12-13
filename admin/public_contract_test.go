@@ -38,11 +38,11 @@ func TestDocumentedSiteRegistrationMountAndPluginContract(t *testing.T) {
 	require.Equal(t, "Contract Admin", site.Title)
 	require.Equal(t, "/admin", site.GetUIConfig().Prefix)
 	registered, err := RegisterWithSite(site, &Config[storeNote]{
-		ListDisplay:         []FieldOf[storeNote]{Name[storeNote]("title")},
-		SearchFields:        []FieldOf[storeNote]{Name[storeNote]("title")},
-		ListFilter:          []FieldOf[storeNote]{Name[storeNote]("title")},
-		Ordering:            []FieldOf[storeNote]{Desc[storeNote](Name[storeNote]("title"))},
-		ReadOnlyFields:      []FieldOf[storeNote]{Name[storeNote]("title")},
+		ListDisplay:         []Field[storeNote]{Name[storeNote]("title")},
+		SearchFields:        []Field[storeNote]{Name[storeNote]("title")},
+		ListFilter:          []Field[storeNote]{Name[storeNote]("title")},
+		Ordering:            []Field[storeNote]{Desc[storeNote](Name[storeNote]("title"))},
+		ReadOnlyFields:      []Field[storeNote]{Name[storeNote]("title")},
 		HasAddPermission:    func(context.Context, *Admin[storeNote], interface{}) bool { return true },
 		HasViewPermission:   func(context.Context, *Admin[storeNote], interface{}, *storeNote) bool { return true },
 		HasChangePermission: func(context.Context, *Admin[storeNote], interface{}, *storeNote) bool { return true },

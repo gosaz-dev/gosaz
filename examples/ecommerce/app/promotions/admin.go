@@ -10,7 +10,7 @@ import (
 func RegisterAdmin(ctx context.Context) error {
 	// Promotion Admin
 	_, err := admin.Register(&admin.Config[Promotion]{
-		ListDisplay: []admin.FieldOf[Promotion]{
+		ListDisplay: []admin.Field[Promotion]{
 			PromotionFields.Id,
 			PromotionFields.Name,
 			PromotionFields.Code,
@@ -21,17 +21,17 @@ func RegisterAdmin(ctx context.Context) error {
 			PromotionFields.StartDate,
 			PromotionFields.EndDate,
 		},
-		SearchFields: []admin.FieldOf[Promotion]{
+		SearchFields: []admin.Field[Promotion]{
 			PromotionFields.Name,
 			PromotionFields.Code,
 			PromotionFields.Description,
 		},
-		ListFilter: []admin.FieldOf[Promotion]{
+		ListFilter: []admin.Field[Promotion]{
 			PromotionFields.IsActive,
 			PromotionFields.DiscountType,
 			PromotionFields.IsStackable,
 		},
-		Ordering: []admin.FieldOf[Promotion]{
+		Ordering: []admin.Field[Promotion]{
 			PromotionFields.Priority,
 			PromotionFields.CreatedAt,
 		},
@@ -43,21 +43,21 @@ func RegisterAdmin(ctx context.Context) error {
 
 	// PromotionRule Admin
 	_, err = admin.Register(&admin.Config[PromotionRule]{
-		ListDisplay: []admin.FieldOf[PromotionRule]{
+		ListDisplay: []admin.Field[PromotionRule]{
 			PromotionRuleFields.Id,
 			PromotionRuleFields.PromotionId,
 			PromotionRuleFields.RuleType,
 			PromotionRuleFields.Value,
 			PromotionRuleFields.LogicType,
 		},
-		SearchFields: []admin.FieldOf[PromotionRule]{
+		SearchFields: []admin.Field[PromotionRule]{
 			PromotionRuleFields.RuleType,
 			PromotionRuleFields.Value,
 		},
-		ListFilter: []admin.FieldOf[PromotionRule]{
+		ListFilter: []admin.Field[PromotionRule]{
 			PromotionRuleFields.RuleType,
 		},
-		Ordering: []admin.FieldOf[PromotionRule]{
+		Ordering: []admin.Field[PromotionRule]{
 			PromotionRuleFields.PromotionId,
 		},
 		ListPerPage: 50,
@@ -68,7 +68,7 @@ func RegisterAdmin(ctx context.Context) error {
 
 	// Banner Admin
 	_, err = admin.Register(&admin.Config[Banner]{
-		ListDisplay: []admin.FieldOf[Banner]{
+		ListDisplay: []admin.Field[Banner]{
 			BannerFields.Id,
 			BannerFields.Title,
 			BannerFields.Placement,
@@ -78,16 +78,16 @@ func RegisterAdmin(ctx context.Context) error {
 			BannerFields.StartDate,
 			BannerFields.EndDate,
 		},
-		SearchFields: []admin.FieldOf[Banner]{
+		SearchFields: []admin.Field[Banner]{
 			BannerFields.Title,
 			BannerFields.Description,
 		},
-		ListFilter: []admin.FieldOf[Banner]{
+		ListFilter: []admin.Field[Banner]{
 			BannerFields.IsActive,
 			BannerFields.Placement,
 			BannerFields.TargetGroup,
 		},
-		Ordering: []admin.FieldOf[Banner]{
+		Ordering: []admin.Field[Banner]{
 			BannerFields.SortOrder,
 			BannerFields.CreatedAt,
 		},
@@ -99,7 +99,7 @@ func RegisterAdmin(ctx context.Context) error {
 
 	// NewsletterSubscription Admin
 	_, err = admin.Register(&admin.Config[NewsletterSubscription]{
-		ListDisplay: []admin.FieldOf[NewsletterSubscription]{
+		ListDisplay: []admin.Field[NewsletterSubscription]{
 			NewsletterSubscriptionFields.Id,
 			NewsletterSubscriptionFields.Email,
 			NewsletterSubscriptionFields.FirstName,
@@ -109,16 +109,16 @@ func RegisterAdmin(ctx context.Context) error {
 			NewsletterSubscriptionFields.ConfirmedAt,
 			NewsletterSubscriptionFields.CreatedAt,
 		},
-		SearchFields: []admin.FieldOf[NewsletterSubscription]{
+		SearchFields: []admin.Field[NewsletterSubscription]{
 			NewsletterSubscriptionFields.Email,
 			NewsletterSubscriptionFields.FirstName,
 			NewsletterSubscriptionFields.LastName,
 		},
-		ListFilter: []admin.FieldOf[NewsletterSubscription]{
+		ListFilter: []admin.Field[NewsletterSubscription]{
 			NewsletterSubscriptionFields.Status,
 			NewsletterSubscriptionFields.Source,
 		},
-		Ordering: []admin.FieldOf[NewsletterSubscription]{
+		Ordering: []admin.Field[NewsletterSubscription]{
 			NewsletterSubscriptionFields.CreatedAt,
 		},
 		ListPerPage: 100,
@@ -129,7 +129,7 @@ func RegisterAdmin(ctx context.Context) error {
 
 	// PromotionUsage Admin
 	_, err = admin.Register(&admin.Config[PromotionUsage]{
-		ListDisplay: []admin.FieldOf[PromotionUsage]{
+		ListDisplay: []admin.Field[PromotionUsage]{
 			PromotionUsageFields.Id,
 			PromotionUsageFields.PromotionId,
 			PromotionUsageFields.CustomerId,
@@ -137,15 +137,15 @@ func RegisterAdmin(ctx context.Context) error {
 			PromotionUsageFields.DiscountAmount,
 			PromotionUsageFields.UsedAt,
 		},
-		SearchFields: []admin.FieldOf[PromotionUsage]{
+		SearchFields: []admin.Field[PromotionUsage]{
 			PromotionUsageFields.PromotionId,
 			PromotionUsageFields.CustomerId,
 			PromotionUsageFields.OrderId,
 		},
-		ListFilter: []admin.FieldOf[PromotionUsage]{
+		ListFilter: []admin.Field[PromotionUsage]{
 			PromotionUsageFields.UsedAt,
 		},
-		Ordering: []admin.FieldOf[PromotionUsage]{
+		Ordering: []admin.Field[PromotionUsage]{
 			PromotionUsageFields.UsedAt,
 		},
 		ListPerPage: 100,

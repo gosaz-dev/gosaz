@@ -71,9 +71,9 @@ func TestListObjects_LoadsConfiguredRelationsForPage(t *testing.T) {
 	manager, err := orm.NewManagerWithDB[listArticle]("list_articles", database)
 	require.NoError(t, err)
 	admin, err := NewAdmin(listArticle{}, manager, &Config[listArticle]{
-		ListSelectRelated:   []FieldOf[listArticle]{Name[listArticle]("Author")},
-		ListPrefetchRelated: []FieldOf[listArticle]{Name[listArticle]("Reviewers")},
-		Ordering:            []FieldOf[listArticle]{Name[listArticle]("id")},
+		ListSelectRelated:   []Field[listArticle]{Name[listArticle]("Author")},
+		ListPrefetchRelated: []Field[listArticle]{Name[listArticle]("Reviewers")},
+		Ordering:            []Field[listArticle]{Name[listArticle]("id")},
 	})
 	require.NoError(t, err)
 

@@ -9,11 +9,11 @@ List filtering in Gosaz admin combines declarative `Config.ListFilter` fields (w
 
 ## Declarative list filters
 
-Set `ListFilter` to a `[]admin.FieldOf[T]` slice using generated field references or `admin.Name[T]`:
+Set `ListFilter` to a `[]admin.Field[T]` slice using generated field references or `admin.Name[T]`:
 
 ```go
 _, err := admin.RegisterWithSite(site, &admin.Config[orders.Order]{
-	ListFilter: []admin.FieldOf[orders.Order]{
+	ListFilter: []admin.Field[orders.Order]{
 		orders.OrderFields.Status,
 		orders.OrderFields.IsPaid,
 		orders.OrderFields.CreatedAt,

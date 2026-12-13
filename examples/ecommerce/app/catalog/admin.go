@@ -14,24 +14,24 @@ func RegisterAdmin(ctx context.Context) {
 	// Category admin
 	admin.Register(&admin.Config[Category]{
 		Icon: "FolderTree",
-		ListDisplay: []admin.FieldOf[Category]{
+		ListDisplay: []admin.Field[Category]{
 			CategoryFields.Name,
 			CategoryFields.ParentId,
 			CategoryFields.SortOrder,
 			CategoryFields.IsActive,
 			CategoryFields.CreatedAt,
 		},
-		ListFilter: []admin.FieldOf[Category]{
+		ListFilter: []admin.Field[Category]{
 			CategoryFields.IsActive,
 			CategoryFields.ParentId,
 			CategoryFields.Level,
 		},
-		SearchFields: []admin.FieldOf[Category]{
+		SearchFields: []admin.Field[Category]{
 			CategoryFields.Name,
 			CategoryFields.Slug,
 			CategoryFields.Description,
 		},
-		Ordering: []admin.FieldOf[Category]{
+		Ordering: []admin.Field[Category]{
 			CategoryFields.SortOrder,
 			CategoryFields.Name,
 		},
@@ -39,15 +39,15 @@ func RegisterAdmin(ctx context.Context) {
 		Fieldsets: []admin.Fieldset[Category]{
 			{
 				Name:   "Basic Information",
-				Fields: []admin.FieldOf[Category]{CategoryFields.Name, CategoryFields.Slug, CategoryFields.Description, CategoryFields.ImageUrl},
+				Fields: []admin.Field[Category]{CategoryFields.Name, CategoryFields.Slug, CategoryFields.Description, CategoryFields.ImageUrl},
 			},
 			{
 				Name:   "Hierarchy",
-				Fields: []admin.FieldOf[Category]{CategoryFields.ParentId, CategoryFields.Level, CategoryFields.SortOrder},
+				Fields: []admin.Field[Category]{CategoryFields.ParentId, CategoryFields.Level, CategoryFields.SortOrder},
 			},
 			{
 				Name:   "Status",
-				Fields: []admin.FieldOf[Category]{CategoryFields.IsActive},
+				Fields: []admin.Field[Category]{CategoryFields.IsActive},
 			},
 		},
 		// Inline relations for related models
@@ -67,7 +67,7 @@ func RegisterAdmin(ctx context.Context) {
 			TrackFields: []string{"name", "slug", "is_active", "parent_id"},
 		},
 		// Read-only fields
-		ReadOnlyFields: []admin.FieldOf[Category]{CategoryFields.CreatedAt, CategoryFields.UpdatedAt, CategoryFields.Level},
+		ReadOnlyFields: []admin.Field[Category]{CategoryFields.CreatedAt, CategoryFields.UpdatedAt, CategoryFields.Level},
 		// Custom permission checkers
 		HasAddPermission: func(ctx context.Context, admin *admin.Admin[Category], user interface{}) bool {
 			return true // Authenticated users can add category
@@ -136,37 +136,37 @@ func RegisterAdmin(ctx context.Context) {
 	// Brand admin
 	admin.Register(&admin.Config[Brand]{
 		Icon: "Tag",
-		ListDisplay: []admin.FieldOf[Brand]{
+		ListDisplay: []admin.Field[Brand]{
 			BrandFields.Name,
 			BrandFields.Slug,
 			BrandFields.WebsiteUrl,
 			BrandFields.IsActive,
 			BrandFields.CreatedAt,
 		},
-		ListFilter: []admin.FieldOf[Brand]{
+		ListFilter: []admin.Field[Brand]{
 			BrandFields.IsActive,
 		},
-		SearchFields: []admin.FieldOf[Brand]{
+		SearchFields: []admin.Field[Brand]{
 			BrandFields.Name,
 			BrandFields.Slug,
 			BrandFields.Description,
 		},
-		Ordering: []admin.FieldOf[Brand]{
+		Ordering: []admin.Field[Brand]{
 			BrandFields.Name,
 		},
 		// Fieldsets
 		Fieldsets: []admin.Fieldset[Brand]{
 			{
 				Name:   "Basic Information",
-				Fields: []admin.FieldOf[Brand]{BrandFields.Name, BrandFields.Slug, BrandFields.Description, BrandFields.LogoUrl},
+				Fields: []admin.Field[Brand]{BrandFields.Name, BrandFields.Slug, BrandFields.Description, BrandFields.LogoUrl},
 			},
 			{
 				Name:   "Contact",
-				Fields: []admin.FieldOf[Brand]{BrandFields.WebsiteUrl},
+				Fields: []admin.Field[Brand]{BrandFields.WebsiteUrl},
 			},
 			{
 				Name:   "Status",
-				Fields: []admin.FieldOf[Brand]{BrandFields.IsActive},
+				Fields: []admin.Field[Brand]{BrandFields.IsActive},
 			},
 		},
 		// History manager
@@ -174,7 +174,7 @@ func RegisterAdmin(ctx context.Context) {
 			TrackFields: []string{"name", "slug", "is_active"},
 		},
 		// Read-only fields
-		ReadOnlyFields: []admin.FieldOf[Brand]{BrandFields.CreatedAt, BrandFields.UpdatedAt},
+		ReadOnlyFields: []admin.Field[Brand]{BrandFields.CreatedAt, BrandFields.UpdatedAt},
 		// Permission checkers
 		HasAddPermission: func(ctx context.Context, admin *admin.Admin[Brand], user interface{}) bool {
 			return true // Authenticated users can add brand
@@ -226,7 +226,7 @@ func RegisterAdmin(ctx context.Context) {
 	// Product admin
 	admin.Register(&admin.Config[Product]{
 		Icon: "Package",
-		ListDisplay: []admin.FieldOf[Product]{
+		ListDisplay: []admin.Field[Product]{
 			ProductFields.Name,
 			ProductFields.Sku,
 			ProductFields.Price,
@@ -234,65 +234,65 @@ func RegisterAdmin(ctx context.Context) {
 			ProductFields.IsActive,
 			ProductFields.CreatedAt,
 		},
-		ListFilter: []admin.FieldOf[Product]{
+		ListFilter: []admin.Field[Product]{
 			ProductFields.IsActive,
 			ProductFields.IsFeatured,
 			ProductFields.CategoryId,
 			ProductFields.BrandId,
 		},
-		SearchFields: []admin.FieldOf[Product]{
+		SearchFields: []admin.Field[Product]{
 			ProductFields.Name,
 			ProductFields.Sku,
 			ProductFields.Description,
 		},
-		Ordering: []admin.FieldOf[Product]{
+		Ordering: []admin.Field[Product]{
 			admin.Desc(ProductFields.CreatedAt),
 		},
 		// Fieldsets for comprehensive product management
 		Fieldsets: []admin.Fieldset[Product]{
 			{
 				Name:   "Basic Information",
-				Fields: []admin.FieldOf[Product]{ProductFields.Name, ProductFields.Slug, ProductFields.Sku, ProductFields.Description, ProductFields.ShortDescription},
+				Fields: []admin.Field[Product]{ProductFields.Name, ProductFields.Slug, ProductFields.Sku, ProductFields.Description, ProductFields.ShortDescription},
 			},
 			{
 				Name:        "Categorization",
-				Fields:      []admin.FieldOf[Product]{ProductFields.CategoryId, ProductFields.BrandId},
+				Fields:      []admin.Field[Product]{ProductFields.CategoryId, ProductFields.BrandId},
 				Collapsed:   false,
 				Description: "Product category and brand associations",
 			},
 			{
 				Name:        "Pricing",
-				Fields:      []admin.FieldOf[Product]{ProductFields.Price, ProductFields.CostPrice, ProductFields.CompareAtPrice},
+				Fields:      []admin.Field[Product]{ProductFields.Price, ProductFields.CostPrice, ProductFields.CompareAtPrice},
 				Collapsed:   true,
 				Description: "Product pricing information",
 			},
 			{
 				Name:        "Inventory",
-				Fields:      []admin.FieldOf[Product]{ProductFields.StockQuantity, ProductFields.TrackInventory, ProductFields.AllowBackorder},
+				Fields:      []admin.Field[Product]{ProductFields.StockQuantity, ProductFields.TrackInventory, ProductFields.AllowBackorder},
 				Collapsed:   true,
 				Description: "Inventory tracking settings",
 			},
 			{
 				Name:        "Physical Attributes",
-				Fields:      []admin.FieldOf[Product]{ProductFields.Weight, ProductFields.Length, ProductFields.Width, ProductFields.Height},
+				Fields:      []admin.Field[Product]{ProductFields.Weight, ProductFields.Length, ProductFields.Width, ProductFields.Height},
 				Collapsed:   true,
 				Description: "Product physical dimensions",
 			},
 			{
 				Name:        "Status",
-				Fields:      []admin.FieldOf[Product]{ProductFields.IsActive, ProductFields.IsFeatured, ProductFields.IsDigital},
+				Fields:      []admin.Field[Product]{ProductFields.IsActive, ProductFields.IsFeatured, ProductFields.IsDigital},
 				Collapsed:   false,
 				Description: "Product status flags",
 			},
 			{
 				Name:        "SEO",
-				Fields:      []admin.FieldOf[Product]{ProductFields.MetaTitle, ProductFields.MetaDescription, ProductFields.MetaKeywords},
+				Fields:      []admin.Field[Product]{ProductFields.MetaTitle, ProductFields.MetaDescription, ProductFields.MetaKeywords},
 				Collapsed:   true,
 				Description: "Search engine optimization",
 			},
 			{
 				Name:        "Statistics",
-				Fields:      []admin.FieldOf[Product]{ProductFields.ViewCount, ProductFields.OrderCount, ProductFields.RatingAverage, ProductFields.RatingCount},
+				Fields:      []admin.Field[Product]{ProductFields.ViewCount, ProductFields.OrderCount, ProductFields.RatingAverage, ProductFields.RatingCount},
 				Collapsed:   true,
 				Description: "Product statistics (read-only)",
 			},
@@ -307,10 +307,10 @@ func RegisterAdmin(ctx context.Context) {
 				InlineConfig: admin.InlineConfig{
 					ListDisplay: []string{"name", "sku", "price", "stock_quantity", "is_active"},
 					Fieldsets: []admin.Fieldset[ProductVariant]{
-						{Name: "Identification", Fields: []admin.FieldOf[ProductVariant]{ProductVariantFields.Sku, ProductVariantFields.Name, ProductVariantFields.IsDefault}},
-						{Name: "Options", Fields: []admin.FieldOf[ProductVariant]{ProductVariantFields.Option1Name, ProductVariantFields.Option1Value, ProductVariantFields.Option2Name, ProductVariantFields.Option2Value}},
-						{Name: "Pricing", Fields: []admin.FieldOf[ProductVariant]{ProductVariantFields.Price, ProductVariantFields.CostPrice, ProductVariantFields.CompareAtPrice}},
-						{Name: "Inventory", Fields: []admin.FieldOf[ProductVariant]{ProductVariantFields.StockQuantity, ProductVariantFields.TrackInventory}},
+						{Name: "Identification", Fields: []admin.Field[ProductVariant]{ProductVariantFields.Sku, ProductVariantFields.Name, ProductVariantFields.IsDefault}},
+						{Name: "Options", Fields: []admin.Field[ProductVariant]{ProductVariantFields.Option1Name, ProductVariantFields.Option1Value, ProductVariantFields.Option2Name, ProductVariantFields.Option2Value}},
+						{Name: "Pricing", Fields: []admin.Field[ProductVariant]{ProductVariantFields.Price, ProductVariantFields.CostPrice, ProductVariantFields.CompareAtPrice}},
+						{Name: "Inventory", Fields: []admin.Field[ProductVariant]{ProductVariantFields.StockQuantity, ProductVariantFields.TrackInventory}},
 					},
 				},
 			},
@@ -322,8 +322,8 @@ func RegisterAdmin(ctx context.Context) {
 				InlineConfig: admin.InlineConfig{
 					ListDisplay: []string{"image_url", "alt_text", "is_primary", "sort_order"},
 					Fieldsets: []admin.Fieldset[ProductImage]{
-						{Name: "Image", Fields: []admin.FieldOf[ProductImage]{ProductImageFields.ImageUrl, ProductImageFields.ThumbnailUrl, ProductImageFields.AltText}},
-						{Name: "Display", Fields: []admin.FieldOf[ProductImage]{ProductImageFields.IsPrimary, ProductImageFields.SortOrder}},
+						{Name: "Image", Fields: []admin.Field[ProductImage]{ProductImageFields.ImageUrl, ProductImageFields.ThumbnailUrl, ProductImageFields.AltText}},
+						{Name: "Display", Fields: []admin.Field[ProductImage]{ProductImageFields.IsPrimary, ProductImageFields.SortOrder}},
 					},
 				},
 			},
@@ -342,7 +342,7 @@ func RegisterAdmin(ctx context.Context) {
 			TrackFields: []string{"name", "slug", "price", "is_active", "is_featured", "stock_quantity"},
 		},
 		// Read-only fields
-		ReadOnlyFields: []admin.FieldOf[Product]{ProductFields.CreatedAt, ProductFields.UpdatedAt, ProductFields.PublishedAt, ProductFields.ViewCount, ProductFields.OrderCount, ProductFields.RatingAverage, ProductFields.RatingCount},
+		ReadOnlyFields: []admin.Field[Product]{ProductFields.CreatedAt, ProductFields.UpdatedAt, ProductFields.PublishedAt, ProductFields.ViewCount, ProductFields.OrderCount, ProductFields.RatingAverage, ProductFields.RatingCount},
 		// Permission checkers
 		HasAddPermission: func(ctx context.Context, admin *admin.Admin[Product], user interface{}) bool {
 			return true // Authenticated users can add product
@@ -491,18 +491,18 @@ func RegisterAdmin(ctx context.Context) {
 	// ProductVariant admin
 	admin.Register(&admin.Config[ProductVariant]{
 		Icon: "Layers",
-		ListDisplay: []admin.FieldOf[ProductVariant]{
+		ListDisplay: []admin.Field[ProductVariant]{
 			ProductVariantFields.Name,
 			ProductVariantFields.Sku,
 			ProductVariantFields.Price,
 			ProductVariantFields.StockQuantity,
 			ProductVariantFields.IsActive,
 		},
-		ListFilter: []admin.FieldOf[ProductVariant]{
+		ListFilter: []admin.Field[ProductVariant]{
 			ProductVariantFields.IsActive,
 			ProductVariantFields.ProductId,
 		},
-		SearchFields: []admin.FieldOf[ProductVariant]{
+		SearchFields: []admin.Field[ProductVariant]{
 			ProductVariantFields.Name,
 			ProductVariantFields.Sku,
 		},
@@ -510,33 +510,33 @@ func RegisterAdmin(ctx context.Context) {
 		Fieldsets: []admin.Fieldset[ProductVariant]{
 			{
 				Name:   "Identification",
-				Fields: []admin.FieldOf[ProductVariant]{ProductVariantFields.ProductId, ProductVariantFields.Sku, ProductVariantFields.Name, ProductVariantFields.IsDefault},
+				Fields: []admin.Field[ProductVariant]{ProductVariantFields.ProductId, ProductVariantFields.Sku, ProductVariantFields.Name, ProductVariantFields.IsDefault},
 			},
 			{
 				Name:   "Options",
-				Fields: []admin.FieldOf[ProductVariant]{ProductVariantFields.Option1Name, ProductVariantFields.Option1Value, ProductVariantFields.Option2Name, ProductVariantFields.Option2Value, ProductVariantFields.Option3Name, ProductVariantFields.Option3Value},
+				Fields: []admin.Field[ProductVariant]{ProductVariantFields.Option1Name, ProductVariantFields.Option1Value, ProductVariantFields.Option2Name, ProductVariantFields.Option2Value, ProductVariantFields.Option3Name, ProductVariantFields.Option3Value},
 			},
 			{
 				Name:        "Pricing",
-				Fields:      []admin.FieldOf[ProductVariant]{ProductVariantFields.Price, ProductVariantFields.CostPrice, ProductVariantFields.CompareAtPrice},
+				Fields:      []admin.Field[ProductVariant]{ProductVariantFields.Price, ProductVariantFields.CostPrice, ProductVariantFields.CompareAtPrice},
 				Collapsed:   true,
 				Description: "Variant pricing (overrides product price if set)",
 			},
 			{
 				Name:        "Inventory",
-				Fields:      []admin.FieldOf[ProductVariant]{ProductVariantFields.StockQuantity, ProductVariantFields.ReservedQuantity, ProductVariantFields.TrackInventory},
+				Fields:      []admin.Field[ProductVariant]{ProductVariantFields.StockQuantity, ProductVariantFields.ReservedQuantity, ProductVariantFields.TrackInventory},
 				Collapsed:   false,
 				Description: "Inventory levels",
 			},
 			{
 				Name:        "Physical Attributes",
-				Fields:      []admin.FieldOf[ProductVariant]{ProductVariantFields.Weight, ProductVariantFields.Length, ProductVariantFields.Width, ProductVariantFields.Height},
+				Fields:      []admin.Field[ProductVariant]{ProductVariantFields.Weight, ProductVariantFields.Length, ProductVariantFields.Width, ProductVariantFields.Height},
 				Collapsed:   true,
 				Description: "Physical dimensions",
 			},
 			{
 				Name:   "Display",
-				Fields: []admin.FieldOf[ProductVariant]{ProductVariantFields.ImageUrl, ProductVariantFields.SortOrder, ProductVariantFields.IsActive},
+				Fields: []admin.Field[ProductVariant]{ProductVariantFields.ImageUrl, ProductVariantFields.SortOrder, ProductVariantFields.IsActive},
 			},
 		},
 		// Inline relations
@@ -574,7 +574,7 @@ func RegisterAdmin(ctx context.Context) {
 			TrackFields: []string{"name", "sku", "price", "stock_quantity", "is_active"},
 		},
 		// Read-only fields
-		ReadOnlyFields: []admin.FieldOf[ProductVariant]{ProductVariantFields.CreatedAt, ProductVariantFields.UpdatedAt, ProductVariantFields.ReservedQuantity},
+		ReadOnlyFields: []admin.Field[ProductVariant]{ProductVariantFields.CreatedAt, ProductVariantFields.UpdatedAt, ProductVariantFields.ReservedQuantity},
 		// Permission checkers
 		HasAddPermission: func(ctx context.Context, admin *admin.Admin[ProductVariant], user interface{}) bool {
 			return true // Authenticated users can add productvariant
@@ -661,13 +661,13 @@ func RegisterAdmin(ctx context.Context) {
 	// ProductImage admin
 	admin.Register(&admin.Config[ProductImage]{
 		Icon: "Image",
-		ListDisplay: []admin.FieldOf[ProductImage]{
+		ListDisplay: []admin.Field[ProductImage]{
 			ProductImageFields.ProductId,
 			ProductImageFields.AltText,
 			ProductImageFields.IsPrimary,
 			ProductImageFields.SortOrder,
 		},
-		ListFilter: []admin.FieldOf[ProductImage]{
+		ListFilter: []admin.Field[ProductImage]{
 			ProductImageFields.IsPrimary,
 			ProductImageFields.ProductId,
 		},
@@ -675,11 +675,11 @@ func RegisterAdmin(ctx context.Context) {
 		Fieldsets: []admin.Fieldset[ProductImage]{
 			{
 				Name:   "Image Information",
-				Fields: []admin.FieldOf[ProductImage]{ProductImageFields.ProductId, ProductImageFields.VariantId, ProductImageFields.ImageUrl, ProductImageFields.ThumbnailUrl},
+				Fields: []admin.Field[ProductImage]{ProductImageFields.ProductId, ProductImageFields.VariantId, ProductImageFields.ImageUrl, ProductImageFields.ThumbnailUrl},
 			},
 			{
 				Name:   "Display",
-				Fields: []admin.FieldOf[ProductImage]{ProductImageFields.AltText, ProductImageFields.IsPrimary, ProductImageFields.SortOrder},
+				Fields: []admin.Field[ProductImage]{ProductImageFields.AltText, ProductImageFields.IsPrimary, ProductImageFields.SortOrder},
 			},
 		},
 		// History manager
@@ -687,7 +687,7 @@ func RegisterAdmin(ctx context.Context) {
 			TrackFields: []string{"image_url", "is_primary", "sort_order"},
 		},
 		// Read-only fields
-		ReadOnlyFields: []admin.FieldOf[ProductImage]{ProductImageFields.CreatedAt, ProductImageFields.UpdatedAt},
+		ReadOnlyFields: []admin.Field[ProductImage]{ProductImageFields.CreatedAt, ProductImageFields.UpdatedAt},
 		// Permission checkers
 		HasAddPermission: func(ctx context.Context, admin *admin.Admin[ProductImage], user interface{}) bool {
 			return true // Authenticated users can add productimage
@@ -739,7 +739,7 @@ func RegisterAdmin(ctx context.Context) {
 	// ProductAttribute admin
 	admin.Register(&admin.Config[ProductAttribute]{
 		Icon: "Settings",
-		ListDisplay: []admin.FieldOf[ProductAttribute]{
+		ListDisplay: []admin.Field[ProductAttribute]{
 			ProductAttributeFields.Name,
 			ProductAttributeFields.Code,
 			ProductAttributeFields.Type,
@@ -747,16 +747,16 @@ func RegisterAdmin(ctx context.Context) {
 			ProductAttributeFields.IsVisible,
 			ProductAttributeFields.SortOrder,
 		},
-		ListFilter: []admin.FieldOf[ProductAttribute]{
+		ListFilter: []admin.Field[ProductAttribute]{
 			ProductAttributeFields.Type,
 			ProductAttributeFields.IsFilterable,
 			ProductAttributeFields.IsVisible,
 		},
-		SearchFields: []admin.FieldOf[ProductAttribute]{
+		SearchFields: []admin.Field[ProductAttribute]{
 			ProductAttributeFields.Name,
 			ProductAttributeFields.Code,
 		},
-		Ordering: []admin.FieldOf[ProductAttribute]{
+		Ordering: []admin.Field[ProductAttribute]{
 			ProductAttributeFields.SortOrder,
 			ProductAttributeFields.Name,
 		},
@@ -764,11 +764,11 @@ func RegisterAdmin(ctx context.Context) {
 		Fieldsets: []admin.Fieldset[ProductAttribute]{
 			{
 				Name:   "Attribute Definition",
-				Fields: []admin.FieldOf[ProductAttribute]{ProductAttributeFields.Name, ProductAttributeFields.Code, ProductAttributeFields.Type},
+				Fields: []admin.Field[ProductAttribute]{ProductAttributeFields.Name, ProductAttributeFields.Code, ProductAttributeFields.Type},
 			},
 			{
 				Name:   "Display Settings",
-				Fields: []admin.FieldOf[ProductAttribute]{ProductAttributeFields.IsFilterable, ProductAttributeFields.IsVisible, ProductAttributeFields.SortOrder},
+				Fields: []admin.Field[ProductAttribute]{ProductAttributeFields.IsFilterable, ProductAttributeFields.IsVisible, ProductAttributeFields.SortOrder},
 			},
 		},
 		// History manager
@@ -776,7 +776,7 @@ func RegisterAdmin(ctx context.Context) {
 			TrackFields: []string{"name", "code", "type", "is_filterable", "is_visible"},
 		},
 		// Read-only fields
-		ReadOnlyFields: []admin.FieldOf[ProductAttribute]{ProductAttributeFields.CreatedAt},
+		ReadOnlyFields: []admin.Field[ProductAttribute]{ProductAttributeFields.CreatedAt},
 		// Permission checkers
 		HasAddPermission: func(ctx context.Context, admin *admin.Admin[ProductAttribute], user interface{}) bool {
 			return true // Authenticated users can add productattribute
@@ -828,13 +828,13 @@ func RegisterAdmin(ctx context.Context) {
 	// ProductAttributeValue admin
 	admin.Register(&admin.Config[ProductAttributeValue]{
 		Icon: "Tag",
-		ListDisplay: []admin.FieldOf[ProductAttributeValue]{
+		ListDisplay: []admin.Field[ProductAttributeValue]{
 			ProductAttributeValueFields.ProductId,
 			ProductAttributeValueFields.AttributeId,
 			ProductAttributeValueFields.Value,
 			ProductAttributeValueFields.CreatedAt,
 		},
-		ListFilter: []admin.FieldOf[ProductAttributeValue]{
+		ListFilter: []admin.Field[ProductAttributeValue]{
 			ProductAttributeValueFields.ProductId,
 			ProductAttributeValueFields.AttributeId,
 		},
@@ -842,7 +842,7 @@ func RegisterAdmin(ctx context.Context) {
 		Fieldsets: []admin.Fieldset[ProductAttributeValue]{
 			{
 				Name:   "Attribute Value",
-				Fields: []admin.FieldOf[ProductAttributeValue]{ProductAttributeValueFields.ProductId, ProductAttributeValueFields.AttributeId, ProductAttributeValueFields.Value},
+				Fields: []admin.Field[ProductAttributeValue]{ProductAttributeValueFields.ProductId, ProductAttributeValueFields.AttributeId, ProductAttributeValueFields.Value},
 			},
 		},
 		// History manager
@@ -850,7 +850,7 @@ func RegisterAdmin(ctx context.Context) {
 			TrackFields: []string{"value"},
 		},
 		// Read-only fields
-		ReadOnlyFields: []admin.FieldOf[ProductAttributeValue]{ProductAttributeValueFields.CreatedAt},
+		ReadOnlyFields: []admin.Field[ProductAttributeValue]{ProductAttributeValueFields.CreatedAt},
 		// Permission checkers
 		HasAddPermission: func(ctx context.Context, admin *admin.Admin[ProductAttributeValue], user interface{}) bool {
 			return true // Authenticated users can add productattributevalue

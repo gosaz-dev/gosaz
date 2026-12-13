@@ -10,7 +10,7 @@ import (
 func RegisterAdmin(ctx context.Context) error {
 	// SupportTicket Admin
 	_, err := admin.Register(&admin.Config[SupportTicket]{
-		ListDisplay: []admin.FieldOf[SupportTicket]{
+		ListDisplay: []admin.Field[SupportTicket]{
 			SupportTicketFields.Id,
 			SupportTicketFields.TicketNumber,
 			SupportTicketFields.CustomerId,
@@ -21,18 +21,18 @@ func RegisterAdmin(ctx context.Context) error {
 			SupportTicketFields.AssignedTo,
 			SupportTicketFields.CreatedAt,
 		},
-		SearchFields: []admin.FieldOf[SupportTicket]{
+		SearchFields: []admin.Field[SupportTicket]{
 			SupportTicketFields.TicketNumber,
 			SupportTicketFields.Subject,
 			SupportTicketFields.Description,
 		},
-		ListFilter: []admin.FieldOf[SupportTicket]{
+		ListFilter: []admin.Field[SupportTicket]{
 			SupportTicketFields.Status,
 			SupportTicketFields.Priority,
 			SupportTicketFields.Category,
 			SupportTicketFields.OrderId,
 		},
-		Ordering: []admin.FieldOf[SupportTicket]{
+		Ordering: []admin.Field[SupportTicket]{
 			SupportTicketFields.CreatedAt,
 		},
 		ListPerPage: 50,
@@ -43,7 +43,7 @@ func RegisterAdmin(ctx context.Context) error {
 
 	// SupportMessage Admin
 	_, err = admin.Register(&admin.Config[SupportMessage]{
-		ListDisplay: []admin.FieldOf[SupportMessage]{
+		ListDisplay: []admin.Field[SupportMessage]{
 			SupportMessageFields.Id,
 			SupportMessageFields.TicketId,
 			SupportMessageFields.SenderType,
@@ -51,15 +51,15 @@ func RegisterAdmin(ctx context.Context) error {
 			SupportMessageFields.IsInternal,
 			SupportMessageFields.CreatedAt,
 		},
-		SearchFields: []admin.FieldOf[SupportMessage]{
+		SearchFields: []admin.Field[SupportMessage]{
 			SupportMessageFields.Message,
 			SupportMessageFields.SenderId,
 		},
-		ListFilter: []admin.FieldOf[SupportMessage]{
+		ListFilter: []admin.Field[SupportMessage]{
 			SupportMessageFields.SenderType,
 			SupportMessageFields.IsInternal,
 		},
-		Ordering: []admin.FieldOf[SupportMessage]{
+		Ordering: []admin.Field[SupportMessage]{
 			SupportMessageFields.CreatedAt,
 		},
 		ListPerPage: 100,
@@ -70,7 +70,7 @@ func RegisterAdmin(ctx context.Context) error {
 
 	// ReturnRequest Admin
 	_, err = admin.Register(&admin.Config[ReturnRequest]{
-		ListDisplay: []admin.FieldOf[ReturnRequest]{
+		ListDisplay: []admin.Field[ReturnRequest]{
 			ReturnRequestFields.Id,
 			ReturnRequestFields.ReturnNumber,
 			ReturnRequestFields.OrderId,
@@ -80,17 +80,17 @@ func RegisterAdmin(ctx context.Context) error {
 			ReturnRequestFields.RefundAmount,
 			ReturnRequestFields.CreatedAt,
 		},
-		SearchFields: []admin.FieldOf[ReturnRequest]{
+		SearchFields: []admin.Field[ReturnRequest]{
 			ReturnRequestFields.ReturnNumber,
 			ReturnRequestFields.OrderId,
 			ReturnRequestFields.CustomerId,
 		},
-		ListFilter: []admin.FieldOf[ReturnRequest]{
+		ListFilter: []admin.Field[ReturnRequest]{
 			ReturnRequestFields.Status,
 			ReturnRequestFields.Reason,
 			ReturnRequestFields.RefundMethod,
 		},
-		Ordering: []admin.FieldOf[ReturnRequest]{
+		Ordering: []admin.Field[ReturnRequest]{
 			ReturnRequestFields.CreatedAt,
 		},
 		ListPerPage: 50,
@@ -101,7 +101,7 @@ func RegisterAdmin(ctx context.Context) error {
 
 	// LiveChatSession Admin
 	_, err = admin.Register(&admin.Config[LiveChatSession]{
-		ListDisplay: []admin.FieldOf[LiveChatSession]{
+		ListDisplay: []admin.Field[LiveChatSession]{
 			LiveChatSessionFields.Id,
 			LiveChatSessionFields.SessionId,
 			LiveChatSessionFields.CustomerId,
@@ -111,16 +111,16 @@ func RegisterAdmin(ctx context.Context) error {
 			LiveChatSessionFields.Rating,
 			LiveChatSessionFields.StartedAt,
 		},
-		SearchFields: []admin.FieldOf[LiveChatSession]{
+		SearchFields: []admin.Field[LiveChatSession]{
 			LiveChatSessionFields.SessionId,
 			LiveChatSessionFields.CustomerId,
 			LiveChatSessionFields.AgentId,
 		},
-		ListFilter: []admin.FieldOf[LiveChatSession]{
+		ListFilter: []admin.Field[LiveChatSession]{
 			LiveChatSessionFields.Status,
 			LiveChatSessionFields.Rating,
 		},
-		Ordering: []admin.FieldOf[LiveChatSession]{
+		Ordering: []admin.Field[LiveChatSession]{
 			LiveChatSessionFields.StartedAt,
 		},
 		ListPerPage: 50,
@@ -131,7 +131,7 @@ func RegisterAdmin(ctx context.Context) error {
 
 	// FAQ Admin
 	_, err = admin.Register(&admin.Config[FAQ]{
-		ListDisplay: []admin.FieldOf[FAQ]{
+		ListDisplay: []admin.Field[FAQ]{
 			FAQFields.Id,
 			FAQFields.Question,
 			FAQFields.Category,
@@ -141,16 +141,16 @@ func RegisterAdmin(ctx context.Context) error {
 			FAQFields.HelpfulNo,
 			FAQFields.SortOrder,
 		},
-		SearchFields: []admin.FieldOf[FAQ]{
+		SearchFields: []admin.Field[FAQ]{
 			FAQFields.Question,
 			FAQFields.Answer,
 			FAQFields.Tags,
 		},
-		ListFilter: []admin.FieldOf[FAQ]{
+		ListFilter: []admin.Field[FAQ]{
 			FAQFields.IsPublic,
 			FAQFields.Category,
 		},
-		Ordering: []admin.FieldOf[FAQ]{
+		Ordering: []admin.Field[FAQ]{
 			FAQFields.SortOrder,
 			FAQFields.ViewCount,
 		},

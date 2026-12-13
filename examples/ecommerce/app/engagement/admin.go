@@ -10,22 +10,22 @@ import (
 func RegisterAdmin(ctx context.Context) error {
 	// RecentlyViewed Admin
 	_, err := admin.Register(&admin.Config[RecentlyViewed]{
-		ListDisplay: []admin.FieldOf[RecentlyViewed]{
+		ListDisplay: []admin.Field[RecentlyViewed]{
 			RecentlyViewedFields.Id,
 			RecentlyViewedFields.CustomerId,
 			RecentlyViewedFields.ProductId,
 			RecentlyViewedFields.ViewedAt,
 			RecentlyViewedFields.ViewCount,
 		},
-		SearchFields: []admin.FieldOf[RecentlyViewed]{
+		SearchFields: []admin.Field[RecentlyViewed]{
 			RecentlyViewedFields.CustomerId,
 			RecentlyViewedFields.ProductId,
 			RecentlyViewedFields.SessionId,
 		},
-		ListFilter: []admin.FieldOf[RecentlyViewed]{
+		ListFilter: []admin.Field[RecentlyViewed]{
 			RecentlyViewedFields.ViewedAt,
 		},
-		Ordering: []admin.FieldOf[RecentlyViewed]{
+		Ordering: []admin.Field[RecentlyViewed]{
 			RecentlyViewedFields.ViewedAt,
 		},
 		ListPerPage: 50,
@@ -36,21 +36,21 @@ func RegisterAdmin(ctx context.Context) error {
 
 	// ProductComparison Admin
 	_, err = admin.Register(&admin.Config[ProductComparison]{
-		ListDisplay: []admin.FieldOf[ProductComparison]{
+		ListDisplay: []admin.Field[ProductComparison]{
 			ProductComparisonFields.Id,
 			ProductComparisonFields.CustomerId,
 			ProductComparisonFields.Name,
 			ProductComparisonFields.IsPublic,
 			ProductComparisonFields.CreatedAt,
 		},
-		SearchFields: []admin.FieldOf[ProductComparison]{
+		SearchFields: []admin.Field[ProductComparison]{
 			ProductComparisonFields.Name,
 			ProductComparisonFields.CustomerId,
 		},
-		ListFilter: []admin.FieldOf[ProductComparison]{
+		ListFilter: []admin.Field[ProductComparison]{
 			ProductComparisonFields.IsPublic,
 		},
-		Ordering: []admin.FieldOf[ProductComparison]{
+		Ordering: []admin.Field[ProductComparison]{
 			ProductComparisonFields.CreatedAt,
 		},
 		ListPerPage: 50,
@@ -61,7 +61,7 @@ func RegisterAdmin(ctx context.Context) error {
 
 	// Notification Admin
 	_, err = admin.Register(&admin.Config[Notification]{
-		ListDisplay: []admin.FieldOf[Notification]{
+		ListDisplay: []admin.Field[Notification]{
 			NotificationFields.Id,
 			NotificationFields.CustomerId,
 			NotificationFields.Title,
@@ -70,17 +70,17 @@ func RegisterAdmin(ctx context.Context) error {
 			NotificationFields.IsRead,
 			NotificationFields.CreatedAt,
 		},
-		SearchFields: []admin.FieldOf[Notification]{
+		SearchFields: []admin.Field[Notification]{
 			NotificationFields.Title,
 			NotificationFields.Message,
 			NotificationFields.CustomerId,
 		},
-		ListFilter: []admin.FieldOf[Notification]{
+		ListFilter: []admin.Field[Notification]{
 			NotificationFields.Type,
 			NotificationFields.Priority,
 			NotificationFields.IsRead,
 		},
-		Ordering: []admin.FieldOf[Notification]{
+		Ordering: []admin.Field[Notification]{
 			NotificationFields.CreatedAt,
 		},
 		ListPerPage: 50,
@@ -91,7 +91,7 @@ func RegisterAdmin(ctx context.Context) error {
 
 	// CustomerActivity Admin
 	_, err = admin.Register(&admin.Config[CustomerActivity]{
-		ListDisplay: []admin.FieldOf[CustomerActivity]{
+		ListDisplay: []admin.Field[CustomerActivity]{
 			CustomerActivityFields.Id,
 			CustomerActivityFields.CustomerId,
 			CustomerActivityFields.ActivityType,
@@ -99,16 +99,16 @@ func RegisterAdmin(ctx context.Context) error {
 			CustomerActivityFields.EntityId,
 			CustomerActivityFields.CreatedAt,
 		},
-		SearchFields: []admin.FieldOf[CustomerActivity]{
+		SearchFields: []admin.Field[CustomerActivity]{
 			CustomerActivityFields.CustomerId,
 			CustomerActivityFields.ActivityType,
 			CustomerActivityFields.Description,
 		},
-		ListFilter: []admin.FieldOf[CustomerActivity]{
+		ListFilter: []admin.Field[CustomerActivity]{
 			CustomerActivityFields.ActivityType,
 			CustomerActivityFields.EntityType,
 		},
-		Ordering: []admin.FieldOf[CustomerActivity]{
+		Ordering: []admin.Field[CustomerActivity]{
 			CustomerActivityFields.CreatedAt,
 		},
 		ListPerPage: 100,
@@ -119,7 +119,7 @@ func RegisterAdmin(ctx context.Context) error {
 
 	// AbandonedCartReminder Admin
 	_, err = admin.Register(&admin.Config[AbandonedCartReminder]{
-		ListDisplay: []admin.FieldOf[AbandonedCartReminder]{
+		ListDisplay: []admin.Field[AbandonedCartReminder]{
 			AbandonedCartReminderFields.Id,
 			AbandonedCartReminderFields.CartId,
 			AbandonedCartReminderFields.CustomerId,
@@ -128,17 +128,17 @@ func RegisterAdmin(ctx context.Context) error {
 			AbandonedCartReminderFields.Converted,
 			AbandonedCartReminderFields.SentAt,
 		},
-		SearchFields: []admin.FieldOf[AbandonedCartReminder]{
+		SearchFields: []admin.Field[AbandonedCartReminder]{
 			AbandonedCartReminderFields.CartId,
 			AbandonedCartReminderFields.CustomerId,
 			AbandonedCartReminderFields.EmailAddress,
 		},
-		ListFilter: []admin.FieldOf[AbandonedCartReminder]{
+		ListFilter: []admin.Field[AbandonedCartReminder]{
 			AbandonedCartReminderFields.Status,
 			AbandonedCartReminderFields.Converted,
 			AbandonedCartReminderFields.ReminderType,
 		},
-		Ordering: []admin.FieldOf[AbandonedCartReminder]{
+		Ordering: []admin.Field[AbandonedCartReminder]{
 			AbandonedCartReminderFields.SentAt,
 		},
 		ListPerPage: 50,
@@ -149,7 +149,7 @@ func RegisterAdmin(ctx context.Context) error {
 
 	// UserSegment Admin
 	_, err = admin.Register(&admin.Config[UserSegment]{
-		ListDisplay: []admin.FieldOf[UserSegment]{
+		ListDisplay: []admin.Field[UserSegment]{
 			UserSegmentFields.Id,
 			UserSegmentFields.Name,
 			UserSegmentFields.IsActive,
@@ -158,15 +158,15 @@ func RegisterAdmin(ctx context.Context) error {
 			UserSegmentFields.Priority,
 			UserSegmentFields.CreatedAt,
 		},
-		SearchFields: []admin.FieldOf[UserSegment]{
+		SearchFields: []admin.Field[UserSegment]{
 			UserSegmentFields.Name,
 			UserSegmentFields.Description,
 		},
-		ListFilter: []admin.FieldOf[UserSegment]{
+		ListFilter: []admin.Field[UserSegment]{
 			UserSegmentFields.IsActive,
 			UserSegmentFields.IsDynamic,
 		},
-		Ordering: []admin.FieldOf[UserSegment]{
+		Ordering: []admin.Field[UserSegment]{
 			UserSegmentFields.Priority,
 			UserSegmentFields.Name,
 		},
@@ -178,7 +178,7 @@ func RegisterAdmin(ctx context.Context) error {
 
 	// SegmentRule Admin
 	_, err = admin.Register(&admin.Config[SegmentRule]{
-		ListDisplay: []admin.FieldOf[SegmentRule]{
+		ListDisplay: []admin.Field[SegmentRule]{
 			SegmentRuleFields.Id,
 			SegmentRuleFields.SegmentId,
 			SegmentRuleFields.Field,
@@ -187,15 +187,15 @@ func RegisterAdmin(ctx context.Context) error {
 			SegmentRuleFields.LogicType,
 			SegmentRuleFields.SortOrder,
 		},
-		SearchFields: []admin.FieldOf[SegmentRule]{
+		SearchFields: []admin.Field[SegmentRule]{
 			SegmentRuleFields.Field,
 			SegmentRuleFields.Value,
 		},
-		ListFilter: []admin.FieldOf[SegmentRule]{
+		ListFilter: []admin.Field[SegmentRule]{
 			SegmentRuleFields.Operator,
 			SegmentRuleFields.LogicType,
 		},
-		Ordering: []admin.FieldOf[SegmentRule]{
+		Ordering: []admin.Field[SegmentRule]{
 			SegmentRuleFields.SegmentId,
 			SegmentRuleFields.SortOrder,
 		},

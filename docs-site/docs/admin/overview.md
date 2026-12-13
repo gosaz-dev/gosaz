@@ -29,11 +29,11 @@ func MountAdmin(r chi.Router) error {
 	site.WithUIConfig(ui)
 
 	_, err := admin.RegisterWithSite(site, &admin.Config[catalog.Product]{
-		ListDisplay: []admin.FieldOf[catalog.Product]{
+		ListDisplay: []admin.Field[catalog.Product]{
 			catalog.ProductFields.Name,
 			catalog.ProductFields.Price,
 		},
-		SearchFields: []admin.FieldOf[catalog.Product]{
+		SearchFields: []admin.Field[catalog.Product]{
 			catalog.ProductFields.Name,
 		},
 	})

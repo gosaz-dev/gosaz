@@ -164,11 +164,11 @@ import "github.com/gosaz-dev/gosaz/admin"
 
 func RegisterAdmin() error {
 	if _, err := admin.Register(&admin.Config[Category]{
-		ListDisplay: []admin.FieldOf[Category]{
+		ListDisplay: []admin.Field[Category]{
 			CategoryFields.Name,
 			CategoryFields.Slug,
 		},
-		SearchFields: []admin.FieldOf[Category]{
+		SearchFields: []admin.Field[Category]{
 			CategoryFields.Name,
 			CategoryFields.Slug,
 		},
@@ -177,16 +177,16 @@ func RegisterAdmin() error {
 	}
 
 	if _, err := admin.Register(&admin.Config[Product]{
-		ListDisplay: []admin.FieldOf[Product]{
+		ListDisplay: []admin.Field[Product]{
 			ProductFields.Sku,
 			ProductFields.Name,
 			ProductFields.Price,
 			ProductFields.IsActive,
 		},
-		ListFilter: []admin.FieldOf[Product]{
+		ListFilter: []admin.Field[Product]{
 			ProductFields.IsActive,
 		},
-		SearchFields: []admin.FieldOf[Product]{
+		SearchFields: []admin.Field[Product]{
 			ProductFields.Sku,
 			ProductFields.Name,
 		},

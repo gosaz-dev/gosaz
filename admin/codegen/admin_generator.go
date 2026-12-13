@@ -61,14 +61,14 @@ func init() {
 		VerboseNamePlural: {{printf "%q" (printf "%ss" .ModelName)}},
 		ListPerPage:       20,
 {{- if .Fields}}
-		ListDisplay: []admin.FieldOf[{{.ModelName}}]{
+		ListDisplay: []admin.Field[{{.ModelName}}]{
 {{- range .Fields}}
 			{{$.ModelName}}Fields.{{ToPascal .Name}},
 {{- end}}
 		},
 {{- end}}
 {{- if .SearchFields}}
-		SearchFields: []admin.FieldOf[{{.ModelName}}]{
+		SearchFields: []admin.Field[{{.ModelName}}]{
 {{- range .SearchFields}}
 			{{$.ModelName}}Fields.{{ToPascal .}},
 {{- end}}

@@ -296,7 +296,7 @@ func validateConfig[T any](cfg *core.Config[T], s schema.Schema) error {
 	return errors.Join(errs...)
 }
 
-func fieldEntries[T any](items []core.FieldOf[T]) []fieldEntry {
+func fieldEntries[T any](items []core.Field[T]) []fieldEntry {
 	if len(items) == 0 {
 		return nil
 	}

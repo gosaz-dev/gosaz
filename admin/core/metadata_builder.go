@@ -688,7 +688,7 @@ func humanizeFieldLabel(name string) string {
 	return strings.Join(parts, " ")
 }
 
-func nonNilPaths[T any](refs []FieldOf[T]) []string {
+func nonNilPaths[T any](refs []Field[T]) []string {
 	if p := Paths(refs); p != nil {
 		return p
 	}

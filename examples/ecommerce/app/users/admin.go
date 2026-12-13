@@ -10,7 +10,7 @@ import (
 func RegisterAdmin(ctx context.Context) error {
 	// User admin
 	_, err := admin.Register(&admin.Config[User]{
-		ListDisplay: []admin.FieldOf[User]{
+		ListDisplay: []admin.Field[User]{
 			UserFields.Username,
 			UserFields.Email,
 			UserFields.FirstName,
@@ -19,18 +19,18 @@ func RegisterAdmin(ctx context.Context) error {
 			UserFields.IsStaff,
 			UserFields.DateJoined,
 		},
-		ListFilter: []admin.FieldOf[User]{
+		ListFilter: []admin.Field[User]{
 			UserFields.IsActive,
 			UserFields.IsStaff,
 			UserFields.IsSuperuser,
 		},
-		SearchFields: []admin.FieldOf[User]{
+		SearchFields: []admin.Field[User]{
 			UserFields.Username,
 			UserFields.Email,
 			UserFields.FirstName,
 			UserFields.LastName,
 		},
-		Ordering: []admin.FieldOf[User]{
+		Ordering: []admin.Field[User]{
 			UserFields.DateJoined,
 			UserFields.Username,
 		},
@@ -41,16 +41,16 @@ func RegisterAdmin(ctx context.Context) error {
 
 	// Group admin
 	_, err = admin.Register(&admin.Config[Group]{
-		ListDisplay: []admin.FieldOf[Group]{
+		ListDisplay: []admin.Field[Group]{
 			GroupFields.Name,
 			GroupFields.Description,
 			GroupFields.CreatedAt,
 		},
-		SearchFields: []admin.FieldOf[Group]{
+		SearchFields: []admin.Field[Group]{
 			GroupFields.Name,
 			GroupFields.Description,
 		},
-		Ordering: []admin.FieldOf[Group]{
+		Ordering: []admin.Field[Group]{
 			GroupFields.Name,
 		},
 	})

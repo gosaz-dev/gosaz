@@ -37,7 +37,7 @@ func TestBuildFiltersMetadata_RelatedModelForRelationFilters(t *testing.T) {
 	}
 
 	config := &Config[struct{}]{
-		ListFilter: []FieldOf[struct{}]{
+		ListFilter: []Field[struct{}]{
 			Name[struct{}]("category_id"),
 			Name[struct{}]("tags"),
 			Name[struct{}]("is_active"),
@@ -149,8 +149,8 @@ func TestBuildMetadata_Fieldsets(t *testing.T) {
 		{
 			name: "hidden excluded operation-only and unknown fields removed and empty fieldset dropped",
 			config: &Config[fieldsetTestModel]{
-				Exclude:             []FieldOf[fieldsetTestModel]{Name[fieldsetTestModel]("internal")},
-				OperationOnlyFields: []FieldOf[fieldsetTestModel]{Name[fieldsetTestModel]("audit_tag")},
+				Exclude:             []Field[fieldsetTestModel]{Name[fieldsetTestModel]("internal")},
+				OperationOnlyFields: []Field[fieldsetTestModel]{Name[fieldsetTestModel]("audit_tag")},
 				Fieldsets: []Fieldset[fieldsetTestModel]{
 					NewFieldset[fieldsetTestModel]("Visible", Name[fieldsetTestModel]("name"), Name[fieldsetTestModel]("secret"), Name[fieldsetTestModel]("internal"), Name[fieldsetTestModel]("audit_tag"), Name[fieldsetTestModel]("op_field"), Name[fieldsetTestModel]("missing"), Name[fieldsetTestModel]("email")),
 					NewFieldset[fieldsetTestModel]("AllRestricted", Name[fieldsetTestModel]("secret"), Name[fieldsetTestModel]("internal"), Name[fieldsetTestModel]("audit_tag"), Name[fieldsetTestModel]("op_field")),
@@ -181,11 +181,11 @@ func TestBuildMetadata_Fieldsets(t *testing.T) {
 
 func TestBuildMetadata_FormSelectionAndListOptions(t *testing.T) {
 	meta, err := buildMetadata(fieldsetTestModel{}, &Config[fieldsetTestModel]{
-		Fields:           []FieldOf[fieldsetTestModel]{Name[fieldsetTestModel]("email"), Name[fieldsetTestModel]("name"), Name[fieldsetTestModel]("internal")},
-		Exclude:          []FieldOf[fieldsetTestModel]{Name[fieldsetTestModel]("internal")},
-		ListDisplay:      []FieldOf[fieldsetTestModel]{Name[fieldsetTestModel]("id"), Name[fieldsetTestModel]("name"), Name[fieldsetTestModel]("internal")},
-		ListDisplayLinks: []FieldOf[fieldsetTestModel]{Name[fieldsetTestModel]("name")},
-		SortableBy:       []FieldOf[fieldsetTestModel]{Name[fieldsetTestModel]("name"), Name[fieldsetTestModel]("missing")},
+		Fields:           []Field[fieldsetTestModel]{Name[fieldsetTestModel]("email"), Name[fieldsetTestModel]("name"), Name[fieldsetTestModel]("internal")},
+		Exclude:          []Field[fieldsetTestModel]{Name[fieldsetTestModel]("internal")},
+		ListDisplay:      []Field[fieldsetTestModel]{Name[fieldsetTestModel]("id"), Name[fieldsetTestModel]("name"), Name[fieldsetTestModel]("internal")},
+		ListDisplayLinks: []Field[fieldsetTestModel]{Name[fieldsetTestModel]("name")},
+		SortableBy:       []Field[fieldsetTestModel]{Name[fieldsetTestModel]("name"), Name[fieldsetTestModel]("missing")},
 		Fieldsets:        []Fieldset[fieldsetTestModel]{NewFieldset[fieldsetTestModel]("Main", Name[fieldsetTestModel]("name"), Name[fieldsetTestModel]("id"), Name[fieldsetTestModel]("internal"))},
 	}, "fieldset_test_model")
 	require.NoError(t, err)
@@ -212,8 +212,8 @@ func TestBuildMetadata_FormSelectionAndListOptions(t *testing.T) {
 
 func TestBuildMetadata_EmptyListOptionsDisableLinksAndSorting(t *testing.T) {
 	meta, err := buildMetadata(fieldsetTestModel{}, &Config[fieldsetTestModel]{
-		ListDisplayLinks: []FieldOf[fieldsetTestModel]{},
-		SortableBy:       []FieldOf[fieldsetTestModel]{},
+		ListDisplayLinks: []Field[fieldsetTestModel]{},
+		SortableBy:       []Field[fieldsetTestModel]{},
 	}, "fieldset_test_model")
 	require.NoError(t, err)
 	raw, err := json.Marshal(meta)
@@ -237,8 +237,8 @@ func TestBuildMetadata_ConfigureRelationWidgets(t *testing.T) {
 		},
 	}
 	meta, err := buildMetadata(s, &Config[struct{}]{
-		RawIDFields:        []FieldOf[struct{}]{Name[struct{}]("owner"), Name[struct{}]("title")},
-		AutocompleteFields: []FieldOf[struct{}]{Name[struct{}]("owner_id"), Name[struct{}]("reviewer")},
+		RawIDFields:        []Field[struct{}]{Name[struct{}]("owner"), Name[struct{}]("title")},
+		AutocompleteFields: []Field[struct{}]{Name[struct{}]("owner_id"), Name[struct{}]("reviewer")},
 	}, "tasks")
 	require.NoError(t, err)
 	assert.Equal(t, "raw_id", meta.Fields[0].Widget)

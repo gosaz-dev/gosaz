@@ -13,7 +13,7 @@ func RegisterAdmin(ctx context.Context) {
 	// Coupon admin
 	admin.Register(&admin.Config[Coupon]{
 		Icon: "Ticket",
-		ListDisplay: []admin.FieldOf[Coupon]{
+		ListDisplay: []admin.Field[Coupon]{
 			CouponFields.Code,
 			CouponFields.Name,
 			CouponFields.DiscountType,
@@ -21,50 +21,50 @@ func RegisterAdmin(ctx context.Context) {
 			CouponFields.IsActive,
 			CouponFields.ValidUntil,
 		},
-		ListFilter: []admin.FieldOf[Coupon]{
+		ListFilter: []admin.Field[Coupon]{
 			CouponFields.DiscountType,
 			CouponFields.IsActive,
 		},
-		SearchFields: []admin.FieldOf[Coupon]{
+		SearchFields: []admin.Field[Coupon]{
 			CouponFields.Code,
 			CouponFields.Name,
 		},
 		Fieldsets: []admin.Fieldset[Coupon]{
 			{
 				Name:   "Basic Information",
-				Fields: []admin.FieldOf[Coupon]{CouponFields.Code, CouponFields.Name, CouponFields.Description},
+				Fields: []admin.Field[Coupon]{CouponFields.Code, CouponFields.Name, CouponFields.Description},
 			},
 			{
 				Name:   "Discount Rules",
-				Fields: []admin.FieldOf[Coupon]{CouponFields.DiscountType, CouponFields.DiscountValue, CouponFields.MinimumPurchaseAmount, CouponFields.MaximumDiscountAmount},
+				Fields: []admin.Field[Coupon]{CouponFields.DiscountType, CouponFields.DiscountValue, CouponFields.MinimumPurchaseAmount, CouponFields.MaximumDiscountAmount},
 			},
 			{
 				Name:   "Usage Limits",
-				Fields: []admin.FieldOf[Coupon]{CouponFields.UsageLimit, CouponFields.UsageLimitPerCustomer, CouponFields.UsageCount},
+				Fields: []admin.Field[Coupon]{CouponFields.UsageLimit, CouponFields.UsageLimitPerCustomer, CouponFields.UsageCount},
 			},
 			{
 				Name:      "Applicability",
-				Fields:    []admin.FieldOf[Coupon]{CouponFields.AppliesToAllProducts, CouponFields.ProductIds, CouponFields.CategoryIds, CouponFields.ExcludedProductIds},
+				Fields:    []admin.Field[Coupon]{CouponFields.AppliesToAllProducts, CouponFields.ProductIds, CouponFields.CategoryIds, CouponFields.ExcludedProductIds},
 				Collapsed: true,
 			},
 			{
 				Name:      "Customer Restrictions",
-				Fields:    []admin.FieldOf[Coupon]{CouponFields.AppliesToAllCustomers, CouponFields.CustomerGroupIds, CouponFields.CustomerEmailList},
+				Fields:    []admin.Field[Coupon]{CouponFields.AppliesToAllCustomers, CouponFields.CustomerGroupIds, CouponFields.CustomerEmailList},
 				Collapsed: true,
 			},
 			{
 				Name:   "Validity",
-				Fields: []admin.FieldOf[Coupon]{CouponFields.ValidFrom, CouponFields.ValidUntil},
+				Fields: []admin.Field[Coupon]{CouponFields.ValidFrom, CouponFields.ValidUntil},
 			},
 			{
 				Name:   "Status",
-				Fields: []admin.FieldOf[Coupon]{CouponFields.IsActive, CouponFields.IsPublic, CouponFields.Priority},
+				Fields: []admin.Field[Coupon]{CouponFields.IsActive, CouponFields.IsPublic, CouponFields.Priority},
 			},
 		},
 		HistoryManager: &admin.HistoryManager{
 			TrackFields: []string{"code", "discount_type", "discount_value", "is_active", "usage_limit", "valid_until"},
 		},
-		ReadOnlyFields: []admin.FieldOf[Coupon]{CouponFields.CreatedAt, CouponFields.UpdatedAt, CouponFields.UsageCount},
+		ReadOnlyFields: []admin.Field[Coupon]{CouponFields.CreatedAt, CouponFields.UpdatedAt, CouponFields.UsageCount},
 		HasAddPermission: func(ctx context.Context, admin *admin.Admin[Coupon], user interface{}) bool {
 			return true // Authenticated users can add coupon
 		},
@@ -132,14 +132,14 @@ func RegisterAdmin(ctx context.Context) {
 	// CouponUsage admin
 	admin.Register(&admin.Config[CouponUsage]{
 		Icon: "BarChart3",
-		ListDisplay: []admin.FieldOf[CouponUsage]{
+		ListDisplay: []admin.Field[CouponUsage]{
 			CouponUsageFields.CouponId,
 			CouponUsageFields.OrderId,
 			CouponUsageFields.CustomerId,
 			CouponUsageFields.DiscountAmount,
 			CouponUsageFields.CreatedAt,
 		},
-		ListFilter: []admin.FieldOf[CouponUsage]{
+		ListFilter: []admin.Field[CouponUsage]{
 			CouponUsageFields.CouponId,
 			CouponUsageFields.OrderId,
 			CouponUsageFields.CustomerId,
@@ -147,17 +147,17 @@ func RegisterAdmin(ctx context.Context) {
 		Fieldsets: []admin.Fieldset[CouponUsage]{
 			{
 				Name:   "Usage Details",
-				Fields: []admin.FieldOf[CouponUsage]{CouponUsageFields.CouponId, CouponUsageFields.OrderId, CouponUsageFields.CustomerId, CouponUsageFields.DiscountAmount},
+				Fields: []admin.Field[CouponUsage]{CouponUsageFields.CouponId, CouponUsageFields.OrderId, CouponUsageFields.CustomerId, CouponUsageFields.DiscountAmount},
 			},
 			{
 				Name:   "Timestamp",
-				Fields: []admin.FieldOf[CouponUsage]{CouponUsageFields.CreatedAt},
+				Fields: []admin.Field[CouponUsage]{CouponUsageFields.CreatedAt},
 			},
 		},
 		HistoryManager: &admin.HistoryManager{
 			TrackFields: []string{"discount_amount"},
 		},
-		ReadOnlyFields: []admin.FieldOf[CouponUsage]{CouponUsageFields.CreatedAt},
+		ReadOnlyFields: []admin.Field[CouponUsage]{CouponUsageFields.CreatedAt},
 		HasAddPermission: func(ctx context.Context, admin *admin.Admin[CouponUsage], user interface{}) bool {
 			return true // Authenticated users can add couponusage
 		},
@@ -184,7 +184,7 @@ func RegisterAdmin(ctx context.Context) {
 	// Review admin
 	admin.Register(&admin.Config[Review]{
 		Icon: "Star",
-		ListDisplay: []admin.FieldOf[Review]{
+		ListDisplay: []admin.Field[Review]{
 			ReviewFields.ProductId,
 			ReviewFields.CustomerId,
 			ReviewFields.Rating,
@@ -192,41 +192,41 @@ func RegisterAdmin(ctx context.Context) {
 			ReviewFields.IsFeatured,
 			ReviewFields.CreatedAt,
 		},
-		ListFilter: []admin.FieldOf[Review]{
+		ListFilter: []admin.Field[Review]{
 			ReviewFields.Status,
 			ReviewFields.Rating,
 			ReviewFields.IsFeatured,
 		},
-		SearchFields: []admin.FieldOf[Review]{
+		SearchFields: []admin.Field[Review]{
 			ReviewFields.Title,
 			ReviewFields.Content,
 		},
 		Fieldsets: []admin.Fieldset[Review]{
 			{
 				Name:   "Review Content",
-				Fields: []admin.FieldOf[Review]{ReviewFields.ProductId, ReviewFields.CustomerId, ReviewFields.OrderId, ReviewFields.Title, ReviewFields.Content, ReviewFields.Rating},
+				Fields: []admin.Field[Review]{ReviewFields.ProductId, ReviewFields.CustomerId, ReviewFields.OrderId, ReviewFields.Title, ReviewFields.Content, ReviewFields.Rating},
 			},
 			{
 				Name:   "Verification",
-				Fields: []admin.FieldOf[Review]{ReviewFields.IsVerifiedPurchase},
+				Fields: []admin.Field[Review]{ReviewFields.IsVerifiedPurchase},
 			},
 			{
 				Name:   "Moderation",
-				Fields: []admin.FieldOf[Review]{ReviewFields.Status, ReviewFields.IsFeatured},
+				Fields: []admin.Field[Review]{ReviewFields.Status, ReviewFields.IsFeatured},
 			},
 			{
 				Name:      "Helpfulness",
-				Fields:    []admin.FieldOf[Review]{ReviewFields.HelpfulCount, ReviewFields.NotHelpfulCount},
+				Fields:    []admin.Field[Review]{ReviewFields.HelpfulCount, ReviewFields.NotHelpfulCount},
 				Collapsed: true,
 			},
 			{
 				Name:      "Merchant Response",
-				Fields:    []admin.FieldOf[Review]{ReviewFields.MerchantResponse, ReviewFields.MerchantResponseAt},
+				Fields:    []admin.Field[Review]{ReviewFields.MerchantResponse, ReviewFields.MerchantResponseAt},
 				Collapsed: true,
 			},
 			{
 				Name:   "Timestamps",
-				Fields: []admin.FieldOf[Review]{ReviewFields.CreatedAt, ReviewFields.UpdatedAt, ReviewFields.ApprovedAt},
+				Fields: []admin.Field[Review]{ReviewFields.CreatedAt, ReviewFields.UpdatedAt, ReviewFields.ApprovedAt},
 			},
 		},
 		InlineRelations: map[string]admin.InlineRelationConfig{
@@ -243,7 +243,7 @@ func RegisterAdmin(ctx context.Context) {
 		HistoryManager: &admin.HistoryManager{
 			TrackFields: []string{"status", "is_featured", "rating", "merchant_response"},
 		},
-		ReadOnlyFields: []admin.FieldOf[Review]{ReviewFields.CreatedAt, ReviewFields.UpdatedAt, ReviewFields.HelpfulCount, ReviewFields.NotHelpfulCount},
+		ReadOnlyFields: []admin.Field[Review]{ReviewFields.CreatedAt, ReviewFields.UpdatedAt, ReviewFields.HelpfulCount, ReviewFields.NotHelpfulCount},
 		HasAddPermission: func(ctx context.Context, admin *admin.Admin[Review], user interface{}) bool {
 			return true // Authenticated users can add review
 		},
@@ -328,22 +328,22 @@ func RegisterAdmin(ctx context.Context) {
 	// ReviewImage admin
 	admin.Register(&admin.Config[ReviewImage]{
 		Icon: "Image",
-		ListDisplay: []admin.FieldOf[ReviewImage]{
+		ListDisplay: []admin.Field[ReviewImage]{
 			ReviewImageFields.ReviewId,
 			ReviewImageFields.AltText,
 			ReviewImageFields.SortOrder,
 		},
-		ListFilter: []admin.FieldOf[ReviewImage]{
+		ListFilter: []admin.Field[ReviewImage]{
 			ReviewImageFields.ReviewId,
 		},
 		Fieldsets: []admin.Fieldset[ReviewImage]{
 			{
 				Name:   "Image Information",
-				Fields: []admin.FieldOf[ReviewImage]{ReviewImageFields.ReviewId, ReviewImageFields.ImageUrl, ReviewImageFields.ThumbnailUrl},
+				Fields: []admin.Field[ReviewImage]{ReviewImageFields.ReviewId, ReviewImageFields.ImageUrl, ReviewImageFields.ThumbnailUrl},
 			},
 			{
 				Name:   "Display",
-				Fields: []admin.FieldOf[ReviewImage]{ReviewImageFields.AltText, ReviewImageFields.SortOrder},
+				Fields: []admin.Field[ReviewImage]{ReviewImageFields.AltText, ReviewImageFields.SortOrder},
 			},
 		},
 		HasAddPermission: func(ctx context.Context, admin *admin.Admin[ReviewImage], user interface{}) bool {
@@ -372,23 +372,23 @@ func RegisterAdmin(ctx context.Context) {
 	// ReviewHelpfulness admin
 	admin.Register(&admin.Config[ReviewHelpfulness]{
 		Icon: "ThumbsUp",
-		ListDisplay: []admin.FieldOf[ReviewHelpfulness]{
+		ListDisplay: []admin.Field[ReviewHelpfulness]{
 			ReviewHelpfulnessFields.ReviewId,
 			ReviewHelpfulnessFields.CustomerId,
 			ReviewHelpfulnessFields.IsHelpful,
 		},
-		ListFilter: []admin.FieldOf[ReviewHelpfulness]{
+		ListFilter: []admin.Field[ReviewHelpfulness]{
 			ReviewHelpfulnessFields.IsHelpful,
 			ReviewHelpfulnessFields.ReviewId,
 		},
 		Fieldsets: []admin.Fieldset[ReviewHelpfulness]{
 			{
 				Name:   "Vote Details",
-				Fields: []admin.FieldOf[ReviewHelpfulness]{ReviewHelpfulnessFields.ReviewId, ReviewHelpfulnessFields.CustomerId, ReviewHelpfulnessFields.IsHelpful},
+				Fields: []admin.Field[ReviewHelpfulness]{ReviewHelpfulnessFields.ReviewId, ReviewHelpfulnessFields.CustomerId, ReviewHelpfulnessFields.IsHelpful},
 			},
 			{
 				Name:   "Metadata",
-				Fields: []admin.FieldOf[ReviewHelpfulness]{ReviewHelpfulnessFields.IpAddress, ReviewHelpfulnessFields.CreatedAt},
+				Fields: []admin.Field[ReviewHelpfulness]{ReviewHelpfulnessFields.IpAddress, ReviewHelpfulnessFields.CreatedAt},
 			},
 		},
 		HasAddPermission: func(ctx context.Context, admin *admin.Admin[ReviewHelpfulness], user interface{}) bool {
@@ -417,43 +417,43 @@ func RegisterAdmin(ctx context.Context) {
 	// ProductQuestion admin
 	admin.Register(&admin.Config[ProductQuestion]{
 		Icon: "HelpCircle",
-		ListDisplay: []admin.FieldOf[ProductQuestion]{
+		ListDisplay: []admin.Field[ProductQuestion]{
 			ProductQuestionFields.ProductId,
 			ProductQuestionFields.CustomerId,
 			ProductQuestionFields.Status,
 			ProductQuestionFields.IsPublic,
 			ProductQuestionFields.CreatedAt,
 		},
-		ListFilter: []admin.FieldOf[ProductQuestion]{
+		ListFilter: []admin.Field[ProductQuestion]{
 			ProductQuestionFields.Status,
 			ProductQuestionFields.IsPublic,
 		},
-		SearchFields: []admin.FieldOf[ProductQuestion]{
+		SearchFields: []admin.Field[ProductQuestion]{
 			ProductQuestionFields.Question,
 			ProductQuestionFields.Answer,
 		},
 		Fieldsets: []admin.Fieldset[ProductQuestion]{
 			{
 				Name:   "Q&A",
-				Fields: []admin.FieldOf[ProductQuestion]{ProductQuestionFields.ProductId, ProductQuestionFields.CustomerId, ProductQuestionFields.Question},
+				Fields: []admin.Field[ProductQuestion]{ProductQuestionFields.ProductId, ProductQuestionFields.CustomerId, ProductQuestionFields.Question},
 			},
 			{
 				Name:   "Answer",
-				Fields: []admin.FieldOf[ProductQuestion]{ProductQuestionFields.Answer, ProductQuestionFields.AnsweredAt, ProductQuestionFields.AnsweredByUserId},
+				Fields: []admin.Field[ProductQuestion]{ProductQuestionFields.Answer, ProductQuestionFields.AnsweredAt, ProductQuestionFields.AnsweredByUserId},
 			},
 			{
 				Name:   "Status",
-				Fields: []admin.FieldOf[ProductQuestion]{ProductQuestionFields.Status, ProductQuestionFields.IsPublic},
+				Fields: []admin.Field[ProductQuestion]{ProductQuestionFields.Status, ProductQuestionFields.IsPublic},
 			},
 			{
 				Name:   "Timestamps",
-				Fields: []admin.FieldOf[ProductQuestion]{ProductQuestionFields.CreatedAt, ProductQuestionFields.UpdatedAt},
+				Fields: []admin.Field[ProductQuestion]{ProductQuestionFields.CreatedAt, ProductQuestionFields.UpdatedAt},
 			},
 		},
 		HistoryManager: &admin.HistoryManager{
 			TrackFields: []string{"status", "answer", "is_public"},
 		},
-		ReadOnlyFields: []admin.FieldOf[ProductQuestion]{ProductQuestionFields.CreatedAt, ProductQuestionFields.UpdatedAt},
+		ReadOnlyFields: []admin.Field[ProductQuestion]{ProductQuestionFields.CreatedAt, ProductQuestionFields.UpdatedAt},
 		HasAddPermission: func(ctx context.Context, admin *admin.Admin[ProductQuestion], user interface{}) bool {
 			return true // Authenticated users can add productquestion
 		},

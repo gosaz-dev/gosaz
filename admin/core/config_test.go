@@ -17,19 +17,19 @@ func TestModelConfigDoesNotPinDashboardWidgets(t *testing.T) {
 func TestConfig_ListDisplay(t *testing.T) {
 	tests := []struct {
 		name        string
-		listDisplay []FieldOf[struct{}]
+		listDisplay []Field[struct{}]
 	}{
 		{
 			name:        "empty list display",
-			listDisplay: []FieldOf[struct{}]{},
+			listDisplay: []Field[struct{}]{},
 		},
 		{
 			name:        "single field",
-			listDisplay: []FieldOf[struct{}]{Computed[struct{}]("name")},
+			listDisplay: []Field[struct{}]{Computed[struct{}]("name")},
 		},
 		{
 			name:        "multiple fields",
-			listDisplay: []FieldOf[struct{}]{Computed[struct{}]("name"), Computed[struct{}]("email"), Computed[struct{}]("created_at")},
+			listDisplay: []Field[struct{}]{Computed[struct{}]("name"), Computed[struct{}]("email"), Computed[struct{}]("created_at")},
 		},
 	}
 
@@ -46,7 +46,7 @@ func TestConfig_ListDisplay(t *testing.T) {
 }
 
 func TestConfig_SearchFields(t *testing.T) {
-	searchFields := []FieldOf[struct{}]{Name[struct{}]("name"), Name[struct{}]("email")}
+	searchFields := []Field[struct{}]{Name[struct{}]("name"), Name[struct{}]("email")}
 	config := Config[struct{}]{
 		SearchFields: searchFields,
 	}
@@ -56,7 +56,7 @@ func TestConfig_SearchFields(t *testing.T) {
 }
 
 func TestConfig_Ordering(t *testing.T) {
-	ordering := []FieldOf[struct{}]{Desc[struct{}](Name[struct{}]("created_at")), Name[struct{}]("name")}
+	ordering := []Field[struct{}]{Desc[struct{}](Name[struct{}]("created_at")), Name[struct{}]("name")}
 	config := Config[struct{}]{
 		Ordering: ordering,
 	}
@@ -129,7 +129,7 @@ func TestConfig_VerboseName(t *testing.T) {
 }
 
 func TestConfig_Fields(t *testing.T) {
-	fields := []FieldOf[struct{}]{Name[struct{}]("username"), Name[struct{}]("email"), Name[struct{}]("first_name"), Name[struct{}]("last_name")}
+	fields := []Field[struct{}]{Name[struct{}]("username"), Name[struct{}]("email"), Name[struct{}]("first_name"), Name[struct{}]("last_name")}
 	config := Config[struct{}]{
 		Fields: fields,
 	}
@@ -139,7 +139,7 @@ func TestConfig_Fields(t *testing.T) {
 }
 
 func TestConfig_Exclude(t *testing.T) {
-	exclude := []FieldOf[struct{}]{Name[struct{}]("password"), Name[struct{}]("salt")}
+	exclude := []Field[struct{}]{Name[struct{}]("password"), Name[struct{}]("salt")}
 	config := Config[struct{}]{
 		Exclude: exclude,
 	}
@@ -149,7 +149,7 @@ func TestConfig_Exclude(t *testing.T) {
 }
 
 func TestConfig_ReadOnlyFields(t *testing.T) {
-	readOnly := []FieldOf[struct{}]{Name[struct{}]("created_at"), Name[struct{}]("updated_at")}
+	readOnly := []Field[struct{}]{Name[struct{}]("created_at"), Name[struct{}]("updated_at")}
 	config := Config[struct{}]{
 		ReadOnlyFields: readOnly,
 	}
@@ -160,8 +160,8 @@ func TestConfig_ReadOnlyFields(t *testing.T) {
 
 func TestConfig_Fieldsets(t *testing.T) {
 	fieldsets := []Fieldset[struct{}]{
-		{Name: "Personal Info", Fields: []FieldOf[struct{}]{Name[struct{}]("first_name"), Name[struct{}]("last_name"), Name[struct{}]("email")}},
-		{Name: "Permissions", Fields: []FieldOf[struct{}]{Name[struct{}]("is_active"), Name[struct{}]("is_staff")}},
+		{Name: "Personal Info", Fields: []Field[struct{}]{Name[struct{}]("first_name"), Name[struct{}]("last_name"), Name[struct{}]("email")}},
+		{Name: "Permissions", Fields: []Field[struct{}]{Name[struct{}]("is_active"), Name[struct{}]("is_staff")}},
 	}
 	config := Config[struct{}]{
 		Fieldsets: fieldsets,
@@ -220,7 +220,7 @@ func TestConfig_UIOverrides(t *testing.T) {
 }
 
 func TestConfig_ListSelectRelated(t *testing.T) {
-	related := []FieldOf[struct{}]{Name[struct{}]("author"), Name[struct{}]("category")}
+	related := []Field[struct{}]{Name[struct{}]("author"), Name[struct{}]("category")}
 	config := Config[struct{}]{
 		ListSelectRelated: related,
 	}
@@ -230,7 +230,7 @@ func TestConfig_ListSelectRelated(t *testing.T) {
 }
 
 func TestConfig_ListPrefetchRelated(t *testing.T) {
-	prefetch := []FieldOf[struct{}]{Name[struct{}]("tags"), Name[struct{}]("comments")}
+	prefetch := []Field[struct{}]{Name[struct{}]("tags"), Name[struct{}]("comments")}
 	config := Config[struct{}]{
 		ListPrefetchRelated: prefetch,
 	}
@@ -249,7 +249,7 @@ func TestConfig_ListMaxShowAll(t *testing.T) {
 }
 
 func TestConfig_SortableBy(t *testing.T) {
-	sortable := []FieldOf[struct{}]{Name[struct{}]("name"), Name[struct{}]("created_at")}
+	sortable := []Field[struct{}]{Name[struct{}]("name"), Name[struct{}]("created_at")}
 	config := Config[struct{}]{
 		SortableBy: sortable,
 	}
@@ -259,7 +259,7 @@ func TestConfig_SortableBy(t *testing.T) {
 }
 
 func TestConfig_ListDisplayLinks(t *testing.T) {
-	links := []FieldOf[struct{}]{Name[struct{}]("name")}
+	links := []Field[struct{}]{Name[struct{}]("name")}
 	config := Config[struct{}]{
 		ListDisplayLinks: links,
 	}
@@ -269,7 +269,7 @@ func TestConfig_ListDisplayLinks(t *testing.T) {
 }
 
 func TestConfig_ListFilter(t *testing.T) {
-	filters := []FieldOf[struct{}]{Name[struct{}]("status"), Name[struct{}]("category")}
+	filters := []Field[struct{}]{Name[struct{}]("status"), Name[struct{}]("category")}
 	config := Config[struct{}]{
 		ListFilter: filters,
 	}
@@ -279,7 +279,7 @@ func TestConfig_ListFilter(t *testing.T) {
 }
 
 func TestConfig_RawIDFields(t *testing.T) {
-	fields := []FieldOf[struct{}]{Name[struct{}]("author"), Name[struct{}]("category")}
+	fields := []Field[struct{}]{Name[struct{}]("author"), Name[struct{}]("category")}
 	config := Config[struct{}]{
 		RawIDFields: fields,
 	}
@@ -289,7 +289,7 @@ func TestConfig_RawIDFields(t *testing.T) {
 }
 
 func TestConfig_AutocompleteFields(t *testing.T) {
-	fields := []FieldOf[struct{}]{Name[struct{}]("author"), Name[struct{}]("tags")}
+	fields := []Field[struct{}]{Name[struct{}]("author"), Name[struct{}]("tags")}
 	config := Config[struct{}]{
 		AutocompleteFields: fields,
 	}

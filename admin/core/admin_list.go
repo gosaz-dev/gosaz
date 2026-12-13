@@ -241,7 +241,7 @@ func (a *Admin[T]) applyOrdering(qs orm.QuerySet[T], reqOrdering []string) orm.Q
 		return qs.OrderBy(queryArgs(validOrdering)...)
 	}
 	if len(a.config.Ordering) > 0 {
-		// The ORM parses the leading "-" on strings. Passing a FieldOf[T]
+		// The ORM parses the leading "-" on strings. Passing a Field[T]
 		// directly makes the ORM treat that prefix as part of the column name.
 		return qs.OrderBy(queryArgs(Paths(a.config.Ordering))...)
 	}
@@ -333,7 +333,7 @@ func OrderableSchemaFields(s schema.Schema) map[string]bool {
 	return fields
 }
 
-func orderableFields[T any](s schema.Schema, sortableBy []FieldOf[T]) map[string]bool {
+func orderableFields[T any](s schema.Schema, sortableBy []Field[T]) map[string]bool {
 	fields := OrderableSchemaFields(s)
 	if sortableBy == nil {
 		return fields

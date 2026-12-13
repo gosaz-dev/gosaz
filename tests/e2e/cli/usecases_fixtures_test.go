@@ -83,8 +83,8 @@ func Register(router *server.Router, database *db.DB) {
 
     {{range .Models}}
     {{if .Primary}}_, err{{.Name}} := admin.Register[{{.Name}}](&admincore.Config[{{.Name}}]{
-        ListDisplay: []admincore.FieldOf[{{.Name}}]{ {{.Name}}Fields.Id, {{.Name}}Fields.Name },
-        SearchFields: []admincore.FieldOf[{{.Name}}]{ {{.Name}}Fields.Name },
+        ListDisplay: []admincore.Field[{{.Name}}]{ {{.Name}}Fields.Id, {{.Name}}Fields.Name },
+        SearchFields: []admincore.Field[{{.Name}}]{ {{.Name}}Fields.Name },
         ListPerPage: 2,
     })
     {{else}}_, err{{.Name}} := admin.Register[{{.Name}}](&admincore.Config[{{.Name}}]{})

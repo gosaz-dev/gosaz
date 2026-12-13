@@ -79,8 +79,8 @@ Register the model with the admin site:
 
 ```go
 admin.Register(&admin.Config[catalog.Product]{
-	ListDisplay:  []admin.FieldOf[catalog.Product]{p.Name, p.Price, p.IsActive},
-	SearchFields: []admin.FieldOf[catalog.Product]{p.Name},
+	ListDisplay:  []admin.Field[catalog.Product]{p.Name, p.Price, p.IsActive},
+	SearchFields: []admin.Field[catalog.Product]{p.Name},
 })
 ```
 
