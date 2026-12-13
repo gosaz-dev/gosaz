@@ -51,7 +51,7 @@ Record in the release pull request:
 | --- | --- |
 | Commit SHA and workflow run URLs | Tests workflow run on the release commit |
 | Pass, fail and skip totals from all shard reports | `release-test-reports-root-{0,1,2}` and `release-test-reports-tests-{0,1}` artifacts |
-| Unit tests (Go 1.26.11 and 1.27.4), lint, build, frontend, CLI E2E, `govulncheck` | Jobs in `.github/workflows/test.yml` |
+| Unit tests (Go 1.26.11 and 1.27.5), lint, build, frontend, CLI E2E, `govulncheck` | Jobs in `.github/workflows/test.yml` |
 | Ecommerce build, unit and full-stack smoke tests | `.github/workflows/ecommerce-sample.yml` (example evidence, not framework evidence) |
 | Admin browser journeys on PostgreSQL 16 | `.github/workflows/admin-e2e.yml` |
 | CodeQL analysis | `.github/workflows/codeql.yml` |

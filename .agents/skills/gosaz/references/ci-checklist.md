@@ -4,7 +4,7 @@ Run the checks that match every area you changed. Every command below comes from
 
 ## Versions in CI
 
-- Go: `1.26.11` (minimum in `go.mod`) and `1.27.4` in `unit-tests`; other Go jobs run on `1.27.4`.
+- Go: `1.26.11` (minimum in `go.mod`) and `1.27.5` in `unit-tests`; other Go jobs run on `1.27.5`.
 - PostgreSQL: `postgres:15` for integration, CLI E2E, release evidence, install smoke, and ecommerce sample; `postgres:16` for admin browser E2E.
 - Node.js: `26.8.1` across all frontend and docs workflows (`admin/ui/web` requires Node 22.12.0+; `docs-site` requires Node 20.0+).
 - Linters: `golangci-lint` `v2.13.2` (`.golangci.yml`), `staticcheck`, `govulncheck`.
