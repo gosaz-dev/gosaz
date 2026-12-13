@@ -143,7 +143,7 @@ func RecovererWithLogger(logger *log.Logger) Middleware {
 				if target == nil {
 					target = defaultZapLogger()
 				}
-				reqID := sanitizeMiddlewareLogField(apierrors.GetRequestIDFromRequest(r))
+				reqID := sanitizeMiddlewareLogField(apierrors.GetRequestIDFromContext(r.Context()))
 				var panicField zap.Field
 				if err, ok := rec.(error); ok {
 					panicField = zap.Dict("panic", apierrors.ErrorLogFields(err)...)
@@ -171,8 +171,12 @@ func RecovererWithLogger(logger *log.Logger) Middleware {
 					http.StatusText(http.StatusInternalServerError),
 					"An internal error occurred",
 				)
-				if reqID != "" {
-					problem.WithRequestID(reqID).WithMeta("request_id", reqID)
+				respReqID := reqID
+				if respReqID == "" {
+					respReqID = apierrors.GetRequestIDFromRequest(r)
+				}
+				if respReqID != "" {
+					problem.WithRequestID(respReqID).WithMeta("request_id", respReqID)
 				}
 				ww.Header().Set("Content-Type", "application/problem+json")
 				ww.WriteHeader(http.StatusInternalServerError)

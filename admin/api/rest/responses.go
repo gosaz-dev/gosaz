@@ -3,6 +3,7 @@ package rest
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"github.com/gosaz-dev/gosaz/admin/core"
 	apierrors "github.com/gosaz-dev/gosaz/api/errors"
@@ -60,16 +61,16 @@ func respondInternalError(w http.ResponseWriter, req *http.Request, code string,
 				apierrors.RecordRequestError(ctx, wrapped)
 			} else if logger := log.FromContext(ctx); logger != nil {
 				fields := []zap.Field{
-					zap.String("error_code", code),
-					zap.String("method", req.Method),
-					zap.String("path", req.URL.Path),
-					zap.Error(wrapped),
+					zap.String("error_code", sanitizeAdminLogString(code)),
+					zap.String("method", sanitizeAdminLogString(req.Method)),
+					zap.String("path", sanitizeAdminLogString(req.URL.Path)),
 				}
+				fields = append(fields, apierrors.ErrorLogFields(wrapped)...)
 				if origin := gosazerrors.Origin(wrapped); origin != "" {
-					fields = append(fields, zap.String("origin", origin))
+					fields = append(fields, zap.String("origin", sanitizeAdminLogString(origin)))
 				}
-				if reqID := apierrors.GetRequestIDFromRequest(req); reqID != "" {
-					fields = append(fields, zap.String("request_id", reqID))
+				if reqID := apierrors.GetRequestIDFromContext(ctx); reqID != "" {
+					fields = append(fields, zap.String("request_id", sanitizeAdminLogString(reqID)))
 				}
 				logger.Error("Admin internal error", fields...)
 			}
@@ -95,13 +96,20 @@ func respondServiceUnavailable(w http.ResponseWriter, req *http.Request, code st
 		if apierrors.HasErrorRecorder(req.Context()) {
 			apierrors.RecordRequestError(req.Context(), wrapped)
 		} else if logger := log.FromContext(req.Context()); logger != nil {
-			logger.Error("Admin service unavailable",
-				zap.String("error_code", code),
-				zap.String("method", req.Method),
-				zap.String("path", req.URL.Path),
-				zap.Error(wrapped),
-			)
+			fields := []zap.Field{
+				zap.String("error_code", sanitizeAdminLogString(code)),
+				zap.String("method", sanitizeAdminLogString(req.Method)),
+				zap.String("path", sanitizeAdminLogString(req.URL.Path)),
+			}
+			fields = append(fields, apierrors.ErrorLogFields(wrapped)...)
+			logger.Error("Admin service unavailable", fields...)
 		}
 	}
 	respondErrorReq(w, req, http.StatusServiceUnavailable, code, message, nil)
+}
+
+func sanitizeAdminLogString(s string) string {
+	s = strings.ReplaceAll(s, "\n", "")
+	s = strings.ReplaceAll(s, "\r", "")
+	return s
 }
