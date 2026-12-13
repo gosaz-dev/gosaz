@@ -49,10 +49,9 @@ func NewAdmin[T any](
 	}
 	name := typ.Name()
 
-	// Use table name from meta if available
-	meta := schemaInstance.Meta()
-	if meta.TableName != "" {
-		name = meta.TableName
+	// Use table name from meta (or extended framework table) if available
+	if tableName := schema.TableNameOf(schemaInstance); tableName != "" {
+		name = tableName
 	}
 
 	// Apply defaults to config

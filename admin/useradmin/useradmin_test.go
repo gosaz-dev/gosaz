@@ -100,3 +100,27 @@ func TestExtendedUserConfigCustomization(t *testing.T) {
 	require.NotNil(t, registered)
 	assert.Len(t, site.GetRegistry().GetAll(), 1)
 }
+
+type extUserWithoutTableName struct {
+	identitymodels.User
+	DisplayName *string `db:"display_name"`
+}
+
+func (extUserWithoutTableName) Meta() schema.Meta {
+	return schema.Meta{Extends: schema.ExtendsIdentityUser}
+}
+
+func (extUserWithoutTableName) Fields() []schema.Field {
+	return []schema.Field{
+		schema.StringField("display_name", schema.Optional()),
+	}
+}
+
+func TestRegisterExtendedUserWithoutTableNameUsesUsersTable(t *testing.T) {
+	site := admin.NewSite("useradmin-ext-notable-test")
+	registered, err := admin.RegisterWithSite(site, useradmin.Config[extUserWithoutTableName]())
+	require.NoError(t, err)
+	require.NotNil(t, registered)
+	assert.Equal(t, "users", registered.ModelName())
+	assert.Equal(t, "users", registered.ModelSchema().TableName)
+}

@@ -165,10 +165,6 @@ Key rotation rules enforced by `JWTAuthentication`:
 - When `CurrentKeyID` or `VerificationKeys` is non-empty, tokens missing a `kid` header are rejected (`JWT key ID is required`).
 - `verify_until` in config files is parsed as RFC 3339.
 
-:::note
-If you scaffold authentication with `saz auth`, the generated `app/auth/api.go` exposes `RegisterAuthAPIWithSecuritySettings`, which builds `NewJWTAuthenticationWithKeys` from `config.SecuritySettings`. It requires `security.secret_key` to be at least 32 bytes and requires `security.secret_key_id` whenever `previous_secret_keys` is non-empty.
-:::
-
 ## Writing a custom authenticator
 
 Implement the `authentication.Authentication` interface:

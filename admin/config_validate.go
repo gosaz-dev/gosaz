@@ -66,7 +66,7 @@ func validateConfig[T any](cfg *core.Config[T], s schema.Schema) error {
 	fields := make(map[string]bool)
 	relations := make(map[string]bool)
 	if s != nil {
-		tableName := s.Meta().TableName
+		tableName := schema.TableNameOf(s)
 		for _, f := range schema.FieldsOf(s) {
 			fields[f.Name] = true
 			if f.Type == schema.TypeForeignKey || f.Type == schema.TypeManyToMany || f.Type == schema.TypeOneToOne {

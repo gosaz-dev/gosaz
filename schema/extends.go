@@ -24,6 +24,23 @@ func RegisterExtendableFields(name string, fields func() []Field) {
 	extendableFields[name] = fields
 }
 
+// TableNameOf returns s.Meta().TableName, falling back to
+// ExtendableTables[s.Meta().Extends] when a model extends a framework model
+// without repeating TableName.
+func TableNameOf(s Schema) string {
+	if s == nil {
+		return ""
+	}
+	meta := s.Meta()
+	if meta.TableName != "" {
+		return meta.TableName
+	}
+	if meta.Extends != "" {
+		return ExtendableTables[meta.Extends]
+	}
+	return ""
+}
+
 // FieldsOf returns s.Fields(), prefixed by the registered base fields when s.Meta().Extends names an extendable model.
 func FieldsOf(s Schema) []Field {
 	if s == nil {

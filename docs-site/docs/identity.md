@@ -7,7 +7,7 @@ description: Built-in users, sessions, tokens, permissions, password hashing, an
 
 Package `github.com/gosaz-dev/gosaz/identity` provides user accounts, sessions, permissions, groups, verification and reset tokens, bcrypt password helpers, and HTTP auth routes backed by a nine-table SQL schema.
 
-Projects scaffolded with `saz auth` define their own generated `users` model and JWT login instead of using `identity.SetupIdentitySystem`. For API authenticators and JWT signing-key rotation, see [API authentication](./api/authentication.md).
+Run `saz auth` to enable built-in authentication backed by `identity/models.User`, `admin/useradmin`, and `backends.NewStaffLoginAuthenticator`, or `saz auth --custom` to scaffold an extendable `app/auth` user model. For API authenticators and JWT signing-key rotation, see [API authentication](./api/authentication.md).
 
 ## Setup example
 
@@ -136,7 +136,7 @@ if err != nil {
 Both `saz migrate identity` and `identity.Migrate` are idempotent. You can also use `identity.MigrateWithOptions(ctx, database, opts)`, `identity.Version(ctx, database)`, `identity.LatestVersion(driver)`, and `identity.CheckMigrated(ctx, database)` (which returns an error wrapping `identity.ErrNotMigrated` if pending migrations remain). Once `gosaz_identity_migrations` exists, `saz migrate status` prints the identity migration version.
 
 :::note
-`saz migrate up` includes built-in identity migrations only when `identity.enabled` is `true` in configuration, or when you pass `--identity` (`--identity=false` overrides the config for one run). Projects scaffolded with `saz auth` manage their own `users` table, so leave `identity.enabled` off unless you use `identity.SetupIdentitySystem`.
+`saz migrate up` includes built-in identity migrations when `identity.enabled` is `true` in configuration (set automatically by `saz auth`), or when you pass `--identity` (`--identity=false` overrides the config for one run).
 :::
 
 ## Password hashing
