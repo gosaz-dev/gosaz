@@ -89,29 +89,29 @@ func (Product) Fields() []schema.Field { return []schema.Field{
     schema.BoolField("is_active"),
     schema.BoolField("is_featured"), schema.BoolField("archived"), schema.Int64Field("stock"),
 } }
-type ProductFields struct {
-    ID         orm.Field[int64]
-    Id         orm.Field[int64]
-    Sku        orm.Field[string]
-    Name       orm.Field[string]
-    Price      orm.Field[float64]
-    InStock    orm.Field[bool]
-    IsActive   orm.Field[bool]
-    IsFeatured orm.Field[bool]
-    Archived   orm.Field[bool]
-    Stock      orm.Field[int64]
+type productFields struct {
+    ID         orm.ModelField[Product, int64]
+    Id         orm.ModelField[Product, int64]
+    Sku        orm.ModelField[Product, string]
+    Name       orm.ModelField[Product, string]
+    Price      orm.ModelField[Product, float64]
+    InStock    orm.ModelField[Product, bool]
+    IsActive   orm.ModelField[Product, bool]
+    IsFeatured orm.ModelField[Product, bool]
+    Archived   orm.ModelField[Product, bool]
+    Stock      orm.ModelField[Product, int64]
 }
-var ProductFieldsInstance = ProductFields{
-    ID:         orm.NewField[int64]("id", "products"),
-    Id:         orm.NewField[int64]("id", "products"),
-    Sku:        orm.NewField[string]("sku", "products"),
-    Name:       orm.NewField[string]("name", "products"),
-    Price:      orm.NewField[float64]("price", "products"),
-    InStock:    orm.NewField[bool]("in_stock", "products"),
-    IsActive:   orm.NewField[bool]("is_active", "products"),
-    IsFeatured: orm.NewField[bool]("is_featured", "products"),
-    Archived:   orm.NewField[bool]("archived", "products"),
-    Stock:      orm.NewField[int64]("stock", "products"),
+var ProductFields = productFields{
+    ID:         orm.NewModelField[Product, int64]("id", "products"),
+    Id:         orm.NewModelField[Product, int64]("id", "products"),
+    Sku:        orm.NewModelField[Product, string]("sku", "products"),
+    Name:       orm.NewModelField[Product, string]("name", "products"),
+    Price:      orm.NewModelField[Product, float64]("price", "products"),
+    InStock:    orm.NewModelField[Product, bool]("in_stock", "products"),
+    IsActive:   orm.NewModelField[Product, bool]("is_active", "products"),
+    IsFeatured: orm.NewModelField[Product, bool]("is_featured", "products"),
+    Archived:   orm.NewModelField[Product, bool]("archived", "products"),
+    Stock:      orm.NewModelField[Product, int64]("stock", "products"),
 }
 var ProductObjects *orm.Manager[Product]
 var ProductManager *orm.Manager[Product]
@@ -119,10 +119,10 @@ var ProductExpr = struct{ InStock orm.Field[bool]; Price orm.Field[float64]; Sto
     orm.NewField[bool]("in_stock", "products"), orm.NewField[float64]("price", "products"), orm.NewField[int64]("stock", "products"),
 }
 var catalog = struct {
-    ProductFieldsInstance ProductFields
-    ProductObjects        *orm.Manager[Product]
+    ProductFields  productFields
+    ProductObjects *orm.Manager[Product]
 }{
-    ProductFieldsInstance: ProductFieldsInstance,
+    ProductFields: ProductFields,
 }
 var testDB *dbpkg.DB
 func setup(t *testing.T) {
@@ -259,12 +259,12 @@ func (Category) Fields() []schema.Field { return []schema.Field{
     schema.StringField("name"), schema.StringField("slug"),
 } }
 func (Category) Meta() schema.Meta { return schema.Meta{TableName: "categories"} }
-var CategoryFieldsInstance = struct {
-    Name orm.Field[string]
-    Slug orm.Field[string]
+var CategoryFields = struct {
+    Name orm.ModelField[Category, string]
+    Slug orm.ModelField[Category, string]
 }{
-    Name: orm.NewField[string]("name", "categories"),
-    Slug: orm.NewField[string]("slug", "categories"),
+    Name: orm.NewModelField[Category, string]("name", "categories"),
+    Slug: orm.NewModelField[Category, string]("slug", "categories"),
 }
 `, `if err := RegisterAdmin(); err != nil { t.Fatal(err) }
 `},

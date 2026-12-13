@@ -4,7 +4,7 @@ This guide covers local development setup, the CI gate commands, coding conventi
 
 ## Prerequisites
 
-- Go 1.26.11 or newer (`go.mod` requires `1.26.11`; CI runs unit tests on `1.26.11` and `1.27.4`, and the remaining Go jobs on `1.27.4`).
+- Go 1.26.11 or newer (`go.mod` requires `1.26.11`; CI runs unit tests on `1.26.11` and `1.27.5`, and the remaining Go jobs on `1.27.5`).
 - PostgreSQL 15 for integration, CLI E2E and release-evidence tests (`postgres:15` in `.github/workflows/test.yml`). Admin browser E2E uses PostgreSQL 16 (`.github/workflows/admin-e2e.yml`).
 - Node.js 26.8.1 for the admin UI and docs site (CI uses `26.8.1`). Admin UI dependencies require Node 22.12.0 or newer; the docs site requires Node 20.0 or newer.
 

@@ -13,29 +13,29 @@ func RegisterAdmin(ctx context.Context) {
 	// CustomerGroup admin
 	admin.Register(&admin.Config[CustomerGroup]{
 		Icon: "Users",
-		ListDisplay: []admin.Field{
-			CustomerGroupFieldsInstance.Name,
-			CustomerGroupFieldsInstance.Code,
-			CustomerGroupFieldsInstance.DiscountPercentage,
-			CustomerGroupFieldsInstance.IsActive,
-			CustomerGroupFieldsInstance.CreatedAt,
+		ListDisplay: []admin.Field[CustomerGroup]{
+			CustomerGroupFields.Name,
+			CustomerGroupFields.Code,
+			CustomerGroupFields.DiscountPercentage,
+			CustomerGroupFields.IsActive,
+			CustomerGroupFields.CreatedAt,
 		},
-		ListFilter: []admin.Field{
-			CustomerGroupFieldsInstance.IsActive,
+		ListFilter: []admin.Field[CustomerGroup]{
+			CustomerGroupFields.IsActive,
 		},
 		// Fieldsets
 		Fieldsets: []admin.Fieldset[CustomerGroup]{
 			{
 				Name:   "Group Information",
-				Fields: []string{"name", "code", "description"},
+				Fields: []admin.Field[CustomerGroup]{CustomerGroupFields.Name, CustomerGroupFields.Code, CustomerGroupFields.Description},
 			},
 			{
 				Name:   "Pricing",
-				Fields: []string{"discount_percentage"},
+				Fields: []admin.Field[CustomerGroup]{CustomerGroupFields.DiscountPercentage},
 			},
 			{
 				Name:   "Status",
-				Fields: []string{"is_active"},
+				Fields: []admin.Field[CustomerGroup]{CustomerGroupFields.IsActive},
 			},
 		},
 		// History manager
@@ -43,7 +43,7 @@ func RegisterAdmin(ctx context.Context) {
 			TrackFields: []string{"name", "code", "discount_percentage", "is_active"},
 		},
 		// Read-only fields
-		ReadOnlyFields: []string{"created_at", "updated_at"},
+		ReadOnlyFields: []admin.Field[CustomerGroup]{CustomerGroupFields.CreatedAt, CustomerGroupFields.UpdatedAt},
 		// Permission checkers
 		HasAddPermission: func(ctx context.Context, admin *admin.Admin[CustomerGroup], user interface{}) bool {
 			return true // Authenticated users can add customergroup
@@ -102,59 +102,59 @@ func RegisterAdmin(ctx context.Context) {
 	// Customer admin
 	admin.Register(&admin.Config[Customer]{
 		Icon: "User",
-		ListDisplay: []admin.Field{
-			CustomerFieldsInstance.Email,
-			CustomerFieldsInstance.FirstName,
-			CustomerFieldsInstance.LastName,
-			CustomerFieldsInstance.IsActive,
-			CustomerFieldsInstance.IsVerified,
-			CustomerFieldsInstance.CreatedAt,
+		ListDisplay: []admin.Field[Customer]{
+			CustomerFields.Email,
+			CustomerFields.FirstName,
+			CustomerFields.LastName,
+			CustomerFields.IsActive,
+			CustomerFields.IsVerified,
+			CustomerFields.CreatedAt,
 		},
-		ListFilter: []admin.Field{
-			CustomerFieldsInstance.IsActive,
-			CustomerFieldsInstance.IsVerified,
-			CustomerFieldsInstance.CustomerGroupId,
+		ListFilter: []admin.Field[Customer]{
+			CustomerFields.IsActive,
+			CustomerFields.IsVerified,
+			CustomerFields.CustomerGroupId,
 		},
-		SearchFields: []admin.Field{
-			CustomerFieldsInstance.Email,
-			CustomerFieldsInstance.FirstName,
-			CustomerFieldsInstance.LastName,
-			CustomerFieldsInstance.Phone,
+		SearchFields: []admin.Field[Customer]{
+			CustomerFields.Email,
+			CustomerFields.FirstName,
+			CustomerFields.LastName,
+			CustomerFields.Phone,
 		},
 		// Fieldsets for comprehensive customer management
 		Fieldsets: []admin.Fieldset[Customer]{
 			{
 				Name:   "Personal Information",
-				Fields: []string{"email", "first_name", "last_name", "phone", "date_of_birth", "gender"},
+				Fields: []admin.Field[Customer]{CustomerFields.Email, CustomerFields.FirstName, CustomerFields.LastName, CustomerFields.Phone, CustomerFields.DateOfBirth, CustomerFields.Gender},
 			},
 			{
 				Name:   "Account",
-				Fields: []string{"customer_group_id", "is_active", "is_verified", "accepts_marketing"},
+				Fields: []admin.Field[Customer]{CustomerFields.CustomerGroupId, CustomerFields.IsActive, CustomerFields.IsVerified, CustomerFields.AcceptsMarketing},
 			},
 			{
 				Name:      "Business Information",
-				Fields:    []string{"company_name", "tax_id"},
+				Fields:    []admin.Field[Customer]{CustomerFields.CompanyName, CustomerFields.TaxId},
 				Collapsed: true,
 			},
 			{
 				Name:        "Security",
-				Fields:      []string{"last_login_at", "last_login_ip"},
+				Fields:      []admin.Field[Customer]{CustomerFields.LastLoginAt, CustomerFields.LastLoginIp},
 				Collapsed:   true,
 				Description: "Security and access information (read-only)",
 			},
 			{
 				Name:        "Statistics",
-				Fields:      []string{"total_orders", "total_spent", "average_order_value"},
+				Fields:      []admin.Field[Customer]{CustomerFields.TotalOrders, CustomerFields.TotalSpent, CustomerFields.AverageOrderValue},
 				Collapsed:   true,
 				Description: "Customer statistics (read-only)",
 			},
 			{
 				Name:   "Preferences",
-				Fields: []string{"preferred_language", "preferred_currency"},
+				Fields: []admin.Field[Customer]{CustomerFields.PreferredLanguage, CustomerFields.PreferredCurrency},
 			},
 			{
 				Name:   "Notes",
-				Fields: []string{"notes"},
+				Fields: []admin.Field[Customer]{CustomerFields.Notes},
 			},
 		},
 		// Inline relations for addresses and wishlists
@@ -167,9 +167,9 @@ func RegisterAdmin(ctx context.Context) {
 				InlineConfig: admin.InlineConfig{
 					ListDisplay: []string{"address_type", "city", "state_province", "country_code", "is_default_shipping", "is_default_billing"},
 					Fieldsets: []admin.Fieldset[Address]{
-						{Name: "Contact", Fields: []string{"first_name", "last_name", "company_name", "phone"}},
-						{Name: "Address", Fields: []string{"address_line1", "address_line2", "city", "state_province", "postal_code", "country_code"}},
-						{Name: "Preferences", Fields: []string{"is_default_shipping", "is_default_billing", "address_type"}},
+						{Name: "Contact", Fields: []admin.Field[Address]{AddressFields.FirstName, AddressFields.LastName, AddressFields.CompanyName, AddressFields.Phone}},
+						{Name: "Address", Fields: []admin.Field[Address]{AddressFields.AddressLine1, AddressFields.AddressLine2, AddressFields.City, AddressFields.StateProvince, AddressFields.PostalCode, AddressFields.CountryCode}},
+						{Name: "Preferences", Fields: []admin.Field[Address]{AddressFields.IsDefaultShipping, AddressFields.IsDefaultBilling, AddressFields.AddressType}},
 					},
 				},
 			},
@@ -181,7 +181,7 @@ func RegisterAdmin(ctx context.Context) {
 				InlineConfig: admin.InlineConfig{
 					ListDisplay: []string{"name", "is_public", "is_default", "created_at"},
 					Fieldsets: []admin.Fieldset[WishList]{
-						{Name: "Wish List", Fields: []string{"name", "description", "is_public", "is_default"}},
+						{Name: "Wish List", Fields: []admin.Field[WishList]{WishListFields.Name, WishListFields.Description, WishListFields.IsPublic, WishListFields.IsDefault}},
 					},
 				},
 			},
@@ -191,7 +191,7 @@ func RegisterAdmin(ctx context.Context) {
 			TrackFields: []string{"email", "first_name", "last_name", "is_active", "is_verified", "customer_group_id"},
 		},
 		// Read-only fields
-		ReadOnlyFields: []string{"created_at", "updated_at", "password_hash", "verification_token", "reset_password_token", "last_login_at", "last_login_ip", "total_orders", "total_spent", "average_order_value"},
+		ReadOnlyFields: []admin.Field[Customer]{CustomerFields.CreatedAt, CustomerFields.UpdatedAt, CustomerFields.PasswordHash, CustomerFields.VerificationToken, CustomerFields.ResetPasswordToken, CustomerFields.LastLoginAt, CustomerFields.LastLoginIp, CustomerFields.TotalOrders, CustomerFields.TotalSpent, CustomerFields.AverageOrderValue},
 		// Permission checkers
 		HasAddPermission: func(ctx context.Context, admin *admin.Admin[Customer], user interface{}) bool {
 			return true // Authenticated users can add customer
@@ -353,53 +353,53 @@ func RegisterAdmin(ctx context.Context) {
 	// Address admin
 	admin.Register(&admin.Config[Address]{
 		Icon: "MapPin",
-		ListDisplay: []admin.Field{
-			AddressFieldsInstance.CustomerId,
-			AddressFieldsInstance.AddressType,
-			AddressFieldsInstance.City,
-			AddressFieldsInstance.StateProvince,
-			AddressFieldsInstance.CountryCode,
-			AddressFieldsInstance.IsDefaultShipping,
-			AddressFieldsInstance.IsDefaultBilling,
+		ListDisplay: []admin.Field[Address]{
+			AddressFields.CustomerId,
+			AddressFields.AddressType,
+			AddressFields.City,
+			AddressFields.StateProvince,
+			AddressFields.CountryCode,
+			AddressFields.IsDefaultShipping,
+			AddressFields.IsDefaultBilling,
 		},
-		ListFilter: []admin.Field{
-			AddressFieldsInstance.AddressType,
-			AddressFieldsInstance.CountryCode,
-			AddressFieldsInstance.IsDefaultShipping,
-			AddressFieldsInstance.IsDefaultBilling,
+		ListFilter: []admin.Field[Address]{
+			AddressFields.AddressType,
+			AddressFields.CountryCode,
+			AddressFields.IsDefaultShipping,
+			AddressFields.IsDefaultBilling,
 		},
-		SearchFields: []admin.Field{
-			AddressFieldsInstance.FirstName,
-			AddressFieldsInstance.LastName,
-			AddressFieldsInstance.City,
-			AddressFieldsInstance.PostalCode,
+		SearchFields: []admin.Field[Address]{
+			AddressFields.FirstName,
+			AddressFields.LastName,
+			AddressFields.City,
+			AddressFields.PostalCode,
 		},
 		// Fieldsets
 		Fieldsets: []admin.Fieldset[Address]{
 			{
 				Name:   "Customer",
-				Fields: []string{"customer_id"},
+				Fields: []admin.Field[Address]{AddressFields.CustomerId},
 			},
 			{
 				Name:   "Contact Information",
-				Fields: []string{"first_name", "last_name", "company_name", "phone"},
+				Fields: []admin.Field[Address]{AddressFields.FirstName, AddressFields.LastName, AddressFields.CompanyName, AddressFields.Phone},
 			},
 			{
 				Name:   "Address",
-				Fields: []string{"address_line1", "address_line2", "city", "state_province", "postal_code", "country_code", "country_name"},
+				Fields: []admin.Field[Address]{AddressFields.AddressLine1, AddressFields.AddressLine2, AddressFields.City, AddressFields.StateProvince, AddressFields.PostalCode, AddressFields.CountryCode, AddressFields.CountryName},
 			},
 			{
 				Name:      "Geolocation",
-				Fields:    []string{"latitude", "longitude"},
+				Fields:    []admin.Field[Address]{AddressFields.Latitude, AddressFields.Longitude},
 				Collapsed: true,
 			},
 			{
 				Name:   "Preferences",
-				Fields: []string{"is_default_shipping", "is_default_billing", "address_type"},
+				Fields: []admin.Field[Address]{AddressFields.IsDefaultShipping, AddressFields.IsDefaultBilling, AddressFields.AddressType},
 			},
 			{
 				Name:   "Delivery",
-				Fields: []string{"delivery_instructions"},
+				Fields: []admin.Field[Address]{AddressFields.DeliveryInstructions},
 			},
 		},
 		// History manager
@@ -407,7 +407,7 @@ func RegisterAdmin(ctx context.Context) {
 			TrackFields: []string{"first_name", "last_name", "address_line1", "city", "country_code", "is_default_shipping", "is_default_billing"},
 		},
 		// Read-only fields
-		ReadOnlyFields: []string{"created_at", "updated_at"},
+		ReadOnlyFields: []admin.Field[Address]{AddressFields.CreatedAt, AddressFields.UpdatedAt},
 		// Permission checkers
 		HasAddPermission: func(ctx context.Context, admin *admin.Admin[Address], user interface{}) bool {
 			return true // Authenticated users can add address
@@ -522,29 +522,29 @@ func RegisterAdmin(ctx context.Context) {
 	// WishList admin
 	admin.Register(&admin.Config[WishList]{
 		Icon: "Heart",
-		ListDisplay: []admin.Field{
-			WishListFieldsInstance.CustomerId,
-			WishListFieldsInstance.Name,
-			WishListFieldsInstance.IsPublic,
-			WishListFieldsInstance.IsDefault,
-			WishListFieldsInstance.CreatedAt,
+		ListDisplay: []admin.Field[WishList]{
+			WishListFields.CustomerId,
+			WishListFields.Name,
+			WishListFields.IsPublic,
+			WishListFields.IsDefault,
+			WishListFields.CreatedAt,
 		},
-		ListFilter: []admin.Field{
-			WishListFieldsInstance.IsPublic,
-			WishListFieldsInstance.IsDefault,
+		ListFilter: []admin.Field[WishList]{
+			WishListFields.IsPublic,
+			WishListFields.IsDefault,
 		},
-		SearchFields: []admin.Field{
-			WishListFieldsInstance.Name,
+		SearchFields: []admin.Field[WishList]{
+			WishListFields.Name,
 		},
 		// Fieldsets
 		Fieldsets: []admin.Fieldset[WishList]{
 			{
 				Name:   "Wish List",
-				Fields: []string{"customer_id", "name", "description"},
+				Fields: []admin.Field[WishList]{WishListFields.CustomerId, WishListFields.Name, WishListFields.Description},
 			},
 			{
 				Name:   "Visibility",
-				Fields: []string{"is_public", "is_default", "share_token"},
+				Fields: []admin.Field[WishList]{WishListFields.IsPublic, WishListFields.IsDefault, WishListFields.ShareToken},
 			},
 		},
 		// Inline relations for wishlist items
@@ -557,8 +557,8 @@ func RegisterAdmin(ctx context.Context) {
 				InlineConfig: admin.InlineConfig{
 					ListDisplay: []string{"product_id", "variant_id", "desired_quantity", "priority", "price_when_added"},
 					Fieldsets: []admin.Fieldset[WishListItem]{
-						{Name: "Product", Fields: []string{"product_id", "variant_id"}},
-						{Name: "Details", Fields: []string{"desired_quantity", "priority", "price_when_added", "notes"}},
+						{Name: "Product", Fields: []admin.Field[WishListItem]{WishListItemFields.ProductId, WishListItemFields.VariantId}},
+						{Name: "Details", Fields: []admin.Field[WishListItem]{WishListItemFields.DesiredQuantity, WishListItemFields.Priority, WishListItemFields.PriceWhenAdded, WishListItemFields.Notes}},
 					},
 				},
 			},
@@ -568,7 +568,7 @@ func RegisterAdmin(ctx context.Context) {
 			TrackFields: []string{"name", "description", "is_public", "is_default"},
 		},
 		// Read-only fields
-		ReadOnlyFields: []string{"created_at", "updated_at", "share_token"},
+		ReadOnlyFields: []admin.Field[WishList]{WishListFields.CreatedAt, WishListFields.UpdatedAt, WishListFields.ShareToken},
 		// Permission checkers
 		HasAddPermission: func(ctx context.Context, admin *admin.Admin[WishList], user interface{}) bool {
 			return true // Authenticated users can add wishlist
@@ -669,28 +669,28 @@ func RegisterAdmin(ctx context.Context) {
 	// WishListItem admin
 	admin.Register(&admin.Config[WishListItem]{
 		Icon: "ShoppingBag",
-		ListDisplay: []admin.Field{
-			WishListItemFieldsInstance.WishListId,
-			WishListItemFieldsInstance.ProductId,
-			WishListItemFieldsInstance.VariantId,
-			WishListItemFieldsInstance.DesiredQuantity,
-			WishListItemFieldsInstance.Priority,
-			WishListItemFieldsInstance.PriceWhenAdded,
+		ListDisplay: []admin.Field[WishListItem]{
+			WishListItemFields.WishListId,
+			WishListItemFields.ProductId,
+			WishListItemFields.VariantId,
+			WishListItemFields.DesiredQuantity,
+			WishListItemFields.Priority,
+			WishListItemFields.PriceWhenAdded,
 		},
-		ListFilter: []admin.Field{
-			WishListItemFieldsInstance.WishListId,
-			WishListItemFieldsInstance.ProductId,
-			WishListItemFieldsInstance.Priority,
+		ListFilter: []admin.Field[WishListItem]{
+			WishListItemFields.WishListId,
+			WishListItemFields.ProductId,
+			WishListItemFields.Priority,
 		},
 		// Fieldsets
 		Fieldsets: []admin.Fieldset[WishListItem]{
 			{
 				Name:   "Item",
-				Fields: []string{"wish_list_id", "product_id", "variant_id"},
+				Fields: []admin.Field[WishListItem]{WishListItemFields.WishListId, WishListItemFields.ProductId, WishListItemFields.VariantId},
 			},
 			{
 				Name:   "Details",
-				Fields: []string{"desired_quantity", "priority", "price_when_added", "notes"},
+				Fields: []admin.Field[WishListItem]{WishListItemFields.DesiredQuantity, WishListItemFields.Priority, WishListItemFields.PriceWhenAdded, WishListItemFields.Notes},
 			},
 		},
 		// History manager
@@ -698,7 +698,7 @@ func RegisterAdmin(ctx context.Context) {
 			TrackFields: []string{"desired_quantity", "priority"},
 		},
 		// Read-only fields
-		ReadOnlyFields: []string{"created_at", "updated_at", "price_when_added"},
+		ReadOnlyFields: []admin.Field[WishListItem]{WishListItemFields.CreatedAt, WishListItemFields.UpdatedAt, WishListItemFields.PriceWhenAdded},
 		// Permission checkers
 		HasAddPermission: func(ctx context.Context, admin *admin.Admin[WishListItem], user interface{}) bool {
 			return true // Authenticated users can add wishlistitem

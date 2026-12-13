@@ -31,8 +31,8 @@ router.Register("brands", &api.ViewSetConfig{
 })
 
 admin.Register(&admin.Config[Brand]{
-\tListDisplay: []admin.Field{BrandFieldsInstance.Name, BrandFieldsInstance.Slug, BrandFieldsInstance.IsActive},
-\tListFilter:  []admin.Field{BrandFieldsInstance.IsActive},
+\tListDisplay: []admin.Field[Brand]{BrandFields.Name, BrandFields.Slug, BrandFields.IsActive},
+\tListFilter:  []admin.Field[Brand]{BrandFields.IsActive},
 })`;
 
 const DOC_SECTIONS = [

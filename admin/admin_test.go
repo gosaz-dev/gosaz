@@ -81,19 +81,19 @@ func TestInlineTypeConstants(t *testing.T) {
 func TestNewFieldset(t *testing.T) {
 	tests := []struct {
 		name   string
-		fields []string
+		fields []Field[struct{}]
 	}{
 		{
 			name:   "empty fieldset",
-			fields: []string{},
+			fields: []Field[struct{}]{},
 		},
 		{
 			name:   "single field",
-			fields: []string{"name"},
+			fields: []Field[struct{}]{Name[struct{}]("name")},
 		},
 		{
 			name:   "multiple fields",
-			fields: []string{"name", "email", "created_at"},
+			fields: []Field[struct{}]{Name[struct{}]("name"), Name[struct{}]("email"), Name[struct{}]("created_at")},
 		},
 	}
 

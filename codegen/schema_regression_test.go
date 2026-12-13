@@ -35,7 +35,7 @@ func (Task) Fields() []schema.Field {
 				assert.Equal(t, tc.want, def.Fields[0].GoType)
 				source, err := NewWriter().renderCombined([]*ModelDefinition{def})
 				require.NoError(t, err)
-				assert.Contains(t, string(source), "orm.NewField["+tc.want+"]")
+				assert.Contains(t, string(source), "orm.NewModelField[Task, "+tc.want+"]")
 			})
 		}
 	}

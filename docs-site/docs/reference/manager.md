@@ -100,7 +100,7 @@ type CustomProductManager struct {
 }
 
 func (m *CustomProductManager) InStockOnly() (orm.QuerySet[Product], error) {
-	p := ProductFieldsInstance
+	p := ProductFields
 	return m.Filter(orm.And(p.InStock.Eq(true), p.Stock.Gt(0)))
 }
 ```

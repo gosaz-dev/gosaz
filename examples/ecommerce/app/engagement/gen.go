@@ -31,28 +31,29 @@ func (m *RecentlyViewed) Validate() error {
 // Uses generic orm.Manager[RecentlyViewed] and orm.BaseQuerySet[RecentlyViewed]
 var RecentlyViewedObjects = orm.MustNewManager[RecentlyViewed]("recently_viewed")
 
-// RecentlyViewedFields provides type-safe field access for RecentlyViewed
-type RecentlyViewedFields struct {
-	Id         orm.Field[int64]
-	CustomerId orm.Field[int64]
-	ProductId  orm.Field[int64]
-	ViewedAt   orm.Field[time.Time]
-	ViewCount  orm.Field[int32]
-	SessionId  orm.Field[string]
-	CreatedAt  orm.Field[time.Time]
-	UpdatedAt  orm.Field[time.Time]
+// RecentlyViewedFields provides type-safe, model-bound field references for RecentlyViewed.
+var RecentlyViewedFields = struct {
+	Id         orm.ModelField[RecentlyViewed, int64]
+	CustomerId orm.ModelField[RecentlyViewed, int64]
+	ProductId  orm.ModelField[RecentlyViewed, int64]
+	ViewedAt   orm.ModelField[RecentlyViewed, time.Time]
+	ViewCount  orm.ModelField[RecentlyViewed, int32]
+	SessionId  orm.ModelField[RecentlyViewed, string]
+	CreatedAt  orm.ModelField[RecentlyViewed, time.Time]
+	UpdatedAt  orm.ModelField[RecentlyViewed, time.Time]
+}{
+	Id:         orm.NewModelField[RecentlyViewed, int64]("id", "recently_viewed"),
+	CustomerId: orm.NewModelField[RecentlyViewed, int64]("customer_id", "recently_viewed"),
+	ProductId:  orm.NewModelField[RecentlyViewed, int64]("product_id", "recently_viewed"),
+	ViewedAt:   orm.NewModelField[RecentlyViewed, time.Time]("viewed_at", "recently_viewed"),
+	ViewCount:  orm.NewModelField[RecentlyViewed, int32]("view_count", "recently_viewed"),
+	SessionId:  orm.NewModelField[RecentlyViewed, string]("session_id", "recently_viewed"),
+	CreatedAt:  orm.NewModelField[RecentlyViewed, time.Time]("created_at", "recently_viewed"),
+	UpdatedAt:  orm.NewModelField[RecentlyViewed, time.Time]("updated_at", "recently_viewed"),
 }
 
-var RecentlyViewedFieldsInstance = RecentlyViewedFields{
-	Id:         orm.NewField[int64]("id", "recently_viewed"),
-	CustomerId: orm.NewField[int64]("customer_id", "recently_viewed"),
-	ProductId:  orm.NewField[int64]("product_id", "recently_viewed"),
-	ViewedAt:   orm.NewField[time.Time]("viewed_at", "recently_viewed"),
-	ViewCount:  orm.NewField[int32]("view_count", "recently_viewed"),
-	SessionId:  orm.NewField[string]("session_id", "recently_viewed"),
-	CreatedAt:  orm.NewField[time.Time]("created_at", "recently_viewed"),
-	UpdatedAt:  orm.NewField[time.Time]("updated_at", "recently_viewed"),
-}
+// Deprecated: use RecentlyViewedFields. Removed in the next release.
+var RecentlyViewedFieldsInstance = RecentlyViewedFields
 
 // ProductComparisonGenerated struct definition
 type ProductComparisonGenerated struct {
@@ -75,24 +76,25 @@ func (m *ProductComparison) Validate() error {
 // Uses generic orm.Manager[ProductComparison] and orm.BaseQuerySet[ProductComparison]
 var ProductComparisonObjects = orm.MustNewManager[ProductComparison]("product_comparisons")
 
-// ProductComparisonFields provides type-safe field access for ProductComparison
-type ProductComparisonFields struct {
-	Id         orm.Field[int64]
-	CustomerId orm.Field[int64]
-	Name       orm.Field[string]
-	IsPublic   orm.Field[bool]
-	CreatedAt  orm.Field[time.Time]
-	UpdatedAt  orm.Field[time.Time]
+// ProductComparisonFields provides type-safe, model-bound field references for ProductComparison.
+var ProductComparisonFields = struct {
+	Id         orm.ModelField[ProductComparison, int64]
+	CustomerId orm.ModelField[ProductComparison, int64]
+	Name       orm.ModelField[ProductComparison, string]
+	IsPublic   orm.ModelField[ProductComparison, bool]
+	CreatedAt  orm.ModelField[ProductComparison, time.Time]
+	UpdatedAt  orm.ModelField[ProductComparison, time.Time]
+}{
+	Id:         orm.NewModelField[ProductComparison, int64]("id", "product_comparisons"),
+	CustomerId: orm.NewModelField[ProductComparison, int64]("customer_id", "product_comparisons"),
+	Name:       orm.NewModelField[ProductComparison, string]("name", "product_comparisons"),
+	IsPublic:   orm.NewModelField[ProductComparison, bool]("is_public", "product_comparisons"),
+	CreatedAt:  orm.NewModelField[ProductComparison, time.Time]("created_at", "product_comparisons"),
+	UpdatedAt:  orm.NewModelField[ProductComparison, time.Time]("updated_at", "product_comparisons"),
 }
 
-var ProductComparisonFieldsInstance = ProductComparisonFields{
-	Id:         orm.NewField[int64]("id", "product_comparisons"),
-	CustomerId: orm.NewField[int64]("customer_id", "product_comparisons"),
-	Name:       orm.NewField[string]("name", "product_comparisons"),
-	IsPublic:   orm.NewField[bool]("is_public", "product_comparisons"),
-	CreatedAt:  orm.NewField[time.Time]("created_at", "product_comparisons"),
-	UpdatedAt:  orm.NewField[time.Time]("updated_at", "product_comparisons"),
-}
+// Deprecated: use ProductComparisonFields. Removed in the next release.
+var ProductComparisonFieldsInstance = ProductComparisonFields
 
 // NotificationGenerated struct definition
 type NotificationGenerated struct {
@@ -124,42 +126,43 @@ func (m *Notification) Validate() error {
 // Uses generic orm.Manager[Notification] and orm.BaseQuerySet[Notification]
 var NotificationObjects = orm.MustNewManager[Notification]("notifications")
 
-// NotificationFields provides type-safe field access for Notification
-type NotificationFields struct {
-	Id          orm.Field[int64]
-	CustomerId  orm.Field[int64]
-	Title       orm.Field[string]
-	Message     orm.Field[string]
-	Type        orm.Field[string]
-	Priority    orm.Field[string]
-	IsRead      orm.Field[bool]
-	ReadAt      orm.Field[time.Time]
-	ActionUrl   orm.Field[string]
-	ActionLabel orm.Field[string]
-	RelatedType orm.Field[string]
-	RelatedId   orm.Field[int64]
-	ExpiresAt   orm.Field[time.Time]
-	CreatedAt   orm.Field[time.Time]
-	UpdatedAt   orm.Field[time.Time]
+// NotificationFields provides type-safe, model-bound field references for Notification.
+var NotificationFields = struct {
+	Id          orm.ModelField[Notification, int64]
+	CustomerId  orm.ModelField[Notification, int64]
+	Title       orm.ModelField[Notification, string]
+	Message     orm.ModelField[Notification, string]
+	Type        orm.ModelField[Notification, string]
+	Priority    orm.ModelField[Notification, string]
+	IsRead      orm.ModelField[Notification, bool]
+	ReadAt      orm.ModelField[Notification, time.Time]
+	ActionUrl   orm.ModelField[Notification, string]
+	ActionLabel orm.ModelField[Notification, string]
+	RelatedType orm.ModelField[Notification, string]
+	RelatedId   orm.ModelField[Notification, int64]
+	ExpiresAt   orm.ModelField[Notification, time.Time]
+	CreatedAt   orm.ModelField[Notification, time.Time]
+	UpdatedAt   orm.ModelField[Notification, time.Time]
+}{
+	Id:          orm.NewModelField[Notification, int64]("id", "notifications"),
+	CustomerId:  orm.NewModelField[Notification, int64]("customer_id", "notifications"),
+	Title:       orm.NewModelField[Notification, string]("title", "notifications"),
+	Message:     orm.NewModelField[Notification, string]("message", "notifications"),
+	Type:        orm.NewModelField[Notification, string]("type", "notifications"),
+	Priority:    orm.NewModelField[Notification, string]("priority", "notifications"),
+	IsRead:      orm.NewModelField[Notification, bool]("is_read", "notifications"),
+	ReadAt:      orm.NewModelField[Notification, time.Time]("read_at", "notifications"),
+	ActionUrl:   orm.NewModelField[Notification, string]("action_url", "notifications"),
+	ActionLabel: orm.NewModelField[Notification, string]("action_label", "notifications"),
+	RelatedType: orm.NewModelField[Notification, string]("related_type", "notifications"),
+	RelatedId:   orm.NewModelField[Notification, int64]("related_id", "notifications"),
+	ExpiresAt:   orm.NewModelField[Notification, time.Time]("expires_at", "notifications"),
+	CreatedAt:   orm.NewModelField[Notification, time.Time]("created_at", "notifications"),
+	UpdatedAt:   orm.NewModelField[Notification, time.Time]("updated_at", "notifications"),
 }
 
-var NotificationFieldsInstance = NotificationFields{
-	Id:          orm.NewField[int64]("id", "notifications"),
-	CustomerId:  orm.NewField[int64]("customer_id", "notifications"),
-	Title:       orm.NewField[string]("title", "notifications"),
-	Message:     orm.NewField[string]("message", "notifications"),
-	Type:        orm.NewField[string]("type", "notifications"),
-	Priority:    orm.NewField[string]("priority", "notifications"),
-	IsRead:      orm.NewField[bool]("is_read", "notifications"),
-	ReadAt:      orm.NewField[time.Time]("read_at", "notifications"),
-	ActionUrl:   orm.NewField[string]("action_url", "notifications"),
-	ActionLabel: orm.NewField[string]("action_label", "notifications"),
-	RelatedType: orm.NewField[string]("related_type", "notifications"),
-	RelatedId:   orm.NewField[int64]("related_id", "notifications"),
-	ExpiresAt:   orm.NewField[time.Time]("expires_at", "notifications"),
-	CreatedAt:   orm.NewField[time.Time]("created_at", "notifications"),
-	UpdatedAt:   orm.NewField[time.Time]("updated_at", "notifications"),
-}
+// Deprecated: use NotificationFields. Removed in the next release.
+var NotificationFieldsInstance = NotificationFields
 
 // CustomerActivityGenerated struct definition
 type CustomerActivityGenerated struct {
@@ -187,34 +190,35 @@ func (m *CustomerActivity) Validate() error {
 // Uses generic orm.Manager[CustomerActivity] and orm.BaseQuerySet[CustomerActivity]
 var CustomerActivityObjects = orm.MustNewManager[CustomerActivity]("customer_activities")
 
-// CustomerActivityFields provides type-safe field access for CustomerActivity
-type CustomerActivityFields struct {
-	Id           orm.Field[int64]
-	CustomerId   orm.Field[int64]
-	ActivityType orm.Field[string]
-	Description  orm.Field[string]
-	EntityType   orm.Field[string]
-	EntityId     orm.Field[int64]
-	IpAddress    orm.Field[string]
-	UserAgent    orm.Field[string]
-	SessionId    orm.Field[string]
-	Metadata     orm.Field[string]
-	CreatedAt    orm.Field[time.Time]
+// CustomerActivityFields provides type-safe, model-bound field references for CustomerActivity.
+var CustomerActivityFields = struct {
+	Id           orm.ModelField[CustomerActivity, int64]
+	CustomerId   orm.ModelField[CustomerActivity, int64]
+	ActivityType orm.ModelField[CustomerActivity, string]
+	Description  orm.ModelField[CustomerActivity, string]
+	EntityType   orm.ModelField[CustomerActivity, string]
+	EntityId     orm.ModelField[CustomerActivity, int64]
+	IpAddress    orm.ModelField[CustomerActivity, string]
+	UserAgent    orm.ModelField[CustomerActivity, string]
+	SessionId    orm.ModelField[CustomerActivity, string]
+	Metadata     orm.ModelField[CustomerActivity, string]
+	CreatedAt    orm.ModelField[CustomerActivity, time.Time]
+}{
+	Id:           orm.NewModelField[CustomerActivity, int64]("id", "customer_activities"),
+	CustomerId:   orm.NewModelField[CustomerActivity, int64]("customer_id", "customer_activities"),
+	ActivityType: orm.NewModelField[CustomerActivity, string]("activity_type", "customer_activities"),
+	Description:  orm.NewModelField[CustomerActivity, string]("description", "customer_activities"),
+	EntityType:   orm.NewModelField[CustomerActivity, string]("entity_type", "customer_activities"),
+	EntityId:     orm.NewModelField[CustomerActivity, int64]("entity_id", "customer_activities"),
+	IpAddress:    orm.NewModelField[CustomerActivity, string]("ip_address", "customer_activities"),
+	UserAgent:    orm.NewModelField[CustomerActivity, string]("user_agent", "customer_activities"),
+	SessionId:    orm.NewModelField[CustomerActivity, string]("session_id", "customer_activities"),
+	Metadata:     orm.NewModelField[CustomerActivity, string]("metadata", "customer_activities"),
+	CreatedAt:    orm.NewModelField[CustomerActivity, time.Time]("created_at", "customer_activities"),
 }
 
-var CustomerActivityFieldsInstance = CustomerActivityFields{
-	Id:           orm.NewField[int64]("id", "customer_activities"),
-	CustomerId:   orm.NewField[int64]("customer_id", "customer_activities"),
-	ActivityType: orm.NewField[string]("activity_type", "customer_activities"),
-	Description:  orm.NewField[string]("description", "customer_activities"),
-	EntityType:   orm.NewField[string]("entity_type", "customer_activities"),
-	EntityId:     orm.NewField[int64]("entity_id", "customer_activities"),
-	IpAddress:    orm.NewField[string]("ip_address", "customer_activities"),
-	UserAgent:    orm.NewField[string]("user_agent", "customer_activities"),
-	SessionId:    orm.NewField[string]("session_id", "customer_activities"),
-	Metadata:     orm.NewField[string]("metadata", "customer_activities"),
-	CreatedAt:    orm.NewField[time.Time]("created_at", "customer_activities"),
-}
+// Deprecated: use CustomerActivityFields. Removed in the next release.
+var CustomerActivityFieldsInstance = CustomerActivityFields
 
 // AbandonedCartReminderGenerated struct definition
 type AbandonedCartReminderGenerated struct {
@@ -242,34 +246,35 @@ func (m *AbandonedCartReminder) Validate() error {
 // Uses generic orm.Manager[AbandonedCartReminder] and orm.BaseQuerySet[AbandonedCartReminder]
 var AbandonedCartReminderObjects = orm.MustNewManager[AbandonedCartReminder]("abandoned_cart_reminders")
 
-// AbandonedCartReminderFields provides type-safe field access for AbandonedCartReminder
-type AbandonedCartReminderFields struct {
-	Id           orm.Field[int64]
-	CartId       orm.Field[int64]
-	CustomerId   orm.Field[int64]
-	ReminderType orm.Field[string]
-	SentAt       orm.Field[time.Time]
-	Status       orm.Field[string]
-	EmailAddress orm.Field[string]
-	Converted    orm.Field[bool]
-	ConvertedAt  orm.Field[time.Time]
-	CreatedAt    orm.Field[time.Time]
-	UpdatedAt    orm.Field[time.Time]
+// AbandonedCartReminderFields provides type-safe, model-bound field references for AbandonedCartReminder.
+var AbandonedCartReminderFields = struct {
+	Id           orm.ModelField[AbandonedCartReminder, int64]
+	CartId       orm.ModelField[AbandonedCartReminder, int64]
+	CustomerId   orm.ModelField[AbandonedCartReminder, int64]
+	ReminderType orm.ModelField[AbandonedCartReminder, string]
+	SentAt       orm.ModelField[AbandonedCartReminder, time.Time]
+	Status       orm.ModelField[AbandonedCartReminder, string]
+	EmailAddress orm.ModelField[AbandonedCartReminder, string]
+	Converted    orm.ModelField[AbandonedCartReminder, bool]
+	ConvertedAt  orm.ModelField[AbandonedCartReminder, time.Time]
+	CreatedAt    orm.ModelField[AbandonedCartReminder, time.Time]
+	UpdatedAt    orm.ModelField[AbandonedCartReminder, time.Time]
+}{
+	Id:           orm.NewModelField[AbandonedCartReminder, int64]("id", "abandoned_cart_reminders"),
+	CartId:       orm.NewModelField[AbandonedCartReminder, int64]("cart_id", "abandoned_cart_reminders"),
+	CustomerId:   orm.NewModelField[AbandonedCartReminder, int64]("customer_id", "abandoned_cart_reminders"),
+	ReminderType: orm.NewModelField[AbandonedCartReminder, string]("reminder_type", "abandoned_cart_reminders"),
+	SentAt:       orm.NewModelField[AbandonedCartReminder, time.Time]("sent_at", "abandoned_cart_reminders"),
+	Status:       orm.NewModelField[AbandonedCartReminder, string]("status", "abandoned_cart_reminders"),
+	EmailAddress: orm.NewModelField[AbandonedCartReminder, string]("email_address", "abandoned_cart_reminders"),
+	Converted:    orm.NewModelField[AbandonedCartReminder, bool]("converted", "abandoned_cart_reminders"),
+	ConvertedAt:  orm.NewModelField[AbandonedCartReminder, time.Time]("converted_at", "abandoned_cart_reminders"),
+	CreatedAt:    orm.NewModelField[AbandonedCartReminder, time.Time]("created_at", "abandoned_cart_reminders"),
+	UpdatedAt:    orm.NewModelField[AbandonedCartReminder, time.Time]("updated_at", "abandoned_cart_reminders"),
 }
 
-var AbandonedCartReminderFieldsInstance = AbandonedCartReminderFields{
-	Id:           orm.NewField[int64]("id", "abandoned_cart_reminders"),
-	CartId:       orm.NewField[int64]("cart_id", "abandoned_cart_reminders"),
-	CustomerId:   orm.NewField[int64]("customer_id", "abandoned_cart_reminders"),
-	ReminderType: orm.NewField[string]("reminder_type", "abandoned_cart_reminders"),
-	SentAt:       orm.NewField[time.Time]("sent_at", "abandoned_cart_reminders"),
-	Status:       orm.NewField[string]("status", "abandoned_cart_reminders"),
-	EmailAddress: orm.NewField[string]("email_address", "abandoned_cart_reminders"),
-	Converted:    orm.NewField[bool]("converted", "abandoned_cart_reminders"),
-	ConvertedAt:  orm.NewField[time.Time]("converted_at", "abandoned_cart_reminders"),
-	CreatedAt:    orm.NewField[time.Time]("created_at", "abandoned_cart_reminders"),
-	UpdatedAt:    orm.NewField[time.Time]("updated_at", "abandoned_cart_reminders"),
-}
+// Deprecated: use AbandonedCartReminderFields. Removed in the next release.
+var AbandonedCartReminderFieldsInstance = AbandonedCartReminderFields
 
 // UserSegmentGenerated struct definition
 type UserSegmentGenerated struct {
@@ -296,32 +301,33 @@ func (m *UserSegment) Validate() error {
 // Uses generic orm.Manager[UserSegment] and orm.BaseQuerySet[UserSegment]
 var UserSegmentObjects = orm.MustNewManager[UserSegment]("user_segments")
 
-// UserSegmentFields provides type-safe field access for UserSegment
-type UserSegmentFields struct {
-	Id          orm.Field[int64]
-	Name        orm.Field[string]
-	Description orm.Field[string]
-	Conditions  orm.Field[string]
-	IsActive    orm.Field[bool]
-	IsDynamic   orm.Field[bool]
-	Priority    orm.Field[int32]
-	MemberCount orm.Field[int32]
-	CreatedAt   orm.Field[time.Time]
-	UpdatedAt   orm.Field[time.Time]
+// UserSegmentFields provides type-safe, model-bound field references for UserSegment.
+var UserSegmentFields = struct {
+	Id          orm.ModelField[UserSegment, int64]
+	Name        orm.ModelField[UserSegment, string]
+	Description orm.ModelField[UserSegment, string]
+	Conditions  orm.ModelField[UserSegment, string]
+	IsActive    orm.ModelField[UserSegment, bool]
+	IsDynamic   orm.ModelField[UserSegment, bool]
+	Priority    orm.ModelField[UserSegment, int32]
+	MemberCount orm.ModelField[UserSegment, int32]
+	CreatedAt   orm.ModelField[UserSegment, time.Time]
+	UpdatedAt   orm.ModelField[UserSegment, time.Time]
+}{
+	Id:          orm.NewModelField[UserSegment, int64]("id", "user_segments"),
+	Name:        orm.NewModelField[UserSegment, string]("name", "user_segments"),
+	Description: orm.NewModelField[UserSegment, string]("description", "user_segments"),
+	Conditions:  orm.NewModelField[UserSegment, string]("conditions", "user_segments"),
+	IsActive:    orm.NewModelField[UserSegment, bool]("is_active", "user_segments"),
+	IsDynamic:   orm.NewModelField[UserSegment, bool]("is_dynamic", "user_segments"),
+	Priority:    orm.NewModelField[UserSegment, int32]("priority", "user_segments"),
+	MemberCount: orm.NewModelField[UserSegment, int32]("member_count", "user_segments"),
+	CreatedAt:   orm.NewModelField[UserSegment, time.Time]("created_at", "user_segments"),
+	UpdatedAt:   orm.NewModelField[UserSegment, time.Time]("updated_at", "user_segments"),
 }
 
-var UserSegmentFieldsInstance = UserSegmentFields{
-	Id:          orm.NewField[int64]("id", "user_segments"),
-	Name:        orm.NewField[string]("name", "user_segments"),
-	Description: orm.NewField[string]("description", "user_segments"),
-	Conditions:  orm.NewField[string]("conditions", "user_segments"),
-	IsActive:    orm.NewField[bool]("is_active", "user_segments"),
-	IsDynamic:   orm.NewField[bool]("is_dynamic", "user_segments"),
-	Priority:    orm.NewField[int32]("priority", "user_segments"),
-	MemberCount: orm.NewField[int32]("member_count", "user_segments"),
-	CreatedAt:   orm.NewField[time.Time]("created_at", "user_segments"),
-	UpdatedAt:   orm.NewField[time.Time]("updated_at", "user_segments"),
-}
+// Deprecated: use UserSegmentFields. Removed in the next release.
+var UserSegmentFieldsInstance = UserSegmentFields
 
 // SegmentRuleGenerated struct definition
 type SegmentRuleGenerated struct {
@@ -347,27 +353,28 @@ func (m *SegmentRule) Validate() error {
 // Uses generic orm.Manager[SegmentRule] and orm.BaseQuerySet[SegmentRule]
 var SegmentRuleObjects = orm.MustNewManager[SegmentRule]("segment_rules")
 
-// SegmentRuleFields provides type-safe field access for SegmentRule
-type SegmentRuleFields struct {
-	Id        orm.Field[int64]
-	SegmentId orm.Field[int64]
-	Field     orm.Field[string]
-	Operator  orm.Field[string]
-	Value     orm.Field[string]
-	LogicType orm.Field[string]
-	SortOrder orm.Field[int32]
-	CreatedAt orm.Field[time.Time]
-	UpdatedAt orm.Field[time.Time]
+// SegmentRuleFields provides type-safe, model-bound field references for SegmentRule.
+var SegmentRuleFields = struct {
+	Id        orm.ModelField[SegmentRule, int64]
+	SegmentId orm.ModelField[SegmentRule, int64]
+	Field     orm.ModelField[SegmentRule, string]
+	Operator  orm.ModelField[SegmentRule, string]
+	Value     orm.ModelField[SegmentRule, string]
+	LogicType orm.ModelField[SegmentRule, string]
+	SortOrder orm.ModelField[SegmentRule, int32]
+	CreatedAt orm.ModelField[SegmentRule, time.Time]
+	UpdatedAt orm.ModelField[SegmentRule, time.Time]
+}{
+	Id:        orm.NewModelField[SegmentRule, int64]("id", "segment_rules"),
+	SegmentId: orm.NewModelField[SegmentRule, int64]("segment_id", "segment_rules"),
+	Field:     orm.NewModelField[SegmentRule, string]("field", "segment_rules"),
+	Operator:  orm.NewModelField[SegmentRule, string]("operator", "segment_rules"),
+	Value:     orm.NewModelField[SegmentRule, string]("value", "segment_rules"),
+	LogicType: orm.NewModelField[SegmentRule, string]("logic_type", "segment_rules"),
+	SortOrder: orm.NewModelField[SegmentRule, int32]("sort_order", "segment_rules"),
+	CreatedAt: orm.NewModelField[SegmentRule, time.Time]("created_at", "segment_rules"),
+	UpdatedAt: orm.NewModelField[SegmentRule, time.Time]("updated_at", "segment_rules"),
 }
 
-var SegmentRuleFieldsInstance = SegmentRuleFields{
-	Id:        orm.NewField[int64]("id", "segment_rules"),
-	SegmentId: orm.NewField[int64]("segment_id", "segment_rules"),
-	Field:     orm.NewField[string]("field", "segment_rules"),
-	Operator:  orm.NewField[string]("operator", "segment_rules"),
-	Value:     orm.NewField[string]("value", "segment_rules"),
-	LogicType: orm.NewField[string]("logic_type", "segment_rules"),
-	SortOrder: orm.NewField[int32]("sort_order", "segment_rules"),
-	CreatedAt: orm.NewField[time.Time]("created_at", "segment_rules"),
-	UpdatedAt: orm.NewField[time.Time]("updated_at", "segment_rules"),
-}
+// Deprecated: use SegmentRuleFields. Removed in the next release.
+var SegmentRuleFieldsInstance = SegmentRuleFields

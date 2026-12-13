@@ -36,7 +36,7 @@ From that struct:
 A query using the generated fields:
 
 ```go
-a := models.ArticleFieldsInstance
+a := models.ArticleFields
 
 qs, err := models.ArticleObjects.Filter(a.Title.Contains("Go"))
 if err != nil {

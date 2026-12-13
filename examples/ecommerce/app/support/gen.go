@@ -41,48 +41,49 @@ func (m *SupportTicket) Validate() error {
 // Uses generic orm.Manager[SupportTicket] and orm.BaseQuerySet[SupportTicket]
 var SupportTicketObjects = orm.MustNewManager[SupportTicket]("support_tickets")
 
-// SupportTicketFields provides type-safe field access for SupportTicket
-type SupportTicketFields struct {
-	Id              orm.Field[int64]
-	TicketNumber    orm.Field[string]
-	CustomerId      orm.Field[int64]
-	Subject         orm.Field[string]
-	Description     orm.Field[string]
-	Status          orm.Field[string]
-	Priority        orm.Field[string]
-	Category        orm.Field[string]
-	AssignedTo      orm.Field[int64]
-	OrderId         orm.Field[int64]
-	Source          orm.Field[string]
-	Resolution      orm.Field[string]
-	ResolvedAt      orm.Field[time.Time]
-	ClosedAt        orm.Field[time.Time]
-	FirstResponseAt orm.Field[time.Time]
-	Tags            orm.Field[string]
-	CreatedAt       orm.Field[time.Time]
-	UpdatedAt       orm.Field[time.Time]
+// SupportTicketFields provides type-safe, model-bound field references for SupportTicket.
+var SupportTicketFields = struct {
+	Id              orm.ModelField[SupportTicket, int64]
+	TicketNumber    orm.ModelField[SupportTicket, string]
+	CustomerId      orm.ModelField[SupportTicket, int64]
+	Subject         orm.ModelField[SupportTicket, string]
+	Description     orm.ModelField[SupportTicket, string]
+	Status          orm.ModelField[SupportTicket, string]
+	Priority        orm.ModelField[SupportTicket, string]
+	Category        orm.ModelField[SupportTicket, string]
+	AssignedTo      orm.ModelField[SupportTicket, int64]
+	OrderId         orm.ModelField[SupportTicket, int64]
+	Source          orm.ModelField[SupportTicket, string]
+	Resolution      orm.ModelField[SupportTicket, string]
+	ResolvedAt      orm.ModelField[SupportTicket, time.Time]
+	ClosedAt        orm.ModelField[SupportTicket, time.Time]
+	FirstResponseAt orm.ModelField[SupportTicket, time.Time]
+	Tags            orm.ModelField[SupportTicket, string]
+	CreatedAt       orm.ModelField[SupportTicket, time.Time]
+	UpdatedAt       orm.ModelField[SupportTicket, time.Time]
+}{
+	Id:              orm.NewModelField[SupportTicket, int64]("id", "support_tickets"),
+	TicketNumber:    orm.NewModelField[SupportTicket, string]("ticket_number", "support_tickets"),
+	CustomerId:      orm.NewModelField[SupportTicket, int64]("customer_id", "support_tickets"),
+	Subject:         orm.NewModelField[SupportTicket, string]("subject", "support_tickets"),
+	Description:     orm.NewModelField[SupportTicket, string]("description", "support_tickets"),
+	Status:          orm.NewModelField[SupportTicket, string]("status", "support_tickets"),
+	Priority:        orm.NewModelField[SupportTicket, string]("priority", "support_tickets"),
+	Category:        orm.NewModelField[SupportTicket, string]("category", "support_tickets"),
+	AssignedTo:      orm.NewModelField[SupportTicket, int64]("assigned_to", "support_tickets"),
+	OrderId:         orm.NewModelField[SupportTicket, int64]("order_id", "support_tickets"),
+	Source:          orm.NewModelField[SupportTicket, string]("source", "support_tickets"),
+	Resolution:      orm.NewModelField[SupportTicket, string]("resolution", "support_tickets"),
+	ResolvedAt:      orm.NewModelField[SupportTicket, time.Time]("resolved_at", "support_tickets"),
+	ClosedAt:        orm.NewModelField[SupportTicket, time.Time]("closed_at", "support_tickets"),
+	FirstResponseAt: orm.NewModelField[SupportTicket, time.Time]("first_response_at", "support_tickets"),
+	Tags:            orm.NewModelField[SupportTicket, string]("tags", "support_tickets"),
+	CreatedAt:       orm.NewModelField[SupportTicket, time.Time]("created_at", "support_tickets"),
+	UpdatedAt:       orm.NewModelField[SupportTicket, time.Time]("updated_at", "support_tickets"),
 }
 
-var SupportTicketFieldsInstance = SupportTicketFields{
-	Id:              orm.NewField[int64]("id", "support_tickets"),
-	TicketNumber:    orm.NewField[string]("ticket_number", "support_tickets"),
-	CustomerId:      orm.NewField[int64]("customer_id", "support_tickets"),
-	Subject:         orm.NewField[string]("subject", "support_tickets"),
-	Description:     orm.NewField[string]("description", "support_tickets"),
-	Status:          orm.NewField[string]("status", "support_tickets"),
-	Priority:        orm.NewField[string]("priority", "support_tickets"),
-	Category:        orm.NewField[string]("category", "support_tickets"),
-	AssignedTo:      orm.NewField[int64]("assigned_to", "support_tickets"),
-	OrderId:         orm.NewField[int64]("order_id", "support_tickets"),
-	Source:          orm.NewField[string]("source", "support_tickets"),
-	Resolution:      orm.NewField[string]("resolution", "support_tickets"),
-	ResolvedAt:      orm.NewField[time.Time]("resolved_at", "support_tickets"),
-	ClosedAt:        orm.NewField[time.Time]("closed_at", "support_tickets"),
-	FirstResponseAt: orm.NewField[time.Time]("first_response_at", "support_tickets"),
-	Tags:            orm.NewField[string]("tags", "support_tickets"),
-	CreatedAt:       orm.NewField[time.Time]("created_at", "support_tickets"),
-	UpdatedAt:       orm.NewField[time.Time]("updated_at", "support_tickets"),
-}
+// Deprecated: use SupportTicketFields. Removed in the next release.
+var SupportTicketFieldsInstance = SupportTicketFields
 
 // SupportMessageGenerated struct definition
 type SupportMessageGenerated struct {
@@ -108,30 +109,31 @@ func (m *SupportMessage) Validate() error {
 // Uses generic orm.Manager[SupportMessage] and orm.BaseQuerySet[SupportMessage]
 var SupportMessageObjects = orm.MustNewManager[SupportMessage]("support_messages")
 
-// SupportMessageFields provides type-safe field access for SupportMessage
-type SupportMessageFields struct {
-	Id         orm.Field[int64]
-	TicketId   orm.Field[int64]
-	SenderType orm.Field[string]
-	SenderId   orm.Field[int64]
-	SenderName orm.Field[string]
-	Message    orm.Field[string]
-	IsInternal orm.Field[bool]
-	CreatedAt  orm.Field[time.Time]
-	UpdatedAt  orm.Field[time.Time]
+// SupportMessageFields provides type-safe, model-bound field references for SupportMessage.
+var SupportMessageFields = struct {
+	Id         orm.ModelField[SupportMessage, int64]
+	TicketId   orm.ModelField[SupportMessage, int64]
+	SenderType orm.ModelField[SupportMessage, string]
+	SenderId   orm.ModelField[SupportMessage, int64]
+	SenderName orm.ModelField[SupportMessage, string]
+	Message    orm.ModelField[SupportMessage, string]
+	IsInternal orm.ModelField[SupportMessage, bool]
+	CreatedAt  orm.ModelField[SupportMessage, time.Time]
+	UpdatedAt  orm.ModelField[SupportMessage, time.Time]
+}{
+	Id:         orm.NewModelField[SupportMessage, int64]("id", "support_messages"),
+	TicketId:   orm.NewModelField[SupportMessage, int64]("ticket_id", "support_messages"),
+	SenderType: orm.NewModelField[SupportMessage, string]("sender_type", "support_messages"),
+	SenderId:   orm.NewModelField[SupportMessage, int64]("sender_id", "support_messages"),
+	SenderName: orm.NewModelField[SupportMessage, string]("sender_name", "support_messages"),
+	Message:    orm.NewModelField[SupportMessage, string]("message", "support_messages"),
+	IsInternal: orm.NewModelField[SupportMessage, bool]("is_internal", "support_messages"),
+	CreatedAt:  orm.NewModelField[SupportMessage, time.Time]("created_at", "support_messages"),
+	UpdatedAt:  orm.NewModelField[SupportMessage, time.Time]("updated_at", "support_messages"),
 }
 
-var SupportMessageFieldsInstance = SupportMessageFields{
-	Id:         orm.NewField[int64]("id", "support_messages"),
-	TicketId:   orm.NewField[int64]("ticket_id", "support_messages"),
-	SenderType: orm.NewField[string]("sender_type", "support_messages"),
-	SenderId:   orm.NewField[int64]("sender_id", "support_messages"),
-	SenderName: orm.NewField[string]("sender_name", "support_messages"),
-	Message:    orm.NewField[string]("message", "support_messages"),
-	IsInternal: orm.NewField[bool]("is_internal", "support_messages"),
-	CreatedAt:  orm.NewField[time.Time]("created_at", "support_messages"),
-	UpdatedAt:  orm.NewField[time.Time]("updated_at", "support_messages"),
-}
+// Deprecated: use SupportMessageFields. Removed in the next release.
+var SupportMessageFieldsInstance = SupportMessageFields
 
 // ReturnRequestGenerated struct definition
 type ReturnRequestGenerated struct {
@@ -170,56 +172,57 @@ func (m *ReturnRequest) Validate() error {
 // Uses generic orm.Manager[ReturnRequest] and orm.BaseQuerySet[ReturnRequest]
 var ReturnRequestObjects = orm.MustNewManager[ReturnRequest]("return_requests")
 
-// ReturnRequestFields provides type-safe field access for ReturnRequest
-type ReturnRequestFields struct {
-	Id             orm.Field[int64]
-	ReturnNumber   orm.Field[string]
-	OrderId        orm.Field[int64]
-	CustomerId     orm.Field[int64]
-	Reason         orm.Field[string]
-	Description    orm.Field[string]
-	Status         orm.Field[string]
-	ReturnMethod   orm.Field[string]
-	RefundMethod   orm.Field[string]
-	RefundAmount   orm.Field[float64]
-	RestockFee     orm.Field[float64]
-	ShippingLabel  orm.Field[string]
-	TrackingNumber orm.Field[string]
-	ApprovedAt     orm.Field[time.Time]
-	ApprovedBy     orm.Field[int64]
-	ReceivedAt     orm.Field[time.Time]
-	ProcessedAt    orm.Field[time.Time]
-	RefundedAt     orm.Field[time.Time]
-	RejectedAt     orm.Field[time.Time]
-	RejectionNote  orm.Field[string]
-	CreatedAt      orm.Field[time.Time]
-	UpdatedAt      orm.Field[time.Time]
+// ReturnRequestFields provides type-safe, model-bound field references for ReturnRequest.
+var ReturnRequestFields = struct {
+	Id             orm.ModelField[ReturnRequest, int64]
+	ReturnNumber   orm.ModelField[ReturnRequest, string]
+	OrderId        orm.ModelField[ReturnRequest, int64]
+	CustomerId     orm.ModelField[ReturnRequest, int64]
+	Reason         orm.ModelField[ReturnRequest, string]
+	Description    orm.ModelField[ReturnRequest, string]
+	Status         orm.ModelField[ReturnRequest, string]
+	ReturnMethod   orm.ModelField[ReturnRequest, string]
+	RefundMethod   orm.ModelField[ReturnRequest, string]
+	RefundAmount   orm.ModelField[ReturnRequest, float64]
+	RestockFee     orm.ModelField[ReturnRequest, float64]
+	ShippingLabel  orm.ModelField[ReturnRequest, string]
+	TrackingNumber orm.ModelField[ReturnRequest, string]
+	ApprovedAt     orm.ModelField[ReturnRequest, time.Time]
+	ApprovedBy     orm.ModelField[ReturnRequest, int64]
+	ReceivedAt     orm.ModelField[ReturnRequest, time.Time]
+	ProcessedAt    orm.ModelField[ReturnRequest, time.Time]
+	RefundedAt     orm.ModelField[ReturnRequest, time.Time]
+	RejectedAt     orm.ModelField[ReturnRequest, time.Time]
+	RejectionNote  orm.ModelField[ReturnRequest, string]
+	CreatedAt      orm.ModelField[ReturnRequest, time.Time]
+	UpdatedAt      orm.ModelField[ReturnRequest, time.Time]
+}{
+	Id:             orm.NewModelField[ReturnRequest, int64]("id", "return_requests"),
+	ReturnNumber:   orm.NewModelField[ReturnRequest, string]("return_number", "return_requests"),
+	OrderId:        orm.NewModelField[ReturnRequest, int64]("order_id", "return_requests"),
+	CustomerId:     orm.NewModelField[ReturnRequest, int64]("customer_id", "return_requests"),
+	Reason:         orm.NewModelField[ReturnRequest, string]("reason", "return_requests"),
+	Description:    orm.NewModelField[ReturnRequest, string]("description", "return_requests"),
+	Status:         orm.NewModelField[ReturnRequest, string]("status", "return_requests"),
+	ReturnMethod:   orm.NewModelField[ReturnRequest, string]("return_method", "return_requests"),
+	RefundMethod:   orm.NewModelField[ReturnRequest, string]("refund_method", "return_requests"),
+	RefundAmount:   orm.NewModelField[ReturnRequest, float64]("refund_amount", "return_requests"),
+	RestockFee:     orm.NewModelField[ReturnRequest, float64]("restock_fee", "return_requests"),
+	ShippingLabel:  orm.NewModelField[ReturnRequest, string]("shipping_label", "return_requests"),
+	TrackingNumber: orm.NewModelField[ReturnRequest, string]("tracking_number", "return_requests"),
+	ApprovedAt:     orm.NewModelField[ReturnRequest, time.Time]("approved_at", "return_requests"),
+	ApprovedBy:     orm.NewModelField[ReturnRequest, int64]("approved_by", "return_requests"),
+	ReceivedAt:     orm.NewModelField[ReturnRequest, time.Time]("received_at", "return_requests"),
+	ProcessedAt:    orm.NewModelField[ReturnRequest, time.Time]("processed_at", "return_requests"),
+	RefundedAt:     orm.NewModelField[ReturnRequest, time.Time]("refunded_at", "return_requests"),
+	RejectedAt:     orm.NewModelField[ReturnRequest, time.Time]("rejected_at", "return_requests"),
+	RejectionNote:  orm.NewModelField[ReturnRequest, string]("rejection_note", "return_requests"),
+	CreatedAt:      orm.NewModelField[ReturnRequest, time.Time]("created_at", "return_requests"),
+	UpdatedAt:      orm.NewModelField[ReturnRequest, time.Time]("updated_at", "return_requests"),
 }
 
-var ReturnRequestFieldsInstance = ReturnRequestFields{
-	Id:             orm.NewField[int64]("id", "return_requests"),
-	ReturnNumber:   orm.NewField[string]("return_number", "return_requests"),
-	OrderId:        orm.NewField[int64]("order_id", "return_requests"),
-	CustomerId:     orm.NewField[int64]("customer_id", "return_requests"),
-	Reason:         orm.NewField[string]("reason", "return_requests"),
-	Description:    orm.NewField[string]("description", "return_requests"),
-	Status:         orm.NewField[string]("status", "return_requests"),
-	ReturnMethod:   orm.NewField[string]("return_method", "return_requests"),
-	RefundMethod:   orm.NewField[string]("refund_method", "return_requests"),
-	RefundAmount:   orm.NewField[float64]("refund_amount", "return_requests"),
-	RestockFee:     orm.NewField[float64]("restock_fee", "return_requests"),
-	ShippingLabel:  orm.NewField[string]("shipping_label", "return_requests"),
-	TrackingNumber: orm.NewField[string]("tracking_number", "return_requests"),
-	ApprovedAt:     orm.NewField[time.Time]("approved_at", "return_requests"),
-	ApprovedBy:     orm.NewField[int64]("approved_by", "return_requests"),
-	ReceivedAt:     orm.NewField[time.Time]("received_at", "return_requests"),
-	ProcessedAt:    orm.NewField[time.Time]("processed_at", "return_requests"),
-	RefundedAt:     orm.NewField[time.Time]("refunded_at", "return_requests"),
-	RejectedAt:     orm.NewField[time.Time]("rejected_at", "return_requests"),
-	RejectionNote:  orm.NewField[string]("rejection_note", "return_requests"),
-	CreatedAt:      orm.NewField[time.Time]("created_at", "return_requests"),
-	UpdatedAt:      orm.NewField[time.Time]("updated_at", "return_requests"),
-}
+// Deprecated: use ReturnRequestFields. Removed in the next release.
+var ReturnRequestFieldsInstance = ReturnRequestFields
 
 // LiveChatSessionGenerated struct definition
 type LiveChatSessionGenerated struct {
@@ -251,42 +254,43 @@ func (m *LiveChatSession) Validate() error {
 // Uses generic orm.Manager[LiveChatSession] and orm.BaseQuerySet[LiveChatSession]
 var LiveChatSessionObjects = orm.MustNewManager[LiveChatSession]("live_chat_sessions")
 
-// LiveChatSessionFields provides type-safe field access for LiveChatSession
-type LiveChatSessionFields struct {
-	Id           orm.Field[int64]
-	SessionId    orm.Field[string]
-	CustomerId   orm.Field[int64]
-	AgentId      orm.Field[int64]
-	Status       orm.Field[string]
-	StartedAt    orm.Field[time.Time]
-	EndedAt      orm.Field[time.Time]
-	Duration     orm.Field[int32]
-	MessageCount orm.Field[int32]
-	Rating       orm.Field[int32]
-	Feedback     orm.Field[string]
-	IpAddress    orm.Field[string]
-	UserAgent    orm.Field[string]
-	CreatedAt    orm.Field[time.Time]
-	UpdatedAt    orm.Field[time.Time]
+// LiveChatSessionFields provides type-safe, model-bound field references for LiveChatSession.
+var LiveChatSessionFields = struct {
+	Id           orm.ModelField[LiveChatSession, int64]
+	SessionId    orm.ModelField[LiveChatSession, string]
+	CustomerId   orm.ModelField[LiveChatSession, int64]
+	AgentId      orm.ModelField[LiveChatSession, int64]
+	Status       orm.ModelField[LiveChatSession, string]
+	StartedAt    orm.ModelField[LiveChatSession, time.Time]
+	EndedAt      orm.ModelField[LiveChatSession, time.Time]
+	Duration     orm.ModelField[LiveChatSession, int32]
+	MessageCount orm.ModelField[LiveChatSession, int32]
+	Rating       orm.ModelField[LiveChatSession, int32]
+	Feedback     orm.ModelField[LiveChatSession, string]
+	IpAddress    orm.ModelField[LiveChatSession, string]
+	UserAgent    orm.ModelField[LiveChatSession, string]
+	CreatedAt    orm.ModelField[LiveChatSession, time.Time]
+	UpdatedAt    orm.ModelField[LiveChatSession, time.Time]
+}{
+	Id:           orm.NewModelField[LiveChatSession, int64]("id", "live_chat_sessions"),
+	SessionId:    orm.NewModelField[LiveChatSession, string]("session_id", "live_chat_sessions"),
+	CustomerId:   orm.NewModelField[LiveChatSession, int64]("customer_id", "live_chat_sessions"),
+	AgentId:      orm.NewModelField[LiveChatSession, int64]("agent_id", "live_chat_sessions"),
+	Status:       orm.NewModelField[LiveChatSession, string]("status", "live_chat_sessions"),
+	StartedAt:    orm.NewModelField[LiveChatSession, time.Time]("started_at", "live_chat_sessions"),
+	EndedAt:      orm.NewModelField[LiveChatSession, time.Time]("ended_at", "live_chat_sessions"),
+	Duration:     orm.NewModelField[LiveChatSession, int32]("duration", "live_chat_sessions"),
+	MessageCount: orm.NewModelField[LiveChatSession, int32]("message_count", "live_chat_sessions"),
+	Rating:       orm.NewModelField[LiveChatSession, int32]("rating", "live_chat_sessions"),
+	Feedback:     orm.NewModelField[LiveChatSession, string]("feedback", "live_chat_sessions"),
+	IpAddress:    orm.NewModelField[LiveChatSession, string]("ip_address", "live_chat_sessions"),
+	UserAgent:    orm.NewModelField[LiveChatSession, string]("user_agent", "live_chat_sessions"),
+	CreatedAt:    orm.NewModelField[LiveChatSession, time.Time]("created_at", "live_chat_sessions"),
+	UpdatedAt:    orm.NewModelField[LiveChatSession, time.Time]("updated_at", "live_chat_sessions"),
 }
 
-var LiveChatSessionFieldsInstance = LiveChatSessionFields{
-	Id:           orm.NewField[int64]("id", "live_chat_sessions"),
-	SessionId:    orm.NewField[string]("session_id", "live_chat_sessions"),
-	CustomerId:   orm.NewField[int64]("customer_id", "live_chat_sessions"),
-	AgentId:      orm.NewField[int64]("agent_id", "live_chat_sessions"),
-	Status:       orm.NewField[string]("status", "live_chat_sessions"),
-	StartedAt:    orm.NewField[time.Time]("started_at", "live_chat_sessions"),
-	EndedAt:      orm.NewField[time.Time]("ended_at", "live_chat_sessions"),
-	Duration:     orm.NewField[int32]("duration", "live_chat_sessions"),
-	MessageCount: orm.NewField[int32]("message_count", "live_chat_sessions"),
-	Rating:       orm.NewField[int32]("rating", "live_chat_sessions"),
-	Feedback:     orm.NewField[string]("feedback", "live_chat_sessions"),
-	IpAddress:    orm.NewField[string]("ip_address", "live_chat_sessions"),
-	UserAgent:    orm.NewField[string]("user_agent", "live_chat_sessions"),
-	CreatedAt:    orm.NewField[time.Time]("created_at", "live_chat_sessions"),
-	UpdatedAt:    orm.NewField[time.Time]("updated_at", "live_chat_sessions"),
-}
+// Deprecated: use LiveChatSessionFields. Removed in the next release.
+var LiveChatSessionFieldsInstance = LiveChatSessionFields
 
 // FAQGenerated struct definition
 type FAQGenerated struct {
@@ -315,36 +319,37 @@ func (m *FAQ) Validate() error {
 // Uses generic orm.Manager[FAQ] and orm.BaseQuerySet[FAQ]
 var FAQObjects = orm.MustNewManager[FAQ]("faqs")
 
-// FAQFields provides type-safe field access for FAQ
-type FAQFields struct {
-	Id         orm.Field[int64]
-	Question   orm.Field[string]
-	Answer     orm.Field[string]
-	Category   orm.Field[string]
-	IsPublic   orm.Field[bool]
-	ViewCount  orm.Field[int32]
-	HelpfulYes orm.Field[int32]
-	HelpfulNo  orm.Field[int32]
-	SortOrder  orm.Field[int32]
-	Tags       orm.Field[string]
-	CreatedAt  orm.Field[time.Time]
-	UpdatedAt  orm.Field[time.Time]
+// FAQFields provides type-safe, model-bound field references for FAQ.
+var FAQFields = struct {
+	Id         orm.ModelField[FAQ, int64]
+	Question   orm.ModelField[FAQ, string]
+	Answer     orm.ModelField[FAQ, string]
+	Category   orm.ModelField[FAQ, string]
+	IsPublic   orm.ModelField[FAQ, bool]
+	ViewCount  orm.ModelField[FAQ, int32]
+	HelpfulYes orm.ModelField[FAQ, int32]
+	HelpfulNo  orm.ModelField[FAQ, int32]
+	SortOrder  orm.ModelField[FAQ, int32]
+	Tags       orm.ModelField[FAQ, string]
+	CreatedAt  orm.ModelField[FAQ, time.Time]
+	UpdatedAt  orm.ModelField[FAQ, time.Time]
+}{
+	Id:         orm.NewModelField[FAQ, int64]("id", "faqs"),
+	Question:   orm.NewModelField[FAQ, string]("question", "faqs"),
+	Answer:     orm.NewModelField[FAQ, string]("answer", "faqs"),
+	Category:   orm.NewModelField[FAQ, string]("category", "faqs"),
+	IsPublic:   orm.NewModelField[FAQ, bool]("is_public", "faqs"),
+	ViewCount:  orm.NewModelField[FAQ, int32]("view_count", "faqs"),
+	HelpfulYes: orm.NewModelField[FAQ, int32]("helpful_yes", "faqs"),
+	HelpfulNo:  orm.NewModelField[FAQ, int32]("helpful_no", "faqs"),
+	SortOrder:  orm.NewModelField[FAQ, int32]("sort_order", "faqs"),
+	Tags:       orm.NewModelField[FAQ, string]("tags", "faqs"),
+	CreatedAt:  orm.NewModelField[FAQ, time.Time]("created_at", "faqs"),
+	UpdatedAt:  orm.NewModelField[FAQ, time.Time]("updated_at", "faqs"),
 }
 
-var FAQFieldsInstance = FAQFields{
-	Id:         orm.NewField[int64]("id", "faqs"),
-	Question:   orm.NewField[string]("question", "faqs"),
-	Answer:     orm.NewField[string]("answer", "faqs"),
-	Category:   orm.NewField[string]("category", "faqs"),
-	IsPublic:   orm.NewField[bool]("is_public", "faqs"),
-	ViewCount:  orm.NewField[int32]("view_count", "faqs"),
-	HelpfulYes: orm.NewField[int32]("helpful_yes", "faqs"),
-	HelpfulNo:  orm.NewField[int32]("helpful_no", "faqs"),
-	SortOrder:  orm.NewField[int32]("sort_order", "faqs"),
-	Tags:       orm.NewField[string]("tags", "faqs"),
-	CreatedAt:  orm.NewField[time.Time]("created_at", "faqs"),
-	UpdatedAt:  orm.NewField[time.Time]("updated_at", "faqs"),
-}
+// Deprecated: use FAQFields. Removed in the next release.
+var FAQFieldsInstance = FAQFields
 
 // AttachmentGenerated struct definition
 type AttachmentGenerated struct {
@@ -371,32 +376,33 @@ func (m *Attachment) Validate() error {
 // Uses generic orm.Manager[Attachment] and orm.BaseQuerySet[Attachment]
 var AttachmentObjects = orm.MustNewManager[Attachment]("attachments")
 
-// AttachmentFields provides type-safe field access for Attachment
-type AttachmentFields struct {
-	Id           orm.Field[int64]
-	EntityType   orm.Field[string]
-	EntityId     orm.Field[int64]
-	FileName     orm.Field[string]
-	FileUrl      orm.Field[string]
-	FileSize     orm.Field[int64]
-	MimeType     orm.Field[string]
-	UploadedBy   orm.Field[int64]
-	UploaderType orm.Field[string]
-	CreatedAt    orm.Field[time.Time]
+// AttachmentFields provides type-safe, model-bound field references for Attachment.
+var AttachmentFields = struct {
+	Id           orm.ModelField[Attachment, int64]
+	EntityType   orm.ModelField[Attachment, string]
+	EntityId     orm.ModelField[Attachment, int64]
+	FileName     orm.ModelField[Attachment, string]
+	FileUrl      orm.ModelField[Attachment, string]
+	FileSize     orm.ModelField[Attachment, int64]
+	MimeType     orm.ModelField[Attachment, string]
+	UploadedBy   orm.ModelField[Attachment, int64]
+	UploaderType orm.ModelField[Attachment, string]
+	CreatedAt    orm.ModelField[Attachment, time.Time]
+}{
+	Id:           orm.NewModelField[Attachment, int64]("id", "attachments"),
+	EntityType:   orm.NewModelField[Attachment, string]("entity_type", "attachments"),
+	EntityId:     orm.NewModelField[Attachment, int64]("entity_id", "attachments"),
+	FileName:     orm.NewModelField[Attachment, string]("file_name", "attachments"),
+	FileUrl:      orm.NewModelField[Attachment, string]("file_url", "attachments"),
+	FileSize:     orm.NewModelField[Attachment, int64]("file_size", "attachments"),
+	MimeType:     orm.NewModelField[Attachment, string]("mime_type", "attachments"),
+	UploadedBy:   orm.NewModelField[Attachment, int64]("uploaded_by", "attachments"),
+	UploaderType: orm.NewModelField[Attachment, string]("uploader_type", "attachments"),
+	CreatedAt:    orm.NewModelField[Attachment, time.Time]("created_at", "attachments"),
 }
 
-var AttachmentFieldsInstance = AttachmentFields{
-	Id:           orm.NewField[int64]("id", "attachments"),
-	EntityType:   orm.NewField[string]("entity_type", "attachments"),
-	EntityId:     orm.NewField[int64]("entity_id", "attachments"),
-	FileName:     orm.NewField[string]("file_name", "attachments"),
-	FileUrl:      orm.NewField[string]("file_url", "attachments"),
-	FileSize:     orm.NewField[int64]("file_size", "attachments"),
-	MimeType:     orm.NewField[string]("mime_type", "attachments"),
-	UploadedBy:   orm.NewField[int64]("uploaded_by", "attachments"),
-	UploaderType: orm.NewField[string]("uploader_type", "attachments"),
-	CreatedAt:    orm.NewField[time.Time]("created_at", "attachments"),
-}
+// Deprecated: use AttachmentFields. Removed in the next release.
+var AttachmentFieldsInstance = AttachmentFields
 
 // ReturnItemGenerated struct definition
 type ReturnItemGenerated struct {
@@ -424,34 +430,35 @@ func (m *ReturnItem) Validate() error {
 // Uses generic orm.Manager[ReturnItem] and orm.BaseQuerySet[ReturnItem]
 var ReturnItemObjects = orm.MustNewManager[ReturnItem]("return_items")
 
-// ReturnItemFields provides type-safe field access for ReturnItem
-type ReturnItemFields struct {
-	Id              orm.Field[int64]
-	ReturnRequestId orm.Field[int64]
-	OrderItemId     orm.Field[int64]
-	Quantity        orm.Field[int32]
-	Reason          orm.Field[string]
-	Condition       orm.Field[string]
-	RefundAmount    orm.Field[float64]
-	IsRestockable   orm.Field[bool]
-	InspectionNote  orm.Field[string]
-	CreatedAt       orm.Field[time.Time]
-	UpdatedAt       orm.Field[time.Time]
+// ReturnItemFields provides type-safe, model-bound field references for ReturnItem.
+var ReturnItemFields = struct {
+	Id              orm.ModelField[ReturnItem, int64]
+	ReturnRequestId orm.ModelField[ReturnItem, int64]
+	OrderItemId     orm.ModelField[ReturnItem, int64]
+	Quantity        orm.ModelField[ReturnItem, int32]
+	Reason          orm.ModelField[ReturnItem, string]
+	Condition       orm.ModelField[ReturnItem, string]
+	RefundAmount    orm.ModelField[ReturnItem, float64]
+	IsRestockable   orm.ModelField[ReturnItem, bool]
+	InspectionNote  orm.ModelField[ReturnItem, string]
+	CreatedAt       orm.ModelField[ReturnItem, time.Time]
+	UpdatedAt       orm.ModelField[ReturnItem, time.Time]
+}{
+	Id:              orm.NewModelField[ReturnItem, int64]("id", "return_items"),
+	ReturnRequestId: orm.NewModelField[ReturnItem, int64]("return_request_id", "return_items"),
+	OrderItemId:     orm.NewModelField[ReturnItem, int64]("order_item_id", "return_items"),
+	Quantity:        orm.NewModelField[ReturnItem, int32]("quantity", "return_items"),
+	Reason:          orm.NewModelField[ReturnItem, string]("reason", "return_items"),
+	Condition:       orm.NewModelField[ReturnItem, string]("condition", "return_items"),
+	RefundAmount:    orm.NewModelField[ReturnItem, float64]("refund_amount", "return_items"),
+	IsRestockable:   orm.NewModelField[ReturnItem, bool]("is_restockable", "return_items"),
+	InspectionNote:  orm.NewModelField[ReturnItem, string]("inspection_note", "return_items"),
+	CreatedAt:       orm.NewModelField[ReturnItem, time.Time]("created_at", "return_items"),
+	UpdatedAt:       orm.NewModelField[ReturnItem, time.Time]("updated_at", "return_items"),
 }
 
-var ReturnItemFieldsInstance = ReturnItemFields{
-	Id:              orm.NewField[int64]("id", "return_items"),
-	ReturnRequestId: orm.NewField[int64]("return_request_id", "return_items"),
-	OrderItemId:     orm.NewField[int64]("order_item_id", "return_items"),
-	Quantity:        orm.NewField[int32]("quantity", "return_items"),
-	Reason:          orm.NewField[string]("reason", "return_items"),
-	Condition:       orm.NewField[string]("condition", "return_items"),
-	RefundAmount:    orm.NewField[float64]("refund_amount", "return_items"),
-	IsRestockable:   orm.NewField[bool]("is_restockable", "return_items"),
-	InspectionNote:  orm.NewField[string]("inspection_note", "return_items"),
-	CreatedAt:       orm.NewField[time.Time]("created_at", "return_items"),
-	UpdatedAt:       orm.NewField[time.Time]("updated_at", "return_items"),
-}
+// Deprecated: use ReturnItemFields. Removed in the next release.
+var ReturnItemFieldsInstance = ReturnItemFields
 
 // StatusChangeGenerated struct definition
 type StatusChangeGenerated struct {
@@ -477,30 +484,31 @@ func (m *StatusChange) Validate() error {
 // Uses generic orm.Manager[StatusChange] and orm.BaseQuerySet[StatusChange]
 var StatusChangeObjects = orm.MustNewManager[StatusChange]("status_changes")
 
-// StatusChangeFields provides type-safe field access for StatusChange
-type StatusChangeFields struct {
-	Id          orm.Field[int64]
-	EntityType  orm.Field[string]
-	EntityId    orm.Field[int64]
-	FromStatus  orm.Field[string]
-	ToStatus    orm.Field[string]
-	ChangedBy   orm.Field[int64]
-	ChangerType orm.Field[string]
-	Note        orm.Field[string]
-	CreatedAt   orm.Field[time.Time]
+// StatusChangeFields provides type-safe, model-bound field references for StatusChange.
+var StatusChangeFields = struct {
+	Id          orm.ModelField[StatusChange, int64]
+	EntityType  orm.ModelField[StatusChange, string]
+	EntityId    orm.ModelField[StatusChange, int64]
+	FromStatus  orm.ModelField[StatusChange, string]
+	ToStatus    orm.ModelField[StatusChange, string]
+	ChangedBy   orm.ModelField[StatusChange, int64]
+	ChangerType orm.ModelField[StatusChange, string]
+	Note        orm.ModelField[StatusChange, string]
+	CreatedAt   orm.ModelField[StatusChange, time.Time]
+}{
+	Id:          orm.NewModelField[StatusChange, int64]("id", "status_changes"),
+	EntityType:  orm.NewModelField[StatusChange, string]("entity_type", "status_changes"),
+	EntityId:    orm.NewModelField[StatusChange, int64]("entity_id", "status_changes"),
+	FromStatus:  orm.NewModelField[StatusChange, string]("from_status", "status_changes"),
+	ToStatus:    orm.NewModelField[StatusChange, string]("to_status", "status_changes"),
+	ChangedBy:   orm.NewModelField[StatusChange, int64]("changed_by", "status_changes"),
+	ChangerType: orm.NewModelField[StatusChange, string]("changer_type", "status_changes"),
+	Note:        orm.NewModelField[StatusChange, string]("note", "status_changes"),
+	CreatedAt:   orm.NewModelField[StatusChange, time.Time]("created_at", "status_changes"),
 }
 
-var StatusChangeFieldsInstance = StatusChangeFields{
-	Id:          orm.NewField[int64]("id", "status_changes"),
-	EntityType:  orm.NewField[string]("entity_type", "status_changes"),
-	EntityId:    orm.NewField[int64]("entity_id", "status_changes"),
-	FromStatus:  orm.NewField[string]("from_status", "status_changes"),
-	ToStatus:    orm.NewField[string]("to_status", "status_changes"),
-	ChangedBy:   orm.NewField[int64]("changed_by", "status_changes"),
-	ChangerType: orm.NewField[string]("changer_type", "status_changes"),
-	Note:        orm.NewField[string]("note", "status_changes"),
-	CreatedAt:   orm.NewField[time.Time]("created_at", "status_changes"),
-}
+// Deprecated: use StatusChangeFields. Removed in the next release.
+var StatusChangeFieldsInstance = StatusChangeFields
 
 // ChatMessageGenerated struct definition
 type ChatMessageGenerated struct {
@@ -525,25 +533,26 @@ func (m *ChatMessage) Validate() error {
 // Uses generic orm.Manager[ChatMessage] and orm.BaseQuerySet[ChatMessage]
 var ChatMessageObjects = orm.MustNewManager[ChatMessage]("chat_messages")
 
-// ChatMessageFields provides type-safe field access for ChatMessage
-type ChatMessageFields struct {
-	Id         orm.Field[int64]
-	SessionId  orm.Field[int64]
-	SenderType orm.Field[string]
-	SenderId   orm.Field[int64]
-	Message    orm.Field[string]
-	IsRead     orm.Field[bool]
-	ReadAt     orm.Field[time.Time]
-	CreatedAt  orm.Field[time.Time]
+// ChatMessageFields provides type-safe, model-bound field references for ChatMessage.
+var ChatMessageFields = struct {
+	Id         orm.ModelField[ChatMessage, int64]
+	SessionId  orm.ModelField[ChatMessage, int64]
+	SenderType orm.ModelField[ChatMessage, string]
+	SenderId   orm.ModelField[ChatMessage, int64]
+	Message    orm.ModelField[ChatMessage, string]
+	IsRead     orm.ModelField[ChatMessage, bool]
+	ReadAt     orm.ModelField[ChatMessage, time.Time]
+	CreatedAt  orm.ModelField[ChatMessage, time.Time]
+}{
+	Id:         orm.NewModelField[ChatMessage, int64]("id", "chat_messages"),
+	SessionId:  orm.NewModelField[ChatMessage, int64]("session_id", "chat_messages"),
+	SenderType: orm.NewModelField[ChatMessage, string]("sender_type", "chat_messages"),
+	SenderId:   orm.NewModelField[ChatMessage, int64]("sender_id", "chat_messages"),
+	Message:    orm.NewModelField[ChatMessage, string]("message", "chat_messages"),
+	IsRead:     orm.NewModelField[ChatMessage, bool]("is_read", "chat_messages"),
+	ReadAt:     orm.NewModelField[ChatMessage, time.Time]("read_at", "chat_messages"),
+	CreatedAt:  orm.NewModelField[ChatMessage, time.Time]("created_at", "chat_messages"),
 }
 
-var ChatMessageFieldsInstance = ChatMessageFields{
-	Id:         orm.NewField[int64]("id", "chat_messages"),
-	SessionId:  orm.NewField[int64]("session_id", "chat_messages"),
-	SenderType: orm.NewField[string]("sender_type", "chat_messages"),
-	SenderId:   orm.NewField[int64]("sender_id", "chat_messages"),
-	Message:    orm.NewField[string]("message", "chat_messages"),
-	IsRead:     orm.NewField[bool]("is_read", "chat_messages"),
-	ReadAt:     orm.NewField[time.Time]("read_at", "chat_messages"),
-	CreatedAt:  orm.NewField[time.Time]("created_at", "chat_messages"),
-}
+// Deprecated: use ChatMessageFields. Removed in the next release.
+var ChatMessageFieldsInstance = ChatMessageFields

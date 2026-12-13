@@ -35,7 +35,7 @@ In `test.yml`, `release-evidence-root` (3 shards) and `release-evidence-tests` (
 
 | Component | Tier | What is tested | Evidence |
 | --- | --- | --- | --- |
-| Go 1.26.11 and 1.27.4 | Supported | Matrix in `unit-tests`; see notes | `unit-tests`, `test.yml` |
+| Go 1.26.11 and 1.27.5 | Supported | Matrix in `unit-tests`; see notes | `unit-tests`, `test.yml` |
 | Go older than 1.26.11 | Not supported | Outside minimum version; see notes | [`go.mod`](https://github.com/gosaz-dev/gosaz/blob/master/go.mod) |
 | PostgreSQL 15 | Supported | CI service image `postgres:15` | `integration-tests`, `cli-e2e`, `release-evidence-*` |
 | PostgreSQL 16 | Partially tested | Admin browser E2E only; see notes | `Admin browser E2E result` job |
@@ -48,7 +48,7 @@ In `test.yml`, `release-evidence-root` (3 shards) and `release-evidence-tests` (
 
 Platform notes:
 
-- Go 1.26.11 and 1.27.4: `go.mod` declares Go `1.26.11`. `unit-tests` runs Go `1.26.11` and `1.27.4`. Other Go jobs in `test.yml` use `1.27.4`; `docs-links.yml` and `install-smoke.yml` read the Go version from `go.mod`.
+- Go 1.26.11 and 1.27.5: `go.mod` declares Go `1.26.11`. `unit-tests` runs Go `1.26.11` and `1.27.5`. Other Go jobs in `test.yml` use `1.27.5`; `docs-links.yml` and `install-smoke.yml` read the Go version from `go.mod`.
 - Go older than 1.26.11: `go.mod` requires Go `1.26.11` or newer. Go `1.27.0`–`1.27.2` are outside the tested matrix.
 - PostgreSQL 15: covered by `integration-tests`, `cli-e2e`, `release-evidence-root`, `release-evidence-tests`, `ecommerce-sample.yml`, and `install-smoke.yml`.
 - PostgreSQL 16: `Admin browser E2E` (`admin-e2e.yml`) runs against `postgres:16` on pushes to `main`/`master`, manual dispatch, and pull requests matching its Go, admin UI, ecommerce, or browser-test path filters. The ORM, migration, and CLI suites do not run against 16.

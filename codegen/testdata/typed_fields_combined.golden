@@ -50,17 +50,18 @@ func (m *Document) Validate() error {
 // Uses generic orm.Manager[Document] and orm.BaseQuerySet[Document]
 var DocumentObjects = orm.MustNewManager[Document]("documents")
 
-// DocumentFields provides type-safe field access for Document
-type DocumentFields struct {
-	Label     orm.Field[citext.Text]
-	Embedding orm.Field[*pgv.Vector]
-	CreatedAt orm.Field[time.Time]
-	DueOn     orm.Field[*time.Time]
+// DocumentFields provides type-safe, model-bound field references for Document.
+var DocumentFields = struct {
+	Label     orm.ModelField[Document, citext.Text]
+	Embedding orm.ModelField[Document, *pgv.Vector]
+	CreatedAt orm.ModelField[Document, time.Time]
+	DueOn     orm.ModelField[Document, *time.Time]
+}{
+	Label:     orm.NewModelField[Document, citext.Text]("label", "documents"),
+	Embedding: orm.NewModelField[Document, *pgv.Vector]("embedding", "documents"),
+	CreatedAt: orm.NewModelField[Document, time.Time]("created_at", "documents"),
+	DueOn:     orm.NewModelField[Document, *time.Time]("due_on", "documents"),
 }
 
-var DocumentFieldsInstance = DocumentFields{
-	Label:     orm.NewField[citext.Text]("label", "documents"),
-	Embedding: orm.NewField[*pgv.Vector]("embedding", "documents"),
-	CreatedAt: orm.NewField[time.Time]("created_at", "documents"),
-	DueOn:     orm.NewField[*time.Time]("due_on", "documents"),
-}
+// Deprecated: use DocumentFields. Removed in the next release.
+var DocumentFieldsInstance = DocumentFields

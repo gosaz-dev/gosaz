@@ -17,11 +17,11 @@ func (a *Admin[T]) writableFields(ctx context.Context, instance *T, isNew bool) 
 
 	writable := make(map[string]bool)
 	if a.config != nil && a.config.GetFields != nil {
-		for _, name := range a.config.GetFields(ctx, instance, isNew) {
+		for _, name := range Paths(a.config.GetFields(ctx, instance, isNew)) {
 			writable[name] = true
 		}
 	} else if a.config != nil && len(a.config.Fields) > 0 {
-		for _, name := range a.config.Fields {
+		for _, name := range Paths(a.config.Fields) {
 			writable[name] = true
 		}
 	} else {
@@ -31,7 +31,7 @@ func (a *Admin[T]) writableFields(ctx context.Context, instance *T, isNew bool) 
 	}
 
 	if a.config != nil {
-		for _, name := range a.config.Exclude {
+		for _, name := range Paths(a.config.Exclude) {
 			delete(writable, name)
 		}
 
@@ -39,7 +39,7 @@ func (a *Admin[T]) writableFields(ctx context.Context, instance *T, isNew bool) 
 		if a.config.GetReadOnlyFields != nil {
 			readOnly = a.config.GetReadOnlyFields(ctx, instance, isNew)
 		}
-		for _, name := range readOnly {
+		for _, name := range Paths(readOnly) {
 			delete(writable, name)
 		}
 	}

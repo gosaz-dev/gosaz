@@ -103,7 +103,7 @@ For a custom user model, start from `useradmin.Config`, extend its list columns 
 
 ```go
 cfg := useradmin.Config[auth.User]()
-cfg.ListDisplay = append(cfg.ListDisplay, orm.NewField[string]("phone", "users"))
+cfg.ListDisplay = append(cfg.ListDisplay, auth.UserFields.Phone)
 if _, err := admin.Register(cfg); err != nil {
 	return err
 }

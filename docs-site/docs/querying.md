@@ -5,7 +5,7 @@ description: Query and mutate Gosaz models with managers, immutable querysets, t
 
 # Querying and writes
 
-Every generated model exposes a package-level `orm.Manager[T]` (for example `catalog.ProductObjects`) and a struct of typed `orm.Field[T]` accessors (`catalog.ProductFieldsInstance`). Managers handle single-record CRUD and spawn `orm.QuerySet[T]` values for filtered reads, projections, aggregates, and set-based writes.
+Every generated model exposes a package-level `orm.Manager[T]` (for example `catalog.ProductObjects`) and a struct of typed `orm.ModelField[M, V]` accessors (`catalog.ProductFields`). Managers handle single-record CRUD and spawn `orm.QuerySet[T]` values for filtered reads, projections, aggregates, and set-based writes.
 
 Managers run on the ORM's default database, which `server.WithDatabase(database)` or `orm.SetDefaultDB(database)` sets at startup. To use another database, take a bound copy with `WithDB(database)` or construct one with `orm.NewManagerWithDB[T](tableName, database)`. A QuerySet picks its connection when you create it (transaction, then bound database, then default), so build querysets after startup wiring and don't keep one across `orm.SetDefaultDB` calls. See [Choosing a database](./models.md#choosing-a-database).
 
@@ -16,7 +16,7 @@ QuerySets are lazy. Calling `Filter`, `Exclude`, `OrderBy`, `Reverse`, `Limit`, 
 Each fluent modifier clones the QuerySet state, so you can branch a base query without mutating it. (`SetDB` is the exception: it mutates the receiver in place.)
 
 ```go
-p := catalog.ProductFieldsInstance
+p := catalog.ProductFields
 activeProducts, err := catalog.ProductObjects.Filter(p.IsActive.Eq(true))
 if err != nil {
 	return err
@@ -59,7 +59,7 @@ When a field name is chosen at runtime, use `orm.F(fieldPath)` (a `FieldRef` wit
 Combine expressions with `orm.And(...)`, `orm.Or(...)`, and `orm.Not(...)`, or build trees incrementally with `orm.NewQ(expr)`:
 
 ```go
-p := catalog.ProductFieldsInstance
+p := catalog.ProductFields
 
 // Functional composition
 expr := orm.And(

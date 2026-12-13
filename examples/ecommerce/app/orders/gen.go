@@ -40,46 +40,47 @@ func (m *Cart) Validate() error {
 // Uses generic orm.Manager[Cart] and orm.BaseQuerySet[Cart]
 var CartObjects = orm.MustNewManager[Cart]("carts")
 
-// CartFields provides type-safe field access for Cart
-type CartFields struct {
-	Id             orm.Field[int64]
-	CustomerId     orm.Field[int64]
-	SessionId      orm.Field[string]
-	GuestEmail     orm.Field[string]
-	Subtotal       orm.Field[float64]
-	DiscountAmount orm.Field[float64]
-	TaxAmount      orm.Field[float64]
-	ShippingAmount orm.Field[float64]
-	Total          orm.Field[float64]
-	CouponId       orm.Field[int64]
-	CouponCode     orm.Field[string]
-	Status         orm.Field[string]
-	IsAbandoned    orm.Field[bool]
-	CreatedAt      orm.Field[time.Time]
-	UpdatedAt      orm.Field[time.Time]
-	LastActivityAt orm.Field[time.Time]
-	ConvertedAt    orm.Field[time.Time]
+// CartFields provides type-safe, model-bound field references for Cart.
+var CartFields = struct {
+	Id             orm.ModelField[Cart, int64]
+	CustomerId     orm.ModelField[Cart, int64]
+	SessionId      orm.ModelField[Cart, string]
+	GuestEmail     orm.ModelField[Cart, string]
+	Subtotal       orm.ModelField[Cart, float64]
+	DiscountAmount orm.ModelField[Cart, float64]
+	TaxAmount      orm.ModelField[Cart, float64]
+	ShippingAmount orm.ModelField[Cart, float64]
+	Total          orm.ModelField[Cart, float64]
+	CouponId       orm.ModelField[Cart, int64]
+	CouponCode     orm.ModelField[Cart, string]
+	Status         orm.ModelField[Cart, string]
+	IsAbandoned    orm.ModelField[Cart, bool]
+	CreatedAt      orm.ModelField[Cart, time.Time]
+	UpdatedAt      orm.ModelField[Cart, time.Time]
+	LastActivityAt orm.ModelField[Cart, time.Time]
+	ConvertedAt    orm.ModelField[Cart, time.Time]
+}{
+	Id:             orm.NewModelField[Cart, int64]("id", "carts"),
+	CustomerId:     orm.NewModelField[Cart, int64]("customer_id", "carts"),
+	SessionId:      orm.NewModelField[Cart, string]("session_id", "carts"),
+	GuestEmail:     orm.NewModelField[Cart, string]("guest_email", "carts"),
+	Subtotal:       orm.NewModelField[Cart, float64]("subtotal", "carts"),
+	DiscountAmount: orm.NewModelField[Cart, float64]("discount_amount", "carts"),
+	TaxAmount:      orm.NewModelField[Cart, float64]("tax_amount", "carts"),
+	ShippingAmount: orm.NewModelField[Cart, float64]("shipping_amount", "carts"),
+	Total:          orm.NewModelField[Cart, float64]("total", "carts"),
+	CouponId:       orm.NewModelField[Cart, int64]("coupon_id", "carts"),
+	CouponCode:     orm.NewModelField[Cart, string]("coupon_code", "carts"),
+	Status:         orm.NewModelField[Cart, string]("status", "carts"),
+	IsAbandoned:    orm.NewModelField[Cart, bool]("is_abandoned", "carts"),
+	CreatedAt:      orm.NewModelField[Cart, time.Time]("created_at", "carts"),
+	UpdatedAt:      orm.NewModelField[Cart, time.Time]("updated_at", "carts"),
+	LastActivityAt: orm.NewModelField[Cart, time.Time]("last_activity_at", "carts"),
+	ConvertedAt:    orm.NewModelField[Cart, time.Time]("converted_at", "carts"),
 }
 
-var CartFieldsInstance = CartFields{
-	Id:             orm.NewField[int64]("id", "carts"),
-	CustomerId:     orm.NewField[int64]("customer_id", "carts"),
-	SessionId:      orm.NewField[string]("session_id", "carts"),
-	GuestEmail:     orm.NewField[string]("guest_email", "carts"),
-	Subtotal:       orm.NewField[float64]("subtotal", "carts"),
-	DiscountAmount: orm.NewField[float64]("discount_amount", "carts"),
-	TaxAmount:      orm.NewField[float64]("tax_amount", "carts"),
-	ShippingAmount: orm.NewField[float64]("shipping_amount", "carts"),
-	Total:          orm.NewField[float64]("total", "carts"),
-	CouponId:       orm.NewField[int64]("coupon_id", "carts"),
-	CouponCode:     orm.NewField[string]("coupon_code", "carts"),
-	Status:         orm.NewField[string]("status", "carts"),
-	IsAbandoned:    orm.NewField[bool]("is_abandoned", "carts"),
-	CreatedAt:      orm.NewField[time.Time]("created_at", "carts"),
-	UpdatedAt:      orm.NewField[time.Time]("updated_at", "carts"),
-	LastActivityAt: orm.NewField[time.Time]("last_activity_at", "carts"),
-	ConvertedAt:    orm.NewField[time.Time]("converted_at", "carts"),
-}
+// Deprecated: use CartFields. Removed in the next release.
+var CartFieldsInstance = CartFields
 
 // CartItemGenerated struct definition
 type CartItemGenerated struct {
@@ -110,40 +111,41 @@ func (m *CartItem) Validate() error {
 // Uses generic orm.Manager[CartItem] and orm.BaseQuerySet[CartItem]
 var CartItemObjects = orm.MustNewManager[CartItem]("cart_items")
 
-// CartItemFields provides type-safe field access for CartItem
-type CartItemFields struct {
-	Id             orm.Field[int64]
-	CartId         orm.Field[int64]
-	ProductId      orm.Field[int64]
-	VariantId      orm.Field[int64]
-	Quantity       orm.Field[int32]
-	UnitPrice      orm.Field[float64]
-	DiscountAmount orm.Field[float64]
-	TaxAmount      orm.Field[float64]
-	Total          orm.Field[float64]
-	ProductName    orm.Field[string]
-	VariantName    orm.Field[string]
-	ImageUrl       orm.Field[string]
-	CreatedAt      orm.Field[time.Time]
-	UpdatedAt      orm.Field[time.Time]
+// CartItemFields provides type-safe, model-bound field references for CartItem.
+var CartItemFields = struct {
+	Id             orm.ModelField[CartItem, int64]
+	CartId         orm.ModelField[CartItem, int64]
+	ProductId      orm.ModelField[CartItem, int64]
+	VariantId      orm.ModelField[CartItem, int64]
+	Quantity       orm.ModelField[CartItem, int32]
+	UnitPrice      orm.ModelField[CartItem, float64]
+	DiscountAmount orm.ModelField[CartItem, float64]
+	TaxAmount      orm.ModelField[CartItem, float64]
+	Total          orm.ModelField[CartItem, float64]
+	ProductName    orm.ModelField[CartItem, string]
+	VariantName    orm.ModelField[CartItem, string]
+	ImageUrl       orm.ModelField[CartItem, string]
+	CreatedAt      orm.ModelField[CartItem, time.Time]
+	UpdatedAt      orm.ModelField[CartItem, time.Time]
+}{
+	Id:             orm.NewModelField[CartItem, int64]("id", "cart_items"),
+	CartId:         orm.NewModelField[CartItem, int64]("cart_id", "cart_items"),
+	ProductId:      orm.NewModelField[CartItem, int64]("product_id", "cart_items"),
+	VariantId:      orm.NewModelField[CartItem, int64]("variant_id", "cart_items"),
+	Quantity:       orm.NewModelField[CartItem, int32]("quantity", "cart_items"),
+	UnitPrice:      orm.NewModelField[CartItem, float64]("unit_price", "cart_items"),
+	DiscountAmount: orm.NewModelField[CartItem, float64]("discount_amount", "cart_items"),
+	TaxAmount:      orm.NewModelField[CartItem, float64]("tax_amount", "cart_items"),
+	Total:          orm.NewModelField[CartItem, float64]("total", "cart_items"),
+	ProductName:    orm.NewModelField[CartItem, string]("product_name", "cart_items"),
+	VariantName:    orm.NewModelField[CartItem, string]("variant_name", "cart_items"),
+	ImageUrl:       orm.NewModelField[CartItem, string]("image_url", "cart_items"),
+	CreatedAt:      orm.NewModelField[CartItem, time.Time]("created_at", "cart_items"),
+	UpdatedAt:      orm.NewModelField[CartItem, time.Time]("updated_at", "cart_items"),
 }
 
-var CartItemFieldsInstance = CartItemFields{
-	Id:             orm.NewField[int64]("id", "cart_items"),
-	CartId:         orm.NewField[int64]("cart_id", "cart_items"),
-	ProductId:      orm.NewField[int64]("product_id", "cart_items"),
-	VariantId:      orm.NewField[int64]("variant_id", "cart_items"),
-	Quantity:       orm.NewField[int32]("quantity", "cart_items"),
-	UnitPrice:      orm.NewField[float64]("unit_price", "cart_items"),
-	DiscountAmount: orm.NewField[float64]("discount_amount", "cart_items"),
-	TaxAmount:      orm.NewField[float64]("tax_amount", "cart_items"),
-	Total:          orm.NewField[float64]("total", "cart_items"),
-	ProductName:    orm.NewField[string]("product_name", "cart_items"),
-	VariantName:    orm.NewField[string]("variant_name", "cart_items"),
-	ImageUrl:       orm.NewField[string]("image_url", "cart_items"),
-	CreatedAt:      orm.NewField[time.Time]("created_at", "cart_items"),
-	UpdatedAt:      orm.NewField[time.Time]("updated_at", "cart_items"),
-}
+// Deprecated: use CartItemFields. Removed in the next release.
+var CartItemFieldsInstance = CartItemFields
 
 // OrderGenerated struct definition
 type OrderGenerated struct {
@@ -217,126 +219,127 @@ func (m *Order) Validate() error {
 // Uses generic orm.Manager[Order] and orm.BaseQuerySet[Order]
 var OrderObjects = orm.MustNewManager[Order]("orders")
 
-// OrderFields provides type-safe field access for Order
-type OrderFields struct {
-	Id                   orm.Field[int64]
-	OrderNumber          orm.Field[string]
-	CustomerId           orm.Field[int64]
-	CustomerEmail        orm.Field[string]
-	CustomerFirstName    orm.Field[string]
-	CustomerLastName     orm.Field[string]
-	CustomerPhone        orm.Field[string]
-	Subtotal             orm.Field[float64]
-	DiscountAmount       orm.Field[float64]
-	TaxAmount            orm.Field[float64]
-	ShippingAmount       orm.Field[float64]
-	Total                orm.Field[float64]
-	CouponId             orm.Field[int64]
-	CouponCode           orm.Field[string]
-	CouponDiscount       orm.Field[float64]
-	Status               orm.Field[string]
-	PaymentStatus        orm.Field[string]
-	FulfillmentStatus    orm.Field[string]
-	ShippingAddressId    orm.Field[int64]
-	BillingAddressId     orm.Field[int64]
-	ShippingFirstName    orm.Field[string]
-	ShippingLastName     orm.Field[string]
-	ShippingCompany      orm.Field[string]
-	ShippingAddressLine1 orm.Field[string]
-	ShippingAddressLine2 orm.Field[string]
-	ShippingCity         orm.Field[string]
-	ShippingState        orm.Field[string]
-	ShippingPostalCode   orm.Field[string]
-	ShippingCountryCode  orm.Field[string]
-	ShippingCountryName  orm.Field[string]
-	ShippingPhone        orm.Field[string]
-	BillingFirstName     orm.Field[string]
-	BillingLastName      orm.Field[string]
-	BillingCompany       orm.Field[string]
-	BillingAddressLine1  orm.Field[string]
-	BillingAddressLine2  orm.Field[string]
-	BillingCity          orm.Field[string]
-	BillingState         orm.Field[string]
-	BillingPostalCode    orm.Field[string]
-	BillingCountryCode   orm.Field[string]
-	BillingCountryName   orm.Field[string]
-	PaymentMethod        orm.Field[string]
-	PaymentTransactionId orm.Field[string]
-	ShippingMethod       orm.Field[string]
-	TrackingNumber       orm.Field[string]
-	Carrier              orm.Field[string]
-	CustomerNotes        orm.Field[string]
-	AdminNotes           orm.Field[string]
-	IpAddress            orm.Field[string]
-	UserAgent            orm.Field[string]
-	CreatedAt            orm.Field[time.Time]
-	UpdatedAt            orm.Field[time.Time]
-	PaidAt               orm.Field[time.Time]
-	ShippedAt            orm.Field[time.Time]
-	DeliveredAt          orm.Field[time.Time]
-	CancelledAt          orm.Field[time.Time]
-	ExpiresAt            orm.Field[time.Time]
+// OrderFields provides type-safe, model-bound field references for Order.
+var OrderFields = struct {
+	Id                   orm.ModelField[Order, int64]
+	OrderNumber          orm.ModelField[Order, string]
+	CustomerId           orm.ModelField[Order, int64]
+	CustomerEmail        orm.ModelField[Order, string]
+	CustomerFirstName    orm.ModelField[Order, string]
+	CustomerLastName     orm.ModelField[Order, string]
+	CustomerPhone        orm.ModelField[Order, string]
+	Subtotal             orm.ModelField[Order, float64]
+	DiscountAmount       orm.ModelField[Order, float64]
+	TaxAmount            orm.ModelField[Order, float64]
+	ShippingAmount       orm.ModelField[Order, float64]
+	Total                orm.ModelField[Order, float64]
+	CouponId             orm.ModelField[Order, int64]
+	CouponCode           orm.ModelField[Order, string]
+	CouponDiscount       orm.ModelField[Order, float64]
+	Status               orm.ModelField[Order, string]
+	PaymentStatus        orm.ModelField[Order, string]
+	FulfillmentStatus    orm.ModelField[Order, string]
+	ShippingAddressId    orm.ModelField[Order, int64]
+	BillingAddressId     orm.ModelField[Order, int64]
+	ShippingFirstName    orm.ModelField[Order, string]
+	ShippingLastName     orm.ModelField[Order, string]
+	ShippingCompany      orm.ModelField[Order, string]
+	ShippingAddressLine1 orm.ModelField[Order, string]
+	ShippingAddressLine2 orm.ModelField[Order, string]
+	ShippingCity         orm.ModelField[Order, string]
+	ShippingState        orm.ModelField[Order, string]
+	ShippingPostalCode   orm.ModelField[Order, string]
+	ShippingCountryCode  orm.ModelField[Order, string]
+	ShippingCountryName  orm.ModelField[Order, string]
+	ShippingPhone        orm.ModelField[Order, string]
+	BillingFirstName     orm.ModelField[Order, string]
+	BillingLastName      orm.ModelField[Order, string]
+	BillingCompany       orm.ModelField[Order, string]
+	BillingAddressLine1  orm.ModelField[Order, string]
+	BillingAddressLine2  orm.ModelField[Order, string]
+	BillingCity          orm.ModelField[Order, string]
+	BillingState         orm.ModelField[Order, string]
+	BillingPostalCode    orm.ModelField[Order, string]
+	BillingCountryCode   orm.ModelField[Order, string]
+	BillingCountryName   orm.ModelField[Order, string]
+	PaymentMethod        orm.ModelField[Order, string]
+	PaymentTransactionId orm.ModelField[Order, string]
+	ShippingMethod       orm.ModelField[Order, string]
+	TrackingNumber       orm.ModelField[Order, string]
+	Carrier              orm.ModelField[Order, string]
+	CustomerNotes        orm.ModelField[Order, string]
+	AdminNotes           orm.ModelField[Order, string]
+	IpAddress            orm.ModelField[Order, string]
+	UserAgent            orm.ModelField[Order, string]
+	CreatedAt            orm.ModelField[Order, time.Time]
+	UpdatedAt            orm.ModelField[Order, time.Time]
+	PaidAt               orm.ModelField[Order, time.Time]
+	ShippedAt            orm.ModelField[Order, time.Time]
+	DeliveredAt          orm.ModelField[Order, time.Time]
+	CancelledAt          orm.ModelField[Order, time.Time]
+	ExpiresAt            orm.ModelField[Order, time.Time]
+}{
+	Id:                   orm.NewModelField[Order, int64]("id", "orders"),
+	OrderNumber:          orm.NewModelField[Order, string]("order_number", "orders"),
+	CustomerId:           orm.NewModelField[Order, int64]("customer_id", "orders"),
+	CustomerEmail:        orm.NewModelField[Order, string]("customer_email", "orders"),
+	CustomerFirstName:    orm.NewModelField[Order, string]("customer_first_name", "orders"),
+	CustomerLastName:     orm.NewModelField[Order, string]("customer_last_name", "orders"),
+	CustomerPhone:        orm.NewModelField[Order, string]("customer_phone", "orders"),
+	Subtotal:             orm.NewModelField[Order, float64]("subtotal", "orders"),
+	DiscountAmount:       orm.NewModelField[Order, float64]("discount_amount", "orders"),
+	TaxAmount:            orm.NewModelField[Order, float64]("tax_amount", "orders"),
+	ShippingAmount:       orm.NewModelField[Order, float64]("shipping_amount", "orders"),
+	Total:                orm.NewModelField[Order, float64]("total", "orders"),
+	CouponId:             orm.NewModelField[Order, int64]("coupon_id", "orders"),
+	CouponCode:           orm.NewModelField[Order, string]("coupon_code", "orders"),
+	CouponDiscount:       orm.NewModelField[Order, float64]("coupon_discount", "orders"),
+	Status:               orm.NewModelField[Order, string]("status", "orders"),
+	PaymentStatus:        orm.NewModelField[Order, string]("payment_status", "orders"),
+	FulfillmentStatus:    orm.NewModelField[Order, string]("fulfillment_status", "orders"),
+	ShippingAddressId:    orm.NewModelField[Order, int64]("shipping_address_id", "orders"),
+	BillingAddressId:     orm.NewModelField[Order, int64]("billing_address_id", "orders"),
+	ShippingFirstName:    orm.NewModelField[Order, string]("shipping_first_name", "orders"),
+	ShippingLastName:     orm.NewModelField[Order, string]("shipping_last_name", "orders"),
+	ShippingCompany:      orm.NewModelField[Order, string]("shipping_company", "orders"),
+	ShippingAddressLine1: orm.NewModelField[Order, string]("shipping_address_line1", "orders"),
+	ShippingAddressLine2: orm.NewModelField[Order, string]("shipping_address_line2", "orders"),
+	ShippingCity:         orm.NewModelField[Order, string]("shipping_city", "orders"),
+	ShippingState:        orm.NewModelField[Order, string]("shipping_state", "orders"),
+	ShippingPostalCode:   orm.NewModelField[Order, string]("shipping_postal_code", "orders"),
+	ShippingCountryCode:  orm.NewModelField[Order, string]("shipping_country_code", "orders"),
+	ShippingCountryName:  orm.NewModelField[Order, string]("shipping_country_name", "orders"),
+	ShippingPhone:        orm.NewModelField[Order, string]("shipping_phone", "orders"),
+	BillingFirstName:     orm.NewModelField[Order, string]("billing_first_name", "orders"),
+	BillingLastName:      orm.NewModelField[Order, string]("billing_last_name", "orders"),
+	BillingCompany:       orm.NewModelField[Order, string]("billing_company", "orders"),
+	BillingAddressLine1:  orm.NewModelField[Order, string]("billing_address_line1", "orders"),
+	BillingAddressLine2:  orm.NewModelField[Order, string]("billing_address_line2", "orders"),
+	BillingCity:          orm.NewModelField[Order, string]("billing_city", "orders"),
+	BillingState:         orm.NewModelField[Order, string]("billing_state", "orders"),
+	BillingPostalCode:    orm.NewModelField[Order, string]("billing_postal_code", "orders"),
+	BillingCountryCode:   orm.NewModelField[Order, string]("billing_country_code", "orders"),
+	BillingCountryName:   orm.NewModelField[Order, string]("billing_country_name", "orders"),
+	PaymentMethod:        orm.NewModelField[Order, string]("payment_method", "orders"),
+	PaymentTransactionId: orm.NewModelField[Order, string]("payment_transaction_id", "orders"),
+	ShippingMethod:       orm.NewModelField[Order, string]("shipping_method", "orders"),
+	TrackingNumber:       orm.NewModelField[Order, string]("tracking_number", "orders"),
+	Carrier:              orm.NewModelField[Order, string]("carrier", "orders"),
+	CustomerNotes:        orm.NewModelField[Order, string]("customer_notes", "orders"),
+	AdminNotes:           orm.NewModelField[Order, string]("admin_notes", "orders"),
+	IpAddress:            orm.NewModelField[Order, string]("ip_address", "orders"),
+	UserAgent:            orm.NewModelField[Order, string]("user_agent", "orders"),
+	CreatedAt:            orm.NewModelField[Order, time.Time]("created_at", "orders"),
+	UpdatedAt:            orm.NewModelField[Order, time.Time]("updated_at", "orders"),
+	PaidAt:               orm.NewModelField[Order, time.Time]("paid_at", "orders"),
+	ShippedAt:            orm.NewModelField[Order, time.Time]("shipped_at", "orders"),
+	DeliveredAt:          orm.NewModelField[Order, time.Time]("delivered_at", "orders"),
+	CancelledAt:          orm.NewModelField[Order, time.Time]("cancelled_at", "orders"),
+	ExpiresAt:            orm.NewModelField[Order, time.Time]("expires_at", "orders"),
 }
 
-var OrderFieldsInstance = OrderFields{
-	Id:                   orm.NewField[int64]("id", "orders"),
-	OrderNumber:          orm.NewField[string]("order_number", "orders"),
-	CustomerId:           orm.NewField[int64]("customer_id", "orders"),
-	CustomerEmail:        orm.NewField[string]("customer_email", "orders"),
-	CustomerFirstName:    orm.NewField[string]("customer_first_name", "orders"),
-	CustomerLastName:     orm.NewField[string]("customer_last_name", "orders"),
-	CustomerPhone:        orm.NewField[string]("customer_phone", "orders"),
-	Subtotal:             orm.NewField[float64]("subtotal", "orders"),
-	DiscountAmount:       orm.NewField[float64]("discount_amount", "orders"),
-	TaxAmount:            orm.NewField[float64]("tax_amount", "orders"),
-	ShippingAmount:       orm.NewField[float64]("shipping_amount", "orders"),
-	Total:                orm.NewField[float64]("total", "orders"),
-	CouponId:             orm.NewField[int64]("coupon_id", "orders"),
-	CouponCode:           orm.NewField[string]("coupon_code", "orders"),
-	CouponDiscount:       orm.NewField[float64]("coupon_discount", "orders"),
-	Status:               orm.NewField[string]("status", "orders"),
-	PaymentStatus:        orm.NewField[string]("payment_status", "orders"),
-	FulfillmentStatus:    orm.NewField[string]("fulfillment_status", "orders"),
-	ShippingAddressId:    orm.NewField[int64]("shipping_address_id", "orders"),
-	BillingAddressId:     orm.NewField[int64]("billing_address_id", "orders"),
-	ShippingFirstName:    orm.NewField[string]("shipping_first_name", "orders"),
-	ShippingLastName:     orm.NewField[string]("shipping_last_name", "orders"),
-	ShippingCompany:      orm.NewField[string]("shipping_company", "orders"),
-	ShippingAddressLine1: orm.NewField[string]("shipping_address_line1", "orders"),
-	ShippingAddressLine2: orm.NewField[string]("shipping_address_line2", "orders"),
-	ShippingCity:         orm.NewField[string]("shipping_city", "orders"),
-	ShippingState:        orm.NewField[string]("shipping_state", "orders"),
-	ShippingPostalCode:   orm.NewField[string]("shipping_postal_code", "orders"),
-	ShippingCountryCode:  orm.NewField[string]("shipping_country_code", "orders"),
-	ShippingCountryName:  orm.NewField[string]("shipping_country_name", "orders"),
-	ShippingPhone:        orm.NewField[string]("shipping_phone", "orders"),
-	BillingFirstName:     orm.NewField[string]("billing_first_name", "orders"),
-	BillingLastName:      orm.NewField[string]("billing_last_name", "orders"),
-	BillingCompany:       orm.NewField[string]("billing_company", "orders"),
-	BillingAddressLine1:  orm.NewField[string]("billing_address_line1", "orders"),
-	BillingAddressLine2:  orm.NewField[string]("billing_address_line2", "orders"),
-	BillingCity:          orm.NewField[string]("billing_city", "orders"),
-	BillingState:         orm.NewField[string]("billing_state", "orders"),
-	BillingPostalCode:    orm.NewField[string]("billing_postal_code", "orders"),
-	BillingCountryCode:   orm.NewField[string]("billing_country_code", "orders"),
-	BillingCountryName:   orm.NewField[string]("billing_country_name", "orders"),
-	PaymentMethod:        orm.NewField[string]("payment_method", "orders"),
-	PaymentTransactionId: orm.NewField[string]("payment_transaction_id", "orders"),
-	ShippingMethod:       orm.NewField[string]("shipping_method", "orders"),
-	TrackingNumber:       orm.NewField[string]("tracking_number", "orders"),
-	Carrier:              orm.NewField[string]("carrier", "orders"),
-	CustomerNotes:        orm.NewField[string]("customer_notes", "orders"),
-	AdminNotes:           orm.NewField[string]("admin_notes", "orders"),
-	IpAddress:            orm.NewField[string]("ip_address", "orders"),
-	UserAgent:            orm.NewField[string]("user_agent", "orders"),
-	CreatedAt:            orm.NewField[time.Time]("created_at", "orders"),
-	UpdatedAt:            orm.NewField[time.Time]("updated_at", "orders"),
-	PaidAt:               orm.NewField[time.Time]("paid_at", "orders"),
-	ShippedAt:            orm.NewField[time.Time]("shipped_at", "orders"),
-	DeliveredAt:          orm.NewField[time.Time]("delivered_at", "orders"),
-	CancelledAt:          orm.NewField[time.Time]("cancelled_at", "orders"),
-	ExpiresAt:            orm.NewField[time.Time]("expires_at", "orders"),
-}
+// Deprecated: use OrderFields. Removed in the next release.
+var OrderFieldsInstance = OrderFields
 
 // OrderItemGenerated struct definition
 type OrderItemGenerated struct {
@@ -373,52 +376,53 @@ func (m *OrderItem) Validate() error {
 // Uses generic orm.Manager[OrderItem] and orm.BaseQuerySet[OrderItem]
 var OrderItemObjects = orm.MustNewManager[OrderItem]("order_items")
 
-// OrderItemFields provides type-safe field access for OrderItem
-type OrderItemFields struct {
-	Id                orm.Field[int64]
-	OrderId           orm.Field[int64]
-	ProductId         orm.Field[int64]
-	VariantId         orm.Field[int64]
-	ProductName       orm.Field[string]
-	ProductSku        orm.Field[string]
-	VariantName       orm.Field[string]
-	VariantSku        orm.Field[string]
-	ImageUrl          orm.Field[string]
-	Quantity          orm.Field[int32]
-	UnitPrice         orm.Field[float64]
-	DiscountAmount    orm.Field[float64]
-	TaxAmount         orm.Field[float64]
-	Total             orm.Field[float64]
-	QuantityFulfilled orm.Field[int32]
-	QuantityRefunded  orm.Field[int32]
-	FulfillmentStatus orm.Field[string]
-	Weight            orm.Field[float64]
-	CreatedAt         orm.Field[time.Time]
-	UpdatedAt         orm.Field[time.Time]
+// OrderItemFields provides type-safe, model-bound field references for OrderItem.
+var OrderItemFields = struct {
+	Id                orm.ModelField[OrderItem, int64]
+	OrderId           orm.ModelField[OrderItem, int64]
+	ProductId         orm.ModelField[OrderItem, int64]
+	VariantId         orm.ModelField[OrderItem, int64]
+	ProductName       orm.ModelField[OrderItem, string]
+	ProductSku        orm.ModelField[OrderItem, string]
+	VariantName       orm.ModelField[OrderItem, string]
+	VariantSku        orm.ModelField[OrderItem, string]
+	ImageUrl          orm.ModelField[OrderItem, string]
+	Quantity          orm.ModelField[OrderItem, int32]
+	UnitPrice         orm.ModelField[OrderItem, float64]
+	DiscountAmount    orm.ModelField[OrderItem, float64]
+	TaxAmount         orm.ModelField[OrderItem, float64]
+	Total             orm.ModelField[OrderItem, float64]
+	QuantityFulfilled orm.ModelField[OrderItem, int32]
+	QuantityRefunded  orm.ModelField[OrderItem, int32]
+	FulfillmentStatus orm.ModelField[OrderItem, string]
+	Weight            orm.ModelField[OrderItem, float64]
+	CreatedAt         orm.ModelField[OrderItem, time.Time]
+	UpdatedAt         orm.ModelField[OrderItem, time.Time]
+}{
+	Id:                orm.NewModelField[OrderItem, int64]("id", "order_items"),
+	OrderId:           orm.NewModelField[OrderItem, int64]("order_id", "order_items"),
+	ProductId:         orm.NewModelField[OrderItem, int64]("product_id", "order_items"),
+	VariantId:         orm.NewModelField[OrderItem, int64]("variant_id", "order_items"),
+	ProductName:       orm.NewModelField[OrderItem, string]("product_name", "order_items"),
+	ProductSku:        orm.NewModelField[OrderItem, string]("product_sku", "order_items"),
+	VariantName:       orm.NewModelField[OrderItem, string]("variant_name", "order_items"),
+	VariantSku:        orm.NewModelField[OrderItem, string]("variant_sku", "order_items"),
+	ImageUrl:          orm.NewModelField[OrderItem, string]("image_url", "order_items"),
+	Quantity:          orm.NewModelField[OrderItem, int32]("quantity", "order_items"),
+	UnitPrice:         orm.NewModelField[OrderItem, float64]("unit_price", "order_items"),
+	DiscountAmount:    orm.NewModelField[OrderItem, float64]("discount_amount", "order_items"),
+	TaxAmount:         orm.NewModelField[OrderItem, float64]("tax_amount", "order_items"),
+	Total:             orm.NewModelField[OrderItem, float64]("total", "order_items"),
+	QuantityFulfilled: orm.NewModelField[OrderItem, int32]("quantity_fulfilled", "order_items"),
+	QuantityRefunded:  orm.NewModelField[OrderItem, int32]("quantity_refunded", "order_items"),
+	FulfillmentStatus: orm.NewModelField[OrderItem, string]("fulfillment_status", "order_items"),
+	Weight:            orm.NewModelField[OrderItem, float64]("weight", "order_items"),
+	CreatedAt:         orm.NewModelField[OrderItem, time.Time]("created_at", "order_items"),
+	UpdatedAt:         orm.NewModelField[OrderItem, time.Time]("updated_at", "order_items"),
 }
 
-var OrderItemFieldsInstance = OrderItemFields{
-	Id:                orm.NewField[int64]("id", "order_items"),
-	OrderId:           orm.NewField[int64]("order_id", "order_items"),
-	ProductId:         orm.NewField[int64]("product_id", "order_items"),
-	VariantId:         orm.NewField[int64]("variant_id", "order_items"),
-	ProductName:       orm.NewField[string]("product_name", "order_items"),
-	ProductSku:        orm.NewField[string]("product_sku", "order_items"),
-	VariantName:       orm.NewField[string]("variant_name", "order_items"),
-	VariantSku:        orm.NewField[string]("variant_sku", "order_items"),
-	ImageUrl:          orm.NewField[string]("image_url", "order_items"),
-	Quantity:          orm.NewField[int32]("quantity", "order_items"),
-	UnitPrice:         orm.NewField[float64]("unit_price", "order_items"),
-	DiscountAmount:    orm.NewField[float64]("discount_amount", "order_items"),
-	TaxAmount:         orm.NewField[float64]("tax_amount", "order_items"),
-	Total:             orm.NewField[float64]("total", "order_items"),
-	QuantityFulfilled: orm.NewField[int32]("quantity_fulfilled", "order_items"),
-	QuantityRefunded:  orm.NewField[int32]("quantity_refunded", "order_items"),
-	FulfillmentStatus: orm.NewField[string]("fulfillment_status", "order_items"),
-	Weight:            orm.NewField[float64]("weight", "order_items"),
-	CreatedAt:         orm.NewField[time.Time]("created_at", "order_items"),
-	UpdatedAt:         orm.NewField[time.Time]("updated_at", "order_items"),
-}
+// Deprecated: use OrderItemFields. Removed in the next release.
+var OrderItemFieldsInstance = OrderItemFields
 
 // PaymentGenerated struct definition
 type PaymentGenerated struct {
@@ -452,46 +456,47 @@ func (m *Payment) Validate() error {
 // Uses generic orm.Manager[Payment] and orm.BaseQuerySet[Payment]
 var PaymentObjects = orm.MustNewManager[Payment]("payments")
 
-// PaymentFields provides type-safe field access for Payment
-type PaymentFields struct {
-	Id              orm.Field[int64]
-	OrderId         orm.Field[int64]
-	TransactionId   orm.Field[string]
-	Amount          orm.Field[float64]
-	Currency        orm.Field[string]
-	PaymentMethod   orm.Field[string]
-	PaymentGateway  orm.Field[string]
-	CardLast4       orm.Field[string]
-	CardBrand       orm.Field[string]
-	Status          orm.Field[string]
-	GatewayResponse orm.Field[string]
-	FailureReason   orm.Field[string]
-	CreatedAt       orm.Field[time.Time]
-	UpdatedAt       orm.Field[time.Time]
-	CompletedAt     orm.Field[time.Time]
-	FailedAt        orm.Field[time.Time]
-	RefundedAt      orm.Field[time.Time]
+// PaymentFields provides type-safe, model-bound field references for Payment.
+var PaymentFields = struct {
+	Id              orm.ModelField[Payment, int64]
+	OrderId         orm.ModelField[Payment, int64]
+	TransactionId   orm.ModelField[Payment, string]
+	Amount          orm.ModelField[Payment, float64]
+	Currency        orm.ModelField[Payment, string]
+	PaymentMethod   orm.ModelField[Payment, string]
+	PaymentGateway  orm.ModelField[Payment, string]
+	CardLast4       orm.ModelField[Payment, string]
+	CardBrand       orm.ModelField[Payment, string]
+	Status          orm.ModelField[Payment, string]
+	GatewayResponse orm.ModelField[Payment, string]
+	FailureReason   orm.ModelField[Payment, string]
+	CreatedAt       orm.ModelField[Payment, time.Time]
+	UpdatedAt       orm.ModelField[Payment, time.Time]
+	CompletedAt     orm.ModelField[Payment, time.Time]
+	FailedAt        orm.ModelField[Payment, time.Time]
+	RefundedAt      orm.ModelField[Payment, time.Time]
+}{
+	Id:              orm.NewModelField[Payment, int64]("id", "payments"),
+	OrderId:         orm.NewModelField[Payment, int64]("order_id", "payments"),
+	TransactionId:   orm.NewModelField[Payment, string]("transaction_id", "payments"),
+	Amount:          orm.NewModelField[Payment, float64]("amount", "payments"),
+	Currency:        orm.NewModelField[Payment, string]("currency", "payments"),
+	PaymentMethod:   orm.NewModelField[Payment, string]("payment_method", "payments"),
+	PaymentGateway:  orm.NewModelField[Payment, string]("payment_gateway", "payments"),
+	CardLast4:       orm.NewModelField[Payment, string]("card_last4", "payments"),
+	CardBrand:       orm.NewModelField[Payment, string]("card_brand", "payments"),
+	Status:          orm.NewModelField[Payment, string]("status", "payments"),
+	GatewayResponse: orm.NewModelField[Payment, string]("gateway_response", "payments"),
+	FailureReason:   orm.NewModelField[Payment, string]("failure_reason", "payments"),
+	CreatedAt:       orm.NewModelField[Payment, time.Time]("created_at", "payments"),
+	UpdatedAt:       orm.NewModelField[Payment, time.Time]("updated_at", "payments"),
+	CompletedAt:     orm.NewModelField[Payment, time.Time]("completed_at", "payments"),
+	FailedAt:        orm.NewModelField[Payment, time.Time]("failed_at", "payments"),
+	RefundedAt:      orm.NewModelField[Payment, time.Time]("refunded_at", "payments"),
 }
 
-var PaymentFieldsInstance = PaymentFields{
-	Id:              orm.NewField[int64]("id", "payments"),
-	OrderId:         orm.NewField[int64]("order_id", "payments"),
-	TransactionId:   orm.NewField[string]("transaction_id", "payments"),
-	Amount:          orm.NewField[float64]("amount", "payments"),
-	Currency:        orm.NewField[string]("currency", "payments"),
-	PaymentMethod:   orm.NewField[string]("payment_method", "payments"),
-	PaymentGateway:  orm.NewField[string]("payment_gateway", "payments"),
-	CardLast4:       orm.NewField[string]("card_last4", "payments"),
-	CardBrand:       orm.NewField[string]("card_brand", "payments"),
-	Status:          orm.NewField[string]("status", "payments"),
-	GatewayResponse: orm.NewField[string]("gateway_response", "payments"),
-	FailureReason:   orm.NewField[string]("failure_reason", "payments"),
-	CreatedAt:       orm.NewField[time.Time]("created_at", "payments"),
-	UpdatedAt:       orm.NewField[time.Time]("updated_at", "payments"),
-	CompletedAt:     orm.NewField[time.Time]("completed_at", "payments"),
-	FailedAt:        orm.NewField[time.Time]("failed_at", "payments"),
-	RefundedAt:      orm.NewField[time.Time]("refunded_at", "payments"),
-}
+// Deprecated: use PaymentFields. Removed in the next release.
+var PaymentFieldsInstance = PaymentFields
 
 // ShipmentGenerated struct definition
 type ShipmentGenerated struct {
@@ -532,57 +537,58 @@ func (m *Shipment) Validate() error {
 // Uses generic orm.Manager[Shipment] and orm.BaseQuerySet[Shipment]
 var ShipmentObjects = orm.MustNewManager[Shipment]("shipments")
 
-// ShipmentFields provides type-safe field access for Shipment
-type ShipmentFields struct {
-	Id                  orm.Field[int64]
-	OrderId             orm.Field[int64]
-	TrackingNumber      orm.Field[string]
-	Carrier             orm.Field[string]
-	ServiceLevel        orm.Field[string]
-	RecipientName       orm.Field[string]
-	AddressLine1        orm.Field[string]
-	AddressLine2        orm.Field[string]
-	City                orm.Field[string]
-	State               orm.Field[string]
-	PostalCode          orm.Field[string]
-	CountryCode         orm.Field[string]
-	CountryName         orm.Field[string]
-	Phone               orm.Field[string]
-	Weight              orm.Field[float64]
-	ShippingCost        orm.Field[float64]
-	Status              orm.Field[string]
-	TrackingEvents      orm.Field[string]
-	Notes               orm.Field[string]
-	CreatedAt           orm.Field[time.Time]
-	UpdatedAt           orm.Field[time.Time]
-	ShippedAt           orm.Field[time.Time]
-	EstimatedDeliveryAt orm.Field[time.Time]
-	DeliveredAt         orm.Field[time.Time]
+// ShipmentFields provides type-safe, model-bound field references for Shipment.
+var ShipmentFields = struct {
+	Id                  orm.ModelField[Shipment, int64]
+	OrderId             orm.ModelField[Shipment, int64]
+	TrackingNumber      orm.ModelField[Shipment, string]
+	Carrier             orm.ModelField[Shipment, string]
+	ServiceLevel        orm.ModelField[Shipment, string]
+	RecipientName       orm.ModelField[Shipment, string]
+	AddressLine1        orm.ModelField[Shipment, string]
+	AddressLine2        orm.ModelField[Shipment, string]
+	City                orm.ModelField[Shipment, string]
+	State               orm.ModelField[Shipment, string]
+	PostalCode          orm.ModelField[Shipment, string]
+	CountryCode         orm.ModelField[Shipment, string]
+	CountryName         orm.ModelField[Shipment, string]
+	Phone               orm.ModelField[Shipment, string]
+	Weight              orm.ModelField[Shipment, float64]
+	ShippingCost        orm.ModelField[Shipment, float64]
+	Status              orm.ModelField[Shipment, string]
+	TrackingEvents      orm.ModelField[Shipment, string]
+	Notes               orm.ModelField[Shipment, string]
+	CreatedAt           orm.ModelField[Shipment, time.Time]
+	UpdatedAt           orm.ModelField[Shipment, time.Time]
+	ShippedAt           orm.ModelField[Shipment, time.Time]
+	EstimatedDeliveryAt orm.ModelField[Shipment, time.Time]
+	DeliveredAt         orm.ModelField[Shipment, time.Time]
+}{
+	Id:                  orm.NewModelField[Shipment, int64]("id", "shipments"),
+	OrderId:             orm.NewModelField[Shipment, int64]("order_id", "shipments"),
+	TrackingNumber:      orm.NewModelField[Shipment, string]("tracking_number", "shipments"),
+	Carrier:             orm.NewModelField[Shipment, string]("carrier", "shipments"),
+	ServiceLevel:        orm.NewModelField[Shipment, string]("service_level", "shipments"),
+	RecipientName:       orm.NewModelField[Shipment, string]("recipient_name", "shipments"),
+	AddressLine1:        orm.NewModelField[Shipment, string]("address_line1", "shipments"),
+	AddressLine2:        orm.NewModelField[Shipment, string]("address_line2", "shipments"),
+	City:                orm.NewModelField[Shipment, string]("city", "shipments"),
+	State:               orm.NewModelField[Shipment, string]("state", "shipments"),
+	PostalCode:          orm.NewModelField[Shipment, string]("postal_code", "shipments"),
+	CountryCode:         orm.NewModelField[Shipment, string]("country_code", "shipments"),
+	CountryName:         orm.NewModelField[Shipment, string]("country_name", "shipments"),
+	Phone:               orm.NewModelField[Shipment, string]("phone", "shipments"),
+	Weight:              orm.NewModelField[Shipment, float64]("weight", "shipments"),
+	ShippingCost:        orm.NewModelField[Shipment, float64]("shipping_cost", "shipments"),
+	Status:              orm.NewModelField[Shipment, string]("status", "shipments"),
+	TrackingEvents:      orm.NewModelField[Shipment, string]("tracking_events", "shipments"),
+	Notes:               orm.NewModelField[Shipment, string]("notes", "shipments"),
+	CreatedAt:           orm.NewModelField[Shipment, time.Time]("created_at", "shipments"),
+	UpdatedAt:           orm.NewModelField[Shipment, time.Time]("updated_at", "shipments"),
+	ShippedAt:           orm.NewModelField[Shipment, time.Time]("shipped_at", "shipments"),
+	EstimatedDeliveryAt: orm.NewModelField[Shipment, time.Time]("estimated_delivery_at", "shipments"),
+	DeliveredAt:         orm.NewModelField[Shipment, time.Time]("delivered_at", "shipments"),
 }
 
-var ShipmentFieldsInstance = ShipmentFields{
-	Id:                  orm.NewField[int64]("id", "shipments"),
-	OrderId:             orm.NewField[int64]("order_id", "shipments"),
-	TrackingNumber:      orm.NewField[string]("tracking_number", "shipments"),
-	Carrier:             orm.NewField[string]("carrier", "shipments"),
-	ServiceLevel:        orm.NewField[string]("service_level", "shipments"),
-	RecipientName:       orm.NewField[string]("recipient_name", "shipments"),
-	AddressLine1:        orm.NewField[string]("address_line1", "shipments"),
-	AddressLine2:        orm.NewField[string]("address_line2", "shipments"),
-	City:                orm.NewField[string]("city", "shipments"),
-	State:               orm.NewField[string]("state", "shipments"),
-	PostalCode:          orm.NewField[string]("postal_code", "shipments"),
-	CountryCode:         orm.NewField[string]("country_code", "shipments"),
-	CountryName:         orm.NewField[string]("country_name", "shipments"),
-	Phone:               orm.NewField[string]("phone", "shipments"),
-	Weight:              orm.NewField[float64]("weight", "shipments"),
-	ShippingCost:        orm.NewField[float64]("shipping_cost", "shipments"),
-	Status:              orm.NewField[string]("status", "shipments"),
-	TrackingEvents:      orm.NewField[string]("tracking_events", "shipments"),
-	Notes:               orm.NewField[string]("notes", "shipments"),
-	CreatedAt:           orm.NewField[time.Time]("created_at", "shipments"),
-	UpdatedAt:           orm.NewField[time.Time]("updated_at", "shipments"),
-	ShippedAt:           orm.NewField[time.Time]("shipped_at", "shipments"),
-	EstimatedDeliveryAt: orm.NewField[time.Time]("estimated_delivery_at", "shipments"),
-	DeliveredAt:         orm.NewField[time.Time]("delivered_at", "shipments"),
-}
+// Deprecated: use ShipmentFields. Removed in the next release.
+var ShipmentFieldsInstance = ShipmentFields

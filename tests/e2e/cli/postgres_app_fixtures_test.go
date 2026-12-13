@@ -126,7 +126,7 @@ func Register(router *server.Router, database *db.DB) {
 }
 
 func memberForToken(token string) (interface{}, error) {
-	qs, err := MemberObjects.Filter(MemberFieldsInstance.ApiToken.Eq(token))
+	qs, err := MemberObjects.Filter(MemberFields.ApiToken.Eq(token))
 	if err != nil {
 		return nil, err
 	}

@@ -133,7 +133,7 @@ func (a *Admin[T]) ConfigInterface() interface{} {
 func (a *Admin[T]) OperationOnlyFields() []string {
 	var fields []string
 	if a != nil && a.config != nil && len(a.config.OperationOnlyFields) > 0 {
-		fields = append(fields, a.config.OperationOnlyFields...)
+		fields = append(fields, Paths(a.config.OperationOnlyFields)...)
 	}
 	var zero T
 	fields = append(fields, schema.OperationOnlyFieldNames(zero)...)

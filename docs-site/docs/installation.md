@@ -9,7 +9,7 @@ Install the `saz` CLI and set up a database before creating a Gosaz project. Gos
 
 ## Prerequisites
 
-- Go `1.26.11` or newer ([go.dev/dl](https://go.dev/dl/)). CI tests Go `1.26.11` and `1.27.4`.
+- Go `1.26.11` or newer ([go.dev/dl](https://go.dev/dl/)). CI tests Go `1.26.11` and `1.27.5`.
 - PostgreSQL 15 for the primary database path (Supported; PostgreSQL 16 is Partially tested; see [Support contract](./status.md)).
 - A C compiler (`gcc` or `clang`) with cgo enabled if you use SQLite (`github.com/mattn/go-sqlite3`).
 
