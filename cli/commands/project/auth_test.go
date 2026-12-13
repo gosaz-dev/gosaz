@@ -19,50 +19,118 @@ import (
 	"github.com/gosaz-dev/gosaz/api/authentication"
 	"github.com/gosaz-dev/gosaz/api/permissions"
 	"github.com/gosaz-dev/gosaz/cli/core"
+	"github.com/gosaz-dev/gosaz/cli/templates"
 	"github.com/gosaz-dev/gosaz/identity"
 	gosazhttp "github.com/gosaz-dev/gosaz/server"
+	"github.com/spf13/viper"
 	"github.com/stretchr/testify/require"
 )
 
-func TestAuthCommandExecute_ScaffoldsAuthAPIWithLoginLogoutAndJWT(t *testing.T) {
-	tmp := t.TempDir()
-	origWD, err := os.Getwd()
-	require.NoError(t, err)
-	t.Cleanup(func() {
-		_ = os.Chdir(origWD)
-	})
-
-	require.NoError(t, os.WriteFile(filepath.Join(tmp, "go.mod"), []byte("module example.com/test\n\ngo 1.25.0\n"), 0644))
-	require.NoError(t, os.Chdir(tmp))
-
+func runAuthCommand(t *testing.T, custom bool) error {
+	t.Helper()
 	cmd := NewAuthCommand()
-	err = cmd.Execute(&core.Context{}, nil)
-	require.NoError(t, err)
-
-	apiPath := filepath.Join(tmp, "app", "auth", "api.go")
-	contentBytes, err := os.ReadFile(apiPath)
-	require.NoError(t, err)
-	content := string(contentBytes)
-
-	require.Contains(t, content, `router.Post("/api/v1/auth/login", handleLogin(authenticator, tokenLifetime))`)
-	require.Contains(t, content, `router.Post("/api/v1/auth/logout", handleLogout)`)
-	require.Contains(t, content, "func generateJWTToken(userID, username string, authenticator *authentication.JWTAuthentication, tokenLifetime time.Duration) (string, error)")
-	require.Contains(t, content, "return authenticator.SignToken(claims)")
-	require.NotContains(t, content, "SignedString(")
-	require.NotContains(t, content, "change-me")
-	require.NotContains(t, content, `generateJWTToken("1"`)
-	require.Contains(t, content, "identity.CheckPasswordHash(password, user.Password)")
-	require.NotContains(t, strings.ToLower(content), "todo:")
-
-	adminBytes, err := os.ReadFile(filepath.Join(tmp, "app", "auth", "admin.go"))
-	require.NoError(t, err)
-	admin := string(adminBytes)
-	require.Contains(t, admin, "admin.Config[User]")
-	require.NotContains(t, admin, "NewManager")
-	require.NotContains(t, admin, "schemaInstance")
+	cobraCmd := cmd.Definition()
+	if custom {
+		require.NoError(t, cobraCmd.Flags().Set("custom", "true"))
+	}
+	return cmd.Execute(&core.Context{Cmd: cobraCmd}, nil)
 }
 
-func TestAuthCommandExecute_ReturnsErrorWhenAuthAppAlreadyExists(t *testing.T) {
+func TestAuthCommandDefault_WiresBuiltInIdentityAndUserAdminWithoutScaffoldingApp(t *testing.T) {
+	projectPath := filepath.Join(t.TempDir(), "defaultauth")
+	require.NoError(t, createProjectStructure(projectPath, "example.com/defaultauth", templates.TemplateSimple, "sqlite", false))
+
+	origWD, err := os.Getwd()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.Chdir(origWD) })
+	require.NoError(t, os.Chdir(projectPath))
+
+	require.NoError(t, runAuthCommand(t, false))
+
+	// Default mode creates no app/auth directory.
+	_, statErr := os.Stat(filepath.Join(projectPath, "app", "auth"))
+	require.True(t, os.IsNotExist(statErr), "default saz auth must not scaffold app/auth")
+
+	// config/config.yaml enables built-in identity migrations and leaves auth.user_model unset.
+	cfg := viper.New()
+	cfg.SetConfigFile(filepath.Join(projectPath, "config", "config.yaml"))
+	require.NoError(t, cfg.ReadInConfig())
+	require.True(t, cfg.GetBool("identity.enabled"))
+	require.Empty(t, cfg.GetString("auth.user_model"))
+
+	// cmd/server/main.go registers built-in UserAdmin, verifies user model, and wires staff login.
+	mainBytes, err := os.ReadFile(filepath.Join(projectPath, "cmd", "server", "main.go"))
+	require.NoError(t, err)
+	mainContent := string(mainBytes)
+	require.Contains(t, mainContent, "useradmin.Register[identitymodels.User]()")
+	require.Contains(t, mainContent, "identity.CheckUserModel(settings.Auth.UserModel)")
+	require.Contains(t, mainContent, "backends.NewStaffLoginAuthenticator(")
+	require.Contains(t, mainContent, "backends.NewPasswordBackend(repository.NewUserRepository(database))")
+	require.Contains(t, mainContent, "adminSite.SetLoginAuthenticator(")
+	require.NotContains(t, mainContent, "identity.UseUserModel[")
+
+	// Running default saz auth again is idempotent.
+	require.NoError(t, runAuthCommand(t, false))
+	mainBytesAgain, err := os.ReadFile(filepath.Join(projectPath, "cmd", "server", "main.go"))
+	require.NoError(t, err)
+	require.Equal(t, 1, strings.Count(string(mainBytesAgain), "useradmin.Register[identitymodels.User]()"))
+}
+
+func TestAuthCommandCustom_ScaffoldsExtendingUserGeneratesCodeAndWiresMain(t *testing.T) {
+	projectPath := filepath.Join(t.TempDir(), "customauth")
+	require.NoError(t, createProjectStructure(projectPath, "example.com/customauth", templates.TemplateSimple, "sqlite", false))
+
+	origWD, err := os.Getwd()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.Chdir(origWD) })
+	require.NoError(t, os.Chdir(projectPath))
+
+	require.NoError(t, runAuthCommand(t, true))
+
+	// models.go uses the single Fields() + embedded UserGenerated style extending identity.User.
+	modelsBytes, err := os.ReadFile(filepath.Join(projectPath, "app", "auth", "models.go"))
+	require.NoError(t, err)
+	models := string(modelsBytes)
+	require.Contains(t, models, "type User struct")
+	require.Contains(t, models, "UserGenerated")
+	require.Contains(t, models, "Extends: schema.ExtendsIdentityUser")
+	require.NotContains(t, models, "schema.BaseSchema")
+
+	// gen.go is generated immediately by saz auth --custom so the project compiles right away.
+	genBytes, err := os.ReadFile(filepath.Join(projectPath, "app", "auth", "gen.go"))
+	require.NoError(t, err)
+	require.Contains(t, string(genBytes), "type UserGenerated struct")
+	require.Contains(t, string(genBytes), "identitymodels.User")
+	require.Contains(t, string(genBytes), `var UserObjects = orm.MustNewManager[User]("users")`)
+
+	// admin.go is real working code starting from useradmin.Config[User]().
+	adminBytes, err := os.ReadFile(filepath.Join(projectPath, "app", "auth", "admin.go"))
+	require.NoError(t, err)
+	adminSrc := string(adminBytes)
+	require.Contains(t, adminSrc, "useradmin.Config[User]()")
+	require.Contains(t, adminSrc, "admin.Register(cfg)")
+	require.NotContains(t, adminSrc, "// admin.Register")
+
+	// config/config.yaml sets identity.enabled: true and auth.user_model: auth.User.
+	cfg := viper.New()
+	cfg.SetConfigFile(filepath.Join(projectPath, "config", "config.yaml"))
+	require.NoError(t, cfg.ReadInConfig())
+	require.True(t, cfg.GetBool("identity.enabled"))
+	require.Equal(t, "auth.User", cfg.GetString("auth.user_model"))
+
+	// cmd/server/main.go registers the custom user model, user admin, and staff login.
+	mainBytes, err := os.ReadFile(filepath.Join(projectPath, "cmd", "server", "main.go"))
+	require.NoError(t, err)
+	mainContent := string(mainBytes)
+	require.Contains(t, mainContent, `"example.com/customauth/app/auth"`)
+	require.Contains(t, mainContent, "identity.UseUserModel[auth.User]()")
+	require.Contains(t, mainContent, "identity.CheckUserModel(settings.Auth.UserModel)")
+	require.Contains(t, mainContent, "auth.RegisterAdmin()")
+	require.Contains(t, mainContent, "backends.NewStaffLoginAuthenticator(")
+	require.NotContains(t, mainContent, "useradmin.Register[identitymodels.User]()")
+}
+
+func TestAuthCommandCustom_ReturnsErrorWhenAuthAppAlreadyExists(t *testing.T) {
 	tmp := t.TempDir()
 	origWD, err := os.Getwd()
 	require.NoError(t, err)
@@ -74,13 +142,48 @@ func TestAuthCommandExecute_ReturnsErrorWhenAuthAppAlreadyExists(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Join(tmp, "app", "auth"), 0755))
 	require.NoError(t, os.Chdir(tmp))
 
-	cmd := NewAuthCommand()
-	err = cmd.Execute(&core.Context{}, nil)
+	err = runAuthCommand(t, true)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "auth app already exists")
 }
 
-// secureScaffoldUser mirrors the generated auth User model for tests.
+func TestAuthCommandCustom_UpgradesFromDefaultAuthWiring(t *testing.T) {
+	projectPath := filepath.Join(t.TempDir(), "upgradeauth")
+	require.NoError(t, createProjectStructure(projectPath, "example.com/upgradeauth", templates.TemplateSimple, "sqlite", false))
+
+	origWD, err := os.Getwd()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.Chdir(origWD) })
+	require.NoError(t, os.Chdir(projectPath))
+
+	require.NoError(t, runAuthCommand(t, false))
+	require.NoError(t, runAuthCommand(t, true))
+
+	mainBytes, err := os.ReadFile(filepath.Join(projectPath, "cmd", "server", "main.go"))
+	require.NoError(t, err)
+	mainContent := string(mainBytes)
+	require.Contains(t, mainContent, "identity.UseUserModel[auth.User]()")
+	require.Contains(t, mainContent, "auth.RegisterAdmin()")
+	require.NotContains(t, mainContent, "useradmin.Register[identitymodels.User]()")
+	require.Equal(t, 1, strings.Count(mainContent, "backends.NewStaffLoginAuthenticator("))
+}
+
+func TestAuthCommandDefault_FailsWhenCustomAuthAlreadyConfigured(t *testing.T) {
+	projectPath := filepath.Join(t.TempDir(), "customfirst")
+	require.NoError(t, createProjectStructure(projectPath, "example.com/customfirst", templates.TemplateSimple, "sqlite", false))
+
+	origWD, err := os.Getwd()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.Chdir(origWD) })
+	require.NoError(t, os.Chdir(projectPath))
+
+	require.NoError(t, runAuthCommand(t, true))
+	err = runAuthCommand(t, false)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "custom")
+}
+
+// secureScaffoldUser mirrors a user model for standalone API security tests.
 type secureScaffoldUser struct {
 	ID          int64  `json:"id" db:"id"`
 	Username    string `json:"username" db:"username"`
@@ -148,8 +251,6 @@ func (s *secureScaffoldUserStore) Create(_ context.Context, model *secureScaffol
 func (s *secureScaffoldUserStore) Update(_ context.Context, _ *secureScaffoldUser) error { return nil }
 func (s *secureScaffoldUserStore) Delete(_ context.Context, _ *secureScaffoldUser) error { return nil }
 
-// secureScaffoldUserViewSet mirrors the generated userViewSet wrapper: it
-// strips privilege flags and bcrypt-hashes passwords before delegating.
 type secureScaffoldUserViewSet struct {
 	*api.BaseViewSet
 }
@@ -262,7 +363,6 @@ func TestGeneratedUsersAPIRejectsAnonymousList(t *testing.T) {
 	store := &secureScaffoldUserStore{items: []*secureScaffoldUser{{ID: 1, Username: "admin", Password: "hashed", IsStaff: true}}}
 	handler := newSecureScaffoldRouter(store)
 	resp := serveSecureScaffold(handler, http.MethodGet, "/api/v1/users/", "", "")
-	// JWT authentication issues a Bearer challenge, so anonymous callers get 401.
 	require.Equal(t, http.StatusUnauthorized, resp.Code)
 	require.Equal(t, "Bearer", resp.Header().Get("WWW-Authenticate"))
 }
@@ -281,7 +381,6 @@ func TestGeneratedUsersAPICreateUpdateDeleteRequireStaff(t *testing.T) {
 	resp = serveSecureScaffold(handler, http.MethodDelete, "/api/v1/users/1", "", "")
 	require.Equal(t, http.StatusUnauthorized, resp.Code)
 
-	// Authenticated but non-staff callers are rejected as well.
 	nonStaff := &secureScaffoldUser{ID: 2, Username: "user"}
 	plain := api.NewBaseViewSet(newSecureScaffoldUserSerializer, store, &secureScaffoldUser{})
 	plain.Authentication = []authentication.Authentication{
@@ -331,29 +430,4 @@ func TestGeneratedUsersAPICreateHashesPasswordAndIgnoresPrivilegeFlags(t *testin
 	require.False(t, store.items[0].IsStaff, "is_staff must not be settable through the public endpoint")
 	require.False(t, store.items[0].IsSuperuser, "is_superuser must not be settable through the public endpoint")
 	require.NotContains(t, strings.ToLower(resp.Body.String()), "password")
-}
-
-func TestAuthScaffoldEmitsSecureUserAPI(t *testing.T) {
-	tmp := t.TempDir()
-	origWD, err := os.Getwd()
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = os.Chdir(origWD) })
-
-	require.NoError(t, os.WriteFile(filepath.Join(tmp, "go.mod"), []byte("module example.com/test\n\ngo 1.25.0\n"), 0644))
-	require.NoError(t, os.Chdir(tmp))
-	require.NoError(t, NewAuthCommand().Execute(&core.Context{}, nil))
-
-	contentBytes, err := os.ReadFile(filepath.Join(tmp, "app", "auth", "api.go"))
-	require.NoError(t, err)
-	content := string(contentBytes)
-
-	require.Contains(t, content, "authentication.NewJWTAuthenticationWithKeys")
-	require.Contains(t, content, "permissions.NewIsAuthenticated()")
-	require.Contains(t, content, "permissions.NewIsStaffUser()")
-	require.Contains(t, content, "identity.HashPassword")
-	require.Contains(t, content, "WriteOnlyFields")
-	require.Contains(t, content, "ReadOnlyFields")
-	require.Contains(t, content, "is_staff")
-	require.Contains(t, content, "is_superuser")
-	require.NotContains(t, content, `apiRouter.Register("users", viewset)`)
 }

@@ -1,564 +1,502 @@
 package project
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/gosaz-dev/gosaz/cli/core"
+	"github.com/gosaz-dev/gosaz/codegen"
 	"github.com/spf13/cobra"
+	"go.yaml.in/yaml/v3"
 )
 
-// AuthCommand creates the "auth" command for scaffolding auth
+const (
+	authRouteAnchor          = "srv.RegisterRoutes(func(router *server.Router) {"
+	authDefaultBlockStart    = "\t// Verify user model configuration and register built-in user admin and login."
+	authCustomBlockStart     = "\t// Register custom user model, verify config, and wire user admin and login."
+	authImportUserAdmin      = `"github.com/gosaz-dev/gosaz/admin/useradmin"`
+	authImportIdentity       = `"github.com/gosaz-dev/gosaz/identity"`
+	authImportBackends       = `"github.com/gosaz-dev/gosaz/identity/backends"`
+	authImportIdentityModels = `identitymodels "github.com/gosaz-dev/gosaz/identity/models"`
+	authImportRepository     = `"github.com/gosaz-dev/gosaz/identity/repository"`
+)
+
+// AuthCommand creates the "auth" command for enabling authentication.
 type AuthCommand struct{}
 
-// NewAuthCommand creates a new instance of AuthCommand
+// NewAuthCommand creates a new instance of AuthCommand.
 func NewAuthCommand() *AuthCommand {
 	return &AuthCommand{}
 }
 
-// Definition returns the cobra command definition
+// Definition returns the cobra command definition.
 func (c *AuthCommand) Definition() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "auth",
-		Short: "Scaffold authentication app",
-		Long:  "Create a complete authentication app with users, sessions, and JWT support",
+		Short: "Enable built-in authentication and user admin",
+		Long:  "Enable authentication backed by Gosaz's built-in identity user model and UserAdmin. Pass --custom to scaffold an extendable app/auth User model.",
 	}
+	cmd.Flags().Bool("custom", false, "Scaffold a custom User model in app/auth that extends identity.User")
 	return cmd
 }
 
-// Execute runs the command logic
+// Execute runs the command logic.
 func (c *AuthCommand) Execute(ctx *core.Context, args []string) error {
-	// Detect project root
 	projectRoot, err := detectProjectRoot()
 	if err != nil {
 		return fmt.Errorf("failed to detect project root: %w", err)
 	}
 
-	// Create auth app
-	appName := "auth"
-	appPath := filepath.Join(projectRoot, "app", appName)
+	var custom bool
+	if ctx != nil && ctx.Cmd != nil {
+		custom, err = ctx.Cmd.Flags().GetBool("custom")
+		if err != nil {
+			return fmt.Errorf("failed to read --custom flag: %w", err)
+		}
+	}
 
-	// Check if auth app already exists
+	if custom {
+		return executeCustomAuth(projectRoot)
+	}
+	return executeDefaultAuth(projectRoot)
+}
+
+func executeDefaultAuth(projectRoot string) error {
+	if err := validateAuthWiring(projectRoot, false); err != nil {
+		return err
+	}
+	if err := validateAuthConfigYAML(projectRoot); err != nil {
+		return err
+	}
+
+	configUpdated, err := updateAuthConfigYAML(projectRoot, false)
+	if err != nil {
+		return err
+	}
+	mainWired, err := wireAuthMain(projectRoot, false)
+	if err != nil {
+		return err
+	}
+
+	fmt.Printf("✓ Enabled built-in authentication (identity.User + UserAdmin)\n")
+	if configUpdated {
+		fmt.Printf("  Config: config/config.yaml (identity.enabled: true)\n")
+	}
+	if mainWired {
+		fmt.Printf("  Wired:  cmd/server/main.go (UserAdmin + staff admin login)\n")
+	}
+	fmt.Printf("\nNext steps:\n")
+	fmt.Printf("  1. Run: saz migrate up\n")
+	fmt.Printf("  2. Run: saz createsuperuser\n")
+	fmt.Printf("  3. Run: saz runserver\n")
+	return nil
+}
+
+func executeCustomAuth(projectRoot string) error {
+	appPath := filepath.Join(projectRoot, "app", "auth")
 	if _, err := os.Stat(appPath); err == nil {
 		return fmt.Errorf("auth app already exists")
 	}
 
-	// Validate wiring before writing any file so a wiring failure cannot
-	// leave a partial scaffold behind that blocks the retry with
-	// "auth app already exists".
-	if err := validateAuthWiring(projectRoot); err != nil {
+	// Validate wiring and config before creating any files so a failure cannot
+	// leave a partial app/auth directory behind.
+	if err := validateAuthWiring(projectRoot, true); err != nil {
+		return err
+	}
+	if err := validateAuthConfigYAML(projectRoot); err != nil {
 		return err
 	}
 
-	// Create app directory
 	if err := os.MkdirAll(appPath, 0750); err != nil {
 		return fmt.Errorf("failed to create auth app directory: %w", err)
 	}
-	// Create User model.
-	// UserObjects is intentionally NOT declared here: saz generate emits
-	// `var UserObjects = orm.MustNewManager[User]("users")` into gen.go and
-	// a handwritten duplicate would break compilation. Run `saz generate`
-	// after scaffolding; api.go and main.go wiring use the generated manager.
-	userModel := `package auth
 
-import (
-	"time"
-
-	"github.com/gosaz-dev/gosaz/schema"
-)
-
-// User represents a user model
-type User struct {
-	schema.BaseSchema
-	ID int64 ` + "`json:\"id\" db:\"id\"`" + `
-	Username string ` + "`json:\"username\" db:\"username\"`" + `
-	Email string ` + "`json:\"email\" db:\"email\"`" + `
-	Password string ` + "`json:\"password\" db:\"password\"`" + `
-	IsActive bool ` + "`json:\"is_active\" db:\"is_active\"`" + `
-	IsStaff bool ` + "`json:\"is_staff\" db:\"is_staff\"`" + `
-	IsSuperuser bool ` + "`json:\"is_superuser\" db:\"is_superuser\"`" + `
-	DateJoined time.Time ` + "`json:\"date_joined\" db:\"date_joined\"`" + `
-	LastLogin *time.Time ` + "`json:\"last_login\" db:\"last_login\"`" + `
-}
-
-// Fields returns all field definitions for User
-func (User) Fields() []schema.Field {
-	return []schema.Field{
-		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
-		schema.StringField("username", schema.Unique(), schema.Required(), schema.MaxLength(150)),
-		schema.StringField("email", schema.Unique(), schema.Required(), schema.MaxLength(255)),
-		schema.StringField("password", schema.Required(), schema.MaxLength(128)),
-		schema.BoolField("is_active", schema.Default(true)),
-		schema.BoolField("is_staff", schema.Default(false)),
-		schema.BoolField("is_superuser", schema.Default(false)),
-		schema.TimeField("date_joined", schema.AutoNowAdd()),
-		schema.TimeField("last_login"),
-	}
-}
-
-// Meta returns model metadata
-func (User) Meta() schema.Meta {
-	return schema.Meta{
-		TableName:        "users",
-		VerboseName:      "User",
-		VerboseNamePlural: "Users",
-	}
-}
-
-// Relations returns all relationship definitions
-func (User) Relations() []schema.Relation {
-	return []schema.Relation{}
-}
-
-// Hooks returns model lifecycle hooks
-func (User) Hooks() *schema.ModelHooks {
-	return nil
-}
-
-`
-
-	if err := writeFormattedGoFile(filepath.Join(appPath, "models.go"), []byte(userModel), 0600); err != nil {
+	cleanup := func() {
 		_ = os.RemoveAll(appPath)
+	}
+
+	if err := writeFormattedGoFile(filepath.Join(appPath, "models.go"), []byte(customUserModelsCode), 0600); err != nil {
+		cleanup()
 		return fmt.Errorf("failed to create models.go: %w", err)
 	}
-
-	// Create admin.go
-	adminCode := `package auth
-
-func init() {
-	` + adminRegistrationHint("User") + `
-	// Customize it with admin.Config fields, for example:
-	// admin.Config[User]{VerboseName: "User", VerboseNamePlural: "Users"}
-}
-`
-
-	if err := writeFormattedGoFile(filepath.Join(appPath, "admin.go"), []byte(adminCode), 0600); err != nil {
-		_ = os.RemoveAll(appPath)
+	if err := writeFormattedGoFile(filepath.Join(appPath, "admin.go"), []byte(customUserAdminCode), 0600); err != nil {
+		cleanup()
 		return fmt.Errorf("failed to create admin.go: %w", err)
 	}
 
-	// Create api.go with JWT support
-	apiCode := `package auth
+	gen := generator.NewGenerator(appPath, appPath)
+	if err := gen.Generate(); err != nil {
+		cleanup()
+		return fmt.Errorf("failed to generate code for app/auth: %w", err)
+	}
 
-import (
-	"bytes"
-	"context"
-	"encoding/json"
-	"errors"
-	"io"
-	"net/http"
-	"strconv"
-	"strings"
-	"time"
-
-	"github.com/gosaz-dev/gosaz/api"
-	"github.com/gosaz-dev/gosaz/api/authentication"
-	"github.com/gosaz-dev/gosaz/api/permissions"
-	"github.com/gosaz-dev/gosaz/config"
-	"github.com/gosaz-dev/gosaz/identity"
-	"github.com/gosaz-dev/gosaz/orm"
-	httplib "github.com/gosaz-dev/gosaz/server"
-)
-
-func init() {
-	// Auto-register auth API routes
-}
-
-// AuthTokenLifetime is the default JWT lifetime.
-const AuthTokenLifetime = 24 * time.Hour
-
-// ErrInvalidSigningKey is returned when the JWT signing key is too short.
-var ErrInvalidSigningKey = errors.New("auth: signing key must be at least 32 bytes")
-
-var findUserByUsername = func(ctx context.Context, username string) (*User, error) {
-	qs, err := UserObjects.Filter(orm.F("username").Eq(username))
+	configUpdated, err := updateAuthConfigYAML(projectRoot, true)
 	if err != nil {
-		return nil, err
-	}
-	return qs.First(ctx)
-}
-
-func authenticateUser(user *User, password string) bool {
-	if user == nil {
-		return false
-	}
-	if !user.IsActive {
-		return false
-	}
-	return identity.CheckPasswordHash(password, user.Password)
-}
-
-// RegisterAuthAPI registers authentication API endpoints using the legacy
-// single-key configuration. Callers should read the key from security.secret_key.
-func RegisterAuthAPI(router *httplib.Router, signingKey []byte) error {
-	return RegisterAuthAPIWithSecuritySettings(router, config.SecuritySettings{SecretKey: string(signingKey), TokenMaxLifetime: AuthTokenLifetime})
-}
-
-// RegisterAuthAPIWithSecuritySettings registers authentication endpoints using
-// the configured current JWT key and any verify-only rotation keys. Previous
-// keys are never used to issue tokens and are accepted only before VerifyUntil.
-func RegisterAuthAPIWithSecuritySettings(router *httplib.Router, security config.SecuritySettings) error {
-	authenticator, err := newJWTAuthentication(security, lookupUserFromClaims)
-	if err != nil {
+		cleanup()
 		return err
 	}
-	lifetime := security.TokenMaxLifetime
-	if lifetime <= 0 {
-		lifetime = AuthTokenLifetime
-	}
-	return registerAuthAPI(router, authenticator, lifetime)
-}
-
-func registerAuthAPI(router *httplib.Router, authenticator *authentication.JWTAuthentication, tokenLifetime time.Duration) error {
-	if authenticator == nil || len(authenticator.SecretKey) < 32 {
-		return ErrInvalidSigningKey
-	}
-	// Create viewset for users. The users endpoint requires JWT
-	// authentication and staff/superuser permission: without explicit
-	// authentication and permission classes an anonymous caller could list,
-	// create, update and delete users.
-	viewset := api.NewBaseViewSet(
-		func() api.Serializer {
-			return NewUserSerializer()
-		},
-		UserObjects,
-		&User{},
-	)
-	viewset.Authentication = []authentication.Authentication{
-		authenticator,
-	}
-	viewset.Permissions = []permissions.Permission{
-		permissions.NewIsAuthenticated(),
-		permissions.NewIsStaffUser(),
+	mainWired, err := wireAuthMain(projectRoot, true)
+	if err != nil {
+		cleanup()
+		return err
 	}
 
-	// Register routes
-	apiRouter := api.NewRouter("/api/v1")
-	apiRouter.Register("users", &userViewSet{BaseViewSet: viewset})
-	apiRouter.RegisterRoutes(router)
-
-	// Register auth endpoints
-	router.Post("/api/v1/auth/login", handleLogin(authenticator, tokenLifetime))
-	router.Post("/api/v1/auth/logout", handleLogout)
+	fmt.Printf("✓ Scaffolded custom auth app (extends identity.User)\n")
+	fmt.Printf("  Location: %s\n", appPath)
+	fmt.Printf("  Created:  models.go, admin.go, gen.go\n")
+	if configUpdated {
+		fmt.Printf("  Config:   config/config.yaml (identity.enabled: true, auth.user_model: auth.User)\n")
+	}
+	if mainWired {
+		fmt.Printf("  Wired:    cmd/server/main.go (UseUserModel, RegisterAdmin, staff admin login)\n")
+	}
+	fmt.Printf("\nNext steps:\n")
+	fmt.Printf("  1. Run: saz makemigrations\n")
+	fmt.Printf("  2. Run: saz migrate up\n")
+	fmt.Printf("  3. Run: saz createsuperuser\n")
+	fmt.Printf("  4. Run: saz runserver\n")
 	return nil
 }
 
-func newJWTAuthentication(security config.SecuritySettings, userLookup func(authentication.JWTClaims) (interface{}, error)) (*authentication.JWTAuthentication, error) {
-	if len(security.SecretKey) < 32 {
-		return nil, ErrInvalidSigningKey
-	}
-	currentKey := []byte(security.SecretKey)
-	if security.SecretKeyID == "" && len(security.PreviousSecretKeys) == 0 {
-		return authentication.NewJWTAuthentication(currentKey, userLookup), nil
-	}
-	if security.SecretKeyID == "" {
-		return nil, errors.New("auth: security.secret_key_id is required when previous JWT keys are configured")
-	}
-	previous := make([]authentication.JWTVerificationKey, 0, len(security.PreviousSecretKeys))
-	for _, key := range security.PreviousSecretKeys {
-		previous = append(previous, authentication.JWTVerificationKey{
-			ID:          key.ID,
-			Key:         []byte(key.Key),
-			VerifyUntil: key.VerifyUntil,
-		})
-	}
-	return authentication.NewJWTAuthenticationWithKeys(security.SecretKeyID, currentKey, previous, userLookup), nil
+const customUserModelsCode = `package auth
+
+import "github.com/gosaz-dev/gosaz/schema"
+
+// User extends Gosaz's built-in identity user with application-specific fields.
+// Base columns are owned by identity migrations; add nullable or defaulted
+// fields in Fields() and run ` + "`saz generate`" + ` + ` + "`saz makemigrations`" + `.
+type User struct {
+	UserGenerated
 }
 
-// lookupUserFromClaims resolves the JWT subject back to a user for request
-// authentication. Unknown users authenticate as anonymous (nil, nil) so the
-// permission layer rejects the request.
-func lookupUserFromClaims(claims authentication.JWTClaims) (interface{}, error) {
-	username, _ := claims["username"].(string)
-	if username == "" {
-		return nil, nil
-	}
-	user, err := findUserByUsername(context.Background(), username)
-	if err != nil || user == nil {
-		return nil, nil
-	}
-	return user, nil
-}
-
-// userViewSet wraps the users BaseViewSet to enforce write-path protections:
-// privilege flags cannot be set through the public API and plaintext
-// passwords are bcrypt-hashed before they reach the manager.
-type userViewSet struct {
-	*api.BaseViewSet
-}
-
-// Create handles POST /api/v1/users/
-func (vs *userViewSet) Create(w http.ResponseWriter, r *http.Request) {
-	if !prepareUserWrite(w, r) {
-		return
-	}
-	vs.BaseViewSet.Create(w, r)
-}
-
-// Update handles PUT /api/v1/users/{id}/
-func (vs *userViewSet) Update(w http.ResponseWriter, r *http.Request) {
-	if !prepareUserWrite(w, r) {
-		return
-	}
-	vs.BaseViewSet.Update(w, r)
-}
-
-// PartialUpdate handles PATCH /api/v1/users/{id}/
-func (vs *userViewSet) PartialUpdate(w http.ResponseWriter, r *http.Request) {
-	if !prepareUserWrite(w, r) {
-		return
-	}
-	vs.BaseViewSet.PartialUpdate(w, r)
-}
-
-// prepareUserWrite rewrites the request body so is_staff/is_superuser can
-// never be set through the public endpoints and any supplied password is
-// stored as a bcrypt hash rather than plaintext.
-func prepareUserWrite(w http.ResponseWriter, r *http.Request) bool {
-	if r.Body == nil {
-		return true
-	}
-	body, err := io.ReadAll(r.Body)
-	_ = r.Body.Close()
-	if err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
-		return false
-	}
-	if len(bytes.TrimSpace(body)) == 0 {
-		r.Body = io.NopCloser(bytes.NewReader(body))
-		return true
-	}
-	var data map[string]any
-	if err := json.Unmarshal(body, &data); err != nil {
-		// Restore the original body and let the viewset report the 400.
-		r.Body = io.NopCloser(bytes.NewReader(body))
-		r.ContentLength = int64(len(body))
-		return true
-	}
-	delete(data, "is_staff")
-	delete(data, "is_superuser")
-	if raw, ok := data["password"]; ok {
-		password, _ := raw.(string)
-		if strings.TrimSpace(password) == "" {
-			delete(data, "password")
-		} else {
-			hashed, err := identity.HashPassword(password)
-			if err != nil {
-				http.Error(w, "could not process password", http.StatusInternalServerError)
-				return false
-			}
-			data["password"] = hashed
-		}
-	}
-	rewritten, err := json.Marshal(data)
-	if err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
-		return false
-	}
-	r.Body = io.NopCloser(bytes.NewReader(rewritten))
-	r.ContentLength = int64(len(rewritten))
-	return true
-}
-
-// UserSerializer serializes User model
-type UserSerializer struct {
-	*api.BaseSerializer
-}
-
-// NewUserSerializer creates a new serializer
-func NewUserSerializer() api.Serializer {
-	return &UserSerializer{
-		BaseSerializer: api.NewBaseSerializer(nil),
+// Fields declares application-specific columns added to the users table.
+// Every field declared here must be nullable (schema.Optional()) or have a default.
+func (User) Fields() []schema.Field {
+	return []schema.Field{
+		schema.StringField("display_name", schema.Optional(), schema.MaxLength(150)),
 	}
 }
 
-// New creates a new serializer instance
-func (s *UserSerializer) New() api.Serializer {
-	return NewUserSerializer()
-}
-
-// Fields returns the fields to serialize. Password, is_staff and
-// is_superuser are deliberately absent: the password hash must never be
-// rendered and privilege flags are not part of the public representation.
-func (s *UserSerializer) Fields() []string {
-	return []string{"id", "username", "email", "is_active", "date_joined"}
-}
-
-// ReadOnlyFields prevents clients from setting the id, privilege flags or
-// server-managed timestamps through the API.
-func (s *UserSerializer) ReadOnlyFields() []string {
-	return []string{"id", "is_staff", "is_superuser", "date_joined", "last_login"}
-}
-
-// WriteOnlyFields ensures passwords are accepted on write but never
-// included in responses.
-func (s *UserSerializer) WriteOnlyFields() []string {
-	return []string{"password"}
-}
-
-func handleLogin(authenticator *authentication.JWTAuthentication, tokenLifetime time.Duration) http.HandlerFunc {
-	return func(w http.ResponseWriter, req *http.Request) {
-	if req.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
+// Meta links User to the framework-owned identity user table.
+func (User) Meta() schema.Meta {
+	return schema.Meta{
+		Extends: schema.ExtendsIdentityUser,
 	}
-
-	defer req.Body.Close()
-	var payload map[string]string
-	if err := json.NewDecoder(req.Body).Decode(&payload); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
-		return
-	}
-
-	username := strings.TrimSpace(payload["username"])
-	password := payload["password"]
-	if username == "" || password == "" {
-		http.Error(w, "username and password are required", http.StatusBadRequest)
-		return
-	}
-
-	user, err := findUserByUsername(req.Context(), username)
-	if err != nil || !authenticateUser(user, password) {
-		http.Error(w, "invalid credentials", http.StatusUnauthorized)
-		return
-	}
-
-	token, err := generateJWTToken(strconv.FormatInt(user.ID, 10), user.Username, authenticator, tokenLifetime)
-	if err != nil {
-		http.Error(w, "invalid credentials", http.StatusUnauthorized)
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"token":      token,
-		"token_type": "Bearer",
-		"user": map[string]any{
-			"id":       user.ID,
-			"username": user.Username,
-		},
-	})
-	}
-}
-
-func handleLogout(w http.ResponseWriter, req *http.Request) {
-	if req.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
-}
-
-func generateJWTToken(userID, username string, authenticator *authentication.JWTAuthentication, tokenLifetime time.Duration) (string, error) {
-	if authenticator == nil || len(authenticator.SecretKey) < 32 {
-		return "", ErrInvalidSigningKey
-	}
-	if tokenLifetime <= 0 {
-		tokenLifetime = AuthTokenLifetime
-	}
-	now := time.Now()
-	claims := authentication.JWTClaims{
-		"sub":      userID,
-		"username": username,
-		"iat":      now.Unix(),
-		"exp":      now.Add(tokenLifetime).Unix(),
-	}
-	return authenticator.SignToken(claims)
-}
-
-func writeJSON(w http.ResponseWriter, status int, payload any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(payload)
 }
 `
 
-	if err := writeFormattedGoFile(filepath.Join(appPath, "api.go"), []byte(apiCode), 0600); err != nil {
-		_ = os.RemoveAll(appPath)
-		return fmt.Errorf("failed to create api.go: %w", err)
-	}
-	if err := wireAuthAPI(projectRoot); err != nil {
-		// Remove only the directory this run created (it did not exist
-		// when we started) so the user can fix main.go and retry.
-		_ = os.RemoveAll(appPath)
-		return err
-	}
+const customUserAdminCode = `package auth
 
-	fmt.Printf("✓ Scaffolded auth app\n")
-	fmt.Printf("  Location: %s\n", appPath)
-	fmt.Printf("  Created: User model, admin config, API endpoints\n")
-	fmt.Printf("\nNext steps:\n")
-	fmt.Printf("  1. Run: saz generate --models app --output app (required: generates UserObjects)\n")
-	fmt.Printf("  2. Run: saz makemigrations\n")
-	fmt.Printf("  3. Run: saz migrate\n")
+import (
+	"github.com/gosaz-dev/gosaz/admin"
+	"github.com/gosaz-dev/gosaz/admin/useradmin"
+)
 
-	return nil
+// RegisterAdmin registers the custom User model on the default admin site,
+// extending Gosaz's built-in UserAdmin configuration.
+func RegisterAdmin() error {
+	cfg := useradmin.Config[User]()
+	cfg.ListDisplay = append(cfg.ListDisplay, UserFields.DisplayName)
+	cfg.Fieldsets = append(cfg.Fieldsets, admin.NewFieldset[User](
+		"Profile",
+		UserFields.DisplayName,
+	))
+	_, err := admin.Register(cfg)
+	return err
+}
+`
+
+const defaultAuthMainBlock = authDefaultBlockStart + `
+	if err := identity.CheckUserModel(settings.Auth.UserModel); err != nil {
+		stdlog.Fatal(err)
+	}
+	if _, err := useradmin.Register[identitymodels.User](); err != nil {
+		stdlog.Fatal(err)
+	}
+	adminSite.SetLoginAuthenticator(backends.NewStaffLoginAuthenticator(
+		backends.NewPasswordBackend(repository.NewUserRepository(database)),
+	))
+
+	`
+
+const customAuthMainBlock = authCustomBlockStart + `
+	identity.UseUserModel[auth.User]()
+	if err := identity.CheckUserModel(settings.Auth.UserModel); err != nil {
+		stdlog.Fatal(err)
+	}
+	if err := auth.RegisterAdmin(); err != nil {
+		stdlog.Fatal(err)
+	}
+	adminSite.SetLoginAuthenticator(backends.NewStaffLoginAuthenticator(
+		backends.NewPasswordBackend(repository.NewUserRepository(database)),
+	))
+
+	`
+
+type authWiringPlan struct {
+	mainPath       string
+	modulePath     string
+	content        string
+	mainExists     bool
+	alreadyWired   bool
+	upgradeDefault bool
 }
 
-// validateAuthWiring performs every wiring check that wireAuthAPI needs
-// without writing any file, so Execute can fail fast before creating the
-// auth app directory.
-func validateAuthWiring(projectRoot string) error {
-	_, _, _, err := checkAuthWiring(projectRoot)
+func validateAuthWiring(projectRoot string, custom bool) error {
+	_, err := checkAuthWiring(projectRoot, custom)
 	return err
 }
 
-// checkAuthWiring reads the server entry point and go.mod and verifies the wiring can be
-// applied. It returns the module path and file content for wireAuthAPI to
-// use, plus alreadyWired when no change is needed.
-func checkAuthWiring(projectRoot string) (modulePath, content string, alreadyWired bool, err error) {
+func checkAuthWiring(projectRoot string, custom bool) (*authWiringPlan, error) {
 	mainPath := serverMainPath(projectRoot)
 	mainBytes, readErr := os.ReadFile(filepath.Clean(mainPath))
 	if os.IsNotExist(readErr) {
-		return "", "", true, nil
+		return &authWiringPlan{mainPath: mainPath, mainExists: false}, nil
 	}
 	if readErr != nil {
-		return "", "", false, fmt.Errorf("failed to read cmd/server/main.go: %w", readErr)
-	}
-	modulePath, readErr = projectModulePath(projectRoot)
-	if readErr != nil {
-		return "", "", false, fmt.Errorf("failed to wire auth API: %w", readErr)
+		return nil, fmt.Errorf("failed to read cmd/server/main.go: %w", readErr)
 	}
 
-	content = string(mainBytes)
-	if strings.Contains(content, "auth.RegisterAuthAPI(") || strings.Contains(content, "auth.RegisterAuthAPIWithSecuritySettings(") {
-		return modulePath, content, true, nil
+	modulePath, err := projectModulePath(projectRoot)
+	if err != nil {
+		return nil, fmt.Errorf("failed to wire auth: %w", err)
 	}
+
+	content := string(mainBytes)
+	hasCustom := strings.Contains(content, "identity.UseUserModel[")
+	hasDefault := strings.Contains(content, "useradmin.Register[identitymodels.User]()")
+
+	if !custom {
+		if hasCustom {
+			return nil, fmt.Errorf("custom auth is already configured in cmd/server/main.go; edit app/auth directly or remove the custom wiring first")
+		}
+		if hasDefault && strings.Contains(content, "backends.NewStaffLoginAuthenticator(") {
+			return &authWiringPlan{
+				mainPath:     mainPath,
+				modulePath:   modulePath,
+				content:      content,
+				mainExists:   true,
+				alreadyWired: true,
+			}, nil
+		}
+	} else {
+		if hasCustom {
+			return &authWiringPlan{
+				mainPath:     mainPath,
+				modulePath:   modulePath,
+				content:      content,
+				mainExists:   true,
+				alreadyWired: true,
+			}, nil
+		}
+	}
+
 	if !strings.Contains(content, gosazServerImport) {
-		return "", "", false, fmt.Errorf("failed to wire auth API: server import not found in cmd/server/main.go")
+		return nil, fmt.Errorf("failed to wire auth: server import not found in cmd/server/main.go")
 	}
-	adminRoutes := `		if settings.Admin.Enabled {
-			router.Mount(settings.Admin.Path, adminSite.Handler())
-		}`
-	if !strings.Contains(content, adminRoutes) {
-		return "", "", false, fmt.Errorf("failed to wire auth API: route registration block not found in main.go")
+	if !strings.Contains(content, authRouteAnchor) {
+		return nil, fmt.Errorf("failed to wire auth: route registration block not found in cmd/server/main.go")
 	}
-	return modulePath, content, false, nil
+
+	return &authWiringPlan{
+		mainPath:       mainPath,
+		modulePath:     modulePath,
+		content:        content,
+		mainExists:     true,
+		alreadyWired:   false,
+		upgradeDefault: custom && hasDefault,
+	}, nil
 }
 
-func wireAuthAPI(projectRoot string) error {
-	mainPath := serverMainPath(projectRoot)
-	modulePath, content, alreadyWired, err := checkAuthWiring(projectRoot)
+func wireAuthMain(projectRoot string, custom bool) (bool, error) {
+	plan, err := checkAuthWiring(projectRoot, custom)
 	if err != nil {
-		return err
+		return false, err
 	}
-	if alreadyWired {
-		// No main.go to wire, or auth routes are already registered.
+	if !plan.mainExists {
+		return false, nil
+	}
+	if plan.alreadyWired {
+		return true, nil
+	}
+
+	content := plan.content
+	if plan.upgradeDefault {
+		content = removeDefaultAuthBlock(content)
+		content = removeImportLine(content, authImportUserAdmin)
+		content = removeImportLine(content, authImportIdentityModels)
+	}
+
+	var requiredImports []string
+	var block string
+	if custom {
+		requiredImports = []string{
+			fmt.Sprintf("%q", plan.modulePath+"/app/auth"),
+			authImportIdentity,
+			authImportBackends,
+			authImportRepository,
+		}
+		block = customAuthMainBlock
+	} else {
+		requiredImports = []string{
+			authImportUserAdmin,
+			authImportIdentity,
+			authImportBackends,
+			authImportIdentityModels,
+			authImportRepository,
+		}
+		block = defaultAuthMainBlock
+	}
+
+	var missingImports []string
+	for _, imp := range requiredImports {
+		if !strings.Contains(content, imp) {
+			missingImports = append(missingImports, imp)
+		}
+	}
+	if len(missingImports) > 0 {
+		replacement := strings.Join(missingImports, "\n\t") + "\n\t" + gosazServerImport
+		content = strings.Replace(content, gosazServerImport, replacement, 1)
+	}
+
+	content = strings.Replace(content, "\t"+authRouteAnchor, block+authRouteAnchor, 1)
+
+	if err := writeFormattedGoFile(plan.mainPath, []byte(content), 0600); err != nil {
+		return false, fmt.Errorf("failed to update cmd/server/main.go: %w", err)
+	}
+	return true, nil
+}
+
+func removeDefaultAuthBlock(content string) string {
+	start := strings.Index(content, authDefaultBlockStart)
+	if start < 0 {
+		return content
+	}
+	end := strings.Index(content[start:], "\t"+authRouteAnchor)
+	if end < 0 {
+		return content
+	}
+	return content[:start] + content[start+end:]
+}
+
+func removeImportLine(content, importSpec string) string {
+	lines := strings.Split(content, "\n")
+	out := make([]string, 0, len(lines))
+	for _, line := range lines {
+		if strings.TrimSpace(line) == importSpec {
+			continue
+		}
+		out = append(out, line)
+	}
+	return strings.Join(out, "\n")
+}
+
+func authConfigPath(projectRoot string) string {
+	return filepath.Join(projectRoot, "config", "config.yaml")
+}
+
+func validateAuthConfigYAML(projectRoot string) error {
+	path := authConfigPath(projectRoot)
+	raw, err := os.ReadFile(filepath.Clean(path))
+	if os.IsNotExist(err) {
 		return nil
 	}
-	content = strings.Replace(content, gosazServerImport, fmt.Sprintf("%q\n\t%s", modulePath+"/app/auth", gosazServerImport), 1)
-
-	adminRoutes := `		if settings.Admin.Enabled {
-			router.Mount(settings.Admin.Path, adminSite.Handler())
-		}`
-	authRoutes := adminRoutes + `
-
-		if err := auth.RegisterAuthAPIWithSecuritySettings(router, settings.Security); err != nil {
-			stdlog.Fatal(err)
-		}`
-	content = strings.Replace(content, adminRoutes, authRoutes, 1)
-	if err := writeFormattedGoFile(mainPath, []byte(content), 0600); err != nil {
-		return fmt.Errorf("failed to update cmd/server/main.go: %w", err)
+	if err != nil {
+		return fmt.Errorf("failed to read config/config.yaml: %w", err)
+	}
+	var doc yaml.Node
+	if err := yaml.Unmarshal(raw, &doc); err != nil {
+		return fmt.Errorf("failed to parse config/config.yaml: %w", err)
 	}
 	return nil
+}
+
+func updateAuthConfigYAML(projectRoot string, custom bool) (bool, error) {
+	path := authConfigPath(projectRoot)
+	raw, err := os.ReadFile(filepath.Clean(path))
+	if os.IsNotExist(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("failed to read config/config.yaml: %w", err)
+	}
+
+	var doc yaml.Node
+	if err := yaml.Unmarshal(raw, &doc); err != nil {
+		return false, fmt.Errorf("failed to parse config/config.yaml: %w", err)
+	}
+
+	var root *yaml.Node
+	if doc.Kind == 0 || len(doc.Content) == 0 {
+		root = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+		doc = yaml.Node{Kind: yaml.DocumentNode, Content: []*yaml.Node{root}}
+	} else {
+		root = doc.Content[0]
+		if root.Kind != yaml.MappingNode {
+			return false, fmt.Errorf("config/config.yaml root must be a YAML mapping")
+		}
+	}
+
+	setYAMLMappingScalar(root, []string{"identity", "enabled"}, "true", "!!bool")
+	if custom {
+		setYAMLMappingScalar(root, []string{"auth", "user_model"}, "auth.User", "!!str")
+	}
+
+	var buf bytes.Buffer
+	enc := yaml.NewEncoder(&buf)
+	enc.SetIndent(2)
+	if err := enc.Encode(&doc); err != nil {
+		return false, fmt.Errorf("failed to encode config/config.yaml: %w", err)
+	}
+	if err := enc.Close(); err != nil {
+		return false, fmt.Errorf("failed to finalize config/config.yaml: %w", err)
+	}
+	if err := os.WriteFile(filepath.Clean(path), buf.Bytes(), 0600); err != nil {
+		return false, fmt.Errorf("failed to write config/config.yaml: %w", err)
+	}
+	return true, nil
+}
+
+func setYAMLMappingScalar(mapping *yaml.Node, path []string, value, tag string) {
+	cur := mapping
+	for i, key := range path {
+		var valNode *yaml.Node
+		for j := 0; j+1 < len(cur.Content); j += 2 {
+			if cur.Content[j].Value == key {
+				valNode = cur.Content[j+1]
+				break
+			}
+		}
+		if i == len(path)-1 {
+			if valNode == nil {
+				cur.Content = append(cur.Content,
+					&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: key},
+					&yaml.Node{Kind: yaml.ScalarNode, Tag: tag, Value: value},
+				)
+			} else {
+				valNode.Kind = yaml.ScalarNode
+				valNode.Tag = tag
+				valNode.Value = value
+				valNode.Style = 0
+			}
+			return
+		}
+		if valNode == nil || valNode.Kind != yaml.MappingNode {
+			child := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+			if valNode == nil {
+				cur.Content = append(cur.Content,
+					&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: key},
+					child,
+				)
+			} else {
+				*valNode = *child
+			}
+			cur = child
+		} else {
+			cur = valNode
+		}
+	}
 }

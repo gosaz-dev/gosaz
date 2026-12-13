@@ -60,13 +60,17 @@ saz add model [model-name] [flags]
 
 ## `saz auth`
 
-Scaffold authentication app
+Enable built-in authentication and user admin
 
-Create a complete authentication app with users, sessions, and JWT support
+Enable authentication backed by Gosaz's built-in identity user model and UserAdmin. Pass --custom to scaffold an extendable app/auth User model.
 
 ```text
-saz auth
+saz auth [flags]
 ```
+
+| Name | Shorthand | Type | Default | Usage |
+| --- | --- | --- | --- | --- |
+| `--custom` |  | `bool` | `false` | Scaffold a custom User model in app/auth that extends identity.User |
 
 ## `saz check`
 

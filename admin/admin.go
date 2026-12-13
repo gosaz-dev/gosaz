@@ -41,8 +41,8 @@ func RegisterWithSite[T any](s *Site, config *core.Config[T]) (*core.Admin[T], e
 		return nil, err
 	}
 
-	// Get table name from schema for manager
-	tableName := schemaInstance.Meta().TableName
+	// Get table name from schema for manager (resolving Meta.Extends when TableName is omitted)
+	tableName := schema.TableNameOf(schemaInstance)
 
 	manager, err := orm.NewManager[T](tableName)
 	if err != nil {

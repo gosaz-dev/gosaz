@@ -48,17 +48,17 @@ func countUserObjectsDecls(t *testing.T, dir string) int {
 	return count
 }
 
-// TestAuthScaffoldGenerateProducesCompilablePackage ensures the documented
-// workflow `saz auth` + `saz generate --models app --output app` leaves a
-// compilable package with exactly one UserObjects declaration owned by the
-// generated code.
-func TestAuthScaffoldGenerateProducesCompilablePackage(t *testing.T) {
+// TestAuthCustomScaffoldCompilesImmediatelyAndAfterRegenerate ensures
+// `saz auth --custom` produces a compilable package immediately (with gen.go)
+// and stays clean with a single UserObjects declaration after re-running
+// `saz generate`.
+func TestAuthCustomScaffoldCompilesImmediatelyAndAfterRegenerate(t *testing.T) {
 	gosazPath, err := filepath.Abs("../../..")
 	require.NoError(t, err)
 	projectPath := t.TempDir()
 	require.NoError(t, os.WriteFile(
 		filepath.Join(projectPath, "go.mod"),
-		[]byte("module example.com/authregen\n\ngo 1.23\n\nrequire github.com/gosaz-dev/gosaz v0.0.0\n\nreplace github.com/gosaz-dev/gosaz => "+gosazPath+"\n"),
+		[]byte("module example.com/authregen\n\ngo 1.26\n\nrequire github.com/gosaz-dev/gosaz v0.0.0\n\nreplace github.com/gosaz-dev/gosaz => "+gosazPath+"\n"),
 		0644,
 	))
 
@@ -66,25 +66,28 @@ func TestAuthScaffoldGenerateProducesCompilablePackage(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = os.Chdir(originalWD) })
 	require.NoError(t, os.Chdir(projectPath))
-	require.NoError(t, NewAuthCommand().Execute(&core.Context{}, nil))
+	require.NoError(t, runAuthCommand(t, true))
 
 	appPath := filepath.Join(projectPath, "app", "auth")
-	command := generation.NewGenerateCommand().Definition()
-	require.NoError(t, command.Flags().Set("models", "app"))
-	require.NoError(t, command.Flags().Set("output", "app"))
-	require.NoError(t, command.Flags().Set("api", "true"))
-	require.NoError(t, command.Flags().Set("strict", "true"))
-	require.NoError(t, generation.NewGenerateCommand().Execute(&core.Context{Cmd: command}, nil))
-
 	require.Equal(t, 1, countUserObjectsDecls(t, appPath),
-		"expected exactly one UserObjects declaration after generation")
-	require.NoFileExists(t, filepath.Join(appPath, "api_gen.go"))
-	apiSource, err := os.ReadFile(filepath.Join(appPath, "api.go"))
-	require.NoError(t, err)
-	require.Contains(t, string(apiSource), "func RegisterAuthAPI(")
+		"expected exactly one UserObjects declaration right after saz auth --custom")
 
 	cmd := exec.Command("go", "build", "-mod=mod", "./...")
 	cmd.Dir = projectPath
 	output, err := cmd.CombinedOutput()
-	require.NoError(t, err, "scaffolded auth app does not compile after generation:\n%s", output)
+	require.NoError(t, err, "saz auth --custom did not leave a compilable package:\n%s", output)
+
+	command := generation.NewGenerateCommand().Definition()
+	require.NoError(t, command.Flags().Set("models", "app"))
+	require.NoError(t, command.Flags().Set("output", "app"))
+	require.NoError(t, command.Flags().Set("strict", "true"))
+	require.NoError(t, generation.NewGenerateCommand().Execute(&core.Context{Cmd: command}, nil))
+
+	require.Equal(t, 1, countUserObjectsDecls(t, appPath),
+		"expected exactly one UserObjects declaration after regeneration")
+
+	cmd = exec.Command("go", "build", "-mod=mod", "./...")
+	cmd.Dir = projectPath
+	output, err = cmd.CombinedOutput()
+	require.NoError(t, err, "scaffolded custom auth app does not compile after regeneration:\n%s", output)
 }

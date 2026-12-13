@@ -166,8 +166,8 @@ func BuildModelSchema(schemaInstance schema.Schema) (*ModelSchema, error) {
 
 	// Get table name and default ordering from meta if available
 	meta := schemaInstance.Meta()
-	if meta.TableName != "" {
-		ms.TableName = meta.TableName
+	if tableName := schema.TableNameOf(schemaInstance); tableName != "" {
+		ms.TableName = tableName
 	}
 	if len(meta.OrderBy) > 0 {
 		ms.OrderBy = append([]string(nil), meta.OrderBy...)

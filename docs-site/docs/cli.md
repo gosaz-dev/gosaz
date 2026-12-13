@@ -69,7 +69,7 @@ The model is appended to `app/<name>/models.go`, which is created if missing, wi
 Other scaffolding commands:
 
 - `saz generate --api`: generates editable ViewSet, serializer, and route registration scaffolds in `app/<app>/api.go` (see [Generate model and API code](#generate-model-and-api-code)).
-- `saz auth`: scaffolds `app/auth` and wires auth routes into `cmd/server/main.go` if that file exists (skipped without error if `cmd/server/main.go` is absent).
+- `saz auth`: enables `identity.enabled: true` in `config/config.yaml` and wires the built-in `identity/models.User`, `admin/useradmin`, and `backends.NewStaffLoginAuthenticator` into `cmd/server/main.go` (pass `--custom` to scaffold an extending `app/auth` `User` model, generate `gen.go`, set `auth.user_model: auth.User`, and wire `identity.UseUserModel[auth.User]()`).
 
 ## Generate model and API code
 
@@ -104,7 +104,7 @@ Create a staff superuser in the identity tables with `saz createsuperuser`:
 saz createsuperuser
 ```
 
-`saz createsuperuser` writes a superuser through `identity.SetupIdentitySystem`. Admin login uses that account only when your app wires an identity-backed login authenticator; the default `saz new` scaffold uses `GOSAZ_ADMIN_USERNAME` and `GOSAZ_ADMIN_PASSWORD` instead. If the database has no `users` table yet, the command fails before prompting with `users table not found: run "saz auth", then "saz makemigrations" and "saz migrate up" before creating a superuser`.
+`saz createsuperuser` writes a superuser through `identity.SetupIdentitySystem`. Run `saz auth` and `saz migrate up` to create the `users` table and wire database-backed admin login; without `saz auth`, the default `saz new` scaffold uses `GOSAZ_ADMIN_USERNAME` and `GOSAZ_ADMIN_PASSWORD` instead. If the database has no `users` table yet, the command fails before prompting with `users table not found: run "saz auth" and "saz migrate up" before creating a superuser`.
 
 Run the local server from the project root:
 
