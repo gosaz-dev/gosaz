@@ -37,7 +37,7 @@ func (r *Router) handleExport(admin core.AdminInterface) http.HandlerFunc {
 
 		meta, err := admin.GetMetadata(ctx, user)
 		if err != nil {
-			respondError(w, http.StatusInternalServerError, "internal_error", err.Error(), nil)
+			respondInternalError(w, req, "internal_error", "Failed to load model metadata", err)
 			return
 		}
 
@@ -71,7 +71,7 @@ func (r *Router) handleExport(admin core.AdminInterface) http.HandlerFunc {
 		for {
 			response, err := admin.ListObjects(ctx, params)
 			if err != nil {
-				respondError(w, http.StatusInternalServerError, "export_failed", err.Error(), nil)
+				respondInternalError(w, req, "export_failed", "Failed to export objects", err)
 				return
 			}
 
@@ -111,7 +111,7 @@ func (r *Router) handleExport(admin core.AdminInterface) http.HandlerFunc {
 		switch format {
 		case "csv":
 			if err := writeCSVExport(w, admin.ModelName(), listFields, labelMap, results); err != nil {
-				respondError(w, http.StatusInternalServerError, "export_failed", err.Error(), nil)
+				respondInternalError(w, req, "export_failed", "Failed to write CSV export", err)
 			}
 		case "json":
 			respondJSON(w, http.StatusOK, results)

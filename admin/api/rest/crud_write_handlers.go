@@ -13,6 +13,8 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/gosaz-dev/gosaz/admin/core"
 	apicore "github.com/gosaz-dev/gosaz/api/core"
+	apierrors "github.com/gosaz-dev/gosaz/api/errors"
+	gosazerrors "github.com/gosaz-dev/gosaz/errors"
 	"github.com/gosaz-dev/gosaz/schema"
 	validation "github.com/gosaz-dev/gosaz/validate"
 )
@@ -112,11 +114,11 @@ func (r *Router) handleCreate(admin core.AdminInterface) http.HandlerFunc {
 		// Call implementation
 		obj, err := admin.CreateObject(ctx, data)
 		if err != nil {
-			respondWriteError(w, "create_failed", err)
+			respondWriteErrorReq(w, req, "create_failed", err)
 			return
 		}
 
-		respondAdminObject(w, http.StatusCreated, admin, obj)
+		respondAdminObjectReq(w, req, http.StatusCreated, admin, obj)
 	}
 }
 
@@ -167,11 +169,11 @@ func (r *Router) handleUpdate(admin core.AdminInterface) http.HandlerFunc {
 		// Call implementation
 		obj, err := admin.UpdateObject(ctx, id, data)
 		if err != nil {
-			respondWriteError(w, "update_failed", err)
+			respondWriteErrorReq(w, req, "update_failed", err)
 			return
 		}
 
-		respondAdminObject(w, http.StatusOK, admin, obj)
+		respondAdminObjectReq(w, req, http.StatusOK, admin, obj)
 	}
 }
 
@@ -225,11 +227,11 @@ func (r *Router) handleReplace(admin core.AdminInterface) http.HandlerFunc {
 
 		obj, err := admin.UpdateObject(ctx, id, data)
 		if err != nil {
-			respondWriteError(w, "update_failed", err)
+			respondWriteErrorReq(w, req, "update_failed", err)
 			return
 		}
 
-		respondAdminObject(w, http.StatusOK, admin, obj)
+		respondAdminObjectReq(w, req, http.StatusOK, admin, obj)
 	}
 }
 
@@ -238,7 +240,7 @@ func (r *Router) handleReplace(admin core.AdminInterface) http.HandlerFunc {
 // validation, constraint conflicts) map to 4xx; any unexpected storage error
 // makes the whole response 500. When every item failed with the same client
 // status (for example all 403 or all 400) that status is used, otherwise 400.
-func bulkFailure(w http.ResponseWriter, code, message string, errs []bulkItemError) {
+func bulkFailure(w http.ResponseWriter, req *http.Request, code, message string, errs []bulkItemError) {
 	status := 0
 	for _, e := range errs {
 		itemStatus := bulkItemStatus(e.Code)
@@ -254,7 +256,7 @@ func bulkFailure(w http.ResponseWriter, code, message string, errs []bulkItemErr
 	if status == 0 {
 		status = http.StatusBadRequest
 	}
-	respondError(w, status, code, message, map[string]interface{}{
+	respondErrorReq(w, req, status, code, message, map[string]interface{}{
 		"errors": errs,
 	})
 }
@@ -343,7 +345,11 @@ func (r *Router) handleDelete(admin core.AdminInterface) http.HandlerFunc {
 		err = admin.DeleteObject(ctx, id)
 		if err != nil {
 			status, code, message := deleteFailure(err)
-			respondError(w, status, code, message, nil)
+			if status >= http.StatusInternalServerError {
+				respondInternalError(w, req, code, message, err)
+				return
+			}
+			respondErrorReq(w, req, status, code, message, nil)
 			return
 		}
 
@@ -419,7 +425,10 @@ func (r *Router) handleBulkCreate(admin core.AdminInterface) http.HandlerFunc {
 
 			obj, err := admin.CreateObject(ctx, data)
 			if err != nil {
-				f := classifyWriteError("create_failed", err)
+				f := classifyWriteErrorWithRequest(req, "create_failed", err)
+				if f.status >= http.StatusInternalServerError {
+					apierrors.RecordRequestError(ctx, gosazerrors.WithStack(err))
+				}
 				errors = append(errors, bulkItemError{
 					Index:   i,
 					Code:    f.code,
@@ -429,14 +438,14 @@ func (r *Router) handleBulkCreate(admin core.AdminInterface) http.HandlerFunc {
 			}
 			safe, err := safeAdminObject(admin, obj)
 			if err != nil {
-				respondError(w, http.StatusInternalServerError, "serialization_failed", "Unable to serialize object", nil)
+				respondInternalError(w, req, "serialization_failed", "Unable to serialize object", err)
 				return
 			}
 			objects = append(objects, safe)
 		}
 
 		if len(objects) == 0 {
-			bulkFailure(w, "create_failed", "Failed to create any objects", errors)
+			bulkFailure(w, req, "create_failed", "Failed to create any objects", errors)
 			return
 		}
 
@@ -524,7 +533,10 @@ func (r *Router) handleBulkUpdate(admin core.AdminInterface) http.HandlerFunc {
 
 			obj, err := admin.UpdateObject(ctx, id, payload.Data)
 			if err != nil {
-				f := classifyWriteError("update_failed", err)
+				f := classifyWriteErrorWithRequest(req, "update_failed", err)
+				if f.status >= http.StatusInternalServerError {
+					apierrors.RecordRequestError(ctx, gosazerrors.WithStack(err))
+				}
 				errors = append(errors, bulkItemError{
 					Index:   i,
 					Code:    f.code,
@@ -534,14 +546,14 @@ func (r *Router) handleBulkUpdate(admin core.AdminInterface) http.HandlerFunc {
 			}
 			safe, err := safeAdminObject(admin, obj)
 			if err != nil {
-				respondError(w, http.StatusInternalServerError, "serialization_failed", "Unable to serialize object", nil)
+				respondInternalError(w, req, "serialization_failed", "Unable to serialize object", err)
 				return
 			}
 			objects = append(objects, safe)
 		}
 
 		if len(objects) == 0 {
-			bulkFailure(w, "update_failed", "Failed to update any objects", errors)
+			bulkFailure(w, req, "update_failed", "Failed to update any objects", errors)
 			return
 		}
 
@@ -644,7 +656,10 @@ func (r *Router) handleBulkDelete(admin core.AdminInterface) http.HandlerFunc {
 			}
 
 			if err := admin.DeleteObject(ctx, id); err != nil {
-				_, code, message := deleteFailure(err)
+				status, code, message := deleteFailure(err)
+				if status >= http.StatusInternalServerError {
+					apierrors.RecordRequestError(ctx, gosazerrors.WithStack(err))
+				}
 				errors = append(errors, bulkItemError{
 					Index:   i,
 					Code:    code,
@@ -657,7 +672,7 @@ func (r *Router) handleBulkDelete(admin core.AdminInterface) http.HandlerFunc {
 		}
 
 		if deleted == 0 {
-			bulkFailure(w, "delete_failed", "Failed to delete any objects", errors)
+			bulkFailure(w, req, "delete_failed", "Failed to delete any objects", errors)
 			return
 		}
 

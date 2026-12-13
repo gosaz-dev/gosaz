@@ -114,7 +114,7 @@ func (r *Router) handleMetaList(w http.ResponseWriter, req *http.Request) {
 
 		meta, err := admin.GetMetadata(ctx, user)
 		if err != nil {
-			respondError(w, http.StatusInternalServerError, "internal_error", err.Error(), nil)
+			respondInternalError(w, req, "internal_error", "Failed to load model metadata", err)
 			return
 		}
 
@@ -242,7 +242,7 @@ func (r *Router) handleMetaDetail(w http.ResponseWriter, req *http.Request) {
 
 	meta, err := admin.GetMetadata(ctx, user)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "internal_error", err.Error(), nil)
+		respondInternalError(w, req, "internal_error", "Failed to load model metadata", err)
 		return
 	}
 

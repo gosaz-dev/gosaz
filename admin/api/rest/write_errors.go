@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	gosazerrors "github.com/gosaz-dev/gosaz/errors"
 	"github.com/gosaz-dev/gosaz/internal/dberrors"
 	"github.com/gosaz-dev/gosaz/internal/deleteerrors"
 	validation "github.com/gosaz-dev/gosaz/validate"
@@ -21,23 +22,20 @@ import (
 // it is logged and answered with a generic 500 so driver text (SQL, table and
 // constraint names) does not leak to the browser.
 func respondWriteError(w http.ResponseWriter, failureCode string, err error) {
-	f := classifyWriteError(failureCode, err)
+	f := classifyWriteErrorWithRequest(nil, failureCode, err)
 	respondError(w, f.status, f.code, f.message, f.details)
 }
 
-// writeFailure is the client-safe description of a failed create or update.
-type writeFailure struct {
-	status  int
-	code    string
-	message string
-	details map[string]interface{}
+func respondWriteErrorReq(w http.ResponseWriter, req *http.Request, failureCode string, err error) {
+	f := classifyWriteErrorWithRequest(req, failureCode, err)
+	if f.status >= http.StatusInternalServerError {
+		respondInternalError(w, req, f.code, f.message, gosazerrors.WithStackSkip(err, 1))
+		return
+	}
+	respondErrorReq(w, req, f.status, f.code, f.message, f.details)
 }
 
-// classifyWriteError describes a failed create or update for the single and
-// bulk write endpoints alike. Client-fixable failures keep a 4xx status and a
-// message safe to show; anything else is logged and reported as failureCode
-// with a generic message, never the driver text.
-func classifyWriteError(failureCode string, err error) writeFailure {
+func classifyWriteErrorWithRequest(req *http.Request, failureCode string, err error) writeFailure {
 	var verrs *validation.ValidationErrors
 	if errors.As(err, &verrs) {
 		return writeFailure{http.StatusBadRequest, "validation_error", err.Error(), validationDetails(err)}
@@ -49,8 +47,18 @@ func classifyWriteError(failureCode string, err error) writeFailure {
 	if !isDriverError(err) && isValidationError(err) {
 		return writeFailure{http.StatusBadRequest, "validation_error", err.Error(), nil}
 	}
-	log.Printf("admin: %s: %s", failureCode, strconv.Quote(err.Error()))
+	if req == nil {
+		log.Printf("admin: %s: %s", failureCode, strconv.Quote(err.Error()))
+	}
 	return writeFailure{http.StatusInternalServerError, failureCode, "The change could not be saved because of a server error", nil}
+}
+
+// writeFailure is the client-safe description of a failed create or update.
+type writeFailure struct {
+	status  int
+	code    string
+	message string
+	details map[string]interface{}
 }
 
 // deleteFailure describes a failed delete without echoing driver text. A

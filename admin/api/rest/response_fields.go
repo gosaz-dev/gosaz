@@ -8,6 +8,7 @@ import (
 	"reflect"
 
 	"github.com/gosaz-dev/gosaz/admin/core"
+	gosazerrors "github.com/gosaz-dev/gosaz/errors"
 	"github.com/gosaz-dev/gosaz/internal/customfields"
 	"github.com/gosaz-dev/gosaz/schema"
 )
@@ -71,10 +72,10 @@ func redactAdminObject(obj any, hidden []string) (any, error) {
 	return result, nil
 }
 
-func respondAdminObject(w http.ResponseWriter, status int, admin core.AdminInterface, obj any) {
+func respondAdminObjectReq(w http.ResponseWriter, req *http.Request, status int, admin core.AdminInterface, obj any) {
 	data, err := safeAdminObject(admin, obj)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "serialization_failed", "Unable to serialize object", nil)
+		respondInternalError(w, req, "serialization_failed", "Unable to serialize object", gosazerrors.WithStackSkip(err, 1))
 		return
 	}
 	respondJSON(w, status, data)

@@ -7,6 +7,20 @@ type LoggingSettings struct {
 	Outputs []LoggingOutputConfig
 }
 
+// defaultLoggingFormat returns the configured logging.format when explicitly set,
+// otherwise "console" when app.debug is true (development) and "json" in production.
+func defaultLoggingFormat(cfg *Config) string {
+	if cfg != nil && cfg.Viper != nil && cfg.Viper.IsSet("logging.format") {
+		if f := cfg.GetString("logging.format", "json"); f != "" {
+			return f
+		}
+	}
+	if cfg != nil && cfg.GetBool("app.debug", false) {
+		return "console"
+	}
+	return "json"
+}
+
 // loggingOutputs reads the logging.outputs list. A missing or malformed list
 // yields no outputs, which log.NewLoggerFromSettings treats as the console.
 // LoadSettings cannot return an error, so a malformed list is reported by

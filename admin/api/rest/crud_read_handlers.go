@@ -44,7 +44,7 @@ func (r *Router) handleHistory(admin core.AdminInterface) http.HandlerFunc {
 
 		history, err := admin.GetHistory(ctx, idStr)
 		if err != nil {
-			respondError(w, http.StatusInternalServerError, "history_failed", err.Error(), nil)
+			respondInternalError(w, req, "history_failed", "Failed to load object history", err)
 			return
 		}
 
@@ -92,13 +92,13 @@ func (r *Router) handleList(admin core.AdminInterface) http.HandlerFunc {
 		// Call implementation
 		response, err := admin.ListObjects(ctx, params)
 		if err != nil {
-			respondError(w, http.StatusInternalServerError, "list_failed", err.Error(), nil)
+			respondInternalError(w, req, "list_failed", "Failed to list objects", err)
 			return
 		}
 		response.Results = visibleAdminRows(ctx, admin, user, response.Results)
 
 		if err := filterAdminList(admin, response); err != nil {
-			respondError(w, http.StatusInternalServerError, "serialization_failed", "Unable to serialize objects", nil)
+			respondInternalError(w, req, "serialization_failed", "Unable to serialize objects", err)
 			return
 		}
 		r.attachDisplayLabels(ctx, admin, user, response)
@@ -137,7 +137,7 @@ func (r *Router) handleDetail(admin core.AdminInterface) http.HandlerFunc {
 			respondError(w, http.StatusForbidden, "permission_denied", "You don't have permission to view this object", nil)
 			return
 		}
-		respondAdminObject(w, http.StatusOK, admin, obj)
+		respondAdminObjectReq(w, req, http.StatusOK, admin, obj)
 	}
 }
 
@@ -177,7 +177,7 @@ func (r *Router) handleAutocomplete(admin core.AdminInterface) http.HandlerFunc 
 
 		results, err := admin.Autocomplete(ctx, query, limit)
 		if err != nil {
-			respondError(w, http.StatusInternalServerError, "autocomplete_failed", err.Error(), nil)
+			respondInternalError(w, req, "autocomplete_failed", "Failed to load autocomplete suggestions", err)
 			return
 		}
 		results = visibleAutocompleteItems(ctx, admin, user, results)

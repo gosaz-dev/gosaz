@@ -182,13 +182,24 @@ func NewNopLogger() *Logger {
 
 // NewLoggerWithCore creates a Logger wrapping a zapcore.Core with redaction.
 func NewLoggerWithCore(core zapcore.Core) *Logger {
+	return NewLoggerWithCoreAndConfig(core, DefaultLoggingConfig(false))
+}
+
+// NewLoggerWithCoreAndConfig creates a Logger wrapping a zapcore.Core with
+// redaction and the supplied LoggingConfig (useful for tests and custom sinks).
+func NewLoggerWithCoreAndConfig(core zapcore.Core, cfg *LoggingConfig) *Logger {
+	if cfg == nil {
+		cfg = DefaultLoggingConfig(false)
+	}
 	combinedCore := NewRedactionCore(core)
+	development := isDevelopmentMode(cfg)
 	return &Logger{
 		Logger: zap.New(
 			combinedCore,
 			zap.AddCaller(),
+			zap.AddStacktrace(getStacktraceLevel(cfg, development)),
 		),
-		config:    DefaultLoggingConfig(false),
+		config:    cfg,
 		resources: &loggerResources{},
 	}
 }

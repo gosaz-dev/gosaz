@@ -1,18 +1,26 @@
 package server
 
 import (
+	"bufio"
 	"bytes"
 	"crypto/sha256"
+	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"net/netip"
+	"runtime/debug"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	chimw "github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
+	apierrors "github.com/gosaz-dev/gosaz/api/errors"
+	"github.com/gosaz-dev/gosaz/log"
 	"github.com/gosaz-dev/gosaz/netutil"
+	"go.uber.org/zap"
 )
 
 // Middleware is a function that wraps an http.Handler
@@ -23,8 +31,8 @@ func DefaultMiddlewares() []Middleware {
 	return []Middleware{
 		RequestID,
 		RealIP,
-		Recoverer,
 		Logger,
+		Recoverer,
 		Timeout(60 * time.Second),
 	}
 }
@@ -76,14 +84,152 @@ func RealIP(next http.Handler) http.Handler {
 	})
 }
 
-// Recoverer recovers from panics and returns a 500 error
-func Recoverer(next http.Handler) http.Handler {
-	return chimw.Recoverer(next)
+var (
+	fallbackZapOnce   sync.Once
+	fallbackZapLogger *log.Logger
+)
+
+func defaultZapLogger() *log.Logger {
+	fallbackZapOnce.Do(func() {
+		// Console-only fallback so standalone middleware never creates logs/app.log on disk.
+		cfg := log.DefaultLoggingConfig(false)
+		cfg.Outputs = []log.OutputConfig{{
+			Type:    log.OutputConsole,
+			Enabled: true,
+			Level:   log.LevelInfo,
+			Format:  log.FormatJSON,
+		}}
+		l, err := log.NewLoggerFromConfig(cfg)
+		if err != nil {
+			l = log.NewNopLogger()
+		}
+		fallbackZapLogger = l
+	})
+	return fallbackZapLogger
 }
 
-// Logger logs HTTP requests
+func sanitizeMiddlewareLogField(s string) string {
+	s = strings.ReplaceAll(s, "\n", "")
+	s = strings.ReplaceAll(s, "\r", "")
+	return s
+}
+
+// Recoverer recovers from panics, logs them through the request's zap logger
+// (or a console-only fallback zap logger), and writes a JSON 500 error body including request_id.
+func Recoverer(next http.Handler) http.Handler {
+	return RecovererWithLogger(nil)(next)
+}
+
+// RecovererWithLogger returns panic recovery middleware that logs recovered
+// panics (value, stack trace, method, path, request_id) to logger (falling back
+// to the request context logger or a default zap logger) and returns a JSON
+// 500 response containing request_id.
+func RecovererWithLogger(logger *log.Logger) Middleware {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			ww := &panicTrackingResponseWriter{ResponseWriter: w}
+			defer func() {
+				rec := recover()
+				if rec == nil {
+					return
+				}
+				if rec == http.ErrAbortHandler {
+					panic(rec)
+				}
+				target := logger
+				if target == nil {
+					target = log.FromContext(r.Context())
+				}
+				if target == nil {
+					target = defaultZapLogger()
+				}
+				reqID := sanitizeMiddlewareLogField(apierrors.GetRequestIDFromContext(r.Context()))
+				var panicField zap.Field
+				if err, ok := rec.(error); ok {
+					panicField = zap.Dict("panic", apierrors.ErrorLogFields(err)...)
+				} else {
+					panicField = zap.Any("panic", rec)
+				}
+				fields := []zap.Field{
+					panicField,
+					zap.String("method", sanitizeMiddlewareLogField(r.Method)),
+					zap.String("path", sanitizeMiddlewareLogField(r.URL.Path)),
+					zap.String("stack", string(debug.Stack())),
+				}
+				if reqID != "" {
+					fields = append(fields, zap.String("request_id", reqID))
+				}
+				target.Error("Panic recovered", fields...)
+
+				if ww.wroteHeader {
+					return
+				}
+				problem := apierrors.NewProblem(
+					apierrors.ErrorTypeInternal,
+					apierrors.CodeInternalError,
+					http.StatusInternalServerError,
+					http.StatusText(http.StatusInternalServerError),
+					"An internal error occurred",
+				)
+				respReqID := reqID
+				if respReqID == "" {
+					respReqID = apierrors.GetRequestIDFromRequest(r)
+				}
+				if respReqID != "" {
+					problem.WithRequestID(respReqID).WithMeta("request_id", respReqID)
+				}
+				ww.Header().Set("Content-Type", "application/problem+json")
+				ww.WriteHeader(http.StatusInternalServerError)
+				_ = json.NewEncoder(ww).Encode(problem)
+			}()
+			next.ServeHTTP(ww, r)
+		})
+	}
+}
+
+type panicTrackingResponseWriter struct {
+	http.ResponseWriter
+	wroteHeader bool
+}
+
+func (w *panicTrackingResponseWriter) WriteHeader(code int) {
+	w.wroteHeader = true
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w *panicTrackingResponseWriter) Write(p []byte) (int, error) {
+	w.wroteHeader = true
+	return w.ResponseWriter.Write(p)
+}
+
+func (w *panicTrackingResponseWriter) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
+}
+
+func (w *panicTrackingResponseWriter) Flush() {
+	if flusher, ok := w.ResponseWriter.(http.Flusher); ok {
+		flusher.Flush()
+	}
+}
+
+func (w *panicTrackingResponseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	if hijacker, ok := w.ResponseWriter.(http.Hijacker); ok {
+		return hijacker.Hijack()
+	}
+	return nil, nil, fmt.Errorf("hijacker not supported: %w", http.ErrNotSupported)
+}
+
+func (w *panicTrackingResponseWriter) Push(target string, opts *http.PushOptions) error {
+	if pusher, ok := w.ResponseWriter.(http.Pusher); ok {
+		return pusher.Push(target, opts)
+	}
+	return http.ErrNotSupported
+}
+
+// Logger logs HTTP requests through Gosaz's structured zap access logger
+// instead of chi's stdlib logger.
 func Logger(next http.Handler) http.Handler {
-	return chimw.Logger(next)
+	return log.Middleware(defaultZapLogger())(next)
 }
 
 // Timeout sets a timeout for request processing

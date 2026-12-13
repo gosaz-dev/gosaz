@@ -168,7 +168,8 @@ type PaginatedResponse struct {
 
 // ErrorResponse represents an API error response
 type ErrorResponse struct {
-	Error ErrorDetail `json:"error"`
+	Error     ErrorDetail `json:"error"`
+	RequestID string      `json:"request_id,omitempty"`
 }
 
 // ErrorDetail represents error details

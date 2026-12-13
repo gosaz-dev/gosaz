@@ -14,6 +14,7 @@ import (
 	"time"
 	"unicode"
 
+	apierrors "github.com/gosaz-dev/gosaz/api/errors"
 	"github.com/gosaz-dev/gosaz/config"
 	"github.com/gosaz-dev/gosaz/db"
 	"github.com/gosaz-dev/gosaz/log"
@@ -96,6 +97,15 @@ func NewServer(cfg *config.Config, settings *config.Settings, logger *log.Logger
 
 	// Add request ID middleware (should be first)
 	router.Use(RequestIDMiddlewareFromSettings(settings.Errors.RequestID))
+
+	// Expose app.debug on the request context so handlers can gate verbose
+	// error details and stacks without leaking internal errors in production.
+	debugMode := settings.App.Debug
+	router.Use(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			next.ServeHTTP(w, r.WithContext(apierrors.WithDebugMode(r.Context(), debugMode)))
+		})
+	})
 
 	// RealIP rewrites RemoteAddr and scheme when request comes from a trusted proxy
 	router.Use(RealIP)

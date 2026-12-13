@@ -100,7 +100,7 @@ func (r *Router) handleSavedViewsList(w http.ResponseWriter, req *http.Request) 
 
 	views, err := r.savedViews.ListSavedViews(ctx, userKey(user), modelName)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "saved_views_unavailable", "Could not load saved views", nil)
+		respondInternalError(w, req, "saved_views_unavailable", "Could not load saved views", err)
 		return
 	}
 	respondJSON(w, http.StatusOK, map[string]interface{}{
@@ -140,7 +140,7 @@ func (r *Router) handleSavedViewSave(w http.ResponseWriter, req *http.Request) {
 
 	view, created, err := r.savedViews.SaveView(ctx, userKey(user), modelName, request)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "saved_views_unavailable", "Could not save the view", nil)
+		respondInternalError(w, req, "saved_views_unavailable", "Could not save the view", err)
 		return
 	}
 	if created {
@@ -172,7 +172,7 @@ func (r *Router) handleSavedViewDelete(w http.ResponseWriter, req *http.Request)
 
 	deleted, err := r.savedViews.DeleteSavedView(ctx, userKey(user), modelName, viewID)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "saved_views_unavailable", "Could not delete the view", nil)
+		respondInternalError(w, req, "saved_views_unavailable", "Could not delete the view", err)
 		return
 	}
 	if !deleted {

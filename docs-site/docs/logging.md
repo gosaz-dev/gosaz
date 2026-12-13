@@ -49,7 +49,7 @@ logger, err := log.NewBuilder().
 
 Supported levels (`log.Level`): `trace`, `debug`, `info`, `warn`, `error`, and `fatal`. `Logger.Trace(msg, fields...)` logs at `zapcore.DebugLevel - 1`. `Fatal` is a method on `*log.Logger`; package `log` has no package-level `Fatal` function.
 
-Supported formats (`log.Format`): `json`, `text`, and `console`. Setting the top-level `Format` to `console` selects the colored, one-line development encoder and disables production sampling. Setting `json` or `text` selects production mode, where sampling (`Initial: 100`, `Thereafter: 100` per second) applies across all outputs.
+Supported formats (`log.Format`): `json`, `text`, and `console`. When `logging.format` is not explicitly configured, `config.LoadSettings` defaults to `console` when `app.debug` is `true` and `json` when `app.debug` is `false`; setting `logging.format` (or `GOSAZ_LOGGING_FORMAT`) overrides this default. Setting the top-level `Format` to `console` selects the colored, one-line development encoder and disables production sampling. Setting `json` or `text` selects production mode, where sampling (`Initial: 100`, `Thereafter: 100` per second) applies across all outputs.
 
 Supported outputs (`log.OutputType`):
 
@@ -80,13 +80,12 @@ router.Use(server.RequestIDMiddleware())
 router.Use(log.Middleware(logger))
 ```
 
-Each request logs one `"HTTP request"` entry with these fields:
+Each request logs one `"HTTP request"` entry without attaching the logging middleware's own stack trace:
 
-- `method`, `path`, `query`
-- `status`, `bytes`, `duration`
-- `ip` (`r.RemoteAddr`, rewritten by `server.RealIP` when behind a trusted proxy)
-- `user_agent`
-- `request_id` (included when present in request context)
+- In development (`console` format), the entry is compact: `method`, `path`, `query` (only when non-empty), `status`, `duration`, and `request_id` (when present).
+- In production (`json` / `text` format), the entry includes `method`, `path`, `query`, `status`, `bytes`, `duration`, `ip` (`r.RemoteAddr`, rewritten by `server.RealIP` when behind a trusted proxy), `user_agent`, and `request_id` (when present).
+- When a 5xx handler records an error (`api/errors.RecordRequestError`, used automatically by `api/errors.WriteError`, `server.SendErrorWithRequest`, and the admin REST handlers), the single access log line includes `error`, `origin` (captured at the error site), and in `console` mode `error_stack`.
+- Panics recovered by `server.Recoverer` or `server.RecovererWithLogger` are logged through zap (with the panic value, stack trace, and `request_id`) and answered with a JSON `500` error body containing `request_id`.
 
 Status codes select the log level: `Error` for `>= 500`, `Warn` for `400`–`499`, and `Info` for `< 400`.
 

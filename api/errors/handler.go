@@ -8,6 +8,7 @@ import (
 	"runtime/debug"
 	"strings"
 
+	gosazerrors "github.com/gosaz-dev/gosaz/errors"
 	"go.uber.org/zap"
 )
 
@@ -98,6 +99,10 @@ func (h *Handler) Middleware() func(http.Handler) http.Handler {
 
 // HandleError handles an error and writes the response
 func (h *Handler) HandleError(w http.ResponseWriter, r *http.Request, err error) {
+	h.handleError(w, r, err, 1)
+}
+
+func (h *Handler) handleError(w http.ResponseWriter, r *http.Request, err error, stackSkip int) {
 	if err == nil {
 		return
 	}
@@ -125,11 +130,22 @@ func (h *Handler) HandleError(w http.ResponseWriter, r *http.Request, err error)
 	if h.config.IncludeInternalDetails && problem.Code == CodeInternalError && !mappedByCustom && !stderrors.As(err, &explicitProblem) {
 		problem.Detail = h.config.Sanitizer.SanitizeError(err)
 	}
-	// Log the error (with full details, including stack trace if available)
-	h.logError(err, problem, r)
+	stackedErr := err
+	if problem.Status >= 500 {
+		stackedErr = gosazerrors.WithStackSkip(err, stackSkip)
+	}
+	// When log.Middleware is active on the request, attach 5xx errors to the
+	// request's error slot so the single access log line carries the real cause
+	// without emitting a duplicate log line.
+	if problem.Status >= 500 && HasErrorRecorder(r.Context()) {
+		RecordRequestError(r.Context(), stackedErr)
+	} else {
+		// Log the error (with full details, including stack trace if available)
+		h.logError(err, problem, r)
+	}
 
 	// Write response
-	h.writeProblem(w, r, problem)
+	h.writeProblemWithError(w, r, problem, stackedErr)
 }
 
 // HandlePanic handles a panic and writes the response
@@ -150,13 +166,16 @@ func (h *Handler) HandlePanic(w http.ResponseWriter, r *http.Request, rec interf
 	h.logPanic(rec, problem, r)
 
 	// Write response
-	h.writeProblem(w, r, problem)
+	h.writeProblemWithError(w, r, problem, nil)
 }
 
-// writeProblem writes the problem to the HTTP response
-func (h *Handler) writeProblem(w http.ResponseWriter, r *http.Request, problem *Problem) {
+func (h *Handler) writeProblemWithError(w http.ResponseWriter, r *http.Request, problem *Problem, err error) {
 	if h.config.IncludeStackTrace && problem.Status >= 500 {
-		problem.WithMeta("stack_trace", string(debug.Stack()))
+		stack := gosazerrors.StackTrace(err)
+		if stack == "" {
+			stack = string(debug.Stack())
+		}
+		problem.WithMeta("stack_trace", stack)
 	}
 	if id := GetRequestIDFromRequest(r); id != "" {
 		problem.WithRequestID(id).WithMeta("request_id", id)
@@ -302,7 +321,7 @@ func (w *errorResponseWriter) handlePanic(rec interface{}) {
 func NewWriter(cfg *HandlerConfig) func(http.ResponseWriter, *http.Request, error) {
 	handler := NewHandler(cfg)
 	return func(w http.ResponseWriter, r *http.Request, err error) {
-		handler.HandleError(w, r, err)
+		handler.handleError(w, r, err, 2)
 	}
 }
 
@@ -311,8 +330,8 @@ var defaultHandler = NewHandler(DefaultHandlerConfig())
 // WriteError writes an error as an RFC 7807 problem response.
 func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	if handler, ok := r.Context().Value(requestHandlerKey{}).(*Handler); ok {
-		handler.HandleError(w, r, err)
+		handler.handleError(w, r, err, 2)
 		return
 	}
-	defaultHandler.HandleError(w, r, err)
+	defaultHandler.handleError(w, r, err, 2)
 }
