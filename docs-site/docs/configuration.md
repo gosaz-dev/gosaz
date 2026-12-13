@@ -23,7 +23,7 @@ Effective precedence, from highest to lowest:
 3. `config.yaml` in `.`, `./config`, or `../config`
 4. Defaults registered in `config.NewConfig()`, followed by fallbacks in `config.LoadSettings(cfg)`
 
-Projects created by `saz new` write `level: info` and `format: json` into `config/config.yaml`, and set `GOSAZ_LOGGING_LEVEL=debug` and `GOSAZ_LOGGING_FORMAT=console` in `.env` for local development.
+Projects created by `saz new` write `level: info` and `format: json` into `config/config.yaml`, and set `GOSAZ_LOGGING_LEVEL=debug` and `GOSAZ_LOGGING_FORMAT=console` in `.env` for local development. `saz new --template advanced` writes every configuration key with inline comments and environment variable names from `config/settings_reference.go`.
 
 `config.LoadSettings(cfg)` does not return an error. If `logging.outputs` is malformed or the deprecated `server.stores` key is set, `cfg.SettingsWarnings()` records a warning, and `Server.Start()` logs both `cfg.SecretWarnings()` and `cfg.SettingsWarnings()` at startup.
 

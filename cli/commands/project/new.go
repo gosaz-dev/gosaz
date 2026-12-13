@@ -14,6 +14,7 @@ import (
 	"github.com/AlecAivazis/survey/v2"
 	"github.com/gosaz-dev/gosaz/cli/core"
 	"github.com/gosaz-dev/gosaz/cli/templates"
+	"github.com/gosaz-dev/gosaz/config"
 	"github.com/spf13/cobra"
 )
 
@@ -129,7 +130,7 @@ func (c *NewCommand) Execute(ctx *core.Context, args []string) error {
 			Message: "Choose project template:",
 			Options: projectTemplates,
 			Default: "simple",
-			Help:    "Simple: Django-like app structure (recommended for most projects)\nAdvanced: same app layout as Simple",
+			Help:    "Simple: Django-like app structure (recommended for most projects)\nAdvanced: same app layout, plus a complete, commented config.yaml",
 		}
 		if err := survey.AskOne(prompt, &templateChoice); err != nil {
 			return fmt.Errorf("failed to get template choice: %w", err)
@@ -245,9 +246,9 @@ func createProjectStructure(projectPath, projectName string, template templates.
 	}
 
 	// Create config.yaml with database settings and a separate local
-	// secrets file (see createConfigFile). The secrets must never be
+	// secrets file (see createConfigFileForTemplate). The secrets must never be
 	// committed; config.yaml references them through the environment.
-	if err := createConfigFile(projectPath, databaseType); err != nil {
+	if err := createConfigFileForTemplate(projectPath, template, databaseType); err != nil {
 		return fmt.Errorf("failed to create config file: %w", err)
 	}
 
@@ -267,19 +268,27 @@ func createProjectStructure(projectPath, projectName string, template templates.
 	return nil
 }
 
-// createConfigFile creates the config.yaml file with database settings.
-// Secret values are never written to config.yaml: three fresh secrets are
-// generated into a local .env file (excluded from git via .gitignore) and
-// config.yaml references them through environment variables, which
-// gosaz/config binds (GOSAZ_SECURITY_SECRET_KEY and friends).
+// createConfigFile creates the short config.yaml (simple template) and .env.
 func createConfigFile(projectPath, databaseType string) error {
+	return createConfigFileForTemplate(projectPath, templates.TemplateSimple, databaseType)
+}
+
+// createConfigFileForTemplate creates config/config.yaml and .env for the
+// selected project template. Secret values are never written to config.yaml:
+// fresh secrets are generated into a local .env file (excluded from git via
+// .gitignore) and config.yaml references them through environment variables,
+// which gosaz/config binds (GOSAZ_SECURITY_SECRET_KEY and friends).
+func createConfigFileForTemplate(projectPath string, template templates.ProjectTemplate, databaseType string) error {
 	var dbConfig string
+	dbOverrides := map[string]string{}
 	switch databaseType {
 	case "sqlite", "sqlite3":
 		dbConfig = `database:
   driver: sqlite3
   name: ./gosaz.db
 `
+		dbOverrides["database.driver"] = "sqlite3"
+		dbOverrides["database.name"] = "./gosaz.db"
 	case "postgres", "postgresql", "":
 		dbConfig = `database:
   driver: postgres
@@ -290,6 +299,12 @@ func createConfigFile(projectPath, databaseType string) error {
   name: gosaz_db
   sslmode: disable
 `
+		dbOverrides["database.driver"] = "postgres"
+		dbOverrides["database.host"] = "localhost"
+		dbOverrides["database.port"] = "5432"
+		dbOverrides["database.user"] = "postgres"
+		dbOverrides["database.name"] = "gosaz_db"
+		dbOverrides["database.sslmode"] = "disable"
 	default:
 		return fmt.Errorf("unsupported database type: %s", databaseType)
 	}
@@ -303,7 +318,25 @@ func createConfigFile(projectPath, databaseType string) error {
 		return fmt.Errorf("failed to generate security.session_secret: %w", err)
 	}
 
-	configContent := dbConfig + `
+	var configContent string
+	if template == templates.TemplateAdvanced {
+		overrides := map[string]string{
+			"server.host":              "localhost",
+			"server.port":              `"8000"`,
+			"server.read_timeout":      "30",
+			"server.write_timeout":     "30",
+			"server.static_files_path": "./static",
+			"admin.enabled":            "true",
+			"admin.path":               "/admin",
+			"logging.level":            "info",
+			"logging.format":           "json",
+		}
+		for k, v := range dbOverrides {
+			overrides[k] = v
+		}
+		configContent = config.RenderReferenceYAML(overrides)
+	} else {
+		configContent = dbConfig + `
 server:
   host: localhost
   port: 8000
@@ -328,6 +361,7 @@ logging:
 #   GOSAZ_SECURITY_SESSION_SECRET
 security: {}
 `
+	}
 
 	configPath := filepath.Join(projectPath, "config", "config.yaml")
 	if err := os.WriteFile(filepath.Clean(configPath), []byte(configContent), 0600); err != nil {
