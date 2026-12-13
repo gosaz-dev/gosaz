@@ -14,8 +14,8 @@ Covers `schema`, `orm`, `db`, `filter`, `saz generate`, `saz makemigrations`, an
 
 ## Before you write code
 
-- Declare a single integer primary key (`schema.Int64Field("id", schema.Primary(), schema.AutoIncrement())` is required for `saz generate --api`; `orm.Manager` accepts any single integer primary key column name and takes `int64` in `Get`) and embed `<Model>Generated` in every model struct.
-- Keep `Fields()`, `Relations()`, and `Meta()` to direct `schema.*` calls and static literals so `saz generate --strict` and `saz makemigrations` parse them cleanly.
+- Declare a single integer primary key (`schema.Int64Field("id", schema.Primary(), schema.AutoIncrement())` is required for generated REST APIs unless `schema.Meta{API: false}` or `--no-api` is used; `orm.Manager` accepts any single integer primary key column name and takes `int64` in `Get`) and embed `<Model>Generated` in every model struct.
+- Keep `Fields()`, `Relations()`, and `Meta()` to direct `schema.*` calls and static literals so `saz generate` (strict by default) and `saz makemigrations` parse them cleanly.
 - Generated `<Model>Objects` managers use the ORM default database that `server.WithDatabase(database)` or `orm.SetDefaultDB(database)` sets. Don't add per-manager `SetDB` calls; use `WithDB(database)` for a bound copy when one call site needs another database.
 - In multi-package apps, `saz makemigrations` scans `./app` (or `apps.dir` from config) by default so sibling tables are not diffed as `DROP TABLE`; override with `--models` if your apps live elsewhere.
 
@@ -67,7 +67,7 @@ Execution order on `Manager.Create` and `Manager.Update`:
 
 ## Codegen and migrations
 
-- `saz generate --strict`: overwrites `gen.go` atomically and fails before writing if the AST parser sees unsupported expressions (`for`, `if`, helper calls, `schema.Validators`). Never edit `gen.go`.
+- `saz generate [app | app.Model ...]`: scans `./app` (or `apps.dir`) recursively, updates `gen.go`, scaffolds `api.go` (unless `--no-api` or `Meta{API: false}`), and syncs `app/routes_gen.go`. Strict mode is on by default; unchanged files are not rewritten; pass `--check` in CI. Never edit `gen.go` or `routes_gen.go`.
 - `saz makemigrations [name] --with-down`: diffs ASTs under `./app` (or `apps.dir` / `--models`) against replayed `.sql` files. Confirm column renames with `--rename table.old:new` or `--no-rename`. Use `--go` for Go data backfills (`runner.NewGoMigration` or `runner.NewGoBatchMigration`) and keep DDL in `.sql` files.
 - `saz migrate up`: runs four streams in order: framework (`gosaz_framework_migrations`), optional identity (`gosaz_identity_migrations`, only when `identity.enabled` is true or `--identity` is passed), audit (`gosaz_audit_migrations`), and app (`gosaz_migrations`). Blocks destructive SQL unless `--allow-destructive` is passed.
 - Rollback and recovery: use `saz migrate rollback` (there is no `saz migrate down`); it reverts app migrations only and requires `-- gosaz:down`. For failed `-- gosaz:txmode none` runs, resolve dirty state with `saz migrate recover --version <n> --mark-applied` or `--delete-failed`, then `saz migrate recover --verify`.

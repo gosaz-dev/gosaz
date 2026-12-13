@@ -52,14 +52,68 @@ func NewWriter() *Writer {
 
 // WriteCombined writes all generated code to a single gen.go file
 func (w *Writer) WriteCombined(definitions []*ModelDefinition, outputDir string) error {
+	_, err := w.writeCombinedWithResult(definitions, outputDir, false)
+	return err
+}
+
+func (w *Writer) writeCombinedWithResult(definitions []*ModelDefinition, outputDir string, dryRun bool) (FileResult, error) {
+	genPath := filepath.Join(outputDir, "gen.go")
 	if len(definitions) == 0 {
-		return nil
+		return FileResult{Path: genPath, Status: FileUnchanged}, nil
 	}
 	contents, err := w.renderCombined(definitions)
 	if err != nil {
-		return err
+		return FileResult{}, err
 	}
-	return w.writeBytes(contents, filepath.Join(outputDir, "gen.go"))
+	return w.writeGeneratedBytes(contents, genPath, dryRun)
+}
+
+func (w *Writer) writeGeneratedBytes(contents []byte, filename string, dryRun bool) (FileResult, error) {
+	status, err := w.compareGeneratedFile(filename, contents)
+	if err != nil {
+		return FileResult{}, err
+	}
+	if status == FileUnchanged || dryRun {
+		return FileResult{Path: filename, Status: status}, nil
+	}
+	if err := w.writeBytes(contents, filename); err != nil {
+		return FileResult{}, err
+	}
+	return FileResult{Path: filename, Status: status}, nil
+}
+
+func (w *Writer) compareGeneratedFile(filename string, contents []byte) (FileStatus, error) {
+	readFilename := filename
+	if fi, err := os.Lstat(filename); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+		resolved, evalErr := filepath.EvalSymlinks(filename)
+		if evalErr != nil {
+			if os.IsNotExist(evalErr) {
+				return FileCreated, nil
+			}
+			return "", fmt.Errorf("failed to resolve destination symlink %s: %w", filename, evalErr)
+		}
+		readFilename = resolved
+	} else if err != nil {
+		if os.IsNotExist(err) {
+			return FileCreated, nil
+		}
+		return "", fmt.Errorf("failed to inspect destination %s: %w", filename, err)
+	}
+
+	existing, err := os.ReadFile(filepath.Clean(readFilename))
+	if err != nil {
+		if os.IsNotExist(err) {
+			return FileCreated, nil
+		}
+		return "", fmt.Errorf("failed to inspect destination %s: %w", filename, err)
+	}
+	if !hasGeneratedHeader(existing) {
+		return "", fmt.Errorf("refusing to overwrite handwritten file %s: rename or delete it, or move your code to a non-generated file", filename)
+	}
+	if bytes.Equal(existing, contents) {
+		return FileUnchanged, nil
+	}
+	return FileUpdated, nil
 }
 
 func (w *Writer) renderCombined(definitions []*ModelDefinition) ([]byte, error) {
@@ -466,13 +520,14 @@ func (w *Writer) writeAPI(definitions []*ModelDefinition, apiDefinitions []apiMo
 func (w *Writer) renderAPI(packageName string, definitions []apiModel, register bool) ([]byte, error) {
 
 	t := template.New("api").Funcs(template.FuncMap{
-		"ToLower":       strings.ToLower,
-		"ToSnake":       utils.ToSnake,
-		"Pluralize":     utils.Pluralize,
-		"ToKebab":       utils.ToKebab,
-		"ToKebabPlural": utils.ToKebabPlural,
-		"ToCamel":       utils.ToCamel,
-		"ToPascal":      utils.ToPascal,
+		"ToLower":         strings.ToLower,
+		"ToSnake":         utils.ToSnake,
+		"Pluralize":       utils.Pluralize,
+		"ToKebab":         utils.ToKebab,
+		"ToKebabPlural":   utils.ToKebabPlural,
+		"ToCamel":         utils.ToCamel,
+		"ToPascal":        utils.ToPascal,
+		"APIResourceName": apiResourceName,
 	})
 
 	t, err := t.Parse(apiTemplate)
@@ -504,66 +559,118 @@ func executeTemplate(t *template.Template, data interface{}) ([]byte, error) {
 	return output.Bytes(), nil
 }
 
+// apiResourceName returns the URL path segment for a generated ViewSet.
+// When a model's table name is prefixed with its package name (e.g.
+// blog_examples in package blog), the kebab-cased table name is used so
+// identically named example models in separate apps do not collide under /api/v1.
+func apiResourceName(m apiModel) string {
+	if m.ModelDefinition != nil && m.Meta.TableName != "" && m.Package != "" {
+		if strings.HasPrefix(m.Meta.TableName, m.Package+"_") {
+			return strings.ReplaceAll(m.Meta.TableName, "_", "-")
+		}
+	}
+	return utils.ToKebabPlural(m.Name)
+}
+
 // WriteCombinedAndAPI renders and stages gen.go and api.go before replacing
 // either destination, so preparation failures cannot leave a mixed generation.
 // If api.go already exists, it is left untouched and only gen.go is written.
 func (w *Writer) WriteCombinedAndAPI(definitions []*ModelDefinition, outputDir string) error {
-	return w.writeCombinedAndAPI(definitions, allAPIModels(definitions), true, outputDir)
+	_, err := w.writeCombinedAndAPIWithResult(definitions, allAPIModels(definitions), true, outputDir, false)
+	return err
 }
 
 func (w *Writer) writeCombinedAndAPI(definitions []*ModelDefinition, apiDefinitions []apiModel, register bool, outputDir string) error {
+	_, err := w.writeCombinedAndAPIWithResult(definitions, apiDefinitions, register, outputDir, false)
+	return err
+}
+
+func (w *Writer) writeCombinedAndAPIWithResult(definitions []*ModelDefinition, apiDefinitions []apiModel, register bool, outputDir string, dryRun bool) ([]FileResult, error) {
 	if len(definitions) == 0 {
-		return nil
+		return nil, nil
 	}
 
 	apiPath := filepath.Join(outputDir, "api.go")
 	apiExists, err := apiFileExists(apiPath)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if apiExists || !hasAPIDeclarations(apiDefinitions, register) {
-		return w.WriteCombined(definitions, outputDir)
+		genRes, err := w.writeCombinedWithResult(definitions, outputDir, dryRun)
+		if err != nil {
+			return nil, err
+		}
+		if apiExists {
+			return []FileResult{genRes, {Path: apiPath, Status: FileUnchanged}}, nil
+		}
+		return []FileResult{genRes}, nil
 	}
 
 	if err := ValidateAPIModels(definitions); err != nil {
-		return err
+		return nil, err
 	}
 	combined, err := w.renderCombined(definitions)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	api, err := w.renderAPI(definitions[0].Package, apiDefinitions, register)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
-	combinedWrite, err := prepareWrite(filepath.Join(outputDir, "gen.go"), combined)
+	genPath := filepath.Join(outputDir, "gen.go")
+	genStatus, err := w.compareGeneratedFile(genPath, combined)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	defer combinedWrite.cleanup()
+	if dryRun {
+		return []FileResult{
+			{Path: genPath, Status: genStatus},
+			{Path: apiPath, Status: FileCreated},
+		}, nil
+	}
+
 	apiWrite, err := prepareWriteNew(apiPath, api)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer apiWrite.cleanup()
 
+	if genStatus == FileUnchanged {
+		if err := apiWrite.commitExclusive(w.linkFile()); err != nil {
+			return nil, err
+		}
+		return []FileResult{
+			{Path: genPath, Status: FileUnchanged},
+			{Path: apiPath, Status: FileCreated},
+		}, nil
+	}
+
+	combinedWrite, err := prepareWrite(genPath, combined)
+	if err != nil {
+		return nil, err
+	}
+	defer combinedWrite.cleanup()
+
 	combinedBackup, err := backupDestination(combinedWrite.destination)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer combinedBackup.cleanup()
 
 	if err := combinedWrite.commit(w.renameFile()); err != nil {
-		return err
+		return nil, err
 	}
 	if err := apiWrite.commitExclusive(w.linkFile()); err != nil {
 		if restoreErr := restoreDestinations(combinedBackup); restoreErr != nil {
-			return fmt.Errorf("%w; failed to restore generated files: %v", err, restoreErr)
+			return nil, fmt.Errorf("%w; failed to restore generated files: %v", err, restoreErr)
 		}
-		return err
+		return nil, err
 	}
-	return nil
+	return []FileResult{
+		{Path: genPath, Status: genStatus},
+		{Path: apiPath, Status: FileCreated},
+	}, nil
 }
 
 // apiFileExists reports whether api.go already exists at path. Directories are

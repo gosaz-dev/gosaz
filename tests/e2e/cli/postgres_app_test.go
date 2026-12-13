@@ -360,7 +360,7 @@ func (a *journeyApp) writeModels(extraTaskField string) {
 // generate runs the code generator and proves the result compiles and vets.
 func (a *journeyApp) generate() {
 	a.t.Helper()
-	a.saz("generate", "--api", "--strict", "--models", "./app/work", "--output", "./app/work")
+	a.saz("generate", "--models", "./app/work")
 	a.goCmd("mod", "tidy")
 	a.goCmd("build", "./...")
 	a.goCmd("vet", "./...")

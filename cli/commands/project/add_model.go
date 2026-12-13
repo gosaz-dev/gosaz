@@ -77,7 +77,8 @@ func (c *AddModelCommand) Execute(ctx *core.Context, args []string) error {
 	}
 
 	// Check if app exists
-	appPath := filepath.Join(projectRoot, "app", appName)
+	appsRoot := resolveAppsRoot(projectRoot, ctx)
+	appPath := filepath.Join(appsRoot, appName)
 	if _, err := os.Stat(appPath); err != nil {
 		return fmt.Errorf("app %s does not exist", appName)
 	}
@@ -162,7 +163,7 @@ func detectAppName(ctx *core.Context, projectRoot string) (string, error) {
 	}
 
 	// Check if we're in an app directory
-	appDir := filepath.Join(projectRoot, "app")
+	appDir := resolveAppsRoot(projectRoot, ctx)
 	relPath, err := filepath.Rel(appDir, cwd)
 	if err == nil && !strings.HasPrefix(relPath, "..") {
 		parts := strings.Split(relPath, string(filepath.Separator))

@@ -68,7 +68,7 @@ The model is appended to `app/<name>/models.go`, which is created if missing, wi
 
 Other scaffolding commands:
 
-- `saz generate --api`: generates editable ViewSet, serializer, and route registration scaffolds in `app/<app>/api.go` (see [Generate model and API code](#generate-model-and-api-code)).
+- `saz generate`: generates `gen.go`, editable `api.go`, and `app/routes_gen.go` for all apps under `./app` (see [Generate model and API code](#generate-model-and-api-code)).
 - `saz auth`: enables `identity.enabled: true` in `config/config.yaml` and wires the built-in `identity/models.User`, `admin/useradmin`, and `backends.NewStaffLoginAuthenticator` into `cmd/server/main.go` (pass `--custom` to scaffold an extending `app/auth` `User` model, generate `gen.go`, set `auth.user_model: auth.User`, and wire `identity.UseUserModel[auth.User]()`).
 
 ## Generate model and API code
@@ -76,12 +76,12 @@ Other scaffolding commands:
 After editing a model's `Fields()` or `Meta()`, run `saz generate`:
 
 ```bash
-saz generate --models ./app/catalog --output ./app/catalog
+saz generate
 ```
 
-When `--models` is omitted, `saz generate` inspects `./app` if it exists and falls back to `./models`. When `--output` is omitted, it writes into the same directory as `--models`.
+With no arguments, `saz generate` recursively discovers every app under `apps.dir` (default `./app`), writes `gen.go` and an editable `api.go` next to each app's models, and updates `app/routes_gen.go` with `RegisterAll(router)`. Pass app or `app.Model` arguments to filter (for example `saz generate catalog` or `saz generate catalog.Product`).
 
-Pass `--api` to write an editable `api.go` with serializers, a ViewSet, and route registration. `saz generate` always rewrites `gen.go`, and preserves an existing `api.go` so your edits stay intact. Pass `--strict` to fail if the AST parser encounters a schema expression it cannot evaluate. See [Code generation](./codegen.md) for the full contract.
+Files whose contents did not change are not rewritten. Use `--check` in CI to fail if any generated file is stale, `--dry-run` to preview changes, and `--no-api` (or `schema.Meta{API: false}` on a model) to opt out of REST API scaffolding. `--strict` is enabled by default so unsupported schema expressions fail before writing. See [Code generation](./codegen.md) for the full contract.
 
 ## Create and apply migrations
 
@@ -124,5 +124,5 @@ Other development commands:
 ## Next
 
 - [CLI reference](./reference/cli.md): generated list of every command, subcommand, and flag
-- [Code generation](./codegen.md): what `saz generate` writes and how `--api` behaves
+- [Code generation](./codegen.md): what `saz generate` writes and how API scaffolding behaves
 - [Migrations](./migrations.md): SQL format, Go data migrations, and recovery

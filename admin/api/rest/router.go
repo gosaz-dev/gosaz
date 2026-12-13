@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"sort"
 	"strings"
 	"sync"
 
@@ -299,12 +300,28 @@ func (r *Router) authMiddleware(next http.Handler) http.Handler {
 
 // registerModelRoutes registers routes for each model
 func (r *Router) registerModelRoutes(router chi.Router) {
-	for name, admin := range r.registry.GetAll() {
+	all := r.registry.GetAll()
+	names := make([]string, 0, len(all))
+	structNameCount := make(map[string]int, len(all))
+	for name, modelAdmin := range all {
+		names = append(names, name)
+		if modelAdmin.ModelType() != nil {
+			if structName := modelAdmin.ModelType().Name(); structName != "" {
+				structNameCount[structName]++
+			}
+		}
+	}
+	sort.Strings(names)
+
+	for _, name := range names {
+		admin := all[name]
 		basePaths := []string{fmt.Sprintf("/%s", name)}
 		if admin.ModelType() != nil {
 			structName := admin.ModelType().Name()
-			if structName != "" && structName != name {
-				basePaths = append(basePaths, fmt.Sprintf("/%s", structName))
+			if structName != "" && structName != name && structNameCount[structName] == 1 {
+				if _, collidesWithCanonical := all[structName]; !collidesWithCanonical {
+					basePaths = append(basePaths, fmt.Sprintf("/%s", structName))
+				}
 			}
 		}
 

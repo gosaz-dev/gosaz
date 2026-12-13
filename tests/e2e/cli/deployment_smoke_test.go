@@ -26,7 +26,7 @@ func TestDeploymentSmoke(t *testing.T) {
 		"GOSAZ_SECURITY_SESSION_SECRET": "production-session-key-at-least-32-chars-long",
 	}
 
-	app.saz("generate", "--api", "--strict", "--models", "./app/work", "--output", "./app/work")
+	app.saz("generate", "--models", "./app/work")
 	app.goCmd("mod", "tidy")
 	app.saz("makemigrations", "initial", "--auto", "--with-down", "--models", "./app/work")
 

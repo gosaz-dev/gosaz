@@ -92,7 +92,18 @@ func TestAddAppExampleGeneratesCodeAndBuildsImmediately(t *testing.T) {
 	require.NoError(t, err, "expected gen.go to be generated immediately")
 	require.Contains(t, string(genBytes), "type ExampleGenerated struct")
 
-	require.Contains(t, stdout, "Files: models.go, admin.go, gen.go")
+	apiPath := filepath.Join(projectPath, "app", "blog", "api.go")
+	apiBytes, err := os.ReadFile(apiPath)
+	require.NoError(t, err, "expected api.go to be generated immediately")
+	require.Contains(t, string(apiBytes), `apiRouter.Register("blog-examples", NewExampleViewSet())`)
+
+	routesPath := filepath.Join(projectPath, "app", "routes_gen.go")
+	routesBytes, err := os.ReadFile(routesPath)
+	require.NoError(t, err, "expected app/routes_gen.go to be synced")
+	require.Contains(t, string(routesBytes), `"buildcheck/app/blog"`)
+	require.Contains(t, string(routesBytes), "blog.RegisterAPIRoutes(router)")
+
+	require.Contains(t, stdout, "Files: models.go, admin.go, api.go, gen.go")
 	wantNextSteps := strings.Join([]string{
 		"Next steps:",
 		"  1. Run: saz makemigrations",
@@ -204,5 +215,5 @@ func TestAddAppExampleGenerateFailureKeepsAppAndWarns(t *testing.T) {
 	require.NoError(t, statErr, "admin.go should remain after generation failure")
 
 	require.Contains(t, stderr, "warning: code generation failed: boom")
-	require.Contains(t, stderr, "saz generate --models ./app/blog --output ./app/blog")
+	require.Contains(t, stderr, "saz generate blog")
 }

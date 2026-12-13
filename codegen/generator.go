@@ -5,13 +5,41 @@ import (
 	"path/filepath"
 )
 
+// FileStatus describes how code generation treated a target file.
+type FileStatus string
+
+const (
+	FileCreated   FileStatus = "created"
+	FileUpdated   FileStatus = "updated"
+	FileUnchanged FileStatus = "unchanged"
+)
+
+// FileResult records the outcome for one generated or scaffolded file.
+type FileResult struct {
+	Path   string
+	Status FileStatus
+}
+
+// GenerateOptions controls a generation run.
+type GenerateOptions struct {
+	DryRun bool
+}
+
+// GenerateResult summarizes what a generation run parsed and produced.
+type GenerateResult struct {
+	Models       []*ModelDefinition
+	Files        []FileResult
+	HasAPIRoutes bool
+}
+
 // Generator is the main code generator
 type Generator struct {
-	parser      *ASTParser
-	writer      *Writer
-	modelsDir   string
-	outputDir   string
-	generateAPI bool
+	parser       *ASTParser
+	writer       *Writer
+	modelsDir    string
+	outputDir    string
+	generateAPI  bool
+	nonRecursive bool
 }
 
 // GetParser returns the AST parser
@@ -30,6 +58,12 @@ func (g *Generator) SetGenerateAPI(enabled bool) *Generator {
 	return g
 }
 
+// SetNonRecursive restricts schema parsing to Go files directly inside modelsDir.
+func (g *Generator) SetNonRecursive(nonRecursive bool) *Generator {
+	g.nonRecursive = nonRecursive
+	return g
+}
+
 // NewGenerator creates a new generator
 func NewGenerator(modelsDir, outputDir string) *Generator {
 	return &Generator{
@@ -40,47 +74,80 @@ func NewGenerator(modelsDir, outputDir string) *Generator {
 	}
 }
 
-// Generate generates code from schema definitions
+// Generate generates code from schema definitions.
 func (g *Generator) Generate() error {
-	// Parse all schema files
-	definitions, err := g.parser.ParseDirectory(g.modelsDir)
+	_, err := g.GenerateWithOptions(GenerateOptions{})
+	return err
+}
+
+// GenerateWithOptions parses schemas, generates or plans output files, and
+// reports per-file outcomes without rewriting files whose content is unchanged.
+func (g *Generator) GenerateWithOptions(opts GenerateOptions) (*GenerateResult, error) {
+	var (
+		definitions []*ModelDefinition
+		err         error
+	)
+	if g.nonRecursive {
+		definitions, err = g.parser.ParsePackageDir(g.modelsDir)
+	} else {
+		definitions, err = g.parser.ParseDirectory(g.modelsDir)
+	}
 	if err != nil {
-		return fmt.Errorf("failed to parse schemas: %w", err)
+		return nil, fmt.Errorf("failed to parse schemas: %w", err)
 	}
 
+	result := &GenerateResult{Models: definitions}
 	if len(definitions) == 0 {
-		fmt.Println("No schema definitions found")
-		return nil
+		return result, nil
 	}
 
 	if g.generateAPI {
-		apiExists, err := apiFileExists(filepath.Join(g.outputDir, "api.go"))
+		apiPath := filepath.Join(g.outputDir, "api.go")
+		apiExists, err := apiFileExists(apiPath)
 		if err != nil {
-			return fmt.Errorf("failed to generate API code: %w", err)
+			return nil, fmt.Errorf("failed to generate API code: %w", err)
 		}
 		if !apiExists {
-			// Validate all API constraints before writing either file so a
-			// failed API generation cannot leave models and API output out of sync.
 			if err := ValidateAPIModels(definitions); err != nil {
-				return fmt.Errorf("failed to generate API code: %w", err)
+				return nil, fmt.Errorf("failed to generate API code: %w", err)
 			}
 			apiDefinitions, register, err := g.apiDefinitions(definitions)
 			if err != nil {
-				return fmt.Errorf("failed to inspect API declarations: %w", err)
+				return nil, fmt.Errorf("failed to inspect API declarations: %w", err)
 			}
-			if err := g.writer.writeCombinedAndAPI(definitions, apiDefinitions, register, g.outputDir); err != nil {
-				return fmt.Errorf("failed to generate API code: %w", err)
+			files, err := g.writer.writeCombinedAndAPIWithResult(definitions, apiDefinitions, register, g.outputDir, opts.DryRun)
+			if err != nil {
+				return nil, fmt.Errorf("failed to generate API code: %w", err)
 			}
-			return nil
+			result.Files = files
+			if register {
+				result.HasAPIRoutes = true
+			} else {
+				hasRoutes, _ := HasRegisterAPIRoutes(g.outputDir)
+				result.HasAPIRoutes = hasRoutes
+			}
+			return result, nil
 		}
+
+		// api.go already exists: preserve it untouched and only sync gen.go.
+		genResult, err := g.writer.writeCombinedWithResult(definitions, g.outputDir, opts.DryRun)
+		if err != nil {
+			return nil, fmt.Errorf("failed to generate combined code: %w", err)
+		}
+		result.Files = []FileResult{genResult, {Path: apiPath, Status: FileUnchanged}}
+		hasRoutes, _ := HasRegisterAPIRoutes(g.outputDir)
+		result.HasAPIRoutes = hasRoutes
+		return result, nil
 	}
 
-	// Generate all models in a single gen.go file.
-	if err := g.generateCombined(definitions); err != nil {
-		return fmt.Errorf("failed to generate combined code: %w", err)
+	genResult, err := g.writer.writeCombinedWithResult(definitions, g.outputDir, opts.DryRun)
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate combined code: %w", err)
 	}
-
-	return nil
+	result.Files = []FileResult{genResult}
+	hasRoutes, _ := HasRegisterAPIRoutes(g.outputDir)
+	result.HasAPIRoutes = hasRoutes
+	return result, nil
 }
 
 // GenerateAPI parses schemas and generates editable REST API code (api.go) if it does not already exist.
@@ -114,7 +181,7 @@ func (g *Generator) GenerateAPI() error {
 }
 
 // apiDefinitions leaves models with handwritten API declarations under their
-// existing owner's control. This applies to auth scaffolding and custom APIs.
+// existing owner's control and skips models that opted out via Meta{API: false}.
 func (g *Generator) apiDefinitions(definitions []*ModelDefinition) ([]apiModel, bool, error) {
 	declared, err := DeclaredNames(g.outputDir, "gen.go")
 	if err != nil {
@@ -122,6 +189,9 @@ func (g *Generator) apiDefinitions(definitions []*ModelDefinition) ([]apiModel, 
 	}
 	filtered := make([]apiModel, 0, len(definitions))
 	for _, def := range definitions {
+		if !def.APIEnabled() {
+			continue
+		}
 		name := def.Name
 		for _, pair := range [][2]string{{name + "Serializer", "New" + name + "Serializer"}, {name + "ViewSet", "New" + name + "ViewSet"}} {
 			if declared[pair[0]] && !declared[pair[1]] {
@@ -136,6 +206,9 @@ func (g *Generator) apiDefinitions(definitions []*ModelDefinition) ([]apiModel, 
 			NewViewSet:      !declared["New"+name+"ViewSet"],
 			Routes:          !declared["Register"+name+"Routes"],
 		})
+	}
+	if len(filtered) == 0 {
+		return nil, false, nil
 	}
 	return filtered, !declared["RegisterAPIRoutes"], nil
 }
@@ -159,17 +232,18 @@ var int64APIKeyFieldTypes = map[string]bool{
 
 // ValidateAPIModels rejects models whose primary key cannot be used by the
 // generated REST API manager, which requires an int64 field named id.
+// Models that opt out with Meta{API: false} are skipped.
 func ValidateAPIModels(definitions []*ModelDefinition) error {
 	for _, def := range definitions {
-		if def == nil {
+		if def == nil || !def.APIEnabled() {
 			continue
 		}
 		primaryKeys := primaryKeyFields(def)
 		if len(primaryKeys) == 0 {
-			return fmt.Errorf("model %s has no primary key; generated REST APIs require an int64 primary key named \"id\"", def.Name)
+			return fmt.Errorf("model %s has no primary key; generated REST APIs require an int64 primary key named \"id\" (or set schema.Meta{API: false})", def.Name)
 		}
 		if len(primaryKeys) > 1 {
-			return fmt.Errorf("model %s has more than one primary key field (%q and %q); generated REST APIs require exactly one int64 primary key named \"id\"", def.Name, primaryKeys[0].Name, primaryKeys[1].Name)
+			return fmt.Errorf("model %s has more than one primary key field (%q and %q); generated REST APIs require exactly one int64 primary key named \"id\" (or set schema.Meta{API: false})", def.Name, primaryKeys[0].Name, primaryKeys[1].Name)
 		}
 
 		primaryKey := primaryKeys[0]
@@ -184,15 +258,15 @@ func ValidateAPIModels(definitions []*ModelDefinition) error {
 		if !isInt64 {
 			if (primaryKey.GoType == "" && !isKnownIntegerAPIKeyType(primaryKey.Type)) ||
 				(primaryKey.GoType != "" && !isIntegerGoType(primaryKey.GoType)) {
-				return fmt.Errorf("model %s has non-integer primary key field %q (type %s): generated REST APIs require an int64 primary key named \"id\"", def.Name, primaryKey.Name, label)
+				return fmt.Errorf("model %s has non-integer primary key field %q (type %s): generated REST APIs require an int64 primary key named \"id\" (or set schema.Meta{API: false})", def.Name, primaryKey.Name, label)
 			}
-			return fmt.Errorf("model %s has primary key field %q with type %s; generated REST APIs require an int64 primary key named \"id\"", def.Name, primaryKey.Name, label)
+			return fmt.Errorf("model %s has primary key field %q with type %s; generated REST APIs require an int64 primary key named \"id\" (or set schema.Meta{API: false})", def.Name, primaryKey.Name, label)
 		}
 		if primaryKey.Name != "id" {
-			return fmt.Errorf("model %s has primary key field %q; generated REST APIs require an int64 primary key named \"id\"", def.Name, primaryKey.Name)
+			return fmt.Errorf("model %s has primary key field %q; generated REST APIs require an int64 primary key named \"id\" (or set schema.Meta{API: false})", def.Name, primaryKey.Name)
 		}
 		if !primaryKey.AutoIncrement {
-			return fmt.Errorf("model %s has a non-auto-increment primary key field \"id\"; the generated API requires an auto-increment id", def.Name)
+			return fmt.Errorf("model %s has a non-auto-increment primary key field \"id\"; the generated API requires an auto-increment id (or set schema.Meta{API: false})", def.Name)
 		}
 		if def.structFieldsKnown && !def.hasWritableIntegerID {
 			return fmt.Errorf("model %s declares an auto-increment id in Fields() but has no concrete int64 ID or Id field and does not implement orm.ModelWithID", def.Name)
@@ -248,6 +322,12 @@ type RelationDefinition struct {
 	To      string
 }
 
+// APIEnabled reports whether REST API generation is enabled for this model.
+// Models default to API-enabled unless Meta{API: false} is explicitly set.
+func (m *ModelDefinition) APIEnabled() bool {
+	return m != nil && (m.Meta.API == nil || *m.Meta.API)
+}
+
 // MetaDefinition represents model metadata
 type MetaDefinition struct {
 	TableName         string
@@ -264,6 +344,7 @@ type MetaDefinition struct {
 	Abstract          bool
 	Managed           bool
 	Extends           string
+	API               *bool
 	// ... other Meta options
 }
 

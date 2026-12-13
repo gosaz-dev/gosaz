@@ -208,10 +208,7 @@ func TestUnsupportedDSLDiagnosticsAreSourceLocated(t *testing.T) {
 func runGenerateCommand(t *testing.T, dir string, strict bool) (string, error) {
 	t.Helper()
 	command := generation.NewGenerateCommand().Definition()
-	args := []string{"--models", dir, "--output", dir}
-	if strict {
-		args = append(args, "--strict")
-	}
+	args := []string{"--models", dir, "--no-api", fmt.Sprintf("--strict=%t", strict)}
 	if err := command.ParseFlags(args); err != nil {
 		t.Fatal(err)
 	}
