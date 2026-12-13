@@ -59,10 +59,6 @@ func checkAppWiringPath(projectRoot, appPath string) (mainPath, importPath, cont
 	return mainPath, importPath, content, true, false, nil
 }
 
-func validateAppWiring(projectRoot, appName string) error {
-	return validateAppWiringPath(projectRoot, filepath.Join(projectRoot, "app", appName))
-}
-
 func validateAppWiringPath(projectRoot, appPath string) error {
 	_, _, _, _, _, err := checkAppWiringPath(projectRoot, appPath)
 	return err

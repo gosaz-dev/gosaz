@@ -580,11 +580,6 @@ func (w *Writer) WriteCombinedAndAPI(definitions []*ModelDefinition, outputDir s
 	return err
 }
 
-func (w *Writer) writeCombinedAndAPI(definitions []*ModelDefinition, apiDefinitions []apiModel, register bool, outputDir string) error {
-	_, err := w.writeCombinedAndAPIWithResult(definitions, apiDefinitions, register, outputDir, false)
-	return err
-}
-
 func (w *Writer) writeCombinedAndAPIWithResult(definitions []*ModelDefinition, apiDefinitions []apiModel, register bool, outputDir string, dryRun bool) ([]FileResult, error) {
 	if len(definitions) == 0 {
 		return nil, nil

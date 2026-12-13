@@ -213,11 +213,6 @@ func (g *Generator) apiDefinitions(definitions []*ModelDefinition) ([]apiModel, 
 	return filtered, !declared["RegisterAPIRoutes"], nil
 }
 
-// generateCombined generates all models in a single gen.go file
-func (g *Generator) generateCombined(definitions []*ModelDefinition) error {
-	return g.writer.WriteCombined(definitions, g.outputDir)
-}
-
 // int64APIKeyFieldTypes are the canonical schema field type names codegen maps
 // to int64, used as a fallback when GoType is empty.
 var int64APIKeyFieldTypes = map[string]bool{
