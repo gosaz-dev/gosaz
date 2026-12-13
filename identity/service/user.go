@@ -169,8 +169,12 @@ func (s *userService) UpdateUser(ctx context.Context, id int64, req *UpdateUserR
 		} else {
 			user.LockedAt = nil
 			user.LockedReason = ""
+			user.FailedLoginAttempts = 0
+			user.LastFailedLoginAt = nil
 			fields["locked_at"] = nil
 			fields["locked_reason"] = ""
+			fields["failed_login_attempts"] = 0
+			fields["last_failed_login_at"] = nil
 		}
 	}
 

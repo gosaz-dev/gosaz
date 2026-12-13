@@ -23,12 +23,15 @@ _ = identitySystem
 
 Passing `nil` uses `identityconfig.DefaultIdentityConfig()` (imported from `github.com/gosaz-dev/gosaz/identity/config`). `SetupIdentitySystem` wires five SQL repositories (`UserRepo`, `SessionRepo`, `TokenRepo`, `PermissionRepo`, `GroupRepo`), four services (`UserService`, `AuthService`, `PasswordService`, `PermissionService`), a `BackendRegistry` with `PasswordBackend` and `TokenBackend`, and `Config`. HTTP handlers and `AuthenticationMiddleware` are created later when you call `identitySystem.RegisterRoutes(router)`.
 
-`SetupIdentitySystem` wires two parts of `identityconfig.IdentityConfig`:
+`SetupIdentitySystem` wires `identityconfig.IdentityConfig` into the built-in services:
 
 - `PasswordPolicy` length and character checks (`MinLength` default 12, `RequireUppercase`, `RequireLowercase`, `RequireNumbers`, `RequireSymbols`) in `PasswordService.ValidatePassword`
 - `EmailVerificationRequired` (default `false`) in `AuthService.Authenticate`
+- `LockoutConfig` (`MaxFailedAttempts` default 5, `LockoutDuration` default 15m, `PermanentLockout`, `ResetWindow` default 15m) in `AuthService.Authenticate`: locks accounts after repeated failed logins, lifts temporary locks after `LockoutDuration`, and clears failed counts on successful login
+- `RateLimitConfig.Login` (default 5 attempts per 15m per IP and per username/email) in `AuthService.Authenticate`, returning `service.ErrRateLimited` (HTTP `429` in `AuthHandler.Login`)
+- `SessionTimeout` (default 24h) and `RememberMeDuration` (default 30d) in `AuthService.CreateSession` and `AuthService.GetSession`
 
-Other fields on `identityconfig.IdentityConfig` (`LockoutConfig`, `RateLimitConfig`, `PasswordPolicy.MaxAge`, `PasswordPolicy.HistoryCount`, `SessionTimeout`, `RememberMeDuration`, `SessionCleanupInterval`) are not enforced by the built-in services. `AuthService.CreateSession` sets a 30-day expiry when `RememberMe` is `true` and no expiry (`nil`) otherwise.
+`RateLimitConfig` fields for `PasswordReset`, `EmailVerification`, and `Registration`, as well as `SessionCleanupInterval`, are not wired automatically by `SetupIdentitySystem`.
 
 ## Built-in models
 

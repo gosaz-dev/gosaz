@@ -9,6 +9,7 @@ import (
 	"github.com/gosaz-dev/gosaz/identity/models"
 	"github.com/gosaz-dev/gosaz/identity/serializers"
 	"github.com/gosaz-dev/gosaz/identity/service"
+	"github.com/gosaz-dev/gosaz/netutil"
 	gosazhttp "github.com/gosaz-dev/gosaz/server"
 )
 
@@ -92,18 +93,21 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	clientIP := netutil.ClientIP(r, netutil.TrustedProxies())
+
 	// Authenticate
 	req := &service.AuthenticateRequest{
 		UsernameOrEmail: serializer.GetUsernameOrEmail(),
 		Password:        serializer.GetPassword(),
 		RememberMe:      serializer.GetRememberMe(),
-		IPAddress:       r.RemoteAddr,
+		IPAddress:       clientIP,
 		UserAgent:       r.UserAgent(),
 	}
 
 	user, err := h.authService.Authenticate(ctx, req)
 	if err != nil {
 		sendServiceError(w, err,
+			publicServiceError{service.ErrRateLimited, http.StatusTooManyRequests, "too many login attempts, please try again later"},
 			publicServiceError{service.ErrInvalidCredentials, http.StatusUnauthorized, "invalid credentials"},
 			publicServiceError{service.ErrUserInactive, http.StatusForbidden, "user account is inactive"},
 			publicServiceError{service.ErrUserLocked, http.StatusForbidden, "user account is locked"})
@@ -113,7 +117,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	// Create session
 	sessionReq := &service.CreateSessionRequest{
 		UserID:     user.ID,
-		IPAddress:  r.RemoteAddr,
+		IPAddress:  clientIP,
 		UserAgent:  r.UserAgent(),
 		RememberMe: serializer.GetRememberMe(),
 	}
