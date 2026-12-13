@@ -37,6 +37,13 @@ type AccountStateMutations interface {
 	SetAccountStateAndRevokeSessions(ctx context.Context, userID int64, fields map[string]any) error
 }
 
+// UserLockoutMutations atomically records failed login attempts and locks
+// accounts once maxAttempts is reached, preventing lost increments under
+// concurrent login requests.
+type UserLockoutMutations interface {
+	RecordFailedLogin(ctx context.Context, userID int64, at time.Time, resetWindow time.Duration, maxAttempts int) error
+}
+
 // PasswordSessionMutations atomically changes a password and revokes every
 // session except the session identified by currentSessionKey.
 type PasswordSessionMutations interface {

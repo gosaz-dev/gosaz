@@ -30,8 +30,6 @@ type PasswordPolicy struct {
 	RequireLowercase bool
 	RequireNumbers   bool
 	RequireSymbols   bool
-	MaxAge           time.Duration // Password expiration (0 = no expiration)
-	HistoryCount     int           // Prevent reuse of last N passwords
 }
 
 // DefaultPasswordPolicy returns default password policy
@@ -42,8 +40,6 @@ func DefaultPasswordPolicy() PasswordPolicy {
 		RequireLowercase: true,
 		RequireNumbers:   true,
 		RequireSymbols:   false, // Optional by default
-		MaxAge:           0,     // No expiration by default
-		HistoryCount:     5,     // Remember last 5 passwords
 	}
 }
 

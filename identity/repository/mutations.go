@@ -40,6 +40,58 @@ var editableUserFields = map[string]bool{
 	"first_name": true, "last_name": true, "is_active": true,
 	"is_staff": true, "is_locked": true, "locked_at": true,
 	"locked_reason": true, "is_superuser": true,
+	"failed_login_attempts": true, "last_failed_login_at": true,
+	"last_login": true,
+}
+
+func (r *userRepository) RecordFailedLogin(ctx context.Context, userID int64, at time.Time, resetWindow time.Duration, maxAttempts int) error {
+	now := at.UTC()
+	if resetWindow > 0 {
+		cutoff := now.Add(-resetWindow)
+		return execOne(ctx, r.db.ExecContext, `
+			UPDATE users
+			SET failed_login_attempts = CASE
+					WHEN last_failed_login_at IS NOT NULL AND last_failed_login_at < $1 THEN 1
+					ELSE failed_login_attempts + 1
+				END,
+				last_failed_login_at = $2,
+				is_locked = CASE
+					WHEN (CASE WHEN last_failed_login_at IS NOT NULL AND last_failed_login_at < $1 THEN 1 ELSE failed_login_attempts + 1 END) >= $3 THEN TRUE
+					ELSE is_locked
+				END,
+				locked_at = CASE
+					WHEN NOT is_locked AND (CASE WHEN last_failed_login_at IS NOT NULL AND last_failed_login_at < $1 THEN 1 ELSE failed_login_attempts + 1 END) >= $3 THEN $2
+					ELSE locked_at
+				END,
+				locked_reason = CASE
+					WHEN NOT is_locked AND (CASE WHEN last_failed_login_at IS NOT NULL AND last_failed_login_at < $1 THEN 1 ELSE failed_login_attempts + 1 END) >= $3 THEN 'too many failed login attempts'
+					ELSE locked_reason
+				END,
+				updated_at = $2
+			WHERE id = $4 AND deleted_at IS NULL`,
+			cutoff, now, maxAttempts, userID,
+		)
+	}
+	return execOne(ctx, r.db.ExecContext, `
+		UPDATE users
+		SET failed_login_attempts = failed_login_attempts + 1,
+			last_failed_login_at = $1,
+			is_locked = CASE
+				WHEN failed_login_attempts + 1 >= $2 THEN TRUE
+				ELSE is_locked
+			END,
+			locked_at = CASE
+				WHEN NOT is_locked AND failed_login_attempts + 1 >= $2 THEN $1
+				ELSE locked_at
+			END,
+			locked_reason = CASE
+				WHEN NOT is_locked AND failed_login_attempts + 1 >= $2 THEN 'too many failed login attempts'
+				ELSE locked_reason
+			END,
+			updated_at = $1
+		WHERE id = $3 AND deleted_at IS NULL`,
+		now, maxAttempts, userID,
+	)
 }
 
 func (r *userRepository) UpdateFields(ctx context.Context, userID int64, fields map[string]any) error {

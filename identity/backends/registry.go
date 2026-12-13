@@ -2,6 +2,7 @@ package backends
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/gosaz-dev/gosaz/identity/models"
@@ -69,10 +70,15 @@ func (r *backendRegistry) Authenticate(ctx context.Context, credentials map[stri
 		supportedBackends = r.backends
 	}
 
-	// Try each backend
+	// Try each backend; preserve terminal account-state errors (locked/inactive)
+	// when no backend succeeds so callers can distinguish them from bad passwords.
+	var accountStateErr error
 	for _, backend := range supportedBackends {
 		user, err := backend.Authenticate(ctx, credentials)
 		if err != nil {
+			if accountStateErr == nil && (errors.Is(err, models.ErrUserLocked) || errors.Is(err, models.ErrUserInactive)) {
+				accountStateErr = err
+			}
 			// Authentication failed, continue to next backend
 			continue
 		}
@@ -83,6 +89,9 @@ func (r *backendRegistry) Authenticate(ctx context.Context, credentials map[stri
 		// Backend not applicable, try next
 	}
 
+	if accountStateErr != nil {
+		return nil, accountStateErr
+	}
 	// No backend succeeded
 	return nil, fmt.Errorf("authentication failed")
 }
