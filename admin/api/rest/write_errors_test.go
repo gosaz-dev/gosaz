@@ -416,10 +416,10 @@ func TestHandleBulkDelete_SQLiteRestrictReturns400(t *testing.T) {
 
 func TestBulkFailure_MixedClientErrorsReturn400AndAnyServerErrorReturns500(t *testing.T) {
 	rec := httptest.NewRecorder()
-	bulkFailure(rec, "delete_failed", "x", []bulkItemError{{Code: "in_use"}, {Code: "permission_denied"}})
+	bulkFailure(rec, nil, "delete_failed", "x", []bulkItemError{{Code: "in_use"}, {Code: "permission_denied"}})
 	assert.Equal(t, http.StatusBadRequest, rec.Code)
 
 	rec = httptest.NewRecorder()
-	bulkFailure(rec, "delete_failed", "x", []bulkItemError{{Code: "delete_failed"}, {Code: "in_use"}, {Code: "not_found"}})
+	bulkFailure(rec, nil, "delete_failed", "x", []bulkItemError{{Code: "delete_failed"}, {Code: "in_use"}, {Code: "not_found"}})
 	assert.Equal(t, http.StatusInternalServerError, rec.Code)
 }

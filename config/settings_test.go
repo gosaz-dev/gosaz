@@ -245,6 +245,37 @@ func TestLoadSettings_LoggingSettings(t *testing.T) {
 	}
 }
 
+func TestLoadSettings_LoggingFormatDefaultsByDebug(t *testing.T) {
+	t.Run("debug defaults to compact console", func(t *testing.T) {
+		cfg := NewConfig()
+		cfg.Set("app.debug", true)
+		settings := LoadSettings(cfg)
+		if settings.Logging.Format != "console" {
+			t.Errorf("Logging.Format = %q, want 'console' when app.debug is true", settings.Logging.Format)
+		}
+	})
+
+	t.Run("explicit logging.format overrides debug default", func(t *testing.T) {
+		cfg := NewConfig()
+		cfg.Set("app.debug", true)
+		cfg.Set("logging.format", "json")
+		settings := LoadSettings(cfg)
+		if settings.Logging.Format != "json" {
+			t.Errorf("Logging.Format = %q, want 'json' when explicitly set", settings.Logging.Format)
+		}
+	})
+
+	t.Run("explicit logging.format overrides production default", func(t *testing.T) {
+		cfg := NewConfig()
+		cfg.Set("app.debug", false)
+		cfg.Set("logging.format", "console")
+		settings := LoadSettings(cfg)
+		if settings.Logging.Format != "console" {
+			t.Errorf("Logging.Format = %q, want 'console' when explicitly set", settings.Logging.Format)
+		}
+	})
+}
+
 func TestLoadSettings_LoggingOutputs(t *testing.T) {
 	cfg := NewConfig()
 	cfg.Set("logging.outputs", []map[string]interface{}{

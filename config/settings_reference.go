@@ -477,7 +477,7 @@ var SettingsReference = []SettingDoc{
 		Default: "json",
 		Comment: []string{
 			"Log output encoding. One of: json | console | text.",
-			"Production: json. Development: local .env sets GOSAZ_LOGGING_FORMAT=console.",
+			"Defaults to console when app.debug is true and json in production unless explicitly set.",
 		},
 		Env: "GOSAZ_LOGGING_FORMAT",
 	},

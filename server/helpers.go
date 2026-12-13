@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	"github.com/gosaz-dev/gosaz/api/errors"
+	gosazerrors "github.com/gosaz-dev/gosaz/errors"
 )
 
 // GetJSON parses JSON from request body
@@ -89,6 +90,16 @@ func SendJSON(w http.ResponseWriter, statusCode int, data interface{}) error {
 
 // SendError sends a JSON error response using RFC 7807 Problem Details
 func SendError(w http.ResponseWriter, statusCode int, message string) error {
+	return SendErrorWithRequest(w, nil, statusCode, message, nil)
+}
+
+// SendErrorWithRequest sends an RFC 7807 Problem Details error response that
+// populates request_id from r (or the response header) and records any 5xx
+// underlying error on r.Context() so log.Middleware logs the real cause.
+func SendErrorWithRequest(w http.ResponseWriter, r *http.Request, statusCode int, message string, err error) error {
+	if r != nil && statusCode >= http.StatusInternalServerError && err != nil {
+		errors.RecordRequestError(r.Context(), gosazerrors.WithStackSkip(err, 1))
+	}
 	errType := errors.ErrorTypeInternal
 	if statusCode >= 400 && statusCode < 500 {
 		errType = errors.ErrorTypeBadRequest
@@ -118,7 +129,14 @@ func SendError(w http.ResponseWriter, statusCode int, message string) error {
 		http.StatusText(statusCode),
 		message,
 	)
-	if reqID := w.Header().Get(errors.RequestIDHeader); reqID != "" {
+	reqID := ""
+	if r != nil {
+		reqID = errors.GetRequestIDFromRequest(r)
+	}
+	if reqID == "" {
+		reqID = w.Header().Get(errors.RequestIDHeader)
+	}
+	if reqID != "" {
 		problem.RequestID = reqID
 		problem.WithMeta("request_id", reqID)
 	}

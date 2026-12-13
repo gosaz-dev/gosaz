@@ -250,7 +250,7 @@ func (r *Router) authMiddleware(next http.Handler) http.Handler {
 
 		username, ok, err := r.tokens.ValidateToken(req.Context(), token)
 		if err != nil {
-			respondError(w, http.StatusServiceUnavailable, "token_store_unavailable", "Could not verify the token", nil)
+			respondServiceUnavailable(w, req, "token_store_unavailable", "Could not verify the token", err)
 			return
 		}
 		if !ok {
@@ -264,7 +264,7 @@ func (r *Router) authMiddleware(next http.Handler) http.Handler {
 			user, userErr = r.users.GetByUsername(req.Context(), username)
 		}
 		if user != nil && userErr != nil {
-			respondError(w, http.StatusServiceUnavailable, "user_store_unavailable", "Could not resolve the admin user", nil)
+			respondServiceUnavailable(w, req, "user_store_unavailable", "Could not resolve the admin user", userErr)
 			return
 		}
 		if user == nil {
@@ -275,9 +275,9 @@ func (r *Router) authMiddleware(next http.Handler) http.Handler {
 			user = configuredCredentialUser(username)
 			if user == nil {
 				if errors.Is(userErr, repository.ErrUserNotFound) || userErr == nil {
-					respondError(w, http.StatusUnauthorized, "authentication_required", "Admin user could not be resolved", nil)
+					respondErrorReq(w, req, http.StatusUnauthorized, "authentication_required", "Admin user could not be resolved", nil)
 				} else {
-					respondError(w, http.StatusServiceUnavailable, "user_store_unavailable", "Could not resolve the admin user", nil)
+					respondServiceUnavailable(w, req, "user_store_unavailable", "Could not resolve the admin user", userErr)
 				}
 				return
 			}
@@ -371,10 +371,10 @@ func (r *Router) handleAction(admin core.AdminInterface) http.HandlerFunc {
 		response, err := admin.ExecuteAction(ctx, actionName, request.IDs, request.Params)
 		if err != nil {
 			if errors.Is(err, core.ErrActionNotFound) {
-				respondError(w, http.StatusNotFound, "action_not_found", err.Error(), nil)
+				respondErrorReq(w, req, http.StatusNotFound, "action_not_found", err.Error(), nil)
 				return
 			}
-			respondError(w, http.StatusInternalServerError, "action_failed", err.Error(), nil)
+			respondInternalError(w, req, "action_failed", "Action failed", err)
 			return
 		}
 

@@ -196,7 +196,7 @@ func LoadSettings(cfg *Config) *Settings {
 		},
 		Logging: LoggingSettings{
 			Level:   cfg.GetString("logging.level", "info"),
-			Format:  cfg.GetString("logging.format", "json"),
+			Format:  defaultLoggingFormat(cfg),
 			Outputs: loggingOutputs(cfg),
 		},
 		Errors: ErrorSettings{

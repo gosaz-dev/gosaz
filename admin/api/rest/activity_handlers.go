@@ -83,7 +83,7 @@ func (r *Router) handleActivity(w http.ResponseWriter, req *http.Request) {
 
 	entries, err := r.history.GetHistory(ctx, queryModel, "")
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "history_failed", err.Error(), nil)
+		respondInternalError(w, req, "history_failed", "Failed to load activity history", err)
 		return
 	}
 

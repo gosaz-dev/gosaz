@@ -84,8 +84,7 @@ func (r *Router) checkLoginRateLimit(w http.ResponseWriter, req *http.Request, i
 	if errIP != nil || errUser != nil {
 		// Without the counts the lockout cannot be enforced, so the
 		// attempt is refused rather than let through unchecked.
-		log.Printf("gosaz/admin: login lockout store: %v", errors.Join(errIP, errUser))
-		respondError(w, http.StatusServiceUnavailable, "login_unavailable", "Login is temporarily unavailable", nil)
+		respondServiceUnavailable(w, req, "login_unavailable", "Login is temporarily unavailable", errors.Join(errIP, errUser))
 		return false
 	}
 	if !blockedIP && !blockedUser {
@@ -163,7 +162,7 @@ func (r *Router) issueAdminSession(w http.ResponseWriter, req *http.Request, use
 	}
 	token, err := r.tokens.IssueToken(req.Context(), username, 24*time.Hour)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "login_failed", "Could not create session token", nil)
+		respondInternalError(w, req, "login_failed", "Could not create session token", err)
 		return
 	}
 	respondJSON(w, http.StatusOK, map[string]interface{}{
@@ -209,7 +208,7 @@ func (r *Router) handleLogin(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	if err != nil && !isInvalidLogin(err) {
-		respondError(w, http.StatusInternalServerError, "login_failed", "Authentication failed", nil)
+		respondInternalError(w, req, "login_failed", "Authentication failed", err)
 		return
 	}
 	if err != nil {
@@ -236,7 +235,7 @@ func (r *Router) handleLogout(w http.ResponseWriter, req *http.Request) {
 	}
 
 	if err := r.tokens.RevokeToken(req.Context(), token); err != nil {
-		respondError(w, http.StatusServiceUnavailable, "token_store_unavailable", "Could not revoke the token", nil)
+		respondServiceUnavailable(w, req, "token_store_unavailable", "Could not revoke the token", err)
 		return
 	}
 	respondJSON(w, http.StatusOK, map[string]string{
