@@ -73,7 +73,7 @@ func TestOperationOnlyFieldsBlocked_GenericPatchRejected(t *testing.T) {
 	require.NoError(t, err)
 
 	adminConfig := &admincore.Config[TestOrderModel]{
-		OperationOnlyFields: []string{"status"},
+		OperationOnlyFields: []admincore.FieldOf[TestOrderModel]{admincore.Name[TestOrderModel]("status")},
 		HasChangePermission: func(ctx context.Context, a *admincore.Admin[TestOrderModel], user interface{}, obj *TestOrderModel) bool {
 			return true
 		},

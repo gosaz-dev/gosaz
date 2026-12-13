@@ -39,7 +39,7 @@ Every field list on `admin.Config[T]` and `admin.Fieldset[T]` takes `[]admin.Fie
 
 - Generated references (`catalog.ProductFields.Name`) are bound to `T` at compile time, so a field from another model does not compile.
 - `admin.Name[T]("category")` references a relation or dynamic field name and is checked against `T`'s schema at `admin.Register`.
-- `admin.Computed[T]("DisplayPrice")` references a computed field or method on `T` or `*T`.
+- `admin.Computed[T]("DisplayPrice")` references a computed column or method on `T` or `*T` (accepted without schema lookup in `ListDisplay` and `ListDisplayLinks`).
 - `admin.Desc(catalog.ProductFields.CreatedAt)` marks a descending entry in `Ordering`.
 
 ## Basic display and layout

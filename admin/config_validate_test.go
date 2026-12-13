@@ -524,6 +524,37 @@ func TestValidateConfig(t *testing.T) {
 			},
 			wantErrs: []string{`admin config for validateTestArticle: Fields: empty field name`},
 		},
+		{
+			name: "ListDisplay rejects nil entry",
+			cfg: &core.Config[validateTestArticle]{
+				ListDisplay: []core.FieldOf[validateTestArticle]{nil},
+			},
+			wantErrs: []string{`admin config for validateTestArticle: ListDisplay: empty field name`},
+		},
+		{
+			name: "Ordering rejects nil and Desc(nil)",
+			cfg: &core.Config[validateTestArticle]{
+				Ordering: []core.FieldOf[validateTestArticle]{nil, Desc[validateTestArticle](nil)},
+			},
+			wantErrs: []string{
+				`admin config for validateTestArticle: Ordering: unknown field ""`,
+				`admin config for validateTestArticle: Ordering: duplicate ""`,
+			},
+		},
+		{
+			name: "Ordering rejects double Desc",
+			cfg: &core.Config[validateTestArticle]{
+				Ordering: []core.FieldOf[validateTestArticle]{Desc[validateTestArticle](Desc[validateTestArticle](Name[validateTestArticle]("title")))},
+			},
+			wantErrs: []string{`admin config for validateTestArticle: Ordering: unknown field "--title"`},
+		},
+		{
+			name: "ListSelectRelated rejects nil entry",
+			cfg: &core.Config[validateTestArticle]{
+				ListSelectRelated: []core.FieldOf[validateTestArticle]{nil},
+			},
+			wantErrs: []string{`admin config for validateTestArticle: ListSelectRelated: unknown field ""`},
+		},
 	}
 
 	for _, tc := range tests {
