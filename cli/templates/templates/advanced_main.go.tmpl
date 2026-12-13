@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 
+	"{{.ProjectName}}/app"
 	"{{.ProjectName}}/migrations"
 	"github.com/gosaz-dev/gosaz/admin"
 	"github.com/gosaz-dev/gosaz/config"
@@ -73,6 +74,9 @@ func main() {
 		router.Get("/", func(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprintf(w, "Welcome to {{.ProjectName}}!")
 		})
+
+		// Register generated app API routes
+		app.RegisterAll(router)
 
 		// Register admin routes
 		if settings.Admin.Enabled {

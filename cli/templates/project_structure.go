@@ -59,8 +59,8 @@ func GetSimpleStructure() *ProjectStructure {
 				Permissions: 0600,
 			},
 			{
-				Path:        "app/.gitkeep",
-				Template:    "gitkeep.tmpl",
+				Path:        "app/routes_gen.go",
+				Template:    "routes_gen.go.tmpl",
 				Permissions: 0600,
 			},
 			{
@@ -105,8 +105,8 @@ func GetAdvancedStructure() *ProjectStructure {
 				Permissions: 0600,
 			},
 			{
-				Path:        "app/.gitkeep",
-				Template:    "gitkeep.tmpl",
+				Path:        "app/routes_gen.go",
+				Template:    "routes_gen.go.tmpl",
 				Permissions: 0600,
 			},
 			{

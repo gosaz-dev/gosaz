@@ -28,7 +28,7 @@ func TestCLIAddModelCompiles(t *testing.T) {
 	for _, args := range [][]string{
 		{"add", "app", "tasks"},
 		{"add", "model", "Task", "--app", "tasks", "--field", "title:string:required", "--field", "due_on:time"},
-		{"generate", "--models", "./app/tasks", "--output", "./app/tasks"},
+		{"generate"},
 	} {
 		stdout, _, err := testhelpers.RunCLI(ctx, projectDir, nil, args, 60*time.Second)
 		require.NoError(t, err, "saz %v: %s", args, stdout)

@@ -98,15 +98,15 @@ Generated REST APIs need an auto-increment `int64` primary key named `id`, so bo
 ## Generate code and migrate
 
 ```bash
-saz generate --api --models ./app/catalog --output ./app/catalog
+saz generate
 go mod tidy
 saz makemigrations
 saz migrate up
 ```
 
-`saz generate` writes `app/catalog/gen.go`, which holds the generated structs, the `CategoryObjects` and `ProductObjects` managers, and the typed query fields `CategoryFields` and `ProductFields`. It overwrites `gen.go` on every run.
+`saz generate` writes `app/catalog/gen.go`, which holds the generated structs, the `CategoryObjects` and `ProductObjects` managers, and the typed query fields `CategoryFields` and `ProductFields`. It updates `gen.go` only when the generated output changes.
 
-With `--api` it also creates `app/catalog/api.go` with serializers, viewsets and `RegisterAPIRoutes`. That file is yours to edit: later runs leave it alone.
+By default it also creates `app/catalog/api.go` with serializers, viewsets, and `RegisterAPIRoutes`, and updates `app/routes_gen.go` so `app.RegisterAll(router)` mounts every app's generated API automatically. `api.go` is yours to edit: later runs leave it alone. To opt a model out of API generation, set `API: false` in its `Meta()`.
 
 `saz makemigrations` writes `migrations/000001_initial.sql`, and `saz migrate up` applies it along with the framework's own tables. `saz migrate status` should now report version `1`.
 

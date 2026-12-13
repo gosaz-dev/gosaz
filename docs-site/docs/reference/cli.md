@@ -236,18 +236,19 @@ saz createsuperuser
 
 Generate code from schema definitions
 
-Parse schema definitions and generate type-safe models, managers, and querysets
+Parse schema definitions and generate type-safe models, managers, querysets, and REST APIs. With no arguments, generates all apps under the configured apps root (apps.dir, default ./app). Pass app names or app.Model arguments to filter.
 
 ```text
-saz generate [flags]
+saz generate [app | app.Model ...] [flags]
 ```
 
 | Name | Shorthand | Type | Default | Usage |
 | --- | --- | --- | --- | --- |
-| `--api` |  | `bool` | `false` | Generate REST API ViewSets, Serializers, and routes |
-| `--models` |  | `string` |  | Directory containing schema definitions (default: ./app if it exists, otherwise ./models) |
-| `--output` |  | `string` |  | Output directory for generated code (default: same as --models) |
-| `--strict` |  | `bool` | `false` | Fail when model expressions cannot be evaluated during generation |
+| `--check` |  | `bool` | `false` | Check whether generated files are up to date without writing; exit non-zero if stale |
+| `--dry-run` |  | `bool` | `false` | List what would change without writing files |
+| `--models` |  | `string` |  | Directory containing schema definitions (default: apps.dir from config, else ./app) |
+| `--no-api` |  | `bool` | `false` | Skip generating REST API ViewSets, Serializers, and routes |
+| `--strict` |  | `bool` | `true` | Fail when model expressions cannot be evaluated during generation |
 
 ## `saz makemigrations`
 

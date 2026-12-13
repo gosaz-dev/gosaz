@@ -41,8 +41,17 @@ func NewASTParser() *ASTParser {
 	}
 }
 
-// ParseDirectory parses all Go files in a directory and extracts schema definitions
+// ParseDirectory parses all Go files in a directory tree and extracts schema definitions.
 func (p *ASTParser) ParseDirectory(dir string) ([]*ModelDefinition, error) {
+	return p.parseDir(dir, true)
+}
+
+// ParsePackageDir parses Go files directly inside dir (non-recursively) and extracts schema definitions.
+func (p *ASTParser) ParsePackageDir(dir string) ([]*ModelDefinition, error) {
+	return p.parseDir(dir, false)
+}
+
+func (p *ASTParser) parseDir(dir string, recursive bool) ([]*ModelDefinition, error) {
 	p.diagnostics = nil
 	var definitions []*ModelDefinition
 	type sourceFile struct {
@@ -65,7 +74,7 @@ func (p *ASTParser) ParseDirectory(dir string) ([]*ModelDefinition, error) {
 		}
 
 		if info.IsDir() {
-			if path != dir && shouldSkipDir(info.Name()) {
+			if path != dir && (!recursive || shouldSkipDir(info.Name())) {
 				return filepath.SkipDir
 			}
 			return nil

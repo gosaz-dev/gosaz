@@ -106,11 +106,16 @@ type Meta struct {
 	TableOptions        map[string]string // Table-specific options (e.g., ENGINE for MySQL)
 	OperationOnlyFields []string          // Fields that can only be changed by authorized operations
 	Extends             string            // framework model whose table this model extends; only ExtendsIdentityUser is supported
+	// API controls whether `saz generate` emits REST API endpoints for this model.
+	// Omitting API from a Meta literal leaves API generation enabled by default;
+	// set API: false to opt out.
+	API bool
 }
 
 // DefaultMeta returns a Meta with sensible defaults
 func DefaultMeta() Meta {
 	return Meta{
 		Managed: true,
+		API:     true,
 	}
 }

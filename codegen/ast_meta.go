@@ -64,6 +64,11 @@ func (p *ASTParser) extractMeta(method *ast.FuncDecl) (MetaDefinition, error) {
 									}
 								case "Extends":
 									meta.Extends = p.extractStringFromExpr(kv.Value)
+								case "API":
+									if val := p.extractBoolFromExpr(kv.Value); val != nil {
+										v := *val
+										meta.API = &v
+									}
 								}
 							}
 						}

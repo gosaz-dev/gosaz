@@ -181,9 +181,11 @@ func (User) Fields() []schema.Field {
 }
 
 // Meta links User to the framework-owned identity user table.
+// API is disabled by default so user records are not exposed without auth rules.
 func (User) Meta() schema.Meta {
 	return schema.Meta{
 		Extends: schema.ExtendsIdentityUser,
+		API:     false,
 	}
 }
 `

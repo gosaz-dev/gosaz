@@ -79,7 +79,6 @@ func TestAuthCustomScaffoldCompilesImmediatelyAndAfterRegenerate(t *testing.T) {
 
 	command := generation.NewGenerateCommand().Definition()
 	require.NoError(t, command.Flags().Set("models", "app"))
-	require.NoError(t, command.Flags().Set("output", "app"))
 	require.NoError(t, command.Flags().Set("strict", "true"))
 	require.NoError(t, generation.NewGenerateCommand().Execute(&core.Context{Cmd: command}, nil))
 

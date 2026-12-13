@@ -13,7 +13,15 @@ import (
 )
 
 var runAppGenerate = func(appPath string) error {
-	return codegen.NewGenerator(appPath, appPath).Generate()
+	return codegen.NewGenerator(appPath, appPath).SetNonRecursive(true).SetGenerateAPI(true).Generate()
+}
+
+func resolveAppsRoot(projectRoot string, ctx *core.Context) string {
+	dir := core.ModelsDir(ctx)
+	if filepath.IsAbs(dir) {
+		return dir
+	}
+	return filepath.Join(projectRoot, dir)
 }
 
 // AddAppCommand creates the "add app" command
@@ -52,11 +60,12 @@ func (c *AddAppCommand) Execute(ctx *core.Context, args []string) error {
 	}
 
 	// Check if app already exists
-	appPath := filepath.Join(projectRoot, "app", appName)
+	appsRoot := resolveAppsRoot(projectRoot, ctx)
+	appPath := filepath.Join(appsRoot, appName)
 	if _, err := os.Stat(appPath); err == nil {
 		return fmt.Errorf("app %s already exists", appName)
 	}
-	if err := validateAppWiring(projectRoot, appName); err != nil {
+	if err := validateAppWiringPath(projectRoot, appPath); err != nil {
 		return err
 	}
 
@@ -143,7 +152,7 @@ func (Example) Hooks() *schema.ModelHooks {
 		return fmt.Errorf("failed to create models.go: %w", err)
 	}
 
-	mainExists, err := wireApp(projectRoot, appName)
+	mainExists, err := wireAppPath(projectRoot, appPath)
 	if err != nil {
 		_ = os.RemoveAll(appPath)
 		return err
@@ -153,8 +162,13 @@ func (Example) Hooks() *schema.ModelHooks {
 	if exampleFlag {
 		if err := runAppGenerate(appPath); err != nil {
 			fmt.Fprintf(os.Stderr, "warning: code generation failed: %v\n", err)
-			fmt.Fprintf(os.Stderr, "Run manually: saz generate --models ./app/%s --output ./app/%s\n", appName, appName)
+			fmt.Fprintf(os.Stderr, "Run manually: saz generate %s\n", appName)
 			return fmt.Errorf("generate code for app %s: %w", appName, err)
+		}
+		if _, err := codegen.SyncAppRoutes(appsRoot, nil, false); err != nil {
+			fmt.Fprintf(os.Stderr, "warning: failed to update app/routes_gen.go: %v\n", err)
+			fmt.Fprintf(os.Stderr, "Run manually: saz generate\n")
+			return fmt.Errorf("sync app routes for %s: %w", appName, err)
 		}
 		extra, err := listAdditionalAppFiles(appPath, files)
 		if err != nil {

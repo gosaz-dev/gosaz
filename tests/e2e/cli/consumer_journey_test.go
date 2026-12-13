@@ -57,7 +57,7 @@ func TestConsumerJourney(t *testing.T) {
 
 	port := randomPort(t)
 	updateServerPort(t, filepath.Join(projectDir, "config", "config.yaml"), port)
-	app.saz("generate", "--api", "--models", "./app/work", "--output", "./app/work")
+	app.saz("generate", "--models", "./app/work")
 	app.goCmd("mod", "tidy")
 	generatedHashes := hashConsumerGeneratedFiles(t, projectDir)
 	app.saz("makemigrations", "initial", "--auto", "--models", "./app/work")

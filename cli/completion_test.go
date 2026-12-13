@@ -65,7 +65,6 @@ func TestDirectoryFlagCompletions(t *testing.T) {
 	}{
 		{name: "new --path", cmd: []string{"new", "demo"}, flag: "path"},
 		{name: "generate --models", cmd: []string{"generate"}, flag: "models"},
-		{name: "generate --output", cmd: []string{"generate"}, flag: "output"},
 		{name: "check --path", cmd: []string{"check"}, flag: "path"},
 		{name: "makemigrations --path", cmd: []string{"makemigrations"}, flag: "path"},
 		{name: "makemigrations --models", cmd: []string{"makemigrations"}, flag: "models"},

@@ -14,8 +14,8 @@ Covers `api`, `api/authentication`, `api/permissions`, `api/throttling`, `api/ve
 
 ## Before you write code
 
-- Confirm every model exposed via `saz generate --api` has one auto-increment `int64` primary key named `id` and embeds `<Model>Generated` (or declares `ID`/`Id int64` or `orm.ModelWithID`).
-- Remember `saz generate --api` writes `api.go` once and preserves it on later runs; maintain `api.go` by hand after scaffolding.
+- Confirm every API-enabled model exposed via `saz generate` has one auto-increment `int64` primary key named `id` and embeds `<Model>Generated` (or declares `ID`/`Id int64` or `orm.ModelWithID`), or opt out with `schema.Meta{API: false}`.
+- Remember `saz generate` writes `api.go` once and preserves it on later runs while keeping `app/routes_gen.go` (`RegisterAll`) synced; maintain `api.go` by hand after scaffolding.
 - Configure authentication and permissions explicitly: `api.DefaultSettings().DefaultPermissions` is empty (allows all requests) and generated viewsets do not set auth or permissions.
 - Respect route trailing slashes: collection routes require a trailing slash (`/api/v1/products/`), while detail routes omit it (`/api/v1/products/{id}`).
 
