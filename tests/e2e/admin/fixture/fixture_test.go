@@ -68,6 +68,16 @@ func TestFixtureServerEndToEnd(t *testing.T) {
 	resp.Body.Close()
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 
+	// Bare admin prefix redirects to trailing slash
+	noRedirectClient := &http.Client{
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	redirResp, err := noRedirectClient.Get(ts.URL + "/ops/admin")
+	require.NoError(t, err)
+	redirResp.Body.Close()
+	require.Equal(t, http.StatusPermanentRedirect, redirResp.StatusCode)
+	require.Equal(t, "/ops/admin/", redirResp.Header.Get("Location"))
+
 	// Login
 	loginResp, loginBody := doJSON(http.MethodPost, "/ops/admin/api/login", "", map[string]string{
 		"username": "e2e-operator",

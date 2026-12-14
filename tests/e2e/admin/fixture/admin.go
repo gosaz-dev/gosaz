@@ -34,12 +34,11 @@ func registerAdmin(ctx context.Context, site *admin.Site) error {
 			CategoryFields.SortOrder,
 			CategoryFields.IsActive,
 		},
-		ListDisplayLinks: []admin.Field[Category]{CategoryFields.Id, CategoryFields.Name},
-		ListFilter:       []admin.Field[Category]{CategoryFields.IsActive, CategoryFields.ParentId, CategoryFields.Level},
-		SearchFields:     []admin.Field[Category]{CategoryFields.Name, CategoryFields.Slug, CategoryFields.Description},
-		ReadOnlyFields:   []admin.Field[Category]{CategoryFields.Level, CategoryFields.CreatedAt, CategoryFields.UpdatedAt},
-		Ordering:         []admin.Field[Category]{CategoryFields.SortOrder, CategoryFields.Name},
-		ListPerPage:      25,
+		ListFilter:     []admin.Field[Category]{CategoryFields.IsActive, CategoryFields.ParentId, CategoryFields.Level},
+		SearchFields:   []admin.Field[Category]{CategoryFields.Name, CategoryFields.Slug, CategoryFields.Description},
+		ReadOnlyFields: []admin.Field[Category]{CategoryFields.Level, CategoryFields.CreatedAt, CategoryFields.UpdatedAt},
+		Ordering:       []admin.Field[Category]{CategoryFields.SortOrder, CategoryFields.Name},
+		ListPerPage:    25,
 		Fieldsets: []admin.Fieldset[Category]{
 			{
 				Name:   "Basic Information",

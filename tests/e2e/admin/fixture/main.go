@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	stdlog "log"
+	"net/http"
 	"os"
 	"strings"
 
@@ -114,8 +115,17 @@ func buildServer(
 	srv.Health().RegisterFunc("database", func(ctx context.Context) error {
 		return database.PingContext(ctx)
 	})
+	adminPath := strings.TrimRight(settings.Admin.Path, "/")
+	if adminPath == "" {
+		adminPath = "/admin"
+	}
 	srv.RegisterRoutes(func(router *server.Router) {
-		router.Mount(settings.Admin.Path, adminSite.Handler())
+		router.Mount(adminPath, adminSite.Handler())
+		if adminPath != "/" {
+			router.Get(adminPath, func(w http.ResponseWriter, req *http.Request) {
+				http.Redirect(w, req, adminPath+"/", http.StatusPermanentRedirect)
+			})
+		}
 	})
 	return srv, nil
 }
