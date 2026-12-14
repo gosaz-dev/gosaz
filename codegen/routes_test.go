@@ -124,6 +124,38 @@ func TestSyncAppRoutesDeterministicAndNestedAliases(t *testing.T) {
 	assert.Equal(t, FileUnchanged, res2.Status)
 }
 
+func TestSyncAppRoutes_EmitsRegisterAllOnWhenPresent(t *testing.T) {
+	root := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example.com/demo\n\ngo 1.24\n"), 0o600))
+
+	appsRoot := filepath.Join(root, "app")
+	blogDir := filepath.Join(appsRoot, "blog")
+	require.NoError(t, os.MkdirAll(blogDir, 0o755))
+	apiSrc := `package blog
+
+import (
+	"github.com/gosaz-dev/gosaz/api"
+	gosazhttp "github.com/gosaz-dev/gosaz/server"
+)
+
+func RegisterAPIRoutesOn(apiRouter *api.Router) {}
+func RegisterAPIRoutes(router *gosazhttp.Router) {}
+`
+	require.NoError(t, os.WriteFile(filepath.Join(blogDir, "api.go"), []byte(apiSrc), 0o600))
+
+	res, err := SyncAppRoutes(appsRoot, nil, false)
+	require.NoError(t, err)
+	assert.Equal(t, FileCreated, res.Status)
+
+	contentBytes, err := os.ReadFile(filepath.Join(appsRoot, "routes_gen.go"))
+	require.NoError(t, err)
+	content := string(contentBytes)
+	assert.Contains(t, content, "func RegisterAll(router *server.Router)")
+	assert.Contains(t, content, "blog.RegisterAPIRoutes(router)")
+	assert.Contains(t, content, "func RegisterAllOn(apiRouter *api.Router)")
+	assert.Contains(t, content, "blog.RegisterAPIRoutesOn(apiRouter)")
+}
+
 func TestAPIResourceNamePrefixedTablesAvoidCollision(t *testing.T) {
 	blogModel := apiModel{ModelDefinition: &ModelDefinition{
 		Package: "blog",

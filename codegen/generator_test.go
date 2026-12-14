@@ -78,6 +78,7 @@ func (Product) Hooks() *schema.ModelHooks {
 	assert.Contains(t, string(apiBytes), "vs.Filterable = api.FilterableFields(&Product{})")
 	assert.Contains(t, string(apiBytes), "vs.RejectUnknownRequestFields = true")
 	assert.Contains(t, string(apiBytes), "RegisterProductRoutes(router *gosazhttp.Router)")
+	assert.Contains(t, string(apiBytes), "RegisterAPIRoutesOn(apiRouter *api.Router)")
 	assert.Contains(t, string(apiBytes), "RegisterAPIRoutes(router *gosazhttp.Router)")
 }
 

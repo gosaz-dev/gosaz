@@ -49,8 +49,8 @@ You can configure a viewset by setting fields on `*api.BaseViewSet` or by passin
 | `Versioning` | Yes | Yes | Versioning strategy; `nil` inherits `Settings.DefaultVersioning` |
 | `ErrorWriter` | Yes | Yes | Custom error writer overriding `api/errors.WriteError` |
 
-:::note
-`ViewSetConfig` also declares `ListFields`, `DetailFields`, `Searchable`, and `Ordering`, but `NewConfigurableViewSet` does not copy them to `BaseViewSet`. Use serializer `Fields()`, `api/filters.SearchFilter`, and `api/filters.OrderingFilter` instead.
+:::tip
+Use generic `api.NewConfigurableViewSet(&api.ViewSetConfig[Product]{...})` for compile-time typed `api.Field[Product]` references in `ListFields`, `DetailFields`, `Filterable`, `Searchable`, `Ordering`, `LookupField`, `ExcludeResponseFields`, `ReadOnlyRequestFields`, and `OperationOnlyFields`. `CheckConfiguration()` validates all field names against the model schema at registration time, and `BaseViewSet` also exposes `GetQueryset`, `PerformCreate`, `PerformUpdate`, and `PerformDestroy` hooks.
 :::
 
 During a request, read the active action name from context with `api.GetActionFromRequest(r)` or `api.ActionFromContext(ctx)`. Inside permission and throttle checks, `BaseViewSet` passes a request-scoped copy so `GetAction()` is safe under concurrent requests.

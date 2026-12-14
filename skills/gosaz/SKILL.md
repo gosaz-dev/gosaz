@@ -55,7 +55,6 @@ Gosaz (`github.com/gosaz-dev/gosaz`, CLI `saz`) is a pre-1.0 Go web framework (`
 
 Do not rely on these unimplemented or ignored APIs:
 
-- `api.ViewSetConfig` fields `ListFields`, `DetailFields`, `Searchable`, and `Ordering` are ignored (#611). Use serializer `Fields()`, `api/filters.SearchFilter`, and `api/filters.OrderingFilter`.
 - `server.uploads_path` and `server.uploads_url` are ignored (#618); mount the uploads handler yourself.
 
 ## Docs

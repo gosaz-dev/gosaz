@@ -166,7 +166,7 @@ func TestOpenAPIConformance_ErrorsAndSecurity(t *testing.T) {
 	// Problem schema must exist in components
 	problemSchema, ok := spec.Components.Schemas["Problem"]
 	require.True(t, ok, "Problem schema must exist in components.schemas")
-	for _, prop := range []string{"type", "title", "status", "detail", "instance", "request_id"} {
+	for _, prop := range []string{"type", "title", "status", "detail", "instance", "request_id", "code", "errors", "meta"} {
 		assert.Contains(t, problemSchema.Properties, prop, "Problem schema must have %s property", prop)
 	}
 
@@ -193,8 +193,8 @@ func TestOpenAPIConformance_ErrorsAndSecurity(t *testing.T) {
 			resp, ok := op.Responses[code]
 			require.True(t, ok, "operation must have %s response", code)
 			require.NotNil(t, resp.Content, "error response %s must have content", code)
-			mediaType, ok := resp.Content["application/json"]
-			require.True(t, ok, "error response %s must have application/json", code)
+			mediaType, ok := resp.Content["application/problem+json"]
+			require.True(t, ok, "error response %s must have application/problem+json", code)
 			require.NotNil(t, mediaType.Schema, "error response %s schema must not be nil", code)
 			assert.Equal(t, "#/components/schemas/Problem", mediaType.Schema.Ref)
 		}

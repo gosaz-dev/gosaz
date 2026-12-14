@@ -1803,7 +1803,7 @@ func (r *Router) Handle(method, path string, handler http.HandlerFunc) {
 }
 
 func (r *Router) registerResourceRoutes(router *gosazhttp.Router, resource string, vs ViewSet) {
-	for _, desc := range r.resourceDescriptors(resource) {
+	for _, desc := range r.resourceDescriptors(resource, false) {
 		var handler http.HandlerFunc
 		switch desc.Action {
 		case "list":

@@ -60,6 +60,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gosaz-dev/gosaz/api"
+	"github.com/gosaz-dev/gosaz/api/docs"
 	gosazhttp "github.com/gosaz-dev/gosaz/server"
 )
 
@@ -83,6 +85,16 @@ func TestGeneratedAPI(t *testing.T) {
 		if strings.Contains(rec.Body.String(), echoed) {
 			t.Fatalf("known key %s reported as unknown: %s", echoed, rec.Body.String())
 		}
+	}
+
+	customAPIRouter := api.NewRouter("/api/v2")
+	RegisterAPIRoutesOn(customAPIRouter)
+	spec := docs.NewOpenAPIGenerator("Catalog", "2.0.0").WithRoutes(customAPIRouter.DocsRoutes()).Generate()
+	if spec.Paths["/api/v2/products/"] == nil || spec.Paths["/api/v2/products/"].Get == nil {
+		t.Fatalf("expected /api/v2/products/ GET in OpenAPI paths, got %+v", spec.Paths)
+	}
+	if spec.Components.Schemas["products"] == nil || spec.Components.Schemas["products"].Properties["name"] == nil {
+		t.Fatalf("expected populated products schema, got %+v", spec.Components.Schemas)
 	}
 }
 `), 0o644))

@@ -18,14 +18,25 @@ import (
 // AppRouteEntry describes one app package whose RegisterAPIRoutes function
 // should be mounted from routes_gen.go.
 type AppRouteEntry struct {
-	ImportPath  string
-	PackageName string
-	RelPath     string
+	ImportPath    string
+	PackageName   string
+	RelPath       string
+	HasRegisterOn bool
 }
 
 // HasRegisterAPIRoutes reports whether Go files directly inside dir declare
 // a top-level function named RegisterAPIRoutes accepting a single argument.
 func HasRegisterAPIRoutes(dir string) (bool, error) {
+	return hasTopLevelSingleArgFunc(dir, "RegisterAPIRoutes")
+}
+
+// HasRegisterAPIRoutesOn reports whether Go files directly inside dir declare
+// a top-level function named RegisterAPIRoutesOn accepting a single argument.
+func HasRegisterAPIRoutesOn(dir string) (bool, error) {
+	return hasTopLevelSingleArgFunc(dir, "RegisterAPIRoutesOn")
+}
+
+func hasTopLevelSingleArgFunc(dir, funcName string) (bool, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -49,7 +60,7 @@ func HasRegisterAPIRoutes(dir string) (bool, error) {
 		}
 		for _, decl := range node.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
-			if !ok || fn.Recv != nil || fn.Name.Name != "RegisterAPIRoutes" {
+			if !ok || fn.Recv != nil || fn.Name.Name != funcName {
 				continue
 			}
 			if fn.Type.Params != nil && fn.Type.Params.NumFields() == 1 {
@@ -133,11 +144,28 @@ func SyncAppRoutes(appsRoot string, extraAPIDirs map[string]bool, dryRun bool) (
 
 		cleanPath := filepath.Clean(path)
 		hasRoutes := normalizedExtra[cleanPath]
+		var hasRegisterOn bool
 		if !hasRoutes {
 			var checkErr error
 			hasRoutes, checkErr = HasRegisterAPIRoutes(cleanPath)
 			if checkErr != nil {
 				return checkErr
+			}
+			if hasRoutes {
+				hasRegisterOn, checkErr = HasRegisterAPIRoutesOn(cleanPath)
+				if checkErr != nil {
+					return checkErr
+				}
+			}
+		} else {
+			if exists, err := apiFileExists(filepath.Join(cleanPath, "api.go")); err == nil && exists {
+				var checkErr error
+				hasRegisterOn, checkErr = HasRegisterAPIRoutesOn(cleanPath)
+				if checkErr != nil {
+					return checkErr
+				}
+			} else {
+				hasRegisterOn = true
 			}
 		}
 		if !hasRoutes {
@@ -154,9 +182,10 @@ func SyncAppRoutes(appsRoot string, extraAPIDirs map[string]bool, dryRun bool) (
 		}
 		pkgName := detectDirPackageName(cleanPath, d.Name())
 		entries = append(entries, AppRouteEntry{
-			ImportPath:  modulePath + "/" + filepath.ToSlash(relMod),
-			PackageName: pkgName,
-			RelPath:     filepath.ToSlash(relApps),
+			ImportPath:    modulePath + "/" + filepath.ToSlash(relMod),
+			PackageName:   pkgName,
+			RelPath:       filepath.ToSlash(relApps),
+			HasRegisterOn: hasRegisterOn,
 		})
 		return nil
 	})
@@ -182,13 +211,26 @@ func RenderAppRoutes(packageName string, entries []AppRouteEntry) ([]byte, error
 		return sorted[i].ImportPath < sorted[j].ImportPath
 	})
 
+	hasAnyRegisterOn := false
+	for _, entry := range sorted {
+		if entry.HasRegisterOn {
+			hasAnyRegisterOn = true
+			break
+		}
+	}
+
 	usedAliases := map[string]bool{
 		"server": true,
 		"router": true,
 	}
+	if hasAnyRegisterOn {
+		usedAliases["api"] = true
+		usedAliases["apiRouter"] = true
+	}
 	type resolvedEntry struct {
-		Alias      string
-		ImportSpec string
+		Alias         string
+		ImportSpec    string
+		HasRegisterOn bool
 	}
 	resolved := make([]resolvedEntry, 0, len(sorted))
 	for _, entry := range sorted {
@@ -199,8 +241,9 @@ func RenderAppRoutes(packageName string, entries []AppRouteEntry) ([]byte, error
 			spec = alias + " " + spec
 		}
 		resolved = append(resolved, resolvedEntry{
-			Alias:      alias,
-			ImportSpec: spec,
+			Alias:         alias,
+			ImportSpec:    spec,
+			HasRegisterOn: entry.HasRegisterOn,
 		})
 	}
 
@@ -219,7 +262,11 @@ func RenderAppRoutes(packageName string, entries []AppRouteEntry) ([]byte, error
 			buf.WriteString(item.ImportSpec)
 			buf.WriteString("\n")
 		}
-		buf.WriteString("\n\t\"github.com/gosaz-dev/gosaz/server\"\n")
+		buf.WriteString("\n")
+		if hasAnyRegisterOn {
+			buf.WriteString("\t\"github.com/gosaz-dev/gosaz/api\"\n")
+		}
+		buf.WriteString("\t\"github.com/gosaz-dev/gosaz/server\"\n")
 		buf.WriteString(")\n\n")
 	}
 
@@ -231,6 +278,19 @@ func RenderAppRoutes(packageName string, entries []AppRouteEntry) ([]byte, error
 		buf.WriteString(".RegisterAPIRoutes(router)\n")
 	}
 	buf.WriteString("}\n")
+	if hasAnyRegisterOn {
+		buf.WriteString("\n// RegisterAllOn registers generated REST API viewsets for all apps onto an existing api.Router.\n")
+		buf.WriteString("func RegisterAllOn(apiRouter *api.Router) {\n")
+		for _, item := range resolved {
+			if !item.HasRegisterOn {
+				continue
+			}
+			buf.WriteString("\t")
+			buf.WriteString(item.Alias)
+			buf.WriteString(".RegisterAPIRoutesOn(apiRouter)\n")
+		}
+		buf.WriteString("}\n")
+	}
 
 	return formatGoSource(buf.Bytes(), "routes_gen.go")
 }
