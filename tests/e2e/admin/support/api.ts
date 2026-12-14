@@ -114,14 +114,7 @@ export class AdminApi {
   }
 
   async createPayment(tag: string, overrides: Row = {}) {
-    let orderId = overrides.order_id;
-    if (orderId === undefined) {
-      const orders = await this.list('orders', { page_size: 1 });
-      expect(orders.results.length, 'expected at least one seeded order').toBeGreaterThan(0);
-      orderId = orders.results[0].id;
-    }
     return this.create('payments', {
-      order_id: orderId,
       provider: 'demo_card',
       transaction_id: `TXN-${tag}`.slice(0, 100),
       amount: 10,

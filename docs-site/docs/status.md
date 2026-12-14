@@ -53,7 +53,7 @@ Platform notes:
 - PostgreSQL 15: covered by `integration-tests`, `cli-e2e`, `release-evidence-root`, `release-evidence-tests`, and `install-smoke.yml`.
 - PostgreSQL 16: `Admin browser E2E` (`admin-e2e.yml`) runs against `postgres:16` on pushes to `main`/`master`, manual dispatch, and pull requests matching its Go, admin UI, or browser-test path filters. The ORM, migration, and CLI suites do not run against 16.
 - SQLite (`github.com/mattn/go-sqlite3`, requires cgo): foreign keys are enabled on pooled connections (`PRAGMA foreign_keys = ON`) unless the DSN explicitly opts out (`_foreign_keys=0` or `_fk=0`). SQLite migrations follow SQLite's table-rebuild procedure (`PRAGMA foreign_keys = OFF`, `PRAGMA foreign_key_check` before commit, restore `PRAGMA foreign_keys = ON`). ORM queries, aggregates, and some viewset paths have SQLite tests; `TestMigrationApplySQLite` in [`tests/pkg_migrations/migration_integration_test.go`](https://github.com/gosaz-dev/gosaz/blob/master/tests/pkg_migrations/migration_integration_test.go) generates and applies a two-table migration in the release gate.
-- Admin UI browsers: built with Vite's default browser target. CI runs Vitest in jsdom (`frontend` job) and Playwright journeys in desktop Chromium (`1280x720`) and a `375x812` Chromium viewport against the ecommerce example on PostgreSQL 16 (`admin-e2e.yml`, [`tests/e2e/admin`](https://github.com/gosaz-dev/gosaz/tree/master/tests/e2e/admin)). Firefox and Safari are untested.
+- Admin UI browsers: built with Vite's default browser target. CI runs Vitest in jsdom (`frontend` job) and Playwright journeys in desktop Chromium (`1280x720`) and a `375x812` Chromium viewport against the self-contained admin E2E fixture server on PostgreSQL 16 (`admin-e2e.yml`, [`tests/e2e/admin`](https://github.com/gosaz-dev/gosaz/tree/master/tests/e2e/admin)). Firefox and Safari are untested.
 
 ## Models, keys, and generated code
 
@@ -165,7 +165,7 @@ These capabilities are not implemented. Where an API stub exists, it fails befor
 
 ## Framework readiness and the example application
 
-The tiers above describe the framework itself and are backed by framework tests. The standalone [ecommerce example](https://github.com/gosaz-dev/ecommerce-example) lives in its own repository with its own CI workflow. It shows how the pieces connect, and `admin-e2e.yml` builds it against the current Gosaz revision to run browser journeys, but a passing example does not promote a framework capability to Supported.
+The tiers above describe the framework itself and are backed by framework tests. The standalone [ecommerce example](https://github.com/gosaz-dev/ecommerce-example) lives in its own repository with its own CI workflow. It shows how the pieces connect, but a passing example does not promote a framework capability to Supported.
 
 ## Versioning and stability
 

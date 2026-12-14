@@ -84,7 +84,7 @@ npm run lint
 npm run test -- --run
 ```
 
-Playwright browser tests live in `tests/e2e/admin/` and run against PostgreSQL 16 in `.github/workflows/admin-e2e.yml` using [`gosaz-dev/ecommerce-example`](https://github.com/gosaz-dev/ecommerce-example).
+Playwright browser tests live in `tests/e2e/admin/` and run against the fixture server (`tests/e2e/admin/fixture/`) on PostgreSQL 16 in `.github/workflows/admin-e2e.yml`.
 
 ## CI workflow map
 

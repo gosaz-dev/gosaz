@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// The suite drives an already-running Gosaz application (the ecommerce
-// example in CI) backed by a real PostgreSQL database. It never starts a
+// The suite drives an already-running Gosaz application (tests/e2e/admin/fixture
+// in CI) backed by a real PostgreSQL database. It never starts a
 // server itself: the caller owns the application and its database fixture.
 const baseURL = process.env.ADMIN_E2E_BASE_URL || 'http://localhost:8000';
 

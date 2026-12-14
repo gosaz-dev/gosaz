@@ -97,7 +97,7 @@ For admin UI visual conventions, read [docs/design/admin-ui-system.md](docs/desi
 
 ### Ecommerce reference app
 
-The standalone ecommerce reference application lives in [gosaz-dev/ecommerce-example](https://github.com/gosaz-dev/ecommerce-example). `.github/workflows/admin-e2e.yml` checks it out and builds it against the current Gosaz commit to run the Playwright admin journeys.
+The standalone ecommerce reference application lives in [gosaz-dev/ecommerce-example](https://github.com/gosaz-dev/ecommerce-example). Admin browser E2E tests in `.github/workflows/admin-e2e.yml` run against the self-contained fixture server under `tests/e2e/admin/fixture/`.
 
 ### Documentation
 
