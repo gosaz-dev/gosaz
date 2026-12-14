@@ -37,8 +37,7 @@ test.describe('@core read-only and auto-managed fields', () => {
     const after = await api.get('categories', row.id);
     expect(after.name).toBe(`${tag} renamed`);
     expect(after.level).toBe(before.level);
-    // The ecommerce models type timestamps as strings, which read back
-    // empty through both APIs, so created_at cannot be compared here.
+    expect(after.created_at).toBe(before.created_at);
   });
 
   test('rejects an unknown field with a validation error instead of a server error', async ({ api, tag }) => {
@@ -57,40 +56,40 @@ test.describe('@core read-only and auto-managed fields', () => {
 
 test.describe('@core object permissions', () => {
   test('denies editing a protected record and leaves it unchanged', async ({ adminPage: page, api, tag }) => {
-    // Warehouse admin: a primary warehouse may not be changed in the admin.
-    const warehouse = await api.createWarehouse(tag, { is_active: true });
-    await api.patch('warehouses', warehouse.id, { is_primary: true });
+    // Cart admin: a converted cart may not be changed in the admin.
+    const cart = await api.createCart(tag, { session_token: `${tag}-cart`, status: 'abandoned' });
+    await api.patch('carts', cart.id, { status: 'converted' });
 
-    await page.goto(adminURL(`/warehouses/${warehouse.id}`));
-    await expect(page.locator('#name')).toHaveValue(`${tag} Warehouse`);
-    await page.locator('#name').fill(`${tag} Hijacked`);
+    await page.goto(adminURL(`/carts/${cart.id}`));
+    await expect(page.locator('#session_token')).toHaveValue(`${tag}-cart`);
+    await page.locator('#session_token').fill(`${tag}-hijacked`);
     await page.getByTestId('submit-button').click();
 
     await expect(page.getByTestId('form-errors')).toContainText("You don't have permission to change this object");
-    await expect(page).toHaveURL(new RegExp(`${adminURL(`/warehouses/${warehouse.id}`)}$`));
+    await expect(page).toHaveURL(new RegExp(`${adminURL(`/carts/${cart.id}`)}$`));
 
-    const stored = await api.get('warehouses', warehouse.id);
-    expect(stored).toMatchObject({ name: `${tag} Warehouse`, is_primary: true });
+    const stored = await api.get('carts', cart.id);
+    expect(stored).toMatchObject({ session_token: `${tag}-cart`, status: 'converted' });
   });
 
   test('hides delete controls where deletion is not permitted and refuses direct deletes', async ({ adminPage: page, api, tag }) => {
-    // Order admin: orders are never deleted, only cancelled.
-    const meta = await (await api.raw('GET', '/meta/orders')).json();
+    // Payment admin: payments are immutable records and never deleted.
+    const meta = await (await api.raw('GET', '/meta/payments')).json();
     expect(meta.permissions).toMatchObject({ view: true, delete: false });
 
-    const order = await api.createOrder(tag);
+    const payment = await api.createPayment(tag);
 
-    await openList(page, 'orders');
-    await searchList(page, order.order_number, 1);
+    await openList(page, 'payments');
+    await searchList(page, payment.transaction_id, 1);
     await expect(page.getByTestId('bulk-toolbar')).toHaveCount(0);
-    await page.getByTestId(`select-${order.id}`).check();
+    await page.getByTestId(`select-${payment.id}`).check();
     await expect(page.getByTestId('bulk-toolbar')).toBeVisible();
     await expect(page.getByTestId('bulk-delete-button')).toHaveCount(0);
     await expect(page.locator('[data-testid^="delete-"]')).toHaveCount(0);
 
-    const response = await api.raw('DELETE', `/orders/${order.id}`);
+    const response = await api.raw('DELETE', `/payments/${payment.id}`);
     expect(response.status()).toBe(403);
-    const bulk = await api.raw('DELETE', '/orders/bulk-delete', { ids: [order.id] });
+    const bulk = await api.raw('DELETE', '/payments/bulk-delete', { ids: [payment.id] });
     expect(bulk.status()).toBe(403);
   });
 });

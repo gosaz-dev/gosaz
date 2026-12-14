@@ -8,7 +8,7 @@ Minimal example of a Gosaz Admin UI extension embedded in a Go binary and regist
 - `web/src/index.tsx`: exports a default function that receives `GosazAdminAPI`, reads `api.react` and `api.ui` (`Card`, `CardHeader`, `CardTitle`, `CardContent`, `Button`), registers the `analytics-summary` widget with `api.registerWidget`, and registers the `/ext/analytics/analytics` page with `api.registerPage`.
 - `web/vite.config.ts`: builds `src/index.tsx` as an ES module (`dist/index.js`) with `react` and `react-dom` externalized so the extension uses the host admin's React 19 instance.
 
-`main.go` does not attach a database or configure login credentials; it demonstrates extension registration and asset serving under `/admin/ext/analytics/`. For a full database-backed admin setup, see `examples/ecommerce/`.
+`main.go` does not attach a database or configure login credentials; it demonstrates extension registration and asset serving under `/admin/ext/analytics/`. For a full database-backed admin setup, see [gosaz-dev/ecommerce-example](https://github.com/gosaz-dev/ecommerce-example).
 
 ## Run the example
 

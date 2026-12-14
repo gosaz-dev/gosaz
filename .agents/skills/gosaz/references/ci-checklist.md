@@ -5,7 +5,7 @@ Run the checks that match every area you changed. Every command below comes from
 ## Versions in CI
 
 - Go: `1.26.11` (minimum in `go.mod`) and `1.27.5` in `unit-tests`; other Go jobs run on `1.27.5`.
-- PostgreSQL: `postgres:15` for integration, CLI E2E, release evidence, install smoke, and ecommerce sample; `postgres:16` for admin browser E2E.
+- PostgreSQL: `postgres:15` for integration, CLI E2E, release evidence, and install smoke; `postgres:16` for admin browser E2E.
 - Node.js: `26.8.1` across all frontend and docs workflows (`admin/ui/web` requires Node 22.12.0+; `docs-site` requires Node 20.0+).
 - Linters: `golangci-lint` `v2.13.2` (`.golangci.yml`), `staticcheck`, `govulncheck`.
 
@@ -84,14 +84,7 @@ npm run lint
 npm run test -- --run
 ```
 
-Playwright browser tests live in `tests/e2e/admin/` and run against PostgreSQL 16 in `.github/workflows/admin-e2e.yml`.
-
-## Example app (`examples/ecommerce/`)
-
-```bash
-cd examples/ecommerce
-go test ./...
-```
+Playwright browser tests live in `tests/e2e/admin/` and run against PostgreSQL 16 in `.github/workflows/admin-e2e.yml` using [`gosaz-dev/ecommerce-example`](https://github.com/gosaz-dev/ecommerce-example).
 
 ## CI workflow map
 
@@ -99,7 +92,6 @@ go test ./...
 - `.github/workflows/admin-e2e.yml`: Playwright admin browser E2E against PostgreSQL 16
 - `.github/workflows/docs-links.yml`: `internal/tools/doclinks` validation
 - `.github/workflows/deploy-docs.yml`: Docusaurus build and GitHub Pages deploy
-- `.github/workflows/ecommerce-sample.yml`: `examples/ecommerce` build, tests, and full-stack smoke
 - `.github/workflows/install-smoke.yml`: public `go install` smoke verification on `v*` tags
 - `.github/workflows/pr-security-check.yml`: `gofmt`, `staticcheck`, `govulncheck`, Semgrep, TruffleHog, dependency review, npm audit
 - `.github/workflows/security.yml`: scheduled Trivy, OSV, Snyk, gosec

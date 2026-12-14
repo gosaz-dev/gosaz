@@ -10,13 +10,13 @@ This guide covers local development setup, the CI gate commands, coding conventi
 
 ## Repository layout
 
-The repository has three Go modules: the root module (`github.com/gosaz-dev/gosaz`), `tests/` and `examples/ecommerce/`. Running `go test ./...` at the root does not test `tests/` or `examples/ecommerce/`.
+The repository has two Go modules: the root module (`github.com/gosaz-dev/gosaz`) and `tests/`. Running `go test ./...` at the root does not test `tests/`.
 
 - Core Go packages at the root: `admin/`, `api/`, `audit/`, `cli/`, `cmd/saz/`, `codegen/`, `config/`, `db/`, `errors/`, `filter/`, `identity/`, `log/`, `netutil/`, `operation/`, `orm/`, `registry/`, `schema/`, `server/`, `stores/`, `utils/`, `validate/`
 - `admin/ui/web/`: React and TypeScript source for the admin UI, built into `admin/ui/dist/`
 - `docs/`: Architecture, release, review and docs-style guides
 - `docs-site/`: Docusaurus user documentation
-- `examples/ecommerce/`: Reference application (57 models across 10 apps)
+- `examples/admin-extension/`: Admin UI extension example (the standalone ecommerce reference app lives at [`gosaz-dev/ecommerce-example`](https://github.com/gosaz-dev/ecommerce-example))
 - `skills/` and `.agents/skills/gosaz/`: Agent skills
 - `tests/`: Cross-module integration, CLI E2E, Playwright admin E2E and docsample tests
 
@@ -95,14 +95,9 @@ npm run test -- --run
 
 For admin UI visual conventions, read [docs/design/admin-ui-system.md](docs/design/admin-ui-system.md).
 
-### Ecommerce example
+### Ecommerce reference app
 
-```bash
-cd examples/ecommerce
-go test ./...
-```
-
-See [examples/ecommerce/README.md](examples/ecommerce/README.md) for local server and Playwright browser test setup.
+The standalone ecommerce reference application lives in [gosaz-dev/ecommerce-example](https://github.com/gosaz-dev/ecommerce-example). `.github/workflows/admin-e2e.yml` checks it out and builds it against the current Gosaz commit to run the Playwright admin journeys.
 
 ### Documentation
 

@@ -14,7 +14,7 @@ Define a model once. Get migrations, a REST API and an admin panel.
 [Documentation](https://gosaz-dev.github.io/gosaz/docs/) ·
 [Tutorial](https://gosaz-dev.github.io/gosaz/docs/tutorial) ·
 [Status](https://gosaz-dev.github.io/gosaz/docs/status) ·
-[Example app](examples/ecommerce/)
+[Example app](https://github.com/gosaz-dev/ecommerce-example)
 
 </div>
 
@@ -102,7 +102,7 @@ saz makemigrations
 saz migrate up
 ```
 
-To try a larger application first, run the [ecommerce example](examples/ecommerce/) (57 models across 10 apps with REST endpoints and the embedded React admin).
+To try a larger application first, run the standalone [ecommerce example](https://github.com/gosaz-dev/ecommerce-example) (models, migrations, REST endpoints, identity and the embedded React admin).
 
 ## Documentation
 

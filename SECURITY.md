@@ -44,12 +44,12 @@ For default middleware, CSRF, session cookies, secret validation, and production
 
 The repository runs automated security workflows under `.github/workflows/security.yml`, `.github/workflows/codeql.yml`, `.github/workflows/pr-security-check.yml` and `.github/workflows/test.yml`:
 
-- `govulncheck` across the root, `tests` and `examples/ecommerce` Go modules
+- `govulncheck` across the root and `tests` Go modules
 - `gosec` static analysis on Go packages (excluding `tests/`)
 - `npm audit` on `admin/ui/web` and `docs-site`
 - Snyk Go dependency vulnerability scan (`go.mod`)
-- Trivy filesystem and `examples/ecommerce/Dockerfile` image scans
-- OSV Scanner across `go.mod`, `admin/ui/web` and `examples/ecommerce`
+- Trivy filesystem scan
+- OSV Scanner across `go.mod` and `admin/ui/web`
 - CodeQL semantic analysis
 - TruffleHog secret scanning
 - OpenSSF Scorecard (scheduled and manual runs)

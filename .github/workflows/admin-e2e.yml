@@ -39,7 +39,6 @@ jobs:
               - '**/go.mod'
               - '**/go.sum'
               - 'admin/ui/**'
-              - 'examples/ecommerce/**'
               - 'tests/e2e/admin/**'
               - '.github/workflows/admin-e2e.yml'
 
@@ -56,19 +55,20 @@ jobs:
         env:
           POSTGRES_USER: gosaz_e2e
           POSTGRES_PASSWORD: gosaz_e2e
-          POSTGRES_DB: postgres
+          POSTGRES_DB: admin_e2e
         ports:
           - 5432:5432
         options: >-
-          --health-cmd="pg_isready -U gosaz_e2e -d postgres"
+          --health-cmd="pg_isready -U gosaz_e2e -d admin_e2e"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=5
 
     env:
-      # The ecommerce example reads GOSAZ_* over config/config.yaml; it
-      # creates the database on start-up and seeds the admin superuser from
-      # GOSAZ_ADMIN_USERNAME/GOSAZ_ADMIN_PASSWORD.
+      # The ecommerce reference app reads GOSAZ_* over config/config.yaml;
+      # GOSAZ_REQUIRE_POSTGRES=1 disables the SQLite fallback and
+      # GOSAZ_ADMIN_USERNAME/GOSAZ_ADMIN_PASSWORD seed the operator superuser.
+      GOSAZ_REQUIRE_POSTGRES: '1'
       GOSAZ_DATABASE_DRIVER: postgres
       GOSAZ_DATABASE_HOST: 127.0.0.1
       GOSAZ_DATABASE_PORT: '5432'
@@ -90,13 +90,19 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Checkout ecommerce reference app
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: gosaz-dev/ecommerce-example
+          path: ecommerce-example
+
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: '1.27.5'
           cache-dependency-path: |
             go.sum
-            examples/ecommerce/go.sum
+            ecommerce-example/go.sum
 
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -115,8 +121,11 @@ jobs:
           test -f ../dist/index.html
 
       - name: Build ecommerce application
-        working-directory: examples/ecommerce
-        run: go build -o ecommerce .
+        working-directory: ecommerce-example
+        run: |
+          go mod edit -replace "github.com/gosaz-dev/gosaz=$GITHUB_WORKSPACE"
+          go mod tidy
+          go build -o ecommerce ./cmd/server
 
       - name: Install Playwright and Chromium
         working-directory: tests/e2e/admin
@@ -125,7 +134,7 @@ jobs:
           npx playwright install --with-deps chromium
 
       - name: Start application on PostgreSQL
-        working-directory: examples/ecommerce
+        working-directory: ecommerce-example
         run: |
           ./ecommerce > server.log 2>&1 &
           echo $! > server.pid
@@ -135,7 +144,7 @@ jobs:
           done
           curl -fsS "$ADMIN_E2E_BASE_URL/health"
           # Refuse to test the SQLite fallback: the app must be on PostgreSQL.
-          if grep -q "Falling back to SQLite" server.log; then
+          if grep -qi "falling back to .*sqlite" server.log; then
             cat server.log
             exit 1
           fi
@@ -152,7 +161,7 @@ jobs:
 
       - name: Show application log
         if: always()
-        working-directory: examples/ecommerce
+        working-directory: ecommerce-example
         run: tail -n 300 server.log || true
 
       - name: Upload Playwright report, traces and screenshots
@@ -163,13 +172,13 @@ jobs:
           path: |
             tests/e2e/admin/playwright-report/
             tests/e2e/admin/test-results/
-            examples/ecommerce/server.log
+            ecommerce-example/server.log
           retention-days: 14
           if-no-files-found: ignore
 
       - name: Stop application
         if: always()
-        working-directory: examples/ecommerce
+        working-directory: ecommerce-example
         run: |
           if [ -f server.pid ]; then kill "$(cat server.pid)" || true; fi
 

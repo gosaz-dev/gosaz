@@ -1,12 +1,11 @@
 version: 2
 updates:
-  # Go dependencies - every module. One entry so a grouped bump updates the root,
-  # tests and examples/ecommerce modules (and their go.sum files) together.
+  # Go dependencies - every module. One entry so a grouped bump updates the root
+  # and tests modules (and their go.sum files) together.
   - package-ecosystem: "gomod"
     directories:
       - "/"
       - "/tests"
-      - "/examples/ecommerce"
     cooldown:
       default-days: 7
     schedule:

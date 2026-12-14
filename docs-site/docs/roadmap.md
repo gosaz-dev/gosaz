@@ -26,7 +26,7 @@ This page lists planned work. Everything listed below is a plan without a releas
 
 ## Planned example application work
 
-Tracked for [`examples/ecommerce`](https://github.com/gosaz-dev/gosaz/tree/master/examples/ecommerce):
+Tracked for [`gosaz-dev/ecommerce-example`](https://github.com/gosaz-dev/ecommerce-example):
 
 - Auth middleware, caching layer, structured logging, email templates, and file uploads.
 - Payment (Stripe/PayPal) and shipping-carrier integrations.

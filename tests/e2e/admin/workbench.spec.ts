@@ -65,8 +65,8 @@ test.describe('workbench shell', () => {
     await expect(sidebar.getByTestId('nav-categories')).toBeVisible();
 
     const filterInput = sidebar.getByLabel('Filter models');
-    await filterInput.fill('ware');
-    await expect(sidebar.getByTestId('nav-warehouses')).toBeVisible();
+    await filterInput.fill('prod');
+    await expect(sidebar.getByTestId('nav-products')).toBeVisible();
     await expect(sidebar.getByTestId('nav-categories')).toHaveCount(0);
 
     await sidebar.getByRole('button', { name: 'Clear model filter' }).click();
@@ -211,8 +211,8 @@ test.describe('workbench activity', () => {
 
     const modelFilter = page.getByTestId('activity-model-filter');
     await modelFilter.click();
-    await page.getByRole('option', { name: 'Warehouses' }).click();
-    await expect(page).toHaveURL(/[?&]model=warehouses/);
+    await page.getByRole('option', { name: 'Products' }).click();
+    await expect(page).toHaveURL(/[?&]model=products/);
     await expect(page.locator('li', { hasText: afterName })).toHaveCount(0);
 
     await modelFilter.click();
@@ -236,8 +236,8 @@ test.describe('workbench schema', () => {
     await expect(permissionsPanel).toContainText('view');
 
     const modelNav = page.getByRole('navigation', { name: 'Models' });
-    await modelNav.getByLabel('Filter models').fill('ware');
-    await expect(modelNav.getByRole('button', { name: /Warehouses/i })).toBeVisible();
+    await modelNav.getByLabel('Filter models').fill('prod');
+    await expect(modelNav.getByRole('button', { name: /Products/i })).toBeVisible();
     await expect(modelNav.getByRole('button', { name: /Categories/i })).toHaveCount(0);
   });
 });

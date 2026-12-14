@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext, type APIResponse } from '@playwright/test';
-import { adminPass, adminUser, apiURL, baseURL } from './env';
+import { adminPass, adminUser, apiURL } from './env';
 
 type Row = Record<string, any>;
 
@@ -91,61 +91,42 @@ export class AdminApi {
     });
   }
 
-  async createWarehouse(tag: string, overrides: Row = {}) {
-    const code = (overrides.code as string) ?? `${tag}-wh`;
-    return this.createThenApplyFalsy('warehouses', {
-      name: `${tag} Warehouse`,
-      code: code.slice(0, 50),
-      address_line1: '1 Dock Road',
-      city: 'Rotterdam',
-      postal_code: '3011',
-      country_code: 'NL',
-      country_name: 'Netherlands',
-      is_active: false,
-      ...overrides,
-    });
-  }
-
-  /**
-   * Seeds a row through the public REST API (`/api/v1/<resource>/`).
-   *
-   * Used for models whose admin config marks a required field read-only
-   * (Customer.password_hash, Order.order_number), because admin create strips
-   * ReadOnlyFields before required-field validation runs.
-   */
-  private async createPublic(resource: string, data: Row): Promise<Row> {
-    const response = await this.request.post(new URL(`/api/v1/${resource}/`, baseURL).toString(), { data });
-    expect(response.status(), `create ${resource}: ${await response.text()}`).toBe(201);
-    return response.json();
-  }
-
-  async createCustomer(tag: string, overrides: Row = {}) {
-    return this.createPublic('customers', {
-      email: `${tag}@example.com`,
-      password_hash: 'e2e-hashed-password',
-      first_name: 'Test',
-      last_name: tag,
+  async createProduct(tag: string, categoryId: number | string, overrides: Row = {}) {
+    const { n = '', ...rest } = overrides;
+    return this.createThenApplyFalsy('products', {
+      category_id: categoryId,
+      name: `${tag} Product${n}`,
+      slug: `${tag}-product${n}`.toLowerCase(),
+      sku: `SKU-${tag}${n}`.toUpperCase(),
+      price: 19.99,
+      stock_quantity: 5,
       is_active: true,
+      ...rest,
+    });
+  }
+
+  async createCart(tag: string, overrides: Row = {}) {
+    return this.createThenApplyFalsy('carts', {
+      session_token: `${tag}-session`,
+      status: 'abandoned',
       ...overrides,
     });
   }
 
-  async createOrder(tag: string, overrides: Row = {}) {
-    const customerId = overrides.customer_id ?? (await this.createCustomer(tag)).id;
-    const orderNumber = ((overrides.order_number as string) ?? `ORD-${tag}`).slice(0, 50);
-    return this.createPublic('orders', {
-      order_number: orderNumber,
-      customer_id: customerId,
-      customer_email: `${tag}@example.com`,
-      customer_first_name: 'Test',
-      customer_last_name: tag,
-      subtotal: 100,
-      tax_amount: 8,
-      shipping_amount: 10,
-      total: 118,
-      status: 'pending',
-      payment_status: 'pending',
-      fulfillment_status: 'unfulfilled',
+  async createPayment(tag: string, overrides: Row = {}) {
+    let orderId = overrides.order_id;
+    if (orderId === undefined) {
+      const orders = await this.list('orders', { page_size: 1 });
+      expect(orders.results.length, 'expected at least one seeded order').toBeGreaterThan(0);
+      orderId = orders.results[0].id;
+    }
+    return this.create('payments', {
+      order_id: orderId,
+      provider: 'demo_card',
+      transaction_id: `TXN-${tag}`.slice(0, 100),
+      amount: 10,
+      currency: 'USD',
+      status: 'succeeded',
       ...overrides,
     });
   }

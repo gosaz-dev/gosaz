@@ -25,7 +25,7 @@ Pick the workflow that matches your change, then follow the full checklist in [r
 
 ## Pitfalls that break CI or mislead users
 
-- Three Go modules: `go test ./...` at the repo root skips `tests/` and `examples/ecommerce/`. Run the module-local test commands when your change affects integration, CLI E2E, doc samples, or the ecommerce example.
+- Two Go modules: `go test ./...` at the repo root skips `tests/`. Run the module-local test commands when your change affects integration, CLI E2E, or doc samples.
 - Stale `admin/ui/dist/`: the `frontend` job in `.github/workflows/test.yml` runs `npm run build` in `admin/ui/web/` and fails if `git status --porcelain admin/ui/dist` is non-empty. Rebuild and include `admin/ui/dist/` whenever `admin/ui/web/` changes.
 - Vitest watch mode: `npm test` in `admin/ui/web/` stays open in watch mode. Always pass `npm run test -- --run`.
 - Stale CLI docs: editing Cobra command names, flags, or help text without running `go run ./internal/tools/clidocs` fails `go test ./internal/tools/clidocs/`.

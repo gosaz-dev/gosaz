@@ -4,11 +4,11 @@ Gosaz (`github.com/gosaz-dev/gosaz`, `v0.5.0`, Go `1.26.11+`) is a pre-1.0, sche
 
 ## Repository map
 
-The repo contains three Go modules: the root module (`github.com/gosaz-dev/gosaz`), `tests/`, and `examples/ecommerce/`. Running `go test ./...` at the root does not test the other two modules.
+The repo contains two Go modules: the root module (`github.com/gosaz-dev/gosaz`) and `tests/`. Running `go test ./...` at the root does not test `tests/`.
 
 - Core Go packages: `admin/`, `api/`, `audit/`, `cli/`, `cmd/saz/`, `codegen/`, `config/`, `db/`, `errors/`, `filter/`, `identity/`, `internal/`, `log/`, `netutil/`, `operation/`, `orm/`, `registry/`, `schema/`, `server/`, `stores/`, `utils/`, `validate/`
 - `tests/`: cross-module integration, CLI E2E, Playwright admin E2E, and doc sample tests
-- `examples/ecommerce/`: 57-model reference application; `docs/design/`: design specs
+- `examples/admin-extension/`: admin UI extension example; `docs/design/`: design specs (the full ecommerce reference app lives in [`gosaz-dev/ecommerce-example`](https://github.com/gosaz-dev/ecommerce-example))
 - `docs/`: `ARCHITECTURE.md`, `DOCS-STYLE.md`, `README.md`, `RELEASING.md`, `REVIEWING.md`, and `design/` (`design/admin-ui-system.md`)
 - `docs-site/`: Docusaurus user docs (`docs-site/docs/status.md` is the canonical support contract)
 - `skills/`: public user skills; `.agents/skills/gosaz/`: contributor skill; `.github/workflows/`: CI
@@ -24,7 +24,6 @@ Run the gates that match every area you touch:
 - CLI reference staleness: `go test ./internal/tools/clidocs/`
 - Docs style and site build: `bash docs-site/scripts/check-style.sh` and `cd docs-site && npm run build`
 - Admin UI: `cd admin/ui/web && npm run build && npm run lint && npm run test -- --run` (commit updated `admin/ui/dist/` when `admin/ui/web/` changes)
-- Example app: `cd examples/ecommerce && go test ./...`
 
 ## Framework rules
 
