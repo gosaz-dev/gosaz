@@ -3,6 +3,7 @@ package errors
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -84,10 +85,13 @@ func ExtractIdempotencyKey(headerName, key string) *IdempotencyKey {
 	}
 }
 
-// hashKey hashes an idempotency key
+var idempotencyHashDomain = []byte("gosaz:idempotency:v1")
+
+// hashKey hashes an idempotency key with a fixed domain separator.
 func hashKey(key string) string {
-	hash := sha256.Sum256([]byte(key))
-	return hex.EncodeToString(hash[:])
+	mac := hmac.New(sha256.New, idempotencyHashDomain)
+	_, _ = mac.Write([]byte(key))
+	return hex.EncodeToString(mac.Sum(nil))
 }
 
 // ValidateNestingDepth checks the depth of nested JSON objects and arrays
@@ -307,14 +311,10 @@ func idempotencyCallerScope(r *http.Request) string {
 		return "scope:" + scope
 	}
 	var parts []string
-	if auth := strings.TrimSpace(r.Header.Get("Authorization")); auth != "" {
-		parts = append(parts, "auth:"+auth)
-	}
-	if apiKey := strings.TrimSpace(r.Header.Get("X-API-Key")); apiKey != "" {
-		parts = append(parts, "apikey:"+apiKey)
-	}
-	if sessionKey := strings.TrimSpace(r.Header.Get("X-Session-Key")); sessionKey != "" {
-		parts = append(parts, "session:"+sessionKey)
+	for _, headerName := range []string{"Authorization", "X-API-Key", "X-Session-Key"} {
+		if val := strings.TrimSpace(r.Header.Get(headerName)); val != "" {
+			parts = append(parts, headerName+":"+val)
+		}
 	}
 	if cookies := r.Header.Values("Cookie"); len(cookies) > 0 {
 		var nonEmpty []string

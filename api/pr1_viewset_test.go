@@ -12,7 +12,9 @@ import (
 	"testing"
 
 	"github.com/gosaz-dev/gosaz/api/authentication"
+	"github.com/gosaz-dev/gosaz/api/core"
 	"github.com/gosaz-dev/gosaz/api/permissions"
+	"github.com/gosaz-dev/gosaz/identity/principal"
 	"github.com/gosaz-dev/gosaz/orm"
 	"github.com/gosaz-dev/gosaz/schema"
 	gosazhttp "github.com/gosaz-dev/gosaz/server"
@@ -62,22 +64,39 @@ func TestNewPagination_ZeroOrNegativePageSizeDoesNotPanic(t *testing.T) {
 	})
 }
 
-func TestBaseViewSet_CreateBlocksOperationOnlyFieldsWithRFC7807(t *testing.T) {
-	mgr := &fakeOpOnlyManager{items: map[int64]*opOnlyItem{}}
+func TestBaseViewSet_UpdateBlocksOperationOnlyFieldsWithRFC7807(t *testing.T) {
+	mgr := &fakeOpOnlyManager{
+		items: map[int64]*opOnlyItem{
+			1: {ID: 1, Title: "Original", Status: "pending"},
+		},
+	}
 	vs := NewBaseViewSet(func() Serializer { return NewBaseSerializer(nil) }, mgr, &opOnlyItem{})
 	vs.OperationOnlyFields = []string{"status"}
 	vs.Authentication = []authentication.Authentication{}
 	vs.Permissions = []permissions.Permission{}
 
-	req := httptest.NewRequest(http.MethodPost, "/api/items/", bytes.NewBufferString(`{"title":"New","status":"approved"}`))
-	req.Header.Set("Content-Type", "application/json")
-	rec := httptest.NewRecorder()
-	vs.Create(rec, req)
+	// POST allows initial assignment of operation-only fields on creation.
+	createReq := httptest.NewRequest(http.MethodPost, "/api/items/", bytes.NewBufferString(`{"title":"New","status":"pending"}`))
+	createReq.Header.Set("Content-Type", "application/json")
+	createRec := httptest.NewRecorder()
+	vs.Create(createRec, createReq)
+	assert.Equal(t, http.StatusCreated, createRec.Code)
 
-	assert.Equal(t, http.StatusForbidden, rec.Code)
-	assert.Contains(t, rec.Header().Get("Content-Type"), "application/problem+json")
+	// PATCH and PUT block operation-only fields with RFC 7807 403 operation_only_field.
+	router := NewRouter("/api")
+	router.Register("items", vs)
+	handler := gosazhttp.NewRouter()
+	router.RegisterRoutes(handler)
+
+	patchReq := httptest.NewRequest(http.MethodPatch, "/api/items/1", bytes.NewBufferString(`{"status":"approved"}`))
+	patchReq.Header.Set("Content-Type", "application/json")
+	patchRec := httptest.NewRecorder()
+	handler.ServeHTTP(patchRec, patchReq)
+
+	assert.Equal(t, http.StatusForbidden, patchRec.Code)
+	assert.Contains(t, patchRec.Header().Get("Content-Type"), "application/problem+json")
 	var body map[string]interface{}
-	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	require.NoError(t, json.Unmarshal(patchRec.Body.Bytes(), &body))
 	assert.Equal(t, "operation_only_field", body["code"])
 }
 
@@ -295,18 +314,19 @@ func TestOperationOnly_AliasBlockedAndPutPreservesOmittedField(t *testing.T) {
 	handler := gosazhttp.NewRouter()
 	router.RegisterRoutes(handler)
 
-	// Go struct alias "Status" must be blocked on Create and PATCH.
-	aliasCreateReq := httptest.NewRequest(http.MethodPost, "/api/items/", bytes.NewBufferString(`{"title":"New","Status":"hacked"}`))
-	aliasCreateReq.Header.Set("Content-Type", "application/json")
-	aliasCreateRec := httptest.NewRecorder()
-	handler.ServeHTTP(aliasCreateRec, aliasCreateReq)
-	assert.Equal(t, http.StatusForbidden, aliasCreateRec.Code)
-
+	// Go struct alias "Status" must be blocked on PATCH and PUT.
 	aliasPatchReq := httptest.NewRequest(http.MethodPatch, "/api/items/1", bytes.NewBufferString(`{"Status":"hacked"}`))
 	aliasPatchReq.Header.Set("Content-Type", "application/json")
 	aliasPatchRec := httptest.NewRecorder()
 	handler.ServeHTTP(aliasPatchRec, aliasPatchReq)
 	assert.Equal(t, http.StatusForbidden, aliasPatchRec.Code)
+	assert.Equal(t, "approved", mgr.items[1].Status)
+
+	aliasPutReq := httptest.NewRequest(http.MethodPut, "/api/items/1", bytes.NewBufferString(`{"title":"Updated","Status":"hacked"}`))
+	aliasPutReq.Header.Set("Content-Type", "application/json")
+	aliasPutRec := httptest.NewRecorder()
+	handler.ServeHTTP(aliasPutRec, aliasPutReq)
+	assert.Equal(t, http.StatusForbidden, aliasPutRec.Code)
 	assert.Equal(t, "approved", mgr.items[1].Status)
 
 	// PUT omitting operation-only field must succeed and preserve existing Status.
@@ -354,6 +374,23 @@ func TestSessionCSRF_Returns403WithoutWWWAuthenticate(t *testing.T) {
 type sessionLookupFunc func(*http.Request) (interface{}, error)
 
 func (f sessionLookupFunc) GetUser(r *http.Request) (interface{}, error) { return f(r) }
+
+func TestCoreWithUser_PreservesPrincipal(t *testing.T) {
+	p := principal.Principal{Kind: principal.KindUser, ID: "42"}
+	ctx := core.WithUser(context.Background(), p)
+	got, ok := core.PrincipalFromContext(ctx)
+	require.True(t, ok)
+	assert.Equal(t, principal.KindUser, got.Kind)
+	assert.Equal(t, "42", got.ID)
+
+	// Existing non-anonymous context principal is preserved when legacy user struct is attached.
+	ctx2 := core.WithPrincipal(context.Background(), p)
+	ctx2 = core.WithUser(ctx2, struct{ Name string }{Name: "custom"})
+	got2, ok := core.PrincipalFromContext(ctx2)
+	require.True(t, ok)
+	assert.Equal(t, principal.KindUser, got2.Kind)
+	assert.Equal(t, "42", got2.ID)
+}
 
 func TestViewSetConfig_ConcurrentGetViewSetRaceFree(t *testing.T) {
 	cfg := &ViewSetConfig{

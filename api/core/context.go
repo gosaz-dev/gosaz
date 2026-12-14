@@ -27,6 +27,14 @@ const (
 // WithUser adds a user to the context
 func WithUser(ctx context.Context, user interface{}) context.Context {
 	ctx = context.WithValue(ctx, UserKey, user)
+	switch p := user.(type) {
+	case principal.Principal:
+		return WithPrincipal(ctx, p)
+	case *principal.Principal:
+		if p != nil {
+			return WithPrincipal(ctx, *p)
+		}
+	}
 	if modelUser, ok := user.(*models.User); ok {
 		if p, err := principal.FromUser(modelUser); err == nil {
 			return WithPrincipal(ctx, p)
@@ -35,6 +43,9 @@ func WithUser(ctx context.Context, user interface{}) context.Context {
 	}
 	if p, ok := principal.FromBackend(user); ok {
 		return WithPrincipal(ctx, p)
+	}
+	if existing, ok := principal.PrincipalFromContext(ctx); ok && existing.Kind != principal.KindAnonymous {
+		return WithPrincipal(ctx, existing)
 	}
 	return principal.WithPrincipal(ctx, principal.Anonymous())
 }

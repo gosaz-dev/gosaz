@@ -845,10 +845,6 @@ func (vs *BaseViewSet) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !vs.checkOperationOnlyFields(w, r, data) {
-		return
-	}
-
 	serializer := vs.Serializer()
 	if !vs.allowRequestFields(w, r, serializer, data) {
 		return
