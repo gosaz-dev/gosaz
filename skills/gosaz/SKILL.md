@@ -1,16 +1,16 @@
 ---
 name: gosaz
-description: Routes Gosaz v0.5.x application tasks to the right domain skill and states project-wide workflow, scaffolding, codegen ownership, primary-key rules, and known framework gaps. Use when starting a new Gosaz app, running saz CLI commands, planning cross-cutting features, or choosing between Gosaz skills. Do NOT use for deep model, ORM, or migration work (use gosaz-data), REST API endpoints (use gosaz-api), admin configuration (use gosaz-admin), or server, config, identity, and deployment setup (use gosaz-server).
+description: Routes Gosaz v0.6.x application tasks to the right domain skill and states project-wide workflow, scaffolding, codegen ownership, primary-key rules, and known framework gaps. Use when starting a new Gosaz app, running saz CLI commands, planning cross-cutting features, or choosing between Gosaz skills. Do NOT use for deep model, ORM, or migration work (use gosaz-data), REST API endpoints (use gosaz-api), admin configuration (use gosaz-admin), or server, config, identity, and deployment setup (use gosaz-server).
 license: MIT
-compatibility: Go 1.26.11+, github.com/gosaz-dev/gosaz v0.5.x
+compatibility: Go 1.26.11+, github.com/gosaz-dev/gosaz v0.6.x
 metadata:
   author: gosaz-dev
-  version: "0.5.0"
+  version: "0.6.0"
 ---
 
 # Gosaz application router
 
-Gosaz (`github.com/gosaz-dev/gosaz`, CLI `saz`) is a pre-1.0 Go web framework (`v0.5.0`) targeting Go `1.26.11+` and PostgreSQL 15. Start here to pick the right skill and follow project-wide invariants.
+Gosaz (`github.com/gosaz-dev/gosaz`, CLI `saz`) is a pre-1.0 Go web framework (`v0.6.0`) targeting Go `1.26.11+` and PostgreSQL 15. Start here to pick the right skill and follow project-wide invariants.
 
 ## Before you write code
 
@@ -51,7 +51,7 @@ Gosaz (`github.com/gosaz-dev/gosaz`, CLI `saz`) is a pre-1.0 Go web framework (`
 - Static AST parsing: keep `Fields()`, `Relations()`, and `Meta()` to direct `schema.*` calls and literals. Helpers, `for` loops, and `if` branches cannot be evaluated by `saz generate` or `saz makemigrations`.
 - Commit generated files: commit `gen.go`, `api.go`, and `migrations/`; never commit `.env` or local `*.db` files.
 
-## Known gaps in v0.5.0
+## Known gaps in v0.6.0
 
 Do not rely on these unimplemented or ignored APIs:
 

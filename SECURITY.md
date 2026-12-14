@@ -2,12 +2,12 @@
 
 ## Supported versions
 
-Gosaz is pre-1.0. Security fixes target the current minor release line (`0.5.x`). See the [support status](https://gosaz-dev.github.io/gosaz/docs/status) for the full compatibility and stability policy.
+Gosaz is pre-1.0. Security fixes target the current minor release line (`0.6.x`). See the [support status](https://gosaz-dev.github.io/gosaz/docs/status) for the full compatibility and stability policy.
 
 | Version | Supported |
 | --- | --- |
-| `0.5.x` (current) | Yes |
-| `< 0.5` | No |
+| `0.6.x` (current) | Yes |
+| `< 0.6` | No |
 | `1.0.0`, `1.0.1` (retracted in `go.mod`) | No |
 
 ## Reporting a vulnerability

@@ -1,11 +1,11 @@
 ---
 name: gosaz-data
-description: Guides Gosaz v0.5.x data modeling, schema fields, relations, lifecycle hooks, saz generate codegen, ORM querying, transactions, FilterSet filtering, and SQL or Go migrations. Use when defining models, writing ORM queries, handling transactions or filters, or generating and applying migrations. Do NOT use for REST ViewSets and serializers (use gosaz-api), admin registration (use gosaz-admin), server or identity setup (use gosaz-server), or general project routing (use gosaz).
+description: Guides Gosaz v0.6.x data modeling, schema fields, relations, lifecycle hooks, saz generate codegen, ORM querying, transactions, FilterSet filtering, and SQL or Go migrations. Use when defining models, writing ORM queries, handling transactions or filters, or generating and applying migrations. Do NOT use for REST ViewSets and serializers (use gosaz-api), admin registration (use gosaz-admin), server or identity setup (use gosaz-server), or general project routing (use gosaz).
 license: MIT
-compatibility: Go 1.26.11+, github.com/gosaz-dev/gosaz v0.5.x
+compatibility: Go 1.26.11+, github.com/gosaz-dev/gosaz v0.6.x
 metadata:
   author: gosaz-dev
-  version: "0.5.0"
+  version: "0.6.0"
 ---
 
 # Data layer in Gosaz

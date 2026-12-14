@@ -5,7 +5,7 @@ description: How to upgrade between Gosaz releases, regenerate model and API cod
 
 # Upgrading Gosaz
 
-Gosaz is pre-1.0 (`v0.5.0`). Minor releases can break the public API, generated code, CLI flags, configuration keys, or migration bookkeeping. Follow the standard checklist on every upgrade, then apply the version-specific notes for each minor release you cross.
+Gosaz is pre-1.0 (`v0.6.0`). Minor releases can break the public API, generated code, CLI flags, configuration keys, or migration bookkeeping. Follow the standard checklist on every upgrade, then apply the version-specific notes for each minor release you cross.
 
 ## Standard upgrade checklist
 
@@ -34,14 +34,25 @@ saz migrate recover --verify
 
 `saz migrate up` applies new framework store migrations (`gosaz_framework_migrations`), optional identity and audit migrations, and your application migrations in order.
 
-## Upgrading from `v0.5.0` to the next release (unreleased)
+## Upgrading from `v0.5.x` to `v0.6.0`
 
-These notes cover changes on `master` that are not yet in a tagged release.
+1. Update both the Go module and the `saz` CLI to `v0.6.0`:
 
-1. Regenerate every app package with `saz generate`. Date, time, and datetime fields declared with `Optional()` now generate `*time.Time` instead of `time.Time`. Update callers to handle `nil` (SQL `NULL`); the REST API now returns JSON `null` for these values.
-2. If `saz generate` or `saz makemigrations --auto` reports that a `ForeignKeyField` or `OneToOneField` has no column, add the column to `Fields()` with the target primary key's type, for example `schema.Int64Field("customer_id")`. Earlier releases silently skipped the column and its foreign key, so also run `saz makemigrations --auto` to add them.
-3. If `saz generate` stops with `Default(...) requires a static string, boolean, real number, or nil`, replace the runtime value with a literal or constant.
-4. Optional cleanup: generated managers and admin sites now use the ORM default database set by `server.WithDatabase(database)`. Calls such as `ProductObjects.SetDB(database)` and `site.SetDB(database)` still work but are no longer needed when they pass the server's database.
+   ```bash
+   go get github.com/gosaz-dev/gosaz@v0.6.0
+   go mod tidy
+   go install github.com/gosaz-dev/gosaz/cmd/saz@v0.6.0
+   ```
+
+2. Regenerate every app package with `saz generate`. Date, time, and datetime fields declared with `Optional()` now generate `*time.Time` instead of `time.Time`. Update callers to handle `nil` (SQL `NULL`); the REST API now returns JSON `null` for these values. Notice `saz generate` now enables API generation by default (pass `--no-api` to opt out) and updates `routes_gen.go` with `RegisterAll` and `RegisterAllOn`.
+3. If `saz generate` or `saz makemigrations --auto` reports that a `ForeignKeyField` or `OneToOneField` has no column, add the column to `Fields()` with the target primary key's type, for example `schema.Int64Field("customer_id")`. Earlier releases skipped the column and its foreign key, so also run `saz makemigrations --auto` to add them.
+4. If `saz generate` stops with `Default(...) requires a static string, boolean, real number, or nil`, replace the runtime value with a literal or constant.
+5. Update typed `admin.Config[T]` and `api.ViewSetConfig[T]` registrations to pass `admin.Field[T]` and `api.Field[T]` references instead of bare string field names (use `admin.Name[T]` or `api.Name[T]` where an escape hatch is needed). Both `admin.Register` and `BaseViewSet.CheckConfiguration()` validate configured field names against the model schema at startup and fail loudly on typos or duplicates.
+6. Remove imports of deleted REST packages (`api/serializers`, `api/serializers/fields`, `api/caching`) and removed filter helpers (`api.NewFilterSet`, `api.FilterSetIntegration`, `api.ApplyFilterSetToViewSet`, `api.EnhanceResponseWithFilters`), `api.Settings` CORS fields, `api.QuerySetInterface`, `api.ManagerInterface`, exported no-op middleware, `Reverse`, and `RedisStore`. Use `api.BaseSerializer`, `api.ModelSerializer`, `filter.FilterSet[T]`, `server.Cors`, and `stores` instead.
+7. If you rely on `?api_key=` query parameters with `authentication.NewAPIKeyAuthentication`, set `AllowQueryParam = true` explicitly (`X-API-Key` header is now required by default). `SessionAuthentication` also enforces CSRF origin checks on unsafe methods (`POST`, `PUT`, `PATCH`, `DELETE`).
+8. If you use `identity`, check the new default account lockout, login rate-limiting, and session timeout settings in your configuration and tests, and remove any references to the removed `MaxAge` and `HistoryCount` fields on `identity/config`.
+9. Remove `--as` from `saz` invocations and update any scripts calling `saz auth` (which now targets the built-in identity user by default, with `--custom` for custom user models).
+10. Optional cleanup: generated managers and admin sites now use the ORM default database set by `server.WithDatabase(database)`. Calls such as `ProductObjects.SetDB(database)` and `site.SetDB(database)` still work but are no longer needed when they pass the server's database.
 
 ## Upgrading from `v0.4.x` to `v0.5.0`
 
