@@ -1,6 +1,7 @@
 package api
 
 import (
+	"sort"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -77,6 +78,54 @@ var (
 
 func init() {
 	globalSettings.Store(DefaultSettings())
+}
+
+var settingsThrottleCache sync.Map // map[string]throttling.Throttle
+
+func cachedSettingsThrottle(scope, rate string) throttling.Throttle {
+	key := scope + "\x00" + rate
+	if existing, ok := settingsThrottleCache.Load(key); ok {
+		return existing.(throttling.Throttle)
+	}
+	var t throttling.Throttle
+	switch scope {
+	case "anon":
+		t = throttling.NewAnonRateThrottle(rate)
+	case "user":
+		t = throttling.NewUserRateThrottle(rate)
+	default:
+		return nil
+	}
+	actual, _ := settingsThrottleCache.LoadOrStore(key, t)
+	return actual.(throttling.Throttle)
+}
+
+// DefaultThrottlesFromSettings builds default throttles from Settings.ThrottleRates
+// (supporting "anon" and "user" keys). Returns nil if none are configured.
+func DefaultThrottlesFromSettings() []throttling.Throttle {
+	s := GetSettings()
+	if s == nil || len(s.ThrottleRates) == 0 {
+		return nil
+	}
+	keys := make([]string, 0, len(s.ThrottleRates))
+	for k := range s.ThrottleRates {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var out []throttling.Throttle
+	for _, scope := range keys {
+		rate := s.ThrottleRates[scope]
+		if rate == "" {
+			continue
+		}
+		if err := throttling.ValidateRate(rate); err != nil {
+			continue
+		}
+		if t := cachedSettingsThrottle(scope, rate); t != nil {
+			out = append(out, t)
+		}
+	}
+	return out
 }
 
 // SetSettings sets the global API settings.

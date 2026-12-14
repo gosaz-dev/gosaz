@@ -141,7 +141,7 @@ func TestRouterRegister_AcceptsOrmManagerAndGeneratedViewSetShape(t *testing.T) 
 	generated.RejectUnknownRequestFields = true
 	assert.Empty(t, registerPanic("check-models", generated))
 
-	config := &ViewSetConfig{Model: &checkedModel{}, Queryset: manager, Serializer: NewBaseSerializer(nil)}
+	config := &ViewSetConfig[checkedModel]{Model: &checkedModel{}, Queryset: manager, Serializer: NewBaseSerializer(nil)}
 	assert.Empty(t, registerPanic("check-models", config))
 }
 
@@ -180,8 +180,8 @@ func TestRouterRegister_RejectsMisconfiguredViewSets(t *testing.T) {
 		{"Count without error", newCheckViewSet(&checkBadCount{}), []string{"Count has signature Count(context.Context) int; list needs Count(context.Context) (int64, error)"}},
 		{"non-variadic OrderBy", newCheckViewSet(&checkBadOrderBy{}), []string{"OrderBy has signature OrderBy(string) *api.checkBadOrderBy; list ordering needs OrderBy(...string) T"}},
 		{"Filter without expressions", newCheckViewSet(&checkBadFilter{}), []string{"Filter has signature Filter(string) *api.checkBadFilter"}},
-		{"ViewSetConfig without serializer", &ViewSetConfig{Model: &checkedModel{}, Queryset: newCheckManager(t)}, []string{"Serializer is nil"}},
-		{"ViewSetConfig without queryset", &ViewSetConfig{Model: &checkedModel{}, Serializer: NewBaseSerializer(nil)}, []string{"Queryset is nil"}},
+		{"ViewSetConfig without serializer", &ViewSetConfig[checkedModel]{Model: &checkedModel{}, Queryset: newCheckManager(t)}, []string{"Serializer is nil"}},
+		{"ViewSetConfig without queryset", &ViewSetConfig[checkedModel]{Model: &checkedModel{}, Serializer: NewBaseSerializer(nil)}, []string{"Queryset is nil"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			message := registerPanic("widgets", tc.vs)
@@ -310,7 +310,7 @@ func TestRouterRegisterRoutes_ChecksAgainBeforeMounting(t *testing.T) {
 }
 
 func TestViewSetConfig_CheckDoesNotFreezeConfiguration(t *testing.T) {
-	config := &ViewSetConfig{Model: &checkedModel{}, Queryset: newCheckManager(t), Serializer: NewBaseSerializer(nil)}
+	config := &ViewSetConfig[checkedModel]{Model: &checkedModel{}, Queryset: newCheckManager(t), Serializer: NewBaseSerializer(nil)}
 	router := NewRouter("/api")
 	router.Register("widgets", config)
 	assert.Nil(t, config.viewSet, "checking must not build and cache the viewset")

@@ -63,7 +63,7 @@ func setupCNViewSet(t *testing.T, perPage int) (*orm.Manager[cnTestItem], *gosaz
 	manager, err := orm.NewManagerWithDB[cnTestItem]("cn_items", database)
 	require.NoError(t, err)
 
-	cfg := &ViewSetConfig{
+	cfg := &ViewSetConfig[cnTestItem]{
 		Model:      &cnTestItem{},
 		Queryset:   manager,
 		Serializer: newCNTestSerializer(),
@@ -525,7 +525,7 @@ func TestBaseViewSet_FormBoolCoercionEmbeddedAndDBTagEndToEnd(t *testing.T) {
 	manager, err := orm.NewManagerWithDB[cnBoolFormEndToEndModel]("cn_bool_models", database)
 	require.NoError(t, err)
 
-	cfg := &ViewSetConfig{
+	cfg := &ViewSetConfig[cnBoolFormEndToEndModel]{
 		Model:      &cnBoolFormEndToEndModel{},
 		Queryset:   manager,
 		Serializer: newCNTestSerializer(),
@@ -615,7 +615,7 @@ func TestBaseViewSet_CustomJSONParserUsedOnCreate(t *testing.T) {
 	manager, err := orm.NewManagerWithDB[cnTestItem]("cn_items", database)
 	require.NoError(t, err)
 
-	cfg := &ViewSetConfig{
+	cfg := &ViewSetConfig[cnTestItem]{
 		Model:      &cnTestItem{},
 		Queryset:   manager,
 		Serializer: newCNTestSerializer(),
@@ -678,7 +678,7 @@ func TestBaseViewSet_MultipleAcceptHeaderLinesNegotiateJSON(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, manager.Create(t.Context(), &cnTestItem{Name: "Alpha", Count: 1, Active: true}))
 
-	cfg := &ViewSetConfig{
+	cfg := &ViewSetConfig[cnTestItem]{
 		Model:      &cnTestItem{},
 		Queryset:   manager,
 		Serializer: newCNTestSerializer(),

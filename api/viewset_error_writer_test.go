@@ -50,7 +50,7 @@ func TestBaseViewSet_UsesCustomErrorWriter(t *testing.T) {
 func TestViewSetConfig_PassesErrorWriterToBaseViewSet(t *testing.T) {
 	customWriter := func(w http.ResponseWriter, r *http.Request, err error) {}
 
-	config := &ViewSetConfig{
+	config := &ViewSetConfig[accessCheckModel]{
 		Model:       &accessCheckModel{},
 		Queryset:    &accessCheckQueryset{},
 		Serializer:  newAccessCheckSerializer(),

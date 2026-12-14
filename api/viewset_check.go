@@ -10,6 +10,7 @@ import (
 
 	"github.com/gosaz-dev/gosaz/api/exceptions"
 	"github.com/gosaz-dev/gosaz/orm"
+	"github.com/gosaz-dev/gosaz/schema"
 )
 
 // Configuration checks run when a viewset is registered and again when routes
@@ -85,17 +86,83 @@ func (vs *BaseViewSet) CheckConfiguration() error {
 	if err != nil {
 		problems = append(problems, err.Error())
 	}
-	problems = append(problems, checkQueryset(vs.Queryset, modelType, vs.ReadOnly)...)
+	if vs.PerPage < 0 {
+		problems = append(problems, fmt.Sprintf("PerPage must be >= 0, got %d", vs.PerPage))
+	} else if s := GetSettings(); s != nil && s.MaxPageSize > 0 && vs.PerPage > s.MaxPageSize {
+		problems = append(problems, fmt.Sprintf("PerPage %d exceeds MaxPageSize %d", vs.PerPage, s.MaxPageSize))
+	}
+	problems = append(problems, vs.checkFieldLists()...)
+	problems = append(problems, checkQuerysetWithHooks(vs.Queryset, modelType, vs.ReadOnly, vs.PerformCreate != nil, vs.PerformUpdate != nil, vs.PerformDestroy != nil)...)
 	if len(problems) == 0 {
 		return nil
 	}
 	return errors.New(strings.Join(problems, "; "))
 }
 
+func (vs *BaseViewSet) checkFieldLists() []string {
+	if _, ok := vs.Model.(schema.Schema); !ok {
+		return nil
+	}
+	var computed map[string]bool
+	if (len(vs.ListFields) > 0 || len(vs.DetailFields) > 0) && vs.Serializer != nil {
+		func() {
+			defer func() { _ = recover() }()
+			ser := vs.Serializer()
+			if ser == nil || isNilReflectValue(reflect.ValueOf(ser)) {
+				return
+			}
+			if cf, ok := ser.(ComputedFieldSerializer); ok {
+				for _, name := range cf.ComputedFieldNames() {
+					if computed == nil {
+						computed = make(map[string]bool)
+					}
+					computed[strings.ToLower(name)] = true
+				}
+			}
+		}()
+	}
+	var problems []string
+	checkList := func(label string, names []string, requireSerializable, allowComputed, allowDescending bool) {
+		for _, raw := range names {
+			name := strings.TrimSpace(raw)
+			if allowDescending {
+				name = strings.TrimPrefix(name, "-")
+			}
+			if name == "" {
+				problems = append(problems, fmt.Sprintf("%s contains an empty field name", label))
+				continue
+			}
+			if allowComputed && computed[strings.ToLower(name)] {
+				continue
+			}
+			_, sf, ok := resolveQueryField(vs.Model, name)
+			if !ok {
+				problems = append(problems, fmt.Sprintf("%s references unknown field %q", label, raw))
+				continue
+			}
+			if requireSerializable && !sf.Serialize {
+				problems = append(problems, fmt.Sprintf("%s references non-serializable field %q", label, raw))
+			}
+		}
+	}
+	checkList("ListFields", vs.ListFields, true, true, false)
+	checkList("DetailFields", vs.DetailFields, true, true, false)
+	checkList("Filterable", vs.Filterable, true, false, false)
+	checkList("Searchable", vs.Searchable, true, false, false)
+	checkList("Ordering", vs.Ordering, true, false, true)
+	checkList("ExcludeResponseFields", vs.ExcludeResponseFields, false, false, false)
+	checkList("ReadOnlyRequestFields", vs.ReadOnlyRequestFields, false, false, false)
+	checkList("OperationOnlyFields", vs.OperationOnlyFields, false, false, false)
+	if vs.LookupField != "" {
+		checkList("LookupField", []string{vs.LookupField}, true, false, false)
+	}
+	return problems
+}
+
 // CheckConfiguration reports whether the configuration can build a working
 // viewset. It checks a fresh viewset, so fields changed after registration
 // are still honored when the viewset is first built.
-func (c *ViewSetConfig) CheckConfiguration() error {
+func (c *ViewSetConfig[T]) CheckConfiguration() error {
 	if c == nil {
 		return errors.New("ViewSetConfig is nil")
 	}
@@ -136,9 +203,7 @@ func checkModel(model interface{}) (reflect.Type, error) {
 	return modelType, nil
 }
 
-// checkQueryset mirrors the reflective calls BaseViewSet makes, so every
-// signature accepted here can be called without a reflect panic.
-func checkQueryset(queryset interface{}, modelType reflect.Type, readOnly bool) []string {
+func checkQuerysetWithHooks(queryset interface{}, modelType reflect.Type, readOnly, hasCreateHook, hasUpdateHook, hasDeleteHook bool) []string {
 	if queryset == nil {
 		return []string{"Queryset is nil"}
 	}
@@ -158,6 +223,10 @@ func checkQueryset(queryset interface{}, modelType reflect.Type, readOnly bool) 
 	report(checkListSource(qsType))
 
 	getOut, err := checkGet(qsType, readOnly)
+	if err != nil && hasCreateHook && hasUpdateHook && hasDeleteHook {
+		// Custom non-ORM resources with lifecycle hooks can resolve objects via List/All.
+		err = nil
+	}
 	report(err)
 	if readOnly {
 		return problems
@@ -167,11 +236,15 @@ func checkQueryset(queryset interface{}, modelType reflect.Type, readOnly bool) 
 	for _, op := range []struct {
 		name, actions string
 		arg           reflect.Type
+		hasHook       bool
 	}{
-		{"Create", "create", modelType},
-		{"Update", "update and partial_update", getOut},
-		{"Delete", "destroy", getOut},
+		{"Create", "create", modelType, hasCreateHook},
+		{"Update", "update and partial_update", getOut, hasUpdateHook},
+		{"Delete", "destroy", getOut, hasDeleteHook},
 	} {
+		if op.hasHook {
+			continue
+		}
 		if _, _, _, ok := methodSignature(qsType, op.name); !ok {
 			missingWrite = true
 		}
