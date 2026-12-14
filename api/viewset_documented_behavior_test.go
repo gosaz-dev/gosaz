@@ -34,13 +34,28 @@ func newDocumentedItemsRouter(items []listPaginationTestItem) (*gosazhttp.Router
 	return handler, mgr
 }
 
-func TestListUsesPageNumberWhenOtherPaginationParametersAreSupplied(t *testing.T) {
+func TestListPagination_PageNumberLimitOffsetAndUnsupportedCursor(t *testing.T) {
 	handler, mgr := newDocumentedItemsRouter([]listPaginationTestItem{{ID: 1, Name: "one"}, {ID: 2, Name: "two"}, {ID: 3, Name: "three"}})
-	r := httptest.NewRequest(http.MethodGet, "/api/items/?page=2&page_size=1&limit=3&offset=0&cursor=opaque", nil)
+
+	r := httptest.NewRequest(http.MethodGet, "/api/items/?page=2&page_size=1", nil)
 	w := httptest.NewRecorder()
 	handler.ServeHTTP(w, r)
 	if w.Code != http.StatusOK || mgr.receivedOffset != 1 || mgr.receivedLimit != 1 {
-		t.Fatalf("status=%d offset=%d limit=%d body=%s", w.Code, mgr.receivedOffset, mgr.receivedLimit, w.Body.String())
+		t.Fatalf("page_number status=%d offset=%d limit=%d body=%s", w.Code, mgr.receivedOffset, mgr.receivedLimit, w.Body.String())
+	}
+
+	rLO := httptest.NewRequest(http.MethodGet, "/api/items/?limit=2&offset=1", nil)
+	wLO := httptest.NewRecorder()
+	handler.ServeHTTP(wLO, rLO)
+	if wLO.Code != http.StatusOK || mgr.receivedOffset != 1 || mgr.receivedLimit != 2 {
+		t.Fatalf("limit_offset status=%d offset=%d limit=%d body=%s", wLO.Code, mgr.receivedOffset, mgr.receivedLimit, wLO.Body.String())
+	}
+
+	rCur := httptest.NewRequest(http.MethodGet, "/api/items/?cursor=opaque", nil)
+	wCur := httptest.NewRecorder()
+	handler.ServeHTTP(wCur, rCur)
+	if wCur.Code != http.StatusBadRequest {
+		t.Fatalf("cursor expected 400, got status=%d body=%s", wCur.Code, wCur.Body.String())
 	}
 }
 

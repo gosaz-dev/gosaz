@@ -2,6 +2,7 @@ package api
 
 import (
 	"reflect"
+	"strings"
 
 	"github.com/gosaz-dev/gosaz/schema"
 )
@@ -86,17 +87,63 @@ func applyResponseVisibility(model interface{}, m map[string]interface{}) map[st
 
 // serializeResponse applies the model, viewset, and serializer response rules.
 func (vs *BaseViewSet) serializeResponse(model interface{}) map[string]interface{} {
+	return vs.serializeResponseForAction(model, "")
+}
+
+func (vs *BaseViewSet) serializeResponseForAction(model interface{}, action string) map[string]interface{} {
 	m := SerializeModel(model)
+	var ser Serializer
+	if vs.Serializer != nil {
+		ser = vs.Serializer()
+	}
+	if cf, ok := ser.(ComputedFieldSerializer); ok && cf != nil {
+		cf.ApplyComputedFields(model, m)
+	}
 	for _, name := range vs.ExcludeResponseFields {
 		delete(m, name)
 	}
-	return filterOutputMap(vs.Serializer(), m)
+	m = filterOutputMap(ser, m)
+	var allow []string
+	if action == "list" && len(vs.ListFields) > 0 {
+		allow = vs.ListFields
+	} else if action != "list" && len(vs.DetailFields) > 0 {
+		allow = vs.DetailFields
+	}
+	if len(allow) > 0 {
+		m = projectResponseFields(vs.Model, allow, m)
+	}
+	return m
 }
 
-func (vs *BaseViewSet) serializeResponses(models []interface{}) []map[string]interface{} {
+func projectResponseFields(model interface{}, allow []string, m map[string]interface{}) map[string]interface{} {
+	if len(m) == 0 || len(allow) == 0 {
+		return m
+	}
+	allowedKeys := make(map[string]bool, len(allow)*2)
+	for _, entry := range allow {
+		if entry == "" {
+			continue
+		}
+		allowedKeys[strings.ToLower(entry)] = true
+		if _, field, ok := resolveQueryField(model, entry); ok {
+			for _, alias := range resolvedFieldNames(model, field) {
+				allowedKeys[strings.ToLower(alias)] = true
+			}
+		}
+	}
+	projected := make(map[string]interface{}, len(allow))
+	for k, v := range m {
+		if allowedKeys[strings.ToLower(k)] {
+			projected[k] = v
+		}
+	}
+	return projected
+}
+
+func (vs *BaseViewSet) serializeResponsesForAction(models []interface{}, action string) []map[string]interface{} {
 	result := make([]map[string]interface{}, 0, len(models))
 	for _, model := range models {
-		result = append(result, vs.serializeResponse(model))
+		result = append(result, vs.serializeResponseForAction(model, action))
 	}
 	return result
 }

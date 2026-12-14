@@ -96,12 +96,12 @@ func (q *configConcurrencyQueryset) Delete(context.Context, *configConcurrencyMo
 }
 
 func TestViewSetConfigConcurrency(t *testing.T) {
-	config := &ViewSetConfig{
+	config := &ViewSetConfig[configConcurrencyModel]{
 		Model:          &configConcurrencyModel{},
 		Queryset:       &configConcurrencyQueryset{},
 		Serializer:     newConfigConcurrencySerializer(),
-		Filterable:     []string{"name"},
-		Ordering:       []string{"id"},
+		Filterable:     []Field[configConcurrencyModel]{Name[configConcurrencyModel]("name")},
+		Ordering:       []Field[configConcurrencyModel]{Name[configConcurrencyModel]("id")},
 		Authentication: []authentication.Authentication{},
 		Permissions:    []permissions.Permission{},
 		Throttles:      []throttling.Throttle{},

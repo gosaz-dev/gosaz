@@ -84,9 +84,19 @@ type BaseViewSet struct {
 	Serializer func() Serializer
 	Queryset   interface{} // This would be a QuerySet in real implementation
 	Model      interface{}
+	// ListFields restricts response keys returned by List (and computed fields) when non-empty.
+	ListFields []string
+	// DetailFields restricts response keys returned by Retrieve/Create/Update/PartialUpdate when non-empty.
+	DetailFields []string
 	// Filterable restricts list filters to the named model fields. When nil,
 	// serialized schema fields are filterable for backward compatibility.
 	Filterable []string
+	// Searchable lists model fields searched case-insensitively (OR) by ?search=.
+	Searchable []string
+	// Ordering restricts ?ordering= to the named model fields when non-empty.
+	Ordering []string
+	// LookupField overrides the URL lookup column (default primary key "id").
+	LookupField string
 	// ExcludeResponseFields holds additional response keys to remove. Schema
 	// fields with Serialize(false) are always excluded.
 	ExcludeResponseFields []string
@@ -114,9 +124,21 @@ type BaseViewSet struct {
 	Renderers []renderers.Renderer
 	// Versioning uses the current default versioning scheme when nil.
 	Versioning versioning.Version
+	// Pagination selects PageNumber, LimitOffset, or Auto pagination.
+	Pagination PaginationStyle
 	// PerPage overrides the default page size for list responses when > 0.
-	PerPage     int
-	ErrorWriter func(http.ResponseWriter, *http.Request, error)
+	PerPage int
+	// RequestTimeout overrides Settings.RequestTimeout when > 0.
+	RequestTimeout time.Duration
+	ErrorWriter    func(http.ResponseWriter, *http.Request, error)
+	// GetQueryset optionally scopes or replaces the base Queryset per request.
+	GetQueryset func(r *http.Request, base interface{}) (interface{}, error)
+	// PerformCreate optionally overrides persistence on Create.
+	PerformCreate func(r *http.Request, instance interface{}) error
+	// PerformUpdate optionally overrides persistence on Update and PartialUpdate.
+	PerformUpdate func(r *http.Request, instance interface{}) error
+	// PerformDestroy optionally overrides persistence on Destroy.
+	PerformDestroy func(r *http.Request, instance interface{}) error
 
 	actionMu sync.RWMutex
 	action   string
@@ -309,7 +331,12 @@ func (vs *BaseViewSet) viewForRequest(r *http.Request) *BaseViewSet {
 		Serializer:                 vs.Serializer,
 		Queryset:                   vs.Queryset,
 		Model:                      vs.Model,
+		ListFields:                 vs.ListFields,
+		DetailFields:               vs.DetailFields,
 		Filterable:                 vs.Filterable,
+		Searchable:                 vs.Searchable,
+		Ordering:                   vs.Ordering,
+		LookupField:                vs.LookupField,
 		ExcludeResponseFields:      vs.ExcludeResponseFields,
 		ReadOnlyRequestFields:      vs.ReadOnlyRequestFields,
 		OperationOnlyFields:        vs.OperationOnlyFields,
@@ -321,8 +348,14 @@ func (vs *BaseViewSet) viewForRequest(r *http.Request) *BaseViewSet {
 		Parsers:                    vs.Parsers,
 		Renderers:                  vs.Renderers,
 		Versioning:                 vs.Versioning,
+		Pagination:                 vs.Pagination,
 		PerPage:                    vs.PerPage,
+		RequestTimeout:             vs.RequestTimeout,
 		ErrorWriter:                vs.ErrorWriter,
+		GetQueryset:                vs.GetQueryset,
+		PerformCreate:              vs.PerformCreate,
+		PerformUpdate:              vs.PerformUpdate,
+		PerformDestroy:             vs.PerformDestroy,
 		action:                     action,
 	}
 }
@@ -365,6 +398,9 @@ func (vs *BaseViewSet) checkThrottles(r *http.Request) error {
 	throttles := vs.Throttles
 	if throttles == nil {
 		throttles = GetDefaultThrottles()
+		if len(throttles) == 0 {
+			throttles = DefaultThrottlesFromSettings()
+		}
 	}
 	err := throttling.CheckThrottles(r, vs.viewForRequest(r), throttles)
 	if err == nil {
@@ -528,8 +564,195 @@ func normalizeCSVPayload(payload interface{}) interface{} {
 	return payload
 }
 
+func (vs *BaseViewSet) withTimeout(r *http.Request) (*http.Request, context.CancelFunc) {
+	if r == nil {
+		return r, func() {}
+	}
+	timeout := vs.RequestTimeout
+	if timeout <= 0 {
+		if s := GetSettings(); s != nil && s.RequestTimeout > 0 {
+			timeout = s.RequestTimeout
+		}
+	}
+	if timeout <= 0 {
+		return r, func() {}
+	}
+	if deadline, hasDeadline := r.Context().Deadline(); hasDeadline && time.Until(deadline) <= timeout {
+		return r, func() {}
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), timeout)
+	return r.WithContext(ctx), cancel
+}
+
+func (vs *BaseViewSet) resolveQueryset(r *http.Request) (interface{}, error) {
+	if vs.GetQueryset == nil {
+		return vs.Queryset, nil
+	}
+	return vs.GetQueryset(r, vs.Queryset)
+}
+
+func (vs *BaseViewSet) useLimitOffset(r *http.Request) bool {
+	switch vs.Pagination {
+	case PaginationLimitOffset:
+		return true
+	case PaginationPageNumber:
+		return false
+	default:
+		if r == nil || r.URL == nil {
+			return false
+		}
+		q := r.URL.Query()
+		if q.Has("page") || q.Has("page_size") {
+			return false
+		}
+		return q.Has("limit") || q.Has("offset")
+	}
+}
+
+func (vs *BaseViewSet) lookupObject(w http.ResponseWriter, r *http.Request, qsObj interface{}) (interface{}, int64, bool, bool) {
+	ctx := r.Context()
+	rawParam := gosazhttp.GetParam(r, "id")
+	if rawParam == "" {
+		vs.handleException(w, r, apierrors.NewProblem(
+			apierrors.ErrorTypeBadRequest,
+			apierrors.CodeValidationError,
+			http.StatusBadRequest,
+			"Bad Request",
+			"ID is required",
+		))
+		return nil, 0, false, false
+	}
+
+	if vs.LookupField == "" {
+		id, err := strconv.ParseInt(rawParam, 10, 64)
+		if err != nil {
+			vs.handleException(w, r, apierrors.NewProblem(
+				apierrors.ErrorTypeBadRequest,
+				apierrors.CodeValidationError,
+				http.StatusBadRequest,
+				"Bad Request",
+				"Invalid ID",
+			))
+			return nil, 0, false, false
+		}
+		if vs.GetQueryset == nil {
+			store, ok := objectStoreFor(qsObj, true)
+			if ok {
+				instance, err := store.Get(ctx, id)
+				if err != nil {
+					vs.handleStoreError(w, r, err, lookupException)
+					return nil, 0, false, false
+				}
+				return instance, id, true, true
+			}
+		}
+		pkCol := primaryKeyOrdering(vs.Model)
+		qs, ok := listSource(qsObj)
+		if !ok {
+			if store, hasStore := objectStoreFor(qsObj, true); hasStore {
+				instance, err := store.Get(ctx, id)
+				if err != nil {
+					vs.handleStoreError(w, r, err, lookupException)
+					return nil, 0, false, false
+				}
+				return instance, id, true, true
+			}
+			vs.handleException(w, r, apierrors.NewProblem(
+				apierrors.ErrorTypeInternal,
+				apierrors.CodeInternalError,
+				http.StatusInternalServerError,
+				"Internal Server Error",
+				"Manager not found",
+			))
+			return nil, 0, false, false
+		}
+		filtered, err := qs.Filter(orm.F(pkCol).Eq(id))
+		if err != nil {
+			if vs.GetQueryset == nil {
+				if store, hasStore := objectStoreFor(qsObj, true); hasStore {
+					instance, getErr := store.Get(ctx, id)
+					if getErr != nil {
+						vs.handleStoreError(w, r, getErr, lookupException)
+						return nil, 0, false, false
+					}
+					return instance, id, true, true
+				}
+			}
+			vs.handleException(w, r, err)
+			return nil, 0, false, false
+		}
+		if limited, err := filtered.Limit(1); err == nil {
+			filtered = limited
+		}
+		rows, err := filtered.All(ctx)
+		if err != nil {
+			vs.handleStoreError(w, r, err, lookupException)
+			return nil, 0, false, false
+		}
+		if len(rows) == 0 {
+			vs.handleException(w, r, exceptions.NewNotFound("Not found"))
+			return nil, 0, false, false
+		}
+		return rows[0], id, true, true
+	}
+
+	col, sf, found := resolveQueryField(vs.Model, vs.LookupField)
+	if !found {
+		col = vs.LookupField
+	}
+	var lookupVal interface{} = rawParam
+	if found && (sf.Type == schema.TypeInt64 || sf.Type == schema.TypeInt32) {
+		parsed, err := strconv.ParseInt(rawParam, 10, 64)
+		if err != nil {
+			vs.handleException(w, r, apierrors.NewProblem(
+				apierrors.ErrorTypeBadRequest,
+				apierrors.CodeValidationError,
+				http.StatusBadRequest,
+				"Bad Request",
+				"Invalid lookup identifier",
+			))
+			return nil, 0, false, false
+		}
+		lookupVal = parsed
+	}
+	qs, ok := listSource(qsObj)
+	if !ok {
+		vs.handleException(w, r, apierrors.NewProblem(
+			apierrors.ErrorTypeInternal,
+			apierrors.CodeInternalError,
+			http.StatusInternalServerError,
+			"Internal Server Error",
+			"Queryset not set",
+		))
+		return nil, 0, false, false
+	}
+	filtered, err := qs.Filter(orm.F(col).Eq(lookupVal))
+	if err != nil {
+		vs.handleException(w, r, err)
+		return nil, 0, false, false
+	}
+	if limited, err := filtered.Limit(1); err == nil {
+		filtered = limited
+	}
+	rows, err := filtered.All(ctx)
+	if err != nil {
+		vs.handleStoreError(w, r, err, lookupException)
+		return nil, 0, false, false
+	}
+	if len(rows) == 0 {
+		vs.handleException(w, r, exceptions.NewNotFound("Not found"))
+		return nil, 0, false, false
+	}
+	instance := rows[0]
+	pkGoName, pkDBName, pkJSONName := vs.getSchemaPrimaryKeyField()
+	pkID, hasPK := primaryKeyInt64(instance, pkGoName, pkDBName, pkJSONName)
+	return instance, pkID, hasPK, true
+}
+
 // List handles GET /resource/. A page_size above the configured maximum is clamped to the maximum.
 func (vs *BaseViewSet) List(w http.ResponseWriter, r *http.Request) {
+	r, cancel := vs.withTimeout(r)
+	defer cancel()
 	var ok bool
 	if r, ok = vs.resolveVersion(w, r); !ok {
 		return
@@ -540,6 +763,13 @@ func (vs *BaseViewSet) List(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 
+	if r.URL != nil && r.URL.Query().Has("cursor") {
+		vs.handleException(w, r, exceptions.NewValidationError(map[string][]string{
+			"cursor": {"cursor pagination is not supported"},
+		}))
+		return
+	}
+
 	// Get pagination parameters, defaulting to the configured page size.
 	defaultPageSize := 20
 	if s := GetSettings(); s != nil && s.PageSize > 0 {
@@ -548,11 +778,24 @@ func (vs *BaseViewSet) List(w http.ResponseWriter, r *http.Request) {
 	if vs.PerPage > 0 {
 		defaultPageSize = vs.PerPage
 	}
-	page, pageSize, _ := ParsePaginationParams(r, defaultPageSize)
+	useLimitOffset := vs.useLimitOffset(r)
+	var page, pageSize, limit, offset int
+	if useLimitOffset {
+		limit, offset = ParseLimitOffsetParams(r, defaultPageSize)
+	} else {
+		page, pageSize, offset = ParsePaginationParams(r, defaultPageSize)
+		limit = pageSize
+	}
+
+	qsObj, err := vs.resolveQueryset(r)
+	if err != nil {
+		vs.handleException(w, r, err)
+		return
+	}
 
 	// A bare manager that cannot paginate lists through its QuerySet, so
 	// Offset/Limit run in the store instead of loading all rows.
-	qs, ok := listSource(vs.Queryset)
+	qs, ok := listSource(qsObj)
 	if !ok {
 		vs.handleException(w, r, apierrors.NewProblem(
 			apierrors.ErrorTypeInternal,
@@ -565,7 +808,7 @@ func (vs *BaseViewSet) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Apply filtering from query params
-	qs, err := applyFilters(qs, r, vs, vs.Model, vs.Filterable)
+	qs, err = applyFilters(qs, r, vs, vs.Model, vs.Filterable)
 	if err != nil {
 		if _, ok := err.(*exceptions.ValidationError); ok {
 			vs.handleException(w, r, err)
@@ -577,8 +820,14 @@ func (vs *BaseViewSet) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Apply ?search= across configured Searchable fields
+	if qs, err = applySearch(qs, r, vs.Model, vs.Searchable); err != nil {
+		vs.listError(w, r, err)
+		return
+	}
+
 	// Apply explicit ordering, model Meta ordering, or a stable primary-key fallback.
-	qs, err = applyOrdering(qs, r, vs.Model, defaultOrdering(vs.Model)...)
+	qs, err = applyOrderingWithAllowlist(qs, r, vs.Model, vs.Ordering, defaultOrdering(vs.Model)...)
 	if err != nil {
 		if _, ok := err.(*exceptions.ValidationError); ok {
 			vs.handleException(w, r, err)
@@ -615,15 +864,20 @@ func (vs *BaseViewSet) List(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		count := len(visible)
-		start := (page - 1) * pageSize
+		start := offset
 		if start > count {
 			start = count
 		}
-		end := start + pageSize
+		end := start + limit
 		if end > count {
 			end = count
 		}
-		vs.renderResponse(w, r, http.StatusOK, BuildPaginatedResponse(r, vs.serializeResponses(visible[start:end]), count, page, pageSize))
+		serialized := vs.serializeResponsesForAction(visible[start:end], "list")
+		if useLimitOffset {
+			vs.renderResponse(w, r, http.StatusOK, BuildLimitOffsetResponse(r, serialized, count, limit, offset))
+			return
+		}
+		vs.renderResponse(w, r, http.StatusOK, BuildPaginatedResponse(r, serialized, count, page, pageSize))
 		return
 	}
 
@@ -632,11 +886,11 @@ func (vs *BaseViewSet) List(w http.ResponseWriter, r *http.Request) {
 		vs.listError(w, r, err)
 		return
 	}
-	if qs, err = qs.Offset((page - 1) * pageSize); err != nil {
+	if qs, err = qs.Offset(offset); err != nil {
 		vs.listError(w, r, err)
 		return
 	}
-	if qs, err = qs.Limit(pageSize); err != nil {
+	if qs, err = qs.Limit(limit); err != nil {
 		vs.listError(w, r, err)
 		return
 	}
@@ -645,7 +899,12 @@ func (vs *BaseViewSet) List(w http.ResponseWriter, r *http.Request) {
 		vs.listError(w, r, err)
 		return
 	}
-	vs.renderResponse(w, r, http.StatusOK, BuildPaginatedResponse(r, vs.serializeResponses(rows), int(totalCount), page, pageSize))
+	serialized := vs.serializeResponsesForAction(rows, "list")
+	if useLimitOffset {
+		vs.renderResponse(w, r, http.StatusOK, BuildLimitOffsetResponse(r, serialized, int(totalCount), limit, offset))
+		return
+	}
+	vs.renderResponse(w, r, http.StatusOK, BuildPaginatedResponse(r, serialized, int(totalCount), page, pageSize))
 }
 
 // listError answers err from the list chain: a chain value List cannot call
@@ -818,6 +1077,8 @@ func coerceFormBoolFields(model interface{}, data map[string]interface{}) {
 
 // Create handles POST /resource/
 func (vs *BaseViewSet) Create(w http.ResponseWriter, r *http.Request) {
+	r, cancel := vs.withTimeout(r)
+	defer cancel()
 	var ok bool
 	if r, ok = vs.resolveVersion(w, r); !ok {
 		return
@@ -886,33 +1147,42 @@ func (vs *BaseViewSet) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Get manager and call Create
-	store, ok := vs.objectStore(w, r)
-	if !ok {
-		return
-	}
-	if err := store.Create(orm.WithModelValidationCompleted(ctx), instance); err != nil {
-		vs.handleStoreError(w, r, err, persistenceException)
-		return
-	}
+	if vs.PerformCreate != nil {
+		if err := vs.PerformCreate(r, instance); err != nil {
+			vs.handleException(w, r, persistenceException(err))
+			return
+		}
+	} else {
+		// Get manager and call Create
+		store, ok := vs.objectStore(w, r)
+		if !ok {
+			return
+		}
+		if err := store.Create(orm.WithModelValidationCompleted(ctx), instance); err != nil {
+			vs.handleStoreError(w, r, err, persistenceException)
+			return
+		}
 
-	pkGoName, pkDBName, pkJSONName := vs.getSchemaPrimaryKeyField()
-	if id, ok := primaryKeyInt64(instance, pkGoName, pkDBName, pkJSONName); ok && id != 0 {
-		refetched, err := refetchInstance(ctx, store, id)
-		if err != nil {
-			logRefetchFailure(r, "create", id, err)
-		} else {
-			instance = refetched
+		pkGoName, pkDBName, pkJSONName := vs.getSchemaPrimaryKeyField()
+		if id, ok := primaryKeyInt64(instance, pkGoName, pkDBName, pkJSONName); ok && id != 0 {
+			refetched, err := refetchInstance(ctx, store, id)
+			if err != nil {
+				logRefetchFailure(r, "create", id, err)
+			} else {
+				instance = refetched
+			}
 		}
 	}
 
 	// Serialize and return created instance
-	serialized := vs.serializeResponse(instance)
+	serialized := vs.serializeResponseForAction(instance, "create")
 	vs.renderWithRenderer(w, r, renderer, http.StatusCreated, serialized)
 }
 
 // Retrieve handles GET /resource/{id}/
 func (vs *BaseViewSet) Retrieve(w http.ResponseWriter, r *http.Request) {
+	r, cancel := vs.withTimeout(r)
+	defer cancel()
 	var ok bool
 	if r, ok = vs.resolveVersion(w, r); !ok {
 		return
@@ -921,47 +1191,20 @@ func (vs *BaseViewSet) Retrieve(w http.ResponseWriter, r *http.Request) {
 	if !vs.checkRequest(w, r, "retrieve") {
 		return
 	}
-	ctx := r.Context()
 
-	// Get ID from URL
-	idStr := gosazhttp.GetParam(r, "id")
-	if idStr == "" {
-		vs.handleException(w, r, apierrors.NewProblem(
-			apierrors.ErrorTypeBadRequest,
-			apierrors.CodeValidationError,
-			http.StatusBadRequest,
-			"Bad Request",
-			"ID is required",
-		))
-		return
-	}
-
-	id, err := strconv.ParseInt(idStr, 10, 64)
+	qsObj, err := vs.resolveQueryset(r)
 	if err != nil {
-		vs.handleException(w, r, apierrors.NewProblem(
-			apierrors.ErrorTypeBadRequest,
-			apierrors.CodeValidationError,
-			http.StatusBadRequest,
-			"Bad Request",
-			"Invalid ID",
-		))
+		vs.handleException(w, r, err)
 		return
 	}
-
-	// Get manager and call Get
-	store, ok := vs.objectStore(w, r)
+	instance, _, _, ok := vs.lookupObject(w, r, qsObj)
 	if !ok {
-		return
-	}
-	instance, err := store.Get(ctx, id)
-	if err != nil {
-		vs.handleStoreError(w, r, err, lookupException)
 		return
 	}
 	if !vs.allowObject(w, r, instance) {
 		return
 	}
-	serialized := vs.serializeResponse(instance)
+	serialized := vs.serializeResponseForAction(instance, "retrieve")
 	vs.renderResponse(w, r, http.StatusOK, serialized)
 }
 
@@ -1114,6 +1357,8 @@ func (vs *BaseViewSet) checkOperationOnlyFields(w http.ResponseWriter, r *http.R
 }
 
 func (vs *BaseViewSet) update(w http.ResponseWriter, r *http.Request, action string) {
+	r, cancel := vs.withTimeout(r)
+	defer cancel()
 	var ok bool
 	if r, ok = vs.resolveVersion(w, r); !ok {
 		return
@@ -1128,37 +1373,13 @@ func (vs *BaseViewSet) update(w http.ResponseWriter, r *http.Request, action str
 	}
 	ctx := r.Context()
 
-	idStr := gosazhttp.GetParam(r, "id")
-	if idStr == "" {
-		vs.handleException(w, r, apierrors.NewProblem(
-			apierrors.ErrorTypeBadRequest,
-			apierrors.CodeValidationError,
-			http.StatusBadRequest,
-			"Bad Request",
-			"ID is required",
-		))
-		return
-	}
-
-	id, err := strconv.ParseInt(idStr, 10, 64)
+	qsObj, err := vs.resolveQueryset(r)
 	if err != nil {
-		vs.handleException(w, r, apierrors.NewProblem(
-			apierrors.ErrorTypeBadRequest,
-			apierrors.CodeValidationError,
-			http.StatusBadRequest,
-			"Bad Request",
-			"Invalid ID",
-		))
+		vs.handleException(w, r, err)
 		return
 	}
-
-	store, ok := vs.objectStore(w, r)
+	instance, id, hasIntPK, ok := vs.lookupObject(w, r, qsObj)
 	if !ok {
-		return
-	}
-	instance, err := store.Get(ctx, id)
-	if err != nil {
-		vs.handleStoreError(w, r, err, lookupException)
 		return
 	}
 	if !vs.allowObject(w, r, instance) {
@@ -1235,7 +1456,11 @@ func (vs *BaseViewSet) update(w http.ResponseWriter, r *http.Request, action str
 	}
 
 	// Restore primary key from the object loaded via the URL after populating
-	restorePrimaryKey(instance, origPK, id, pkGoName, pkDBName, pkJSONName)
+	if hasIntPK {
+		restorePrimaryKey(instance, origPK, id, pkGoName, pkDBName, pkJSONName)
+	} else {
+		restorePrimaryKey(instance, origPK, 0, pkGoName, pkDBName, pkJSONName)
+	}
 
 	// Validate the populated model before the manager runs business hooks
 	// (BeforeUpdate/BeforeSave), so an invalid request fails with 400 without
@@ -1245,19 +1470,32 @@ func (vs *BaseViewSet) update(w http.ResponseWriter, r *http.Request, action str
 		return
 	}
 
-	if err := store.Update(orm.WithModelValidationCompleted(ctx), instance); err != nil {
-		vs.handleStoreError(w, r, err, persistenceException)
-		return
-	}
-
-	refetched, err := refetchInstance(ctx, store, id)
-	if err != nil {
-		logRefetchFailure(r, action, id, err)
+	if vs.PerformUpdate != nil {
+		if err := vs.PerformUpdate(r, instance); err != nil {
+			vs.handleException(w, r, persistenceException(err))
+			return
+		}
 	} else {
-		instance = refetched
+		store, ok := vs.objectStore(w, r)
+		if !ok {
+			return
+		}
+		if err := store.Update(orm.WithModelValidationCompleted(ctx), instance); err != nil {
+			vs.handleStoreError(w, r, err, persistenceException)
+			return
+		}
+
+		if hasIntPK {
+			refetched, err := refetchInstance(ctx, store, id)
+			if err != nil {
+				logRefetchFailure(r, action, id, err)
+			} else {
+				instance = refetched
+			}
+		}
 	}
 
-	serialized := vs.serializeResponse(instance)
+	serialized := vs.serializeResponseForAction(instance, action)
 	vs.renderWithRenderer(w, r, renderer, http.StatusOK, serialized)
 }
 
@@ -1282,6 +1520,8 @@ func (vs *BaseViewSet) PartialUpdate(w http.ResponseWriter, r *http.Request) {
 
 // Destroy handles DELETE /resource/{id}/
 func (vs *BaseViewSet) Destroy(w http.ResponseWriter, r *http.Request) {
+	r, cancel := vs.withTimeout(r)
+	defer cancel()
 	var ok bool
 	if r, ok = vs.resolveVersion(w, r); !ok {
 		return
@@ -1292,46 +1532,33 @@ func (vs *BaseViewSet) Destroy(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 
-	idStr := gosazhttp.GetParam(r, "id")
-	if idStr == "" {
-		vs.handleException(w, r, apierrors.NewProblem(
-			apierrors.ErrorTypeBadRequest,
-			apierrors.CodeValidationError,
-			http.StatusBadRequest,
-			"Bad Request",
-			"ID is required",
-		))
-		return
-	}
-
-	id, err := strconv.ParseInt(idStr, 10, 64)
+	qsObj, err := vs.resolveQueryset(r)
 	if err != nil {
-		vs.handleException(w, r, apierrors.NewProblem(
-			apierrors.ErrorTypeBadRequest,
-			apierrors.CodeValidationError,
-			http.StatusBadRequest,
-			"Bad Request",
-			"Invalid ID",
-		))
+		vs.handleException(w, r, err)
 		return
 	}
-
-	store, ok := vs.objectStore(w, r)
+	instance, _, _, ok := vs.lookupObject(w, r, qsObj)
 	if !ok {
-		return
-	}
-	instance, err := store.Get(ctx, id)
-	if err != nil {
-		vs.handleStoreError(w, r, err, lookupException)
 		return
 	}
 	if !vs.allowObject(w, r, instance) {
 		return
 	}
 
-	if err := store.Delete(ctx, instance); err != nil {
-		vs.handleStoreError(w, r, err, deleteException)
-		return
+	if vs.PerformDestroy != nil {
+		if err := vs.PerformDestroy(r, instance); err != nil {
+			vs.handleException(w, r, persistenceException(err))
+			return
+		}
+	} else {
+		store, ok := vs.objectStore(w, r)
+		if !ok {
+			return
+		}
+		if err := store.Delete(ctx, instance); err != nil {
+			vs.handleStoreError(w, r, err, deleteException)
+			return
+		}
 	}
 
 	w.WriteHeader(http.StatusNoContent)
@@ -1432,6 +1659,12 @@ func NewRouter(prefix string) *Router {
 // BaseViewSet.CheckConfiguration), like Action does for an invalid method:
 // both are programming errors that must stop startup, not per-request 500s.
 func (r *Router) Register(resource string, vs ViewSet) {
+	if strings.TrimSpace(resource) == "" {
+		panic("api: resource name cannot be empty")
+	}
+	if _, exists := r.routes[resource]; exists {
+		panic(fmt.Sprintf("api: duplicate resource registration: %q", resource))
+	}
 	if err := checkViewSet(resource, vs); err != nil {
 		panic(err.Error())
 	}
@@ -1440,24 +1673,48 @@ func (r *Router) Register(resource string, vs ViewSet) {
 
 // Action registers an extra endpoint on a resource.
 func (r *Router) Action(resource, name string, cfg ActionConfig, handler http.HandlerFunc) {
+	if strings.TrimSpace(resource) == "" {
+		panic("api: action resource cannot be empty")
+	}
+	if strings.TrimSpace(name) == "" {
+		panic("api: action name cannot be empty")
+	}
+	if handler == nil {
+		panic(fmt.Sprintf("api: action %q on %q has nil handler", name, resource))
+	}
 	if len(cfg.Methods) == 0 {
 		cfg.Methods = []string{http.MethodGet}
 	} else {
+		seenMethods := make(map[string]bool, len(cfg.Methods))
 		for _, method := range cfg.Methods {
 			if !isValidHTTPMethod(method) {
 				panic(fmt.Sprintf("unknown HTTP method: %s", method))
 			}
+			if seenMethods[method] {
+				panic(fmt.Sprintf("api: duplicate method %q in action %q on %q", method, name, resource))
+			}
+			seenMethods[method] = true
 		}
 	}
 	if cfg.URLPath == "" {
 		cfg.URLPath = name
 	}
-	r.actions = append(r.actions, actionRoute{
+	candidate := actionRoute{
 		resource: resource,
 		name:     name,
 		cfg:      cfg,
 		handler:  handler,
-	})
+	}
+	for _, newDesc := range r.actionDescriptorsFor(candidate) {
+		for _, existing := range r.actions {
+			for _, exDesc := range r.actionDescriptorsFor(existing) {
+				if exDesc.Method == newDesc.Method && exDesc.Path == newDesc.Path {
+					panic(fmt.Sprintf("api: duplicate action route %s %s", newDesc.Method, newDesc.Path))
+				}
+			}
+		}
+	}
+	r.actions = append(r.actions, candidate)
 }
 
 // Get registers a custom GET route on the API router
@@ -1523,16 +1780,6 @@ func extractBaseViewSet(vs ViewSet) *BaseViewSet {
 	switch v := vs.(type) {
 	case *BaseViewSet:
 		return v
-	case *ConfigurableViewSet:
-		if v != nil {
-			return v.BaseViewSet
-		}
-	case *ViewSetConfig:
-		if v != nil {
-			if cvs, ok := v.getViewSet().(*ConfigurableViewSet); ok && cvs != nil {
-				return cvs.BaseViewSet
-			}
-		}
 	}
 	if provider, ok := vs.(interface{ BaseViewSet() *BaseViewSet }); ok {
 		return provider.BaseViewSet()
@@ -1545,6 +1792,8 @@ func extractBaseViewSet(vs ViewSet) *BaseViewSet {
 
 func (vs *BaseViewSet) wrapAction(resource, action string, next http.HandlerFunc) http.HandlerFunc {
 	return withResource(resource, func(w http.ResponseWriter, r *http.Request) {
+		r, cancel := vs.withTimeout(r)
+		defer cancel()
 		var ok bool
 		if r, ok = vs.resolveVersion(w, r); !ok {
 			return
@@ -1751,8 +2000,58 @@ func parseFilterValue(raw string) interface{} {
 	return raw
 }
 
-// applyOrdering applies request ordering or the supplied model defaults.
-func applyOrdering(qs querySource, r *http.Request, model interface{}, defaults ...string) (querySource, error) {
+func applySearch(qs querySource, r *http.Request, model interface{}, searchable []string) (querySource, error) {
+	if r == nil || r.URL == nil || len(searchable) == 0 {
+		return qs, nil
+	}
+	term := strings.TrimSpace(r.URL.Query().Get("search"))
+	if term == "" {
+		return qs, nil
+	}
+	exprs := make([]orm.Expression, 0, len(searchable))
+	for _, field := range searchable {
+		col := field
+		if resolved, _, ok := resolveQueryField(model, field); ok {
+			col = resolved
+		}
+		exprs = append(exprs, orm.F(col).IContains(term))
+	}
+	if len(exprs) == 0 {
+		return qs, nil
+	}
+	var expr orm.Expression
+	if len(exprs) == 1 {
+		expr = exprs[0]
+	} else {
+		expr = orm.Or(exprs...)
+	}
+	return qs.Filter(expr)
+}
+
+func orderingFieldAllowed(model interface{}, fieldName string, allowlist []string) bool {
+	if len(allowlist) == 0 {
+		return true
+	}
+	for _, candidate := range allowlist {
+		clean := strings.TrimPrefix(strings.TrimSpace(candidate), "-")
+		if clean == "" {
+			continue
+		}
+		if strings.EqualFold(fieldName, clean) {
+			return true
+		}
+		if _, sf, ok := resolveQueryField(model, clean); ok {
+			for _, alias := range resolvedFieldNames(model, sf) {
+				if strings.EqualFold(fieldName, alias) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+func applyOrderingWithAllowlist(qs querySource, r *http.Request, model interface{}, allowlist []string, defaults ...string) (querySource, error) {
 	explicitOrdering := r.URL.Query().Get("ordering")
 	explicit := explicitOrdering != ""
 	ordering := explicitOrdering
@@ -1780,6 +2079,11 @@ func applyOrdering(qs querySource, r *http.Request, model interface{}, defaults 
 		}
 		descending := !parsed.Ascending
 		fieldName := parsed.Field
+		if explicit && !orderingFieldAllowed(model, fieldName, allowlist) {
+			return qs, exceptions.NewValidationError(map[string][]string{
+				"ordering": {fmt.Sprintf("field %q is not orderable", fieldName)},
+			})
+		}
 		if resolvedName, schemaField, ok := resolveQueryField(model, fieldName); ok {
 			if schemaField.PrimaryKey || resolvedName == pkName {
 				hasPK = true

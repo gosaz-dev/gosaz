@@ -155,6 +155,87 @@ func BuildPaginatedResponse(r *http.Request, results interface{}, totalCount, pa
 	}
 }
 
+// PaginationStyle selects the pagination strategy for a ViewSet.
+type PaginationStyle int
+
+const (
+	// PaginationAuto uses LimitOffset when ?limit= or ?offset= is present, otherwise PageNumber.
+	PaginationAuto PaginationStyle = iota
+	// PaginationPageNumber uses ?page= and ?page_size=.
+	PaginationPageNumber
+	// PaginationLimitOffset uses ?limit= and ?offset=.
+	PaginationLimitOffset
+)
+
+// ParseLimitOffsetParams extracts limit and offset parameters from an HTTP request.
+// Limit is clamped to [1, MaxPageSize]; negative offsets clamp to 0.
+func ParseLimitOffsetParams(r *http.Request, defaultLimit int) (limit, offset int) {
+	if defaultLimit < 1 {
+		defaultLimit = 20
+	}
+	limit = gosazhttp.GetQueryInt(r, "limit", defaultLimit)
+	offset = gosazhttp.GetQueryInt(r, "offset", 0)
+	if limit < 1 {
+		limit = defaultLimit
+	}
+	maxLimit := 100
+	if s := GetSettings(); s != nil && s.MaxPageSize > 0 {
+		maxLimit = s.MaxPageSize
+	}
+	if limit > maxLimit {
+		limit = maxLimit
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	return limit, offset
+}
+
+func limitOffsetURL(r *http.Request, limit, offset int) string {
+	scheme := "http"
+	if r.TLS != nil {
+		scheme = "https"
+	}
+	q := r.URL.Query()
+	q.Set("limit", strconv.Itoa(limit))
+	q.Set("offset", strconv.Itoa(offset))
+	return (&url.URL{
+		Scheme:   scheme,
+		Host:     r.Host,
+		Path:     r.URL.Path,
+		RawQuery: q.Encode(),
+	}).String()
+}
+
+// BuildLimitOffsetResponse creates a paginated response with limit/offset next and previous links.
+func BuildLimitOffsetResponse(r *http.Request, results interface{}, totalCount, limit, offset int) *PaginatedResponse {
+	if limit <= 0 {
+		limit = 1
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	var next, previous *string
+	if offset < totalCount && totalCount-offset > limit {
+		nextURL := limitOffsetURL(r, limit, offset+limit)
+		next = &nextURL
+	}
+	if offset > 0 {
+		prevOffset := offset - limit
+		if prevOffset < 0 {
+			prevOffset = 0
+		}
+		prevURL := limitOffsetURL(r, limit, prevOffset)
+		previous = &prevURL
+	}
+	return &PaginatedResponse{
+		Count:    totalCount,
+		Next:     next,
+		Previous: previous,
+		Results:  results,
+	}
+}
+
 // SendPaginatedResponse sends a paginated JSON response
 func SendPaginatedResponse(w http.ResponseWriter, r *http.Request, results interface{}, totalCount, page, pageSize int) error {
 	response := BuildPaginatedResponse(r, results, totalCount, page, pageSize)

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gosaz-dev/gosaz/api/exceptions"
 	"github.com/gosaz-dev/gosaz/internal/customfields"
 	"github.com/gosaz-dev/gosaz/schema"
 )
@@ -37,12 +38,27 @@ type Serializer interface {
 	New() Serializer
 }
 
+// ComputedFieldSerializer is optionally implemented by serializers that
+// attach computed/method fields to serialized model responses.
+type ComputedFieldSerializer interface {
+	ComputedFieldNames() []string
+	ApplyComputedFields(obj interface{}, out map[string]interface{})
+}
+
+type computedFieldDef struct {
+	name string
+	fn   func(obj interface{}) interface{}
+}
+
 // BaseSerializer provides common serializer functionality
 type BaseSerializer struct {
-	valid   bool
-	errors  map[string][]string
-	data    map[string]interface{}
-	initial map[string]interface{}
+	valid           bool
+	errors          map[string][]string
+	data            map[string]interface{}
+	initial         map[string]interface{}
+	computedFields  []computedFieldDef
+	validators      []func(s *BaseSerializer) error
+	fieldValidators map[string][]func(value interface{}) error
 }
 
 // NewBaseSerializer creates a new base serializer
@@ -55,8 +71,76 @@ func NewBaseSerializer(data map[string]interface{}) *BaseSerializer {
 	}
 }
 
-// Validate validates the serializer (to be overridden)
+// AddComputedField registers a computed field evaluated when serializing a model.
+func (s *BaseSerializer) AddComputedField(name string, fn func(obj interface{}) interface{}) *BaseSerializer {
+	if name == "" || fn == nil {
+		return s
+	}
+	s.computedFields = append(s.computedFields, computedFieldDef{name: name, fn: fn})
+	return s
+}
+
+// ComputedFieldNames returns the names of registered computed fields.
+func (s *BaseSerializer) ComputedFieldNames() []string {
+	if len(s.computedFields) == 0 {
+		return nil
+	}
+	names := make([]string, len(s.computedFields))
+	for i, cf := range s.computedFields {
+		names[i] = cf.name
+	}
+	return names
+}
+
+// ApplyComputedFields populates out with values from registered computed fields.
+func (s *BaseSerializer) ApplyComputedFields(obj interface{}, out map[string]interface{}) {
+	if s == nil || out == nil {
+		return
+	}
+	for _, cf := range s.computedFields {
+		out[cf.name] = cf.fn(obj)
+	}
+}
+
+// AddValidator registers a serializer-level validator executed during Validate().
+func (s *BaseSerializer) AddValidator(fn func(s *BaseSerializer) error) *BaseSerializer {
+	if fn != nil {
+		s.validators = append(s.validators, fn)
+	}
+	return s
+}
+
+// AddFieldValidator registers a field-level validator executed during Validate().
+func (s *BaseSerializer) AddFieldValidator(field string, fn func(value interface{}) error) *BaseSerializer {
+	if field == "" || fn == nil {
+		return s
+	}
+	if s.fieldValidators == nil {
+		s.fieldValidators = make(map[string][]func(value interface{}) error)
+	}
+	s.fieldValidators[field] = append(s.fieldValidators[field], fn)
+	return s
+}
+
+// Validate validates the serializer (runs registered field and object validators).
 func (s *BaseSerializer) Validate() error {
+	for field, validators := range s.fieldValidators {
+		val := s.data[field]
+		for _, fn := range validators {
+			if err := fn(val); err != nil {
+				s.AddError(field, err.Error())
+			}
+		}
+	}
+	for _, fn := range s.validators {
+		if err := fn(s); err != nil {
+			s.AddError("non_field_errors", err.Error())
+		}
+	}
+	if len(s.errors) > 0 {
+		s.valid = false
+		return exceptions.NewValidationError(s.errors)
+	}
 	s.valid = true
 	return nil
 }
@@ -73,6 +157,9 @@ func (s *BaseSerializer) Errors() map[string][]string {
 
 // AddError adds a validation error
 func (s *BaseSerializer) AddError(field, message string) {
+	if s.errors == nil {
+		s.errors = make(map[string][]string)
+	}
 	if s.errors[field] == nil {
 		s.errors[field] = []string{}
 	}
@@ -150,6 +237,9 @@ func (s *BaseSerializer) GetTime(key string) (time.Time, error) {
 
 // Set sets a value in the data
 func (s *BaseSerializer) Set(key string, value interface{}) {
+	if s.data == nil {
+		s.data = make(map[string]interface{})
+	}
 	s.data[key] = value
 }
 
@@ -163,9 +253,22 @@ func (s *BaseSerializer) ToJSON() ([]byte, error) {
 	return json.Marshal(s.data)
 }
 
-// New creates a new base serializer
+// New creates a new base serializer preserving registered computed fields and validators.
 func (s *BaseSerializer) New() Serializer {
-	return NewBaseSerializer(nil)
+	clone := NewBaseSerializer(nil)
+	if len(s.computedFields) > 0 {
+		clone.computedFields = append([]computedFieldDef(nil), s.computedFields...)
+	}
+	if len(s.validators) > 0 {
+		clone.validators = append([]func(s *BaseSerializer) error(nil), s.validators...)
+	}
+	if len(s.fieldValidators) > 0 {
+		clone.fieldValidators = make(map[string][]func(value interface{}) error, len(s.fieldValidators))
+		for k, v := range s.fieldValidators {
+			clone.fieldValidators[k] = append([]func(value interface{}) error(nil), v...)
+		}
+	}
+	return clone
 }
 
 // ModelSerializer is a serializer for models

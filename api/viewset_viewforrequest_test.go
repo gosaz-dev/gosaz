@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/gosaz-dev/gosaz/api/authentication"
 	"github.com/gosaz-dev/gosaz/api/parsers"
@@ -67,6 +68,22 @@ func TestViewForRequest_CopiesAllExportedFields(t *testing.T) {
 			fv.Set(reflect.ValueOf([]string{"status"}))
 		case "Filterable":
 			fv.Set(reflect.ValueOf([]string{"name"}))
+		case "ListFields":
+			fv.Set(reflect.ValueOf([]string{"id", "name"}))
+		case "DetailFields":
+			fv.Set(reflect.ValueOf([]string{"id", "name", "email"}))
+		case "Searchable":
+			fv.Set(reflect.ValueOf([]string{"name"}))
+		case "Ordering":
+			fv.Set(reflect.ValueOf([]string{"name"}))
+		case "LookupField":
+			fv.SetString("slug")
+		case "Pagination":
+			fv.SetInt(int64(PaginationLimitOffset))
+		case "RequestTimeout":
+			fv.Set(reflect.ValueOf(5 * time.Second))
+		case "GetQueryset", "PerformCreate", "PerformUpdate", "PerformDestroy":
+			setFunc(fv)
 		case "RejectUnknownRequestFields", "ReadOnly":
 			fv.SetBool(true)
 		default:

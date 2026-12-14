@@ -393,7 +393,7 @@ func TestCoreWithUser_PreservesPrincipal(t *testing.T) {
 }
 
 func TestViewSetConfig_ConcurrentGetViewSetRaceFree(t *testing.T) {
-	cfg := &ViewSetConfig{
+	cfg := &ViewSetConfig[routerTestModel]{
 		Model:      &routerTestModel{},
 		Queryset:   &routerTestQueryset{items: []*routerTestModel{{ID: 1}}},
 		Serializer: newRouterTestSerializer(),

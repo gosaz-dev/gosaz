@@ -135,6 +135,60 @@ func (p *IsOwnerOrReadOnly) GetCode() string {
 	return "permission_denied"
 }
 
+// IsOwner requires authentication and object ownership for all HTTP methods
+// (both reads and writes).
+type IsOwner struct {
+	// OwnerField is the field name on the object that contains the owner/user ID.
+	// Default: "user_id" or "owner_id"
+	OwnerField string
+	// UserIDField is the field name on the user that contains the user ID.
+	// Default: "id"
+	UserIDField string
+}
+
+// NewIsOwner creates a new IsOwner permission.
+func NewIsOwner(ownerField string) *IsOwner {
+	return &IsOwner{
+		OwnerField:  ownerField,
+		UserIDField: "id",
+	}
+}
+
+func (*IsOwner) HasObjectRules(*http.Request) bool { return true }
+
+// HasPermission requires an authenticated user on all methods.
+func (p *IsOwner) HasPermission(r *http.Request, view ViewSet) bool {
+	_, ok := authenticatedRequestUser(r)
+	return ok
+}
+
+// HasObjectPermission requires the authenticated user to own obj on all methods.
+func (p *IsOwner) HasObjectPermission(r *http.Request, view ViewSet, obj interface{}) bool {
+	user, ok := authenticatedRequestUser(r)
+	if !ok {
+		return false
+	}
+	userID := getUserID(user, p.UserIDField)
+	if userID == nil {
+		return false
+	}
+	ownerID := getOwnerID(obj, p.OwnerField)
+	if ownerID == nil {
+		return false
+	}
+	return idsEqual(userID, ownerID)
+}
+
+// GetMessage returns the error message.
+func (p *IsOwner) GetMessage() string {
+	return "You do not have permission to perform this action"
+}
+
+// GetCode returns the error code.
+func (p *IsOwner) GetCode() string {
+	return "permission_denied"
+}
+
 // getUserID gets the user ID from a user object
 func getUserID(user interface{}, fieldName string) interface{} {
 	if fieldName == "" {

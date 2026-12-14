@@ -279,7 +279,7 @@ func TestViewSetConfigPassesAccessClassesToBaseViewSet(t *testing.T) {
 	auth := failingAuthentication{}
 	permission := denyingPermission{}
 	throttle := denyingThrottle{}
-	config := &ViewSetConfig{
+	config := &ViewSetConfig[accessCheckModel]{
 		Model:          &accessCheckModel{},
 		Queryset:       &accessCheckQueryset{},
 		Serializer:     newAccessCheckSerializer(),

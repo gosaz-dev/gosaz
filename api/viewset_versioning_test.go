@@ -82,7 +82,7 @@ func setupVersionedViewSet(t *testing.T, scheme versioning.Version, prefix strin
 	require.NoError(t, manager.Create(t.Context(), &verTestItem{Name: "Item1"}))
 
 	var captured string
-	cfg := &ViewSetConfig{
+	cfg := &ViewSetConfig[verTestItem]{
 		Model:       &verTestItem{},
 		Queryset:    manager,
 		Serializer:  newVerTestSerializer(),
@@ -184,11 +184,11 @@ func setupVersionFieldViewSet(t *testing.T, scheme versioning.Version) (*gosazht
 	require.NoError(t, manager.Create(t.Context(), &versionedFieldItem{Name: "Beta", Version: "2.0"}))
 
 	var captured string
-	cfg := &ViewSetConfig{
+	cfg := &ViewSetConfig[versionedFieldItem]{
 		Model:       &versionedFieldItem{},
 		Queryset:    manager,
 		Serializer:  newVerTestSerializer(),
-		Filterable:  []string{"name", "version"},
+		Filterable:  []Field[versionedFieldItem]{Name[versionedFieldItem]("name"), Name[versionedFieldItem]("version")},
 		Versioning:  scheme,
 		Permissions: []permissions.Permission{versionCapturePermission{captured: &captured}},
 	}

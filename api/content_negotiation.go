@@ -37,7 +37,7 @@ func (cn *ContentNegotiator) SelectRenderer(r *http.Request) renderers.Renderer 
 		return nil
 	}
 	if r == nil {
-		return cn.Renderers[0]
+		return cn.defaultRenderer()
 	}
 
 	if r.URL != nil {
@@ -53,7 +53,7 @@ func (cn *ContentNegotiator) SelectRenderer(r *http.Request) renderers.Renderer 
 
 	accept := combinedHeaderValues(r.Header, "Accept")
 	if accept == "" {
-		return cn.Renderers[0]
+		return cn.defaultRenderer()
 	}
 
 	ranges := parseAcceptRanges(accept)
@@ -64,6 +64,7 @@ func (cn *ContentNegotiator) SelectRenderer(r *http.Request) renderers.Renderer 
 	var bestRenderer renderers.Renderer
 	bestQ := -1.0
 	bestSpec := -1
+	preferred := cn.defaultRenderer()
 	for _, renderer := range cn.Renderers {
 		mt := normalizeMediaType(renderer.MediaType())
 		var bestMatch *acceptRange
@@ -83,7 +84,8 @@ func (cn *ContentNegotiator) SelectRenderer(r *http.Request) renderers.Renderer 
 		}
 		if bestRenderer == nil ||
 			bestMatch.q > bestQ ||
-			(bestMatch.q == bestQ && bestMatch.specificity > bestSpec) {
+			(bestMatch.q == bestQ && bestMatch.specificity > bestSpec) ||
+			(bestMatch.q == bestQ && bestMatch.specificity == bestSpec && renderer == preferred) {
 			bestRenderer = renderer
 			bestQ = bestMatch.q
 			bestSpec = bestMatch.specificity
@@ -91,6 +93,20 @@ func (cn *ContentNegotiator) SelectRenderer(r *http.Request) renderers.Renderer 
 	}
 
 	return bestRenderer
+}
+
+func (cn *ContentNegotiator) defaultRenderer() renderers.Renderer {
+	if len(cn.Renderers) == 0 {
+		return nil
+	}
+	if s := GetSettings(); s != nil && s.DefaultFormat != "" {
+		for _, renderer := range cn.Renderers {
+			if strings.EqualFold(renderer.Format(), s.DefaultFormat) {
+				return renderer
+			}
+		}
+	}
+	return cn.Renderers[0]
 }
 
 // SelectParser selects a parser based on the Content-Type header.
