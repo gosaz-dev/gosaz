@@ -21,7 +21,7 @@ saz version
 Regenerate code for every app package. `saz generate` overwrites `gen.go` on every run and leaves an existing `api.go` untouched:
 
 ```bash
-saz generate --models ./app/catalog --output ./app/catalog
+saz generate
 ```
 
 Applied migrations are never rewritten by Gosaz. Verify your migration history and ledger before and after deploying:

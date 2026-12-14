@@ -72,7 +72,7 @@ go install github.com/gosaz-dev/gosaz/cmd/saz@vPREVIOUS
 saz new rehearsal --template simple --database postgres --docker=false
 cd rehearsal
 saz add app blog --example
-saz generate --models ./app/blog --output ./app/blog
+saz generate
 go mod tidy && go build ./...
 saz makemigrations initial --auto --models ./app/blog
 saz migrate up
@@ -93,7 +93,7 @@ cp -r app/blog /tmp/generated-before
 ```bash
 go install github.com/gosaz-dev/gosaz/cmd/saz@<candidate>
 go get github.com/gosaz-dev/gosaz@<candidate> && go mod tidy
-saz generate --models ./app/blog --output ./app/blog
+saz generate
 diff -r /tmp/generated-before app/blog
 go build ./... && go vet ./...
 saz migrate recover --verify

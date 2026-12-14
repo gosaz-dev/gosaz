@@ -133,7 +133,7 @@ jobs:
             exit 1
           fi
           saz add app blog --example
-          saz generate --models ./app/blog --output ./app/blog
+          saz generate
           go mod tidy
           go build ./...
           go vet ./...
@@ -153,7 +153,7 @@ jobs:
           GOSAZ_DATABASE_NAME: smokeapp
         run: |
           set -euo pipefail
-          saz makemigrations initial --auto --models ./app/blog
+          saz makemigrations initial
           saz migrate up
           saz migrate status | tee status.txt
           if grep -qE 'DIRTY|Pending Migrations' status.txt; then
