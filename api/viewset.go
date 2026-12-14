@@ -56,29 +56,6 @@ type ViewSet interface {
 	Destroy(w http.ResponseWriter, r *http.Request)
 }
 
-// QuerySetInterface defines the common methods needed from QuerySet for viewset operations.
-// This interface allows type-safe operations without reflection when the QuerySet implements it.
-//
-// Deprecated: registration validates viewset querysets by reflection (see checkViewSet in viewset_check.go); this interface is not used and will be removed in v2.
-type QuerySetInterface interface {
-	Count(ctx context.Context) (int64, error)
-	All(ctx context.Context) (interface{}, error)
-	Filter(expr interface{}) interface{}
-	OrderBy(fields ...interface{}) interface{}
-	Limit(limit int) interface{}
-	Offset(offset int) interface{}
-}
-
-// ManagerInterface defines the common methods needed from Manager for viewset operations.
-//
-// Deprecated: registration validates viewset querysets by reflection (see checkViewSet in viewset_check.go); this interface is not used and will be removed in v2.
-type ManagerInterface interface {
-	Get(ctx context.Context, id int64) (interface{}, error)
-	Create(ctx context.Context, model interface{}) error
-	Update(ctx context.Context, model interface{}) error
-	Delete(ctx context.Context, model interface{}) error
-}
-
 // BaseViewSet provides common viewset functionality
 type BaseViewSet struct {
 	Serializer func() Serializer
@@ -1575,29 +1552,110 @@ func lookupException(err error) error {
 	return persistenceException(err)
 }
 
-// ViewSetHandler creates an HTTP handler from a viewset
+// ViewSetHandler creates an HTTP handler from a viewset restricted to the
+// given DRF action names ("list", "retrieve", "create", "update",
+// "partial_update", "destroy"). When actions is empty, all actions are allowed.
 func ViewSetHandler(vs ViewSet, actions []string) http.HandlerFunc {
+	var allowedActions map[string]bool
+	if len(actions) > 0 {
+		allowedActions = make(map[string]bool, len(actions))
+		for _, a := range actions {
+			norm := strings.ToLower(strings.TrimSpace(a))
+			if norm != "" {
+				allowedActions[norm] = true
+			}
+		}
+	}
+
+	isAllowed := func(action string) bool {
+		if allowedActions == nil {
+			return true
+		}
+		return allowedActions[action]
+	}
+
+	allowedMethods := func(isDetail bool) []string {
+		if allowedActions == nil {
+			if isDetail {
+				return []string{http.MethodGet, http.MethodPut, http.MethodPatch, http.MethodDelete}
+			}
+			return []string{http.MethodGet, http.MethodPost}
+		}
+		var methods []string
+		if isDetail {
+			if allowedActions["retrieve"] {
+				methods = append(methods, http.MethodGet)
+			}
+			if allowedActions["update"] {
+				methods = append(methods, http.MethodPut)
+			}
+			if allowedActions["partial_update"] {
+				methods = append(methods, http.MethodPatch)
+			}
+			if allowedActions["destroy"] {
+				methods = append(methods, http.MethodDelete)
+			}
+		} else {
+			if allowedActions["list"] {
+				methods = append(methods, http.MethodGet)
+			}
+			if allowedActions["create"] {
+				methods = append(methods, http.MethodPost)
+			}
+		}
+		return methods
+	}
+
 	return func(w http.ResponseWriter, r *http.Request) {
+		isDetail := gosazhttp.GetParam(r, "id") != ""
+		var action string
 		switch r.Method {
 		case http.MethodGet:
-			// Check if it's a list or retrieve
-			if gosazhttp.GetParam(r, "id") != "" {
-				vs.Retrieve(w, r)
+			if isDetail {
+				action = "retrieve"
 			} else {
-				vs.List(w, r)
+				action = "list"
 			}
 		case http.MethodPost:
-			vs.Create(w, r)
+			if !isDetail {
+				action = "create"
+			}
 		case http.MethodPut:
-			vs.Update(w, r)
+			if isDetail {
+				action = "update"
+			}
 		case http.MethodPatch:
-			vs.PartialUpdate(w, r)
+			if isDetail {
+				action = "partial_update"
+			}
 		case http.MethodDelete:
-			vs.Destroy(w, r)
-		default:
-			allowed := []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete}
-			w.Header().Set("Allow", strings.Join(allowed, ", "))
+			if isDetail {
+				action = "destroy"
+			}
+		}
+
+		if action == "" || !isAllowed(action) {
+			allowed := allowedMethods(isDetail)
+			if len(allowed) > 0 {
+				w.Header().Set("Allow", strings.Join(allowed, ", "))
+			}
 			apierrors.WriteError(w, r, exceptions.NewMethodNotAllowed(allowed))
+			return
+		}
+
+		switch action {
+		case "retrieve":
+			vs.Retrieve(w, r)
+		case "list":
+			vs.List(w, r)
+		case "create":
+			vs.Create(w, r)
+		case "update":
+			vs.Update(w, r)
+		case "partial_update":
+			vs.PartialUpdate(w, r)
+		case "destroy":
+			vs.Destroy(w, r)
 		}
 	}
 }

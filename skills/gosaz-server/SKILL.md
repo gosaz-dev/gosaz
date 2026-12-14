@@ -60,7 +60,7 @@ return srv.StartWithGracefulShutdown()
 - Build PostgreSQL binaries with `CGO_ENABLED=0 go build -trimpath -o server ./cmd/server` (SQLite requires cgo).
 - Run `saz migrate up` from a single deploy step before rolling out replicas; do not run migrations from every replica at startup.
 - Set container stop timeouts higher than `server.graceful_timeout` (default `30` seconds).
-- Multi-replica state: sessions, default API throttles, admin tokens/lockouts/saved views/history, saved filters, and `DatabaseStore` idempotency keys share PostgreSQL; `server.RateLimitByIP`, `server.RateLimitByUser`, and `api/caching.MemoryCache` are process-local.
+- Multi-replica state: sessions, default API throttles, admin tokens/lockouts/saved views/history, saved filters, and `DatabaseStore` idempotency keys share PostgreSQL; `server.RateLimitByIP` and `server.RateLimitByUser` are process-local.
 
 ## Docs
 

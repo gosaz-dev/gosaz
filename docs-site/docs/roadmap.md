@@ -11,7 +11,7 @@ This page lists planned work. Everything listed below is a plan without a releas
 
 ### Near-term plans
 
-- Shared query and instance caching with Redis and in-memory backends (`api/caching` is currently in-memory and per-process).
+- Shared query and instance caching with Redis and in-memory backends (post-v1 module).
 - Additional query DSL support: window functions and full-text search (use raw SQL via `Manager.RawQuery` or `*sql.DB` today).
 - Background task queues and workers.
 - Observability integrations: Prometheus metrics and OpenTelemetry tracing.

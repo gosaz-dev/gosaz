@@ -115,7 +115,7 @@ Gosaz has three distinct filtering paths. Do not assume settings from one apply 
 ### Stock REST `api.BaseViewSet`
 
 - Allowlist and limits: `api.FilterableFields(model)` (fields with `Serialize: true`) or custom `FilterFields`; capped at `api.MaxFilterConditions` (`20`), returning HTTP 400 with code `filter_too_complex`.
-- Supported lookups: 14 lookups (`exact`, `ne`, `gt`, `gte`, `lt`, `lte`, `contains`, `icontains`, `startswith`, `istartswith`, `endswith`, `iendswith`, `in`, `isnull`). Use `api.NewFilterSetIntegration(fs)` to opt into `FilterSet` on a ViewSet.
+- Supported lookups: 14 lookups (`exact`, `ne`, `gt`, `gte`, `lt`, `lte`, `contains`, `icontains`, `startswith`, `istartswith`, `endswith`, `iendswith`, `in`, `isnull`). Use `filter.FilterSet[T]` directly in custom handlers when you need AST-based filtering.
 
 ### Admin list view
 

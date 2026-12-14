@@ -197,7 +197,7 @@ For domain operations built with the `operation` package, `api.OperationAction[I
 - Supported lookups: `exact`, `ne`, `gt`, `gte`, `lt`, `lte`, `contains`, `icontains`, `startswith`, `istartswith`, `endswith`, `iendswith`, `in`, and `isnull`. Unsupported lookups return `400`.
 - Condition limit: at most `api.MaxFilterConditions` (20) filter values per request; exceeding it returns `400` with code `filter_too_complex`.
 - Ordering: `?ordering=-price,name` sorts by comma-separated serialized fields (prefix `-` for descending). When `?ordering=` is omitted, `List` uses the model's `Meta` ordering or falls back to the primary key. When `?ordering=` is supplied without the primary key, `List` appends the primary key as a tiebreak.
-- Search: `BaseViewSet.List` treats `search` as a control parameter and ignores it; it does not run a text search on `?search=`. To support `?search=`, apply `api/filters.NewSearchFilter(fields)` in a custom list handler, or integrate `filter.FilterSet` with `api.NewFilterSetIntegration(fs)`. `api/filters.NewOrderingFilter(fields)` is also available when you need an explicit ordering allowlist.
+- Search: `BaseViewSet.List` searches `Searchable` fields case-insensitively (`OR`) on `?search=`. `api/filters.NewSearchFilter(fields)` and `api/filters.NewOrderingFilter(fields)` are also available for custom handlers.
 
 See [Filtering](../filtering.md) for the differences between `BaseViewSet`, `filter.FilterSet`, and admin filtering.
 
@@ -208,8 +208,6 @@ On `Create`, `Update`, and `PartialUpdate`, `BaseViewSet` runs model validation 
 ## Reflection method caching
 
 `BaseViewSet` does not cache HTTP responses. Internally, `api/viewset_cache.go` maintains a thread-safe `MethodCache` (`api.GetGlobalCache()`) that caches `reflect.Method` and `reflect.StructField` lookups for queryset and manager types. You can warm the cache at startup with `api.PreCacheQuerySetType(qs)` or `api.PreCacheManagerType(manager)`.
-
-If you need application-level TTL caching inside custom handlers, `github.com/gosaz-dev/gosaz/api/caching` provides `caching.NewMemoryCache()` (call `Close()` on shutdown to stop its cleanup goroutine).
 
 ## Next
 

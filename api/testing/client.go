@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 )
 
 // APIClient is a test client for API testing
@@ -70,7 +71,20 @@ func (c *APIClient) Request(method, path string, data interface{}) *Response {
 		body = bytes.NewBuffer(jsonData)
 	}
 
-	req := httptest.NewRequest(method, path, body)
+	targetURL := path
+	if c.BaseURL != "" && !strings.HasPrefix(path, "http://") && !strings.HasPrefix(path, "https://") {
+		base := strings.TrimRight(c.BaseURL, "/")
+		switch {
+		case path == "":
+			targetURL = base + "/"
+		case strings.HasPrefix(path, "/") || strings.HasPrefix(path, "?"):
+			targetURL = base + path
+		default:
+			targetURL = base + "/" + path
+		}
+	}
+
+	req := httptest.NewRequest(method, targetURL, body)
 
 	// Set headers
 	for k, v := range c.Headers {
