@@ -73,10 +73,15 @@ func Register{{.Name}}Routes(router *gosazhttp.Router) {
 {{end}}
 
 {{if .Register}}
+// RegisterAPIRoutesOn registers all model REST API viewsets in {{.Package}} onto an existing api.Router.
+func RegisterAPIRoutesOn(apiRouter *api.Router) {
+{{range .Models}}	apiRouter.Register("{{APIResourceName .}}", New{{.Name}}ViewSet())
+{{end}}}
+
 // RegisterAPIRoutes registers all model REST API endpoints in {{.Package}}
 func RegisterAPIRoutes(router *gosazhttp.Router) {
 	apiRouter := api.NewRouter("/api/v1")
-{{range .Models}}	apiRouter.Register("{{APIResourceName .}}", New{{.Name}}ViewSet())
-{{end}}	apiRouter.RegisterRoutes(router)
+	RegisterAPIRoutesOn(apiRouter)
+	apiRouter.RegisterRoutes(router)
 }
 {{end}}

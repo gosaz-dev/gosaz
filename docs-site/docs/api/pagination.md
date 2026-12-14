@@ -5,7 +5,7 @@ description: Configure page-number pagination, page-size limits, response links,
 
 # Pagination
 
-`BaseViewSet.List` paginates every list response by page number. Page-number pagination is the only built-in paginator in `api`: there is no limit/offset or cursor pagination, and pagination cannot be disabled or swapped per viewset.
+`BaseViewSet.List` supports both page-number (`page`, `page_size`) and limit/offset (`limit`, `offset`) pagination via `Pagination` (`PaginationAuto`, `PaginationPageNumber`, `PaginationLimitOffset`). Passing an unsupported `?cursor=` parameter returns HTTP `400`.
 
 ## Query parameters and defaults
 

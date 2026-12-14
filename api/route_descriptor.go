@@ -26,7 +26,7 @@ func (r *Router) Routes() []RouteDescriptor {
 	sort.Strings(resources)
 
 	for _, res := range resources {
-		descriptors = append(descriptors, r.resourceDescriptors(res)...)
+		descriptors = append(descriptors, r.resourceDescriptors(res, true)...)
 	}
 
 	descriptors = append(descriptors, r.actionDescriptors()...)
@@ -46,7 +46,7 @@ func (r *Router) Routes() []RouteDescriptor {
 	return descriptors
 }
 
-func (r *Router) resourceDescriptors(resource string) []RouteDescriptor {
+func (r *Router) resourceDescriptors(resource string, skipReadOnlyWrites bool) []RouteDescriptor {
 	cleanPrefix := strings.TrimSuffix(r.prefix, "/")
 	cleanResource := strings.Trim(resource, "/")
 	var basePath string
@@ -58,7 +58,14 @@ func (r *Router) resourceDescriptors(resource string) []RouteDescriptor {
 	collectionPath := basePath + "/"
 	detailPath := basePath + "/{id}"
 
-	return []RouteDescriptor{
+	readOnly := false
+	if skipReadOnlyWrites {
+		if bvs := extractBaseViewSet(r.routes[resource]); bvs != nil && bvs.ReadOnly {
+			readOnly = true
+		}
+	}
+
+	descriptors := []RouteDescriptor{
 		{
 			Method:   http.MethodGet,
 			Path:     collectionPath,
@@ -66,49 +73,56 @@ func (r *Router) resourceDescriptors(resource string) []RouteDescriptor {
 			Action:   "list",
 			Detail:   false,
 		},
-		{
+	}
+	if !readOnly {
+		descriptors = append(descriptors, RouteDescriptor{
 			Method:   http.MethodPost,
 			Path:     collectionPath,
 			Resource: resource,
 			Action:   "create",
 			Detail:   false,
-		},
-		{
-			Method:   http.MethodGet,
-			Path:     detailPath,
-			Resource: resource,
-			Action:   "retrieve",
-			Detail:   true,
-		},
-		{
-			Method:   http.MethodPut,
-			Path:     detailPath,
-			Resource: resource,
-			Action:   "update",
-			Detail:   true,
-		},
-		{
-			Method:   http.MethodPatch,
-			Path:     detailPath,
-			Resource: resource,
-			Action:   "partial_update",
-			Detail:   true,
-		},
-		{
-			Method:   http.MethodDelete,
-			Path:     detailPath,
-			Resource: resource,
-			Action:   "destroy",
-			Detail:   true,
-		},
-		{
-			Method:   http.MethodOptions,
-			Path:     collectionPath,
-			Resource: resource,
-			Action:   "metadata",
-			Detail:   false,
-		},
+		})
 	}
+	descriptors = append(descriptors, RouteDescriptor{
+		Method:   http.MethodGet,
+		Path:     detailPath,
+		Resource: resource,
+		Action:   "retrieve",
+		Detail:   true,
+	})
+	if !readOnly {
+		descriptors = append(descriptors,
+			RouteDescriptor{
+				Method:   http.MethodPut,
+				Path:     detailPath,
+				Resource: resource,
+				Action:   "update",
+				Detail:   true,
+			},
+			RouteDescriptor{
+				Method:   http.MethodPatch,
+				Path:     detailPath,
+				Resource: resource,
+				Action:   "partial_update",
+				Detail:   true,
+			},
+			RouteDescriptor{
+				Method:   http.MethodDelete,
+				Path:     detailPath,
+				Resource: resource,
+				Action:   "destroy",
+				Detail:   true,
+			},
+		)
+	}
+	descriptors = append(descriptors, RouteDescriptor{
+		Method:   http.MethodOptions,
+		Path:     collectionPath,
+		Resource: resource,
+		Action:   "metadata",
+		Detail:   false,
+	})
+	return descriptors
 }
 
 func (r *Router) actionDescriptorsFor(act actionRoute) []RouteDescriptor {

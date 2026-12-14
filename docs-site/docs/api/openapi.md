@@ -7,7 +7,7 @@ description: What api/docs generates today, how to pass routes with api.DocsRout
 
 The `github.com/gosaz-dev/gosaz/api/docs` package builds and serves an OpenAPI `3.0.0` JSON document.
 
-By default, `docs.NewOpenAPIGenerator(title, version)` emits only the `info` block: `paths` and `components` are empty, and no routes or schemas are discovered automatically. To include paths and schemas, you must pass routes explicitly with `WithRoutes(...)`, and you must populate each route's `Fields` and `Security` slices yourself.
+By default, `docs.NewOpenAPIGenerator(title, version)` emits only the `info` block until routes are passed with `WithRoutes(...)`. Call `apiRouter.DocsRoutes()` on an `*api.Router` to automatically introspect registered ViewSets (fields, `ReadOnly`/`WriteOnly`, security schemes, list query parameters, and `ReadOnly: true` route filtering).
 
 ## Default output without routes
 
@@ -28,7 +28,7 @@ Calling `Generate()` or `Handler()` without `WithRoutes(...)` returns an info-on
 
 ## Serving the document
 
-To emit `paths` and `components`, convert the router's descriptors with `api.DocsRoutes(apiRouter.Routes())`, attach `docs.Field` definitions (and optional `Security` scheme names) to each route, and mount `generator.Handler()`:
+To emit `paths` and `components`, call `apiRouter.DocsRoutes()` (or build custom `docs.Route` entries with `api.DocsRoutes(apiRouter.Routes())`) and mount `generator.Handler()`:
 
 ```go
 import (
@@ -36,42 +36,35 @@ import (
 	"github.com/gosaz-dev/gosaz/api/docs"
 )
 
-routes := api.DocsRoutes(apiRouter.Routes())
-for i := range routes {
-	if routes[i].Resource == "products" {
-		routes[i].Fields = []docs.Field{
-			{Name: "id", Type: "integer"},
-			{Name: "name", Type: "string", Required: true},
-			{Name: "price", Type: "number", Required: true},
-		}
-	}
-}
+routes := apiRouter.DocsRoutes()
 
 generator := docs.NewOpenAPIGenerator("Shop API", "1.0.0").WithRoutes(routes)
 generator.Description = "Catalog and orders"
+generator.BaseURL = "https://api.example.com"
 router.Get("/api/openapi.json", generator.Handler())
 ```
 
-`api.DocsRoutes` copies only `Method`, `Path`, `Resource`, `Action`, and `Detail` from each `api.RouteDescriptor`. It leaves `Fields` and `Security` empty, so without the loop above every resource schema has empty `properties` and no security requirements.
+For `saz generate` apps, use `RegisterAPIRoutesOn(apiRouter)` (per package) or `RegisterAllOn(apiRouter)` (across all apps in `routes_gen.go`) to mount generated ViewSets onto a shared `*api.Router` before calling `apiRouter.DocsRoutes()`.
 
 ## What `WithRoutes` generates
 
 When `WithRoutes` receives a non-empty slice, `Generate()` populates:
 
-- `paths`: operations grouped by path (stripping chi regex constraints from `{param:pattern}` segments), path parameters for each `{param}`, JSON request bodies referencing `#/components/schemas/<resource>Input` for `POST`, `PUT`, and `PATCH`, success responses (`201` for `POST` create, `204` for `DELETE`, `200` otherwise), and error responses (`400`, `401`, `403`, `404`, `500`) referencing `#/components/schemas/Problem`.
+- `servers`: `[ { "url": generator.BaseURL } ]` when `BaseURL` is non-empty.
+- `paths`: operations grouped by path (stripping chi regex constraints from `{param:pattern}` segments), path and query parameters, JSON request bodies referencing `#/components/schemas/<resource>Input` (`POST`/`PUT`) or `#/components/schemas/<resource>PatchInput` (`PATCH`), success responses (`201` for `POST` create, empty `204` for `DELETE`, `#/components/schemas/Metadata` for `OPTIONS`, `200` otherwise), and error responses (`400`, `401`, `403`, `404`, `500`) using `application/problem+json` referencing `#/components/schemas/Problem`. Write operations are omitted for ViewSets with `ReadOnly: true`.
 - `components.schemas`:
-  - `<resource>`: response properties, omitting fields with `WriteOnly: true` or `Hidden: true`.
-  - `<resource>Input`: input properties, including `WriteOnly: true`, omitting `Hidden: true`, and listing `Required: true` fields in `required`.
+  - `<resource>`: response properties with `readOnly`/`format` metadata, omitting `WriteOnly` and `Hidden` fields.
+  - `<resource>Input`: input properties excluding `Hidden` and `ReadOnly` fields, with `writeOnly` and `required` lists.
+  - `<resource>PatchInput`: partial-update input properties with no `required` fields.
   - `<resource>List`: paginated envelope with `count`, `next`, `previous`, and `results` referencing `<resource>`.
-  - `Problem`: object with `type`, `title`, `status`, `detail`, `instance`, and `request_id`.
-- `components.securitySchemes`: generated for scheme names in `Route.Security` (names containing `bearer` become HTTP bearer, `basic` becomes HTTP basic, `api` or `key` becomes an `Authorization` header `apiKey`, and anything else becomes an HTTP scheme with that name).
+  - `Metadata`: metadata object schema for `OPTIONS` endpoints.
+  - `Problem`: RFC 7807 object with `type`, `title`, `status`, `detail`, `instance`, `request_id`, `code`, `errors`, and `meta`.
+- `components.securitySchemes`: generated for scheme names in `Route.Security` (`bearer` -> HTTP bearer, `basic` -> HTTP basic, `token` -> `Authorization` `apiKey`, `api`/`key` -> `X-API-Key` header `apiKey`, `session`/`cookie` -> `sessionid` cookie `apiKey`).
 
 Call `generator.Generate()` to get the `*docs.OpenAPISpec` struct if you need to edit the document before marshaling it.
 
 ## Current limitations
 
-- `OpenAPIGenerator.BaseURL` is not used by `Generate()`; `servers` is never populated automatically.
-- Error responses in the generated spec use media type `application/json` rather than `application/problem+json`, and the generated `Problem` schema omits `code`, `meta`, and `errors` fields that `api/errors` emits at runtime.
 - `api/docs` serves raw JSON only; there is no built-in Swagger UI or Redoc handler.
 
 ## `OPTIONS` metadata

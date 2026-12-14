@@ -129,6 +129,8 @@ type Schema struct {
 	Properties  map[string]*Schema `json:"properties,omitempty"`
 	Items       *Schema            `json:"items,omitempty"`
 	Required    []string           `json:"required,omitempty"`
+	ReadOnly    bool               `json:"readOnly,omitempty"`
+	WriteOnly   bool               `json:"writeOnly,omitempty"`
 }
 
 // SecurityScheme represents a security scheme in OpenAPI
@@ -152,20 +154,23 @@ type Components struct {
 type Field struct {
 	Name      string
 	Type      string
+	Format    string
 	Required  bool
+	ReadOnly  bool
 	WriteOnly bool
 	Hidden    bool
 }
 
 // Route represents an endpoint route definition for OpenAPI generation.
 type Route struct {
-	Method   string
-	Path     string
-	Resource string
-	Action   string
-	Detail   bool
-	Fields   []Field
-	Security []string
+	Method      string
+	Path        string
+	Resource    string
+	Action      string
+	Detail      bool
+	Fields      []Field
+	Security    []string
+	QueryParams []Parameter
 }
 
 // OpenAPIGenerator generates OpenAPI specifications
@@ -219,10 +224,23 @@ func defaultSecurityScheme(name string) *SecurityScheme {
 			Type:   "http",
 			Scheme: "basic",
 		}
+	case strings.Contains(lower, "session") || strings.Contains(lower, "cookie"):
+		return &SecurityScheme{
+			Type: "apiKey",
+			Name: "sessionid",
+			In:   "cookie",
+		}
+	case strings.Contains(lower, "token"):
+		return &SecurityScheme{
+			Type:        "apiKey",
+			Name:        "Authorization",
+			In:          "header",
+			Description: "Token <key>",
+		}
 	case strings.Contains(lower, "api") || strings.Contains(lower, "key"):
 		return &SecurityScheme{
 			Type: "apiKey",
-			Name: "Authorization",
+			Name: "X-API-Key",
 			In:   "header",
 		}
 	default:
@@ -271,6 +289,10 @@ func (g *OpenAPIGenerator) Generate() *OpenAPISpec {
 		},
 	}
 
+	if baseURL := strings.TrimSpace(g.BaseURL); baseURL != "" {
+		spec.Servers = []*Server{{URL: baseURL}}
+	}
+
 	if len(g.routes) == 0 {
 		return spec
 	}
@@ -285,7 +307,28 @@ func (g *OpenAPIGenerator) Generate() *OpenAPISpec {
 			"detail":     {Type: "string"},
 			"instance":   {Type: "string"},
 			"request_id": {Type: "string"},
+			"code":       {Type: "string"},
+			"errors":     {Type: "object"},
+			"meta":       {Type: "object"},
 		},
+	}
+
+	hasOptions := false
+	for _, route := range g.routes {
+		if strings.EqualFold(route.Method, http.MethodOptions) {
+			hasOptions = true
+			break
+		}
+	}
+	if hasOptions {
+		spec.Components.Schemas["Metadata"] = &Schema{
+			Type: "object",
+			Properties: map[string]*Schema{
+				"name":        {Type: "string"},
+				"description": {Type: "string"},
+				"actions":     {Type: "object"},
+			},
+		}
 	}
 
 	// Deterministic resource and field tracking in order of appearance
@@ -318,7 +361,11 @@ func (g *OpenAPIGenerator) Generate() *OpenAPISpec {
 		respProps := make(map[string]*Schema)
 		for _, f := range fields {
 			if !f.WriteOnly && !f.Hidden {
-				respProps[f.Name] = &Schema{Type: f.Type}
+				respProps[f.Name] = &Schema{
+					Type:     f.Type,
+					Format:   f.Format,
+					ReadOnly: f.ReadOnly,
+				}
 			}
 		}
 		spec.Components.Schemas[res] = &Schema{
@@ -326,12 +373,22 @@ func (g *OpenAPIGenerator) Generate() *OpenAPISpec {
 			Properties: respProps,
 		}
 
-		// Input schema: not Hidden (WriteOnly included), Required listed
+		// Input schema: not Hidden and not ReadOnly (WriteOnly included), Required listed
 		inputProps := make(map[string]*Schema)
+		patchProps := make(map[string]*Schema)
 		var required []string
 		for _, f := range fields {
-			if !f.Hidden {
-				inputProps[f.Name] = &Schema{Type: f.Type}
+			if !f.Hidden && !f.ReadOnly {
+				inputProps[f.Name] = &Schema{
+					Type:      f.Type,
+					Format:    f.Format,
+					WriteOnly: f.WriteOnly,
+				}
+				patchProps[f.Name] = &Schema{
+					Type:      f.Type,
+					Format:    f.Format,
+					WriteOnly: f.WriteOnly,
+				}
 				if f.Required {
 					required = append(required, f.Name)
 				}
@@ -345,6 +402,10 @@ func (g *OpenAPIGenerator) Generate() *OpenAPISpec {
 			inputSchema.Required = required
 		}
 		spec.Components.Schemas[res+"Input"] = inputSchema
+		spec.Components.Schemas[res+"PatchInput"] = &Schema{
+			Type:       "object",
+			Properties: patchProps,
+		}
 
 		// List response schema: paginated results
 		spec.Components.Schemas[res+"List"] = &Schema{
@@ -398,17 +459,30 @@ func (g *OpenAPIGenerator) Generate() *OpenAPISpec {
 			}
 		}
 
+		for _, qp := range route.QueryParams {
+			paramCopy := qp
+			if qp.Schema != nil {
+				sCopy := *qp.Schema
+				paramCopy.Schema = &sCopy
+			}
+			op.Parameters = append(op.Parameters, &paramCopy)
+		}
+
 		methodUpper := strings.ToUpper(route.Method)
 
 		// Request body for POST/PUT/PATCH
 		if methodUpper == http.MethodPost || methodUpper == http.MethodPut || methodUpper == http.MethodPatch {
 			if route.Resource != "" {
+				schemaRef := "#/components/schemas/" + route.Resource + "Input"
+				if methodUpper == http.MethodPatch {
+					schemaRef = "#/components/schemas/" + route.Resource + "PatchInput"
+				}
 				op.RequestBody = &RequestBody{
 					Required: true,
 					Content: map[string]*MediaType{
 						"application/json": {
 							Schema: &Schema{
-								Ref: "#/components/schemas/" + route.Resource + "Input",
+								Ref: schemaRef,
 							},
 						},
 					},
@@ -416,7 +490,7 @@ func (g *OpenAPIGenerator) Generate() *OpenAPISpec {
 			}
 		}
 
-		// Success response: 200 (201 for POST create, 204 for DELETE) referencing response schema
+		// Success response: 200 (201 for POST create, 204 for DELETE with no content)
 		successCode := "200"
 		if methodUpper == http.MethodPost && (route.Action == "create" || route.Action == "") {
 			successCode = "201"
@@ -427,17 +501,25 @@ func (g *OpenAPIGenerator) Generate() *OpenAPISpec {
 		successResp := &Response{
 			Description: http.StatusText(statusCodeInt(successCode)),
 		}
-		if route.Resource != "" {
-			ref := "#/components/schemas/" + route.Resource
-			if route.Action == "list" {
-				ref = "#/components/schemas/" + route.Resource + "List"
+		if successCode != "204" {
+			var ref string
+			switch {
+			case methodUpper == http.MethodOptions:
+				ref = "#/components/schemas/Metadata"
+			case route.Resource != "":
+				ref = "#/components/schemas/" + route.Resource
+				if route.Action == "list" {
+					ref = "#/components/schemas/" + route.Resource + "List"
+				}
 			}
-			successResp.Content = map[string]*MediaType{
-				"application/json": {
-					Schema: &Schema{
-						Ref: ref,
+			if ref != "" {
+				successResp.Content = map[string]*MediaType{
+					"application/json": {
+						Schema: &Schema{
+							Ref: ref,
+						},
 					},
-				},
+				}
 			}
 		}
 		op.Responses[successCode] = successResp
@@ -447,7 +529,7 @@ func (g *OpenAPIGenerator) Generate() *OpenAPISpec {
 			op.Responses[errCode] = &Response{
 				Description: http.StatusText(statusCodeInt(errCode)),
 				Content: map[string]*MediaType{
-					"application/json": {
+					"application/problem+json": {
 						Schema: &Schema{
 							Ref: "#/components/schemas/Problem",
 						},
