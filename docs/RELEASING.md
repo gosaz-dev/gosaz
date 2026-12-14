@@ -4,7 +4,7 @@ This guide covers how a Gosaz release is cut, which CI workflows and evidence it
 
 ## Versions and tags
 
-- The repository is one Go module (`github.com/gosaz-dev/gosaz`) at the root. A release is an annotated tag `vMAJOR.MINOR.PATCH` (`git tag -a`) on a `master` commit, with no path prefix. `tests/` and `examples/ecommerce/` are separate modules with local `replace` directives and are never tagged.
+- The repository is one Go module (`github.com/gosaz-dev/gosaz`) at the root. A release is an annotated tag `vMAJOR.MINOR.PATCH` (`git tag -a`) on a `master` commit, with no path prefix. `tests/` is a separate module with a local `replace` directive and is never tagged.
 - Never move, delete or reuse a pushed tag. The Go module proxy and `sum.golang.org` record its contents on first fetch.
 - `v1.0.0` and `v1.0.1` are retracted in `go.mod` and cannot be reused, so the first real v1 release must be numbered above `v1.0.1` (for example `v1.1.0`). Untagged commits on `master` derive pseudo-versions from the highest tag (`v1.0.2-0.<date>-<hash>`), while `@latest` resolves to the newest non-retracted `v0.x` release.
 - On `v0.x`, breaking changes require a new minor version; fixes go in a patch version.
@@ -52,7 +52,6 @@ Record in the release pull request:
 | Commit SHA and workflow run URLs | Tests workflow run on the release commit |
 | Pass, fail and skip totals from all shard reports | `release-test-reports-root-{0,1,2}` and `release-test-reports-tests-{0,1}` artifacts |
 | Unit tests (Go 1.26.11 and 1.27.5), lint, build, frontend, CLI E2E, `govulncheck` | Jobs in `.github/workflows/test.yml` |
-| Ecommerce build, unit and full-stack smoke tests | `.github/workflows/ecommerce-sample.yml` (example evidence, not framework evidence) |
 | Admin browser journeys on PostgreSQL 16 | `.github/workflows/admin-e2e.yml` |
 | CodeQL analysis | `.github/workflows/codeql.yml` |
 | Upgrade rehearsal output | Local rehearsal below |

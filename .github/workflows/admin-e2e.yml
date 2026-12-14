@@ -1,10 +1,11 @@
 name: Admin Browser E2E
 
-# Browser acceptance tests for the admin: the built ecommerce example, with
-# the production admin assets, runs against an isolated PostgreSQL database
-# and Playwright drives it through the core operator journeys
-# (tests/e2e/admin). "Admin browser E2E result" is the job to mark required:
-# it always reports, and fails when the journeys ran and failed.
+# Browser acceptance tests for the admin: the self-contained admin E2E fixture
+# server (tests/e2e/admin/fixture), with the production admin assets, runs
+# against an isolated PostgreSQL database and Playwright drives it through the
+# core operator journeys (tests/e2e/admin). "Admin browser E2E result" is the
+# job to mark required: it always reports, and fails when the journeys ran and
+# failed.
 
 on:
   push:
@@ -39,7 +40,6 @@ jobs:
               - '**/go.mod'
               - '**/go.sum'
               - 'admin/ui/**'
-              - 'examples/ecommerce/**'
               - 'tests/e2e/admin/**'
               - '.github/workflows/admin-e2e.yml'
 
@@ -56,18 +56,18 @@ jobs:
         env:
           POSTGRES_USER: gosaz_e2e
           POSTGRES_PASSWORD: gosaz_e2e
-          POSTGRES_DB: postgres
+          POSTGRES_DB: admin_e2e
         ports:
           - 5432:5432
         options: >-
-          --health-cmd="pg_isready -U gosaz_e2e -d postgres"
+          --health-cmd="pg_isready -U gosaz_e2e -d admin_e2e"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=5
 
     env:
-      # The ecommerce example reads GOSAZ_* over config/config.yaml; it
-      # creates the database on start-up and seeds the admin superuser from
+      # The fixture server reads GOSAZ_* from the environment, connects to
+      # PostgreSQL (no SQLite fallback), and seeds the operator superuser from
       # GOSAZ_ADMIN_USERNAME/GOSAZ_ADMIN_PASSWORD.
       GOSAZ_DATABASE_DRIVER: postgres
       GOSAZ_DATABASE_HOST: 127.0.0.1
@@ -96,7 +96,7 @@ jobs:
           go-version: '1.27.5'
           cache-dependency-path: |
             go.sum
-            examples/ecommerce/go.sum
+            tests/go.sum
 
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -114,9 +114,9 @@ jobs:
           npm run build
           test -f ../dist/index.html
 
-      - name: Build ecommerce application
-        working-directory: examples/ecommerce
-        run: go build -o ecommerce .
+      - name: Build admin E2E fixture server
+        working-directory: tests
+        run: go build -o e2e/admin/fixture/admin-e2e-server ./e2e/admin/fixture
 
       - name: Install Playwright and Chromium
         working-directory: tests/e2e/admin
@@ -125,20 +125,15 @@ jobs:
           npx playwright install --with-deps chromium
 
       - name: Start application on PostgreSQL
-        working-directory: examples/ecommerce
+        working-directory: tests/e2e/admin/fixture
         run: |
-          ./ecommerce > server.log 2>&1 &
+          ./admin-e2e-server > server.log 2>&1 &
           echo $! > server.pid
           for i in $(seq 1 60); do
             if curl -fsS "$ADMIN_E2E_BASE_URL/health" > /dev/null; then break; fi
             sleep 1
           done
           curl -fsS "$ADMIN_E2E_BASE_URL/health"
-          # Refuse to test the SQLite fallback: the app must be on PostgreSQL.
-          if grep -q "Falling back to SQLite" server.log; then
-            cat server.log
-            exit 1
-          fi
           PGPASSWORD="$GOSAZ_DATABASE_PASSWORD" psql -w -h 127.0.0.1 -U "$GOSAZ_DATABASE_USER" -d "$GOSAZ_DATABASE_NAME" \
             -c "SELECT count(*) AS categories FROM categories;"
           # The admin shell and its assets are served under the custom prefix.
@@ -152,7 +147,7 @@ jobs:
 
       - name: Show application log
         if: always()
-        working-directory: examples/ecommerce
+        working-directory: tests/e2e/admin/fixture
         run: tail -n 300 server.log || true
 
       - name: Upload Playwright report, traces and screenshots
@@ -163,13 +158,13 @@ jobs:
           path: |
             tests/e2e/admin/playwright-report/
             tests/e2e/admin/test-results/
-            examples/ecommerce/server.log
+            tests/e2e/admin/fixture/server.log
           retention-days: 14
           if-no-files-found: ignore
 
       - name: Stop application
         if: always()
-        working-directory: examples/ecommerce
+        working-directory: tests/e2e/admin/fixture
         run: |
           if [ -f server.pid ]; then kill "$(cat server.pid)" || true; fi
 

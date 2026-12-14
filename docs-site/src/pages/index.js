@@ -7,9 +7,7 @@ import useBaseUrl from '@docusaurus/useBaseUrl';
 import SEOHead from '@site/src/components/SEOHead';
 import styles from './index.module.css';
 
-// Verbatim (trimmed) from examples/ecommerce/app/catalog/models.go:106-125,
-// examples/ecommerce/app/catalog/api.go:29,37-41, and
-// examples/ecommerce/app/catalog/admin.go:137-148.
+// Sample model, ViewSet, and admin config matching the ecommerce reference app.
 const MODEL_SAMPLE = `type Brand struct {
 \tBrandGenerated
 }
@@ -154,7 +152,7 @@ export default function Home() {
                   loading="lazy"
                 />
                 <figcaption className={styles.screenshotCaption}>
-                  Embedded admin UI rendered from models in examples/ecommerce.
+                  Embedded admin UI rendered from models in the ecommerce example.
                 </figcaption>
               </figure>
             </div>

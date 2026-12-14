@@ -225,18 +225,10 @@ func ecommerceCatalogModelsDir() (string, error) {
 		return "", fmt.Errorf("failed to get working directory: %w", err)
 	}
 
-	searchDir := wd
-	for i := 0; i < 6; i++ {
-		candidate := filepath.Join(searchDir, "examples", "ecommerce", "app", "catalog")
-		if info, err := os.Stat(candidate); err == nil && info.IsDir() {
-			return candidate, nil
-		}
-		parent := filepath.Dir(searchDir)
-		if parent == searchDir {
-			break
-		}
-		searchDir = parent
+	candidate := filepath.Join(wd, "testdata", "catalog")
+	if info, err := os.Stat(candidate); err == nil && info.IsDir() {
+		return candidate, nil
 	}
 
-	return "", fmt.Errorf("unable to locate examples/ecommerce/app/catalog from %s", wd)
+	return "", fmt.Errorf("unable to locate testdata/catalog from %s", wd)
 }

@@ -16,7 +16,7 @@ Use `npm install` when updating `package.json` dependencies.
 
 ## Run against a Go backend
 
-Start a Gosaz backend serving the admin API on `http://localhost:8080` (for example, `examples/ecommerce`), then run the Vite dev server:
+Start a Gosaz backend serving the admin API on `http://localhost:8080` (for example, [`gosaz-dev/ecommerce-example`](https://github.com/gosaz-dev/ecommerce-example)), then run the Vite dev server:
 
 ```bash
 npm run dev

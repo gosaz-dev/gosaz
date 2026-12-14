@@ -4,7 +4,7 @@
 set -u
 cd "$(dirname "$0")/../.." || exit 2
 paths=("$@")
-[ ${#paths[@]} -eq 0 ] && paths=(README.md CONTRIBUTING.md SECURITY.md AGENTS.md docs docs-site/docs skills .agents/skills/gosaz examples/ecommerce/README.md tests/README.md)
+[ ${#paths[@]} -eq 0 ] && paths=(README.md CONTRIBUTING.md SECURITY.md AGENTS.md docs docs-site/docs skills .agents/skills/gosaz tests/README.md)
 
 hits=0
 check() { # label, regex (PCRE, case-insensitive)

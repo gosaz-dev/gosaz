@@ -16,7 +16,7 @@ tests/
 ├── cmd_saz/         # CLI command tests
 ├── docsamples/      # Compiles Go samples extracted from docs-site/docs/
 ├── e2e/
-│   ├── admin/       # Playwright browser journeys against examples/ecommerce
+│   ├── admin/       # Playwright browser journeys and self-contained fixture server
 │   └── cli/         # End-to-end saz CLI tests (scaffolding, Postgres app, upgrades)
 ├── infra/           # Shared database, Docker and filesystem test setup
 ├── integration/     # Cross-package integration suites (api, db, migrate, orm, principal, schema, stores)
@@ -58,11 +58,11 @@ RUN_POSTGRES_TESTS=1 \
   go test -C tests ./e2e/cli/...
 ```
 
-Admin browser E2E tests run Playwright against `examples/ecommerce` built with the admin UI bundle (`.github/workflows/admin-e2e.yml` uses PostgreSQL 16):
+Admin browser E2E tests run Playwright against the self-contained fixture server under `tests/e2e/admin/fixture/` built with the admin UI bundle (`.github/workflows/admin-e2e.yml` runs it on PostgreSQL 16):
 
 ```bash
 (cd admin/ui/web && npm ci && npm run build)
-(cd examples/ecommerce && go build -o ecommerce .)
+(cd tests && go build -o e2e/admin/fixture/admin-e2e-server ./e2e/admin/fixture)
 cd tests/e2e/admin
 npm ci
 npx playwright install --with-deps chromium

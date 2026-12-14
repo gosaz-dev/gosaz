@@ -4,7 +4,7 @@ This document maps the repository packages, traces the HTTP request path and the
 
 ## Package map
 
-Gosaz is a single Go module (`github.com/gosaz-dev/gosaz`) at the repository root. `tests/` and `examples/ecommerce/` are separate modules with local `replace` directives.
+Gosaz is a single Go module (`github.com/gosaz-dev/gosaz`) at the repository root. `tests/` is a separate module with a local `replace` directive.
 
 | Package | Responsibility |
 | --- | --- |
