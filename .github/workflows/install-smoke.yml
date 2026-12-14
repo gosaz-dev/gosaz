@@ -126,7 +126,7 @@ jobs:
           set -euo pipefail
           saz new smokeapp --template simple --database postgres --docker=false
           cd smokeapp
-          pinned=$(awk '$1 == "github.com/gosaz-dev/gosaz" { print $2 }' go.mod)
+          pinned=$(go list -m -f '{{.Version}}' github.com/gosaz-dev/gosaz)
           if [ "$pinned" != "$VERSION" ]; then
             echo "::error::saz new pinned github.com/gosaz-dev/gosaz '${pinned}', want ${VERSION}"
             cat go.mod
