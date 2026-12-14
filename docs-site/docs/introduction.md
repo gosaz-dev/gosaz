@@ -53,7 +53,7 @@ What Gosaz adds is Go: code generation instead of runtime discovery, query field
 
 ## Before you start
 
-Gosaz is pre-1.0 (`v0.5.0`), and APIs can change between minor releases. PostgreSQL 15 is the database CI tests on every change; SQLite is partially tested. The [support contract](./status.md) lists what is supported, partially tested or not built yet.
+Gosaz is pre-1.0 (`v0.6.0`), and APIs can change between minor releases. PostgreSQL 15 is the database CI tests on every change; SQLite is partially tested. The [support contract](./status.md) lists what is supported, partially tested or not built yet.
 
 ## Next
 

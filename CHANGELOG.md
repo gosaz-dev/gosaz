@@ -6,30 +6,46 @@ Gosaz is pre-1.0. See the [support contract](https://gosaz-dev.github.io/gosaz/d
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-14
+
 ### Added
 
-- Process-wide ORM default database: `orm.SetDefaultDB` and `orm.DefaultDB`. `server.NewServer` sets it from `server.WithDatabase`, and generated managers and admin sites use it without per-manager `SetDB` calls. `Manager.WithDB` returns a bound copy for tests, replicas, or tenant databases; manager and default bindings are race-safe (#604).
+- Process-wide ORM default database: `orm.SetDefaultDB` and `orm.DefaultDB`. `server.NewServer` sets it from `server.WithDatabase`, and generated managers and admin sites use it without per-manager `SetDB` calls. `Manager.WithDB` returns a bound copy for tests, replicas, or tenant databases; manager and default bindings are race-safe (#604, #608).
+- Typed `api.ViewSetConfig[T]` with compile-time `api.Field[T]` references (`api.Name[T]`, `api.Computed[T]`, `api.Desc[T]`, `api.FieldPaths[T]`), `ListFields`, `DetailFields`, `Searchable`, `Ordering`, `LookupField`, `GetQueryset`, `PerformCreate`, `PerformUpdate`, and `PerformDestroy` hooks, `BaseSerializer` computed fields and field/object validators, `PaginationStyle` (`PaginationAuto`, `PaginationPageNumber`, `PaginationLimitOffset`, with HTTP `400` on unsupported `?cursor=`), permission combinators (`And`, `Or`, `Not`) and `IsOwner`, startup validation in `BaseViewSet.CheckConfiguration` and `Router.Register`/`Router.Action`, and `Settings.{ThrottleRates,DefaultFormat,RequestTimeout}` wiring (#611).
+- OpenAPI 3.0 introspection via `Router.DocsRoutes()` (populating fields, `ReadOnly`/`WriteOnly`/`Format`, security schemes, list query parameters, and `ReadOnly` route filtering), `OpenAPIGenerator.BaseURL` mapped to `servers`, `PATCH` partial input schemas, empty `204 No Content` responses, `OPTIONS` `Metadata` schema, `application/problem+json` `Problem` schema, and reusable `RegisterAPIRoutesOn` and `RegisterAllOn` helpers in generated `api.go` and `routes_gen.go` (#611).
+- Typed `admin.Config[T]` field references bound to the model (`admin.Field[T]`), built-in user admin, swappable user model registry (`identity`), extending the built-in user table in codegen and migrations, and an external admin UI dev server proxy (#617, #630, #639, #671, #673, #677).
+- Structured 5xx error logging with error-site stack traces, zap fields, and request-log improvements (#637, #681).
+- Zero-config `saz generate` with default API generation and `routes_gen.go` (`RegisterAll`), `saz makemigrations` model-change detection by default, commented `config.yaml` generation for `--template advanced`, and CLI shell completion value providers (#635, #665, #668, #680).
 
 ### Changed
 
+- Breaking: `api.ViewSetConfig[T]` is generic over the model type and takes `api.Field[T]` references; `BaseViewSet.CheckConfiguration()` and `Router.Register`/`Router.Action` panic on invalid field lists, duplicate resources, or colliding/nil actions (#611).
+- Breaking: `admin.Config[T]` binds field references to the model type (`admin.Field[T]`), and `admin.Register` validates field names against the model schema at startup (#639, #663, #677).
+- Breaking: `identity` enforces account lockout, login rate limiting, and session timeouts, and removes `MaxAge` and `HistoryCount` from `identity/config` (#610, #682).
+- Breaking: `saz generate` generates REST APIs by default and syncs `routes_gen.go` (`RegisterAll` and `RegisterAllOn`), and `saz auth` is rewritten around the built-in identity user and `--custom` flag (#635, #680).
 - Breaking: explicitly optional `DateField`, `TimeField`, and `DateTimeField` columns generate `*time.Time` fields and typed ORM accessors. Regenerate models and handle `nil` for SQL `NULL`; the REST API emits JSON `null` for these values and treats empty strings as `NULL` (#601).
+- Breaking: `APIKeyAuthentication` no longer reads `api_key` from URL query parameters by default (opt in via `AllowQueryParam: true`), and `SessionAuthentication` enforces CSRF protection via `net/http.CrossOriginProtection` (#611).
+- Breaking: `api/docs` error responses use media type `application/problem+json` and `DELETE` `204` responses omit response content (#611).
+- Breaking: `ViewSetHandler(vs, actions)` enforces the `actions` allowlist and collection vs detail HTTP method pairing (#611).
+
+### Removed
+
+- Breaking: duplicate `api/serializers` (including `api/serializers/fields`), unwired `api/caching`, duplicate filter helpers (`api/filters.go`, `api/filterset.go`, `api/filter_integration.go`), unused `api.Settings` CORS fields, and deprecated `QuerySetInterface` and `ManagerInterface` (#611).
+- Breaking: exported no-op middleware, `Reverse`, and `RedisStore` (#609); the `--as` root CLI flag (#629); placeholder CLI commands and flags (#667); and in-repo `examples/ecommerce` (moved to `gosaz-dev/ecommerce-example`, with self-contained admin E2E fixtures under `tests/e2e/admin/fixture`) (#676, #695).
 
 ### Fixed
 
-- `saz` commands no longer create `logs/app.log` in the current directory; the CLI built a production logger for every command that nothing used (#623).
-- Admin API requests are logged once, by the server's structured request log, instead of also through chi's standard-library logger; the request log no longer attaches the logging middleware's own stack trace to 5xx entries. Panics in admin API routes now reach the server's `ErrorHandler`, so they are logged with the request id and returned as RFC 7807 JSON instead of chi's plain-text 500 (#626).
-- Admin UI: API errors show an `ErrorState` with retry instead of blank or endless loading screens; 4xx responses are no longer retried. A failed plugin page, record, or list keeps the layout and explains what went wrong (#640).
-- Admin UI: signing in after a session expires returns to the requested page, and redirect targets are restricted to admin paths, including after dot-segment normalisation; plugin page links go through the same check (#640).
-- Admin UI: list pages reset to page 1 when filters change, clamp out-of-range pages, ask before deleting a saved view, and expose rows and selects to keyboard and screen-reader users (#640).
-- Admin UI: forms and record views handle Go zero times, empty foreign keys (`0`), JSON fields, and many-to-many fields, and show server-side permission errors (#640).
-- Admin UI: the dashboard, mobile drawer, and command palette stay within the viewport, and Ctrl+K works while a page is still loading (#640).
-- Admin UI: list keyboard navigation moves real focus to the highlighted row, so Enter opens that row, and list shortcuts are ignored while a dialog is open. Saved-view tabs follow the arrow, Home and End tab pattern (#640).
-- Admin UI: logging out no longer redirects back to the previous user's page; Enter in an open searchable select no longer submits the form; the mobile drawer closes when the window widens to the desktop layout (#640).
-- Admin UI: retrying a save after inline items failed doesn't resend the parent changes; a create response without an id shows an error instead of silently dropping inline items; failed many-to-many label lookups are retried; a choice filter set to `0` shows its label (#640).
-- `saz add model` scaffolds the schema import, embeds `<Model>Generated`, and defaults the table name to the snake_case model name plus `s` (#600).
-- Code generation and automatic migrations evaluate package constants, imported constants, and constant expressions in field options. A runtime `Default` stops generation with a source-positioned error, and wide integer defaults compile on 32-bit targets (#602).
-- `saz generate` and `saz makemigrations --auto` report an error when a `ForeignKeyField` or `OneToOneField` has no matching column in `Fields()`, and validate column types against integer and UUID primary keys (#603).
-- Query scans convert database timestamps into string model fields.
+- REST API fixes: pointer-to-primitive serialization (`*string`, `*int64`, `*bool`), `MultiPartParser` temp-file lifetime, `?ordering=` validation (`400` on unknown or hidden fields), multi-value filter query parameters, `AnonRateThrottle`/`UserRateThrottle`/`Retry-After` edge cases, `URLPathVersioning` false positives plus `DefaultVersion` and `AllowedVersions`, `IsOwnerOrReadOnly` pointer and numeric ID comparison, `NewPagination` `pageSize <= 0` guard, `core.Response` header tracking, `ViewSetConfig` `sync.Once` initialization, `APIClient.BaseURL`, and invalid throttle rate rejection (#611, #614).
+- `saz` commands no longer create `logs/app.log` in the current directory (#623).
+- Admin API requests are logged once by the server's structured request log with request IDs and RFC 7807 panic responses (#626).
+- Admin UI fixes: `ErrorState` retries without blank screens or 4xx retries, safe session-expired login redirects, keyboard and screen-reader list/tab navigation, zero-time and empty foreign-key form handling, inline save retry safety, and updated web dependencies (#640, #641, #696).
+- Admin backend and CLI fixes: `Config.SaveModel` on updates (#650), bootstrap password length checks and first-login guidance (#625), `saz new` running `go mod tidy` and creating only used directories (#628, #661), `saz add app --example` coexistence (#666), `saz add model` scaffolding and `admin.go` checks (#600), `server.static_files_url` and `max_idle_conns` config handling (#618), migrations leaving tables outside `--models` scope untouched, constant expression evaluation in codegen/migrations (#602), missing relation column validation (#603, #606), and database timestamp scans into string fields.
+
+### Security
+
+- Fail-closed credential checks in `BasicAuthentication`, `TokenAuthentication`, `APIKeyAuthentication`, and `JWTAuthentication`; `WWW-Authenticate` header on `401`; `SessionAuthentication` CSRF protection; opt-in query-parameter API keys; caller-scoped HMAC-SHA256 `IdempotencyMiddleware` keys with a 1 MiB body limit; pre-compiled PII sanitizer redacting auth tokens and secrets without corrupting validation messages; and `Router.Action`/`OPTIONS` routed through ViewSet auth, permission, throttle, and versioning checks (#611).
+- `identity` account lockout, login rate limiting, and session timeouts (#610, #682).
+- Admin CORS restricted to explicitly configured origins (#662).
 
 ## [0.5.0] - 2026-12-07
 

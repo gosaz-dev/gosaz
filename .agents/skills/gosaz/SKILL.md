@@ -5,7 +5,7 @@ license: MIT
 compatibility: Go 1.26.11+, PostgreSQL 15-16, Node 26.8.1
 metadata:
   author: gosaz-dev
-  version: "0.5.0"
+  version: "0.6.0"
 ---
 
 # Gosaz contributor workflows
