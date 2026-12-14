@@ -193,7 +193,7 @@ func TestServerProblemTypeIsolation(t *testing.T) {
 		srv, err := NewServer(config.NewConfig(), settings, nil, WithDatabase(storestest.OpenMemory(t)))
 		require.NoError(t, err)
 		srv.router.Get("/problem", func(w http.ResponseWriter, r *http.Request) {
-			errors.WriteError(w, r, exceptions.NewAPIException(400, "invalid", "invalid password", nil))
+			errors.WriteError(w, r, exceptions.NewAPIException(400, "invalid", "invalid password=supersecret", nil))
 		})
 		servers = append(servers, srv)
 	}
@@ -203,7 +203,7 @@ func TestServerProblemTypeIsolation(t *testing.T) {
 		var p errors.Problem
 		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &p))
 		assert.Equal(t, bases[i]+"/bad-request-error", p.Type)
-		assert.Equal(t, "invalid [REDACTED]", p.Detail)
+		assert.Equal(t, "invalid password=[REDACTED]", p.Detail)
 	}
 }
 

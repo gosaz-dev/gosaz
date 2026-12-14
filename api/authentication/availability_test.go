@@ -41,16 +41,28 @@ func TestBasicAuthenticationUsesDecodedCredentials(t *testing.T) {
 	}
 }
 
-func TestAPIKeyAuthenticationUsesHeaderAndQueryKey(t *testing.T) {
+func TestAPIKeyAuthenticationUsesHeaderAndOptInQueryKey(t *testing.T) {
 	a := NewAPIKeyAuthentication(func(key string) (interface{}, error) { return key, nil })
-	for _, tc := range []struct{ header, query, want string }{
-		{"header-key", "query-key", "header-key"}, {"", "query-key", "query-key"},
-	} {
-		r := httptest.NewRequest(http.MethodGet, "/?api_key="+tc.query, nil)
-		r.Header.Set("X-API-Key", tc.header)
-		result, err := a.Authenticate(r)
-		if err != nil || result == nil || result.User != tc.want {
-			t.Fatalf("result=%+v err=%v", result, err)
-		}
+
+	// Header takes precedence and works by default.
+	r := httptest.NewRequest(http.MethodGet, "/?api_key=query-key", nil)
+	r.Header.Set("X-API-Key", "header-key")
+	result, err := a.Authenticate(r)
+	if err != nil || result == nil || result.User != "header-key" {
+		t.Fatalf("header auth result=%+v err=%v", result, err)
+	}
+
+	// Query parameter is ignored by default (AllowQueryParam == false).
+	qReq := httptest.NewRequest(http.MethodGet, "/?api_key=query-key", nil)
+	result, err = a.Authenticate(qReq)
+	if err != nil || result != nil {
+		t.Fatalf("expected query param ignored by default, got result=%+v err=%v", result, err)
+	}
+
+	// Query parameter works when explicitly opted in.
+	a.AllowQueryParam = true
+	result, err = a.Authenticate(qReq)
+	if err != nil || result == nil || result.User != "query-key" {
+		t.Fatalf("opt-in query auth result=%+v err=%v", result, err)
 	}
 }

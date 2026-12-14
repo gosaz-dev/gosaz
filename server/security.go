@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/alexedwards/scs/v2"
+	"github.com/gosaz-dev/gosaz/api/core"
 )
 
 // CSRF protects against cross-origin browser writes. Its zero value is ready to use.
@@ -38,7 +39,7 @@ func (c *CSRF) SetDenyHandler(handler http.Handler) {
 func (c *CSRF) Middleware() func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return c.protection.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			ctx := context.WithValue(r.Context(), csrfCheckedKey{}, true)
+			ctx := core.WithCSRFChecked(context.WithValue(r.Context(), csrfCheckedKey{}, true))
 			next.ServeHTTP(w, r.WithContext(ctx))
 		}))
 	}

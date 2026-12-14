@@ -111,27 +111,33 @@ func (r *Router) resourceDescriptors(resource string) []RouteDescriptor {
 	}
 }
 
-func (r *Router) actionDescriptors() []RouteDescriptor {
+func (r *Router) actionDescriptorsFor(act actionRoute) []RouteDescriptor {
 	cleanPrefix := strings.TrimSuffix(r.prefix, "/")
+	cleanResource := strings.Trim(act.resource, "/")
+	cleanActionPath := strings.Trim(act.cfg.URLPath, "/")
+	var fullPath string
+	if act.cfg.Detail {
+		fullPath = cleanPrefix + "/" + cleanResource + "/{id}/" + cleanActionPath
+	} else {
+		fullPath = cleanPrefix + "/" + cleanResource + "/" + cleanActionPath
+	}
+	descriptors := make([]RouteDescriptor, 0, len(act.cfg.Methods))
+	for _, method := range act.cfg.Methods {
+		descriptors = append(descriptors, RouteDescriptor{
+			Method:   method,
+			Path:     fullPath,
+			Resource: act.resource,
+			Action:   act.name,
+			Detail:   act.cfg.Detail,
+		})
+	}
+	return descriptors
+}
+
+func (r *Router) actionDescriptors() []RouteDescriptor {
 	var descriptors []RouteDescriptor
 	for _, act := range r.actions {
-		cleanResource := strings.Trim(act.resource, "/")
-		cleanActionPath := strings.Trim(act.cfg.URLPath, "/")
-		var fullPath string
-		if act.cfg.Detail {
-			fullPath = cleanPrefix + "/" + cleanResource + "/{id}/" + cleanActionPath
-		} else {
-			fullPath = cleanPrefix + "/" + cleanResource + "/" + cleanActionPath
-		}
-		for _, method := range act.cfg.Methods {
-			descriptors = append(descriptors, RouteDescriptor{
-				Method:   method,
-				Path:     fullPath,
-				Resource: act.resource,
-				Action:   act.name,
-				Detail:   act.cfg.Detail,
-			})
-		}
+		descriptors = append(descriptors, r.actionDescriptorsFor(act)...)
 	}
 	return descriptors
 }

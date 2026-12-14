@@ -290,7 +290,25 @@ func structToMap(v reflect.Value, model interface{}, schemaFields map[string]sch
 					}
 				}
 			} else if !value.IsNil() {
-				result[key] = modelToMap(value.Elem().Interface())
+				elem := value.Elem()
+				switch elem.Kind() {
+				case reflect.Struct:
+					result[key] = modelToMap(elem.Interface())
+				case reflect.String:
+					result[key] = elem.String()
+				case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+					result[key] = elem.Int()
+				case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+					result[key] = elem.Uint()
+				case reflect.Float32, reflect.Float64:
+					result[key] = elem.Float()
+				case reflect.Bool:
+					result[key] = elem.Bool()
+				default:
+					result[key] = elem.Interface()
+				}
+			} else if !hasJSONTagOption(tagParts[1:], "omitempty") {
+				result[key] = nil
 			}
 		case reflect.Slice, reflect.Array:
 			if fieldSchema.Type == schema.TypeJSON {
@@ -310,6 +328,15 @@ func structToMap(v reflect.Value, model interface{}, schemaFields map[string]sch
 	}
 
 	return applyResponseVisibility(model, result)
+}
+
+func hasJSONTagOption(options []string, target string) bool {
+	for _, opt := range options {
+		if opt == target {
+			return true
+		}
+	}
+	return false
 }
 
 func nestedModelSlice(value reflect.Value) ([]map[string]interface{}, bool) {

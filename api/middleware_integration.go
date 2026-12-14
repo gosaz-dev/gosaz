@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/gosaz-dev/gosaz/api/authentication"
@@ -46,6 +47,15 @@ func AuthenticationMiddleware(authClasses []authentication.Authentication) core.
 			if len(authClasses) > 0 {
 				result, err := authentication.AuthenticateRequest(r, authClasses)
 				if err != nil {
+					if errors.Is(err, authentication.ErrCSRFCheckFailed) {
+						apierrors.WriteError(w, r, exceptions.NewPermissionDenied(err.Error()))
+						return
+					}
+					if authClasses[0] != nil {
+						if challenge := authClasses[0].AuthenticateHeader(r); challenge != "" {
+							w.Header().Set("WWW-Authenticate", challenge)
+						}
+					}
 					apierrors.WriteError(w, r, exceptions.NewAuthenticationFailed(err.Error()))
 					return
 				}

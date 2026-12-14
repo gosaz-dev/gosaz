@@ -2,6 +2,7 @@ package errors
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -15,6 +16,28 @@ import (
 	"sync"
 	"time"
 )
+
+const defaultIdempotencyMaxBodyBytes int64 = 1 << 20 // 1 MiB
+
+type idempotencyScopeKey struct{}
+
+// WithIdempotencyScope binds an authenticated caller scope to ctx so
+// IdempotencyMiddleware isolates cached responses per caller.
+func WithIdempotencyScope(ctx context.Context, scope string) context.Context {
+	if scope == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, idempotencyScopeKey{}, scope)
+}
+
+// IdempotencyScopeFromContext returns the caller scope bound to ctx, if any.
+func IdempotencyScopeFromContext(ctx context.Context) string {
+	if ctx == nil {
+		return ""
+	}
+	scope, _ := ctx.Value(idempotencyScopeKey{}).(string)
+	return scope
+}
 
 // CachedResponse represents a cached response for idempotency
 type CachedResponse struct {
@@ -207,8 +230,9 @@ func IdempotencyMiddleware(store IdempotencyStore, headerName string, ttl time.D
 
 			var body []byte
 			if r.Body != nil {
+				limited := http.MaxBytesReader(w, r.Body, defaultIdempotencyMaxBodyBytes)
 				var err error
-				body, err = io.ReadAll(r.Body)
+				body, err = io.ReadAll(limited)
 				r.Body.Close()
 				if err != nil {
 					status := http.StatusBadRequest
@@ -225,7 +249,7 @@ func IdempotencyMiddleware(store IdempotencyStore, headerName string, ttl time.D
 				WriteError(w, r, NewProblem(ErrorTypeValidation, CodeValidationError, http.StatusBadRequest, "Invalid JSON body", err.Error()))
 				return
 			}
-			key := hashKey(fmt.Sprintf("%s\x00%s\x00%x\x00%s\x00%s", r.Method, r.URL.RequestURI(), sha256.Sum256(body), hashKey(r.Header.Get("Authorization")), extracted.Key))
+			key := hashKey(fmt.Sprintf("%s\x00%s\x00%x\x00%s\x00%s", r.Method, r.URL.RequestURI(), sha256.Sum256(body), idempotencyCallerScope(r), extracted.Key))
 			flight := &idempotencyFlight{done: make(chan struct{})}
 			if actual, loaded := flights.LoadOrStore(key, flight); loaded {
 				active := actual.(*idempotencyFlight)
@@ -276,4 +300,35 @@ func IdempotencyMiddleware(store IdempotencyStore, headerName string, ttl time.D
 			}
 		})
 	}
+}
+
+func idempotencyCallerScope(r *http.Request) string {
+	if scope := strings.TrimSpace(IdempotencyScopeFromContext(r.Context())); scope != "" {
+		return "scope:" + scope
+	}
+	var parts []string
+	if auth := strings.TrimSpace(r.Header.Get("Authorization")); auth != "" {
+		parts = append(parts, "auth:"+auth)
+	}
+	if apiKey := strings.TrimSpace(r.Header.Get("X-API-Key")); apiKey != "" {
+		parts = append(parts, "apikey:"+apiKey)
+	}
+	if sessionKey := strings.TrimSpace(r.Header.Get("X-Session-Key")); sessionKey != "" {
+		parts = append(parts, "session:"+sessionKey)
+	}
+	if cookies := r.Header.Values("Cookie"); len(cookies) > 0 {
+		var nonEmpty []string
+		for _, c := range cookies {
+			if trimmed := strings.TrimSpace(c); trimmed != "" {
+				nonEmpty = append(nonEmpty, trimmed)
+			}
+		}
+		if len(nonEmpty) > 0 {
+			parts = append(parts, "cookie:"+strings.Join(nonEmpty, "; "))
+		}
+	}
+	if len(parts) == 0 {
+		return "anon"
+	}
+	return strings.Join(parts, "\x00")
 }

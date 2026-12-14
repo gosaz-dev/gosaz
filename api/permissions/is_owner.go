@@ -3,6 +3,7 @@ package permissions
 import (
 	"net/http"
 	"reflect"
+	"strconv"
 )
 
 // IsOwnerOrReadOnly allows read access to all users
@@ -62,8 +63,66 @@ func (p *IsOwnerOrReadOnly) HasObjectPermission(r *http.Request, view ViewSet, o
 		return false
 	}
 
-	// Check if user ID matches owner ID
-	return reflect.DeepEqual(userID, ownerID)
+	// Check if user ID matches owner ID (dereferencing pointer IDs and normalizing numeric types)
+	return idsEqual(userID, ownerID)
+}
+
+func derefID(v interface{}) (interface{}, bool) {
+	if v == nil {
+		return nil, false
+	}
+	rv := reflect.ValueOf(v)
+	for rv.Kind() == reflect.Ptr {
+		if rv.IsNil() {
+			return nil, false
+		}
+		rv = rv.Elem()
+	}
+	if !rv.IsValid() {
+		return nil, false
+	}
+	return rv.Interface(), true
+}
+
+func idsEqual(a, b interface{}) bool {
+	av, okA := derefID(a)
+	bv, okB := derefID(b)
+	if !okA || !okB {
+		return false
+	}
+	if reflect.DeepEqual(av, bv) {
+		return true
+	}
+	ra, rb := reflect.ValueOf(av), reflect.ValueOf(bv)
+	switch {
+	case ra.Kind() == reflect.String && rb.Kind() == reflect.String:
+		return ra.String() == rb.String()
+	case isSignedInt(ra.Kind()) && isSignedInt(rb.Kind()):
+		return ra.Int() == rb.Int()
+	case isUnsignedInt(ra.Kind()) && isUnsignedInt(rb.Kind()):
+		return ra.Uint() == rb.Uint()
+	case isSignedInt(ra.Kind()) && isUnsignedInt(rb.Kind()):
+		return ra.Int() >= 0 && uint64(ra.Int()) == rb.Uint()
+	case isUnsignedInt(ra.Kind()) && isSignedInt(rb.Kind()):
+		return rb.Int() >= 0 && ra.Uint() == uint64(rb.Int())
+	case ra.Kind() == reflect.String && isSignedInt(rb.Kind()):
+		return ra.String() == strconv.FormatInt(rb.Int(), 10)
+	case ra.Kind() == reflect.String && isUnsignedInt(rb.Kind()):
+		return ra.String() == strconv.FormatUint(rb.Uint(), 10)
+	case rb.Kind() == reflect.String && isSignedInt(ra.Kind()):
+		return rb.String() == strconv.FormatInt(ra.Int(), 10)
+	case rb.Kind() == reflect.String && isUnsignedInt(ra.Kind()):
+		return rb.String() == strconv.FormatUint(ra.Uint(), 10)
+	}
+	return false
+}
+
+func isSignedInt(k reflect.Kind) bool {
+	return k >= reflect.Int && k <= reflect.Int64
+}
+
+func isUnsignedInt(k reflect.Kind) bool {
+	return k >= reflect.Uint && k <= reflect.Uint64
 }
 
 // GetMessage returns the error message

@@ -86,20 +86,23 @@ func (denyDocumentedAction) HasObjectPermission(*http.Request, permissions.ViewS
 func (denyDocumentedAction) GetMessage() string { return "denied" }
 func (denyDocumentedAction) GetCode() string    { return "denied" }
 
-func TestCustomActionBypassesViewSetAccessChecks(t *testing.T) {
+func TestCustomActionEnforcesViewSetAccessChecks(t *testing.T) {
 	router := NewRouter("/api")
 	vs := createRouterTestViewSet()
 	vs.Permissions = []permissions.Permission{denyDocumentedAction{}}
 	router.Register("items", vs)
 	router.Action("items", "ping", ActionConfig{}, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) })
+	router.Action("items", "public_ping", ActionConfig{SkipAuth: true}, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) })
 	handler := gosazhttp.NewRouter()
 	router.RegisterRoutes(handler)
 	custom := httptest.NewRecorder()
 	handler.ServeHTTP(custom, httptest.NewRequest(http.MethodGet, "/api/items/ping", nil))
+	publicCustom := httptest.NewRecorder()
+	handler.ServeHTTP(publicCustom, httptest.NewRequest(http.MethodGet, "/api/items/public_ping", nil))
 	standard := httptest.NewRecorder()
 	handler.ServeHTTP(standard, httptest.NewRequest(http.MethodGet, "/api/items/", nil))
-	if custom.Code != http.StatusAccepted || standard.Code != http.StatusForbidden {
-		t.Fatalf("custom=%d standard=%d", custom.Code, standard.Code)
+	if custom.Code != http.StatusForbidden || publicCustom.Code != http.StatusAccepted || standard.Code != http.StatusForbidden {
+		t.Fatalf("custom=%d publicCustom=%d standard=%d", custom.Code, publicCustom.Code, standard.Code)
 	}
 }
 

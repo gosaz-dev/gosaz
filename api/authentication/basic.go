@@ -7,6 +7,9 @@ import (
 	"strings"
 )
 
+// ErrInvalidCredentials is returned when supplied Basic credentials are invalid.
+var ErrInvalidCredentials = errors.New("invalid credentials")
+
 // BasicAuthentication authenticates requests using HTTP Basic Authentication
 // Format: Authorization: Basic <base64(username:password)>
 type BasicAuthentication struct {
@@ -29,16 +32,17 @@ func (a *BasicAuthentication) Authenticate(r *http.Request) (*AuthResult, error)
 		return nil, nil
 	}
 
-	// Parse "Basic <credentials>" format
-	parts := strings.SplitN(authHeader, " ", 2)
-	if len(parts) != 2 || strings.ToLower(parts[0]) != "basic" {
+	// Parse "Basic <credentials>" format. A non-Basic scheme is not applicable
+	// to this authenticator; a malformed Basic header fails authentication.
+	parts := strings.Fields(authHeader)
+	if len(parts) == 0 || !strings.EqualFold(parts[0], "Basic") {
 		return nil, nil
+	}
+	if len(parts) != 2 || parts[1] == "" {
+		return nil, ErrInvalidCredentials
 	}
 
 	credentials := parts[1]
-	if credentials == "" {
-		return nil, nil
-	}
 
 	// Decode base64 credentials
 	decoded, err := base64.StdEncoding.DecodeString(credentials)
@@ -56,7 +60,7 @@ func (a *BasicAuthentication) Authenticate(r *http.Request) (*AuthResult, error)
 	password := creds[1]
 
 	if username == "" || password == "" {
-		return nil, nil
+		return nil, ErrInvalidCredentials
 	}
 
 	// Lookup and validate user
@@ -70,7 +74,7 @@ func (a *BasicAuthentication) Authenticate(r *http.Request) (*AuthResult, error)
 	}
 
 	if user == nil {
-		return nil, nil
+		return nil, ErrInvalidCredentials
 	}
 	if err := validateAccountState(user); err != nil {
 		return nil, err

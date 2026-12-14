@@ -32,20 +32,21 @@ func (a *TokenAuthentication) Authenticate(r *http.Request) (*AuthResult, error)
 		return nil, nil // No auth header, not an error
 	}
 
-	// Parse "Token <token>" format
-	parts := strings.SplitN(authHeader, " ", 2)
-	if len(parts) != 2 || strings.ToLower(parts[0]) != "token" {
+	// Parse "Token <token>" format. A non-Token scheme is not applicable;
+	// a malformed Token header fails authentication instead of falling through.
+	parts := strings.Fields(authHeader)
+	if len(parts) == 0 || !strings.EqualFold(parts[0], "Token") {
 		return nil, nil // Not our format, try next auth class
+	}
+	if len(parts) != 2 || parts[1] == "" {
+		return nil, ErrInvalidToken
 	}
 
 	token := parts[1]
-	if token == "" {
-		return nil, nil
-	}
 
 	// Lookup user by token
 	if a.TokenLookup == nil {
-		return nil, nil // No lookup function configured
+		return nil, ErrInvalidToken
 	}
 
 	user, err := a.TokenLookup(token)

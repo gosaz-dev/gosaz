@@ -161,17 +161,28 @@ func (qs *hiddenPrimaryKeyOrderQuerySet) OrderBy(fields ...interface{}) interfac
 }
 
 func TestBaseViewSet_HiddenPrimaryKeyOnlyControlsInternalDefaultOrdering(t *testing.T) {
-	for _, order := range []string{"", "key", "-key", "private_key", "-private_key"} {
+	// Default (implicit) ordering uses the hidden primary key internally without serializing it.
+	t.Run("default", func(t *testing.T) {
+		qs := &hiddenPrimaryKeyOrderQuerySet{}
+		vs := NewBaseViewSet(func() Serializer { return NewBaseSerializer(nil) }, qs, &hiddenPrimaryKeyOrderModel{})
+		recorder := httptest.NewRecorder()
+		vs.List(recorder, httptest.NewRequest(http.MethodGet, "/items/", nil))
+		require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+		assert.Equal(t, []interface{}{"private_key"}, qs.fields)
+		assert.Contains(t, recorder.Body.String(), "visible item")
+		assert.NotContains(t, recorder.Body.String(), "private_key")
+		assert.NotContains(t, recorder.Body.String(), "987654321")
+	})
+
+	// Explicit ordering on a hidden primary key is rejected with 400 (no hidden-field oracle).
+	for _, order := range []string{"key", "-key", "private_key", "-private_key"} {
 		t.Run(order, func(t *testing.T) {
 			qs := &hiddenPrimaryKeyOrderQuerySet{}
 			vs := NewBaseViewSet(func() Serializer { return NewBaseSerializer(nil) }, qs, &hiddenPrimaryKeyOrderModel{})
 			recorder := httptest.NewRecorder()
 			vs.List(recorder, httptest.NewRequest(http.MethodGet, "/items/?ordering="+order, nil))
-			require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
-			assert.Equal(t, []interface{}{"private_key"}, qs.fields)
-			assert.Contains(t, recorder.Body.String(), "visible item")
-			assert.NotContains(t, recorder.Body.String(), "private_key")
-			assert.NotContains(t, recorder.Body.String(), "987654321")
+			require.Equal(t, http.StatusBadRequest, recorder.Code, recorder.Body.String())
+			assert.Empty(t, qs.fields)
 		})
 	}
 }
@@ -205,9 +216,8 @@ func TestBaseViewSet_HiddenFieldAliasesCannotFilterOrOrder(t *testing.T) {
 			orderingVS := NewBaseViewSet(func() Serializer { return NewBaseSerializer(nil) }, orderingQS, &hiddenQueryModel{})
 			orderingRec := httptest.NewRecorder()
 			orderingVS.List(orderingRec, httptest.NewRequest(http.MethodGet, "/items/?ordering="+alias, nil))
-			require.Equal(t, http.StatusOK, orderingRec.Code, orderingRec.Body.String())
-			assert.NotContains(t, orderingQS.fields, "secret_hash")
-			assert.Equal(t, []interface{}{"item_id"}, orderingQS.fields)
+			require.Equal(t, http.StatusBadRequest, orderingRec.Code, orderingRec.Body.String())
+			assert.Empty(t, orderingQS.fields)
 		})
 	}
 }
@@ -249,8 +259,8 @@ func TestBaseViewSet_HiddenOnlyMetaOrderByFallsBackToPrimaryKey(t *testing.T) {
 	}
 }
 
-func TestBaseViewSet_ExplicitHiddenOrderingFallsBackToPrimaryKey(t *testing.T) {
-	for _, order := range []string{"secret", "-secret", "secret_hash", "-secret_hash", "token", "-token", "Password", "-Password"} {
+func TestBaseViewSet_ExplicitHiddenOrderingRejectedWith400(t *testing.T) {
+	for _, order := range []string{"secret", "-secret", "secret_hash", "-secret_hash", "token", "-token", "Password", "-Password", "nonexistent", "-nonexistent"} {
 		t.Run(order, func(t *testing.T) {
 			qs := &orderingTestQuerySet{}
 			model := &hiddenMetaOrderModel{}
@@ -258,10 +268,9 @@ func TestBaseViewSet_ExplicitHiddenOrderingFallsBackToPrimaryKey(t *testing.T) {
 			rec := httptest.NewRecorder()
 			vs.List(rec, httptest.NewRequest(http.MethodGet, "/items/?ordering="+order, nil))
 
-			require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
-			assert.NotContains(t, qs.fields, "secret_hash")
-			assert.NotContains(t, qs.fields, "-secret_hash")
-			assert.Equal(t, []interface{}{"item_id"}, qs.fields)
+			require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
+			assert.Contains(t, rec.Header().Get("Content-Type"), "application/problem+json")
+			assert.Empty(t, qs.fields)
 		})
 	}
 }
