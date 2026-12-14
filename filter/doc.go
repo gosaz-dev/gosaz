@@ -8,8 +8,7 @@
 // ExpressionConverter translate nodes into ORM expressions. Saved filters can
 // be persisted through FilterStorage and DatabaseFilterStorage.
 //
-// Package orm executes the resulting expressions on orm.QuerySet, package api
-// integrates FilterSet with viewsets via ApplyFilterSetToViewSet, and package
+// Package orm executes the resulting expressions on orm.QuerySet, and package
 // db backs DatabaseFilterStorage.
 //
 // See https://gosaz-dev.github.io/gosaz/docs/filtering for the guide.

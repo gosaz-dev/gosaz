@@ -44,12 +44,6 @@ type Settings struct {
 
 	// Timeouts
 	RequestTimeout time.Duration
-
-	// CORS
-	CORSEnabled bool
-	CORSOrigins []string
-	CORSMethods []string
-	CORSHeaders []string
 }
 
 // DefaultSettings returns default API settings
@@ -63,10 +57,6 @@ func DefaultSettings() *Settings {
 		MaxPageSize:           100,
 		DefaultFormat:         "json",
 		RequestTimeout:        30 * time.Second,
-		CORSEnabled:           false,
-		CORSOrigins:           []string{},
-		CORSMethods:           []string{"GET", "POST", "PUT", "PATCH", "DELETE"},
-		CORSHeaders:           []string{"Content-Type", "Authorization"},
 	}
 }
 

@@ -38,7 +38,7 @@ apiRouter.RegisterRoutes(router)
 - Serializer visibility: `Fields()` filters responses only and does not block request writes. Use `ReadOnlyFields()` (or `vs.ReadOnlyRequestFields`) to ignore request keys, `WriteOnlyFields()` (or `schema.WriteOnly()`) to accept input without returning it, and `schema.OperationOnly()` / `vs.OperationOnlyFields` to reject `PUT`/`PATCH` mutations with `403` (`operation_only_field`).
 - `PUT` vs `PATCH` and unknown keys: `PUT` resets omitted optional fields to defaults/zero values and rejects missing required fields; `PATCH` updates only supplied keys. Hand-written `BaseViewSet` ignores unknown keys unless `vs.RejectUnknownRequestFields = true`.
 - Request-level scoping: `BaseViewSet` has no per-request queryset hook. For fixed scoping, embed `*orm.Manager[T]` and override both `QuerySet()` (for `List`) and `Get(ctx, id)` (for detail and write routes). For user-dependent scoping, embed `*api.BaseViewSet` and override the handlers.
-- Stock list filtering: `BaseViewSet.List` caps filter conditions at `api.MaxFilterConditions` (`20`, returning `400` `filter_too_complex`) and supports 14 lookups. Wrap `filter.FilterSet` with `api.NewFilterSetIntegration(fs)` if you need `FilterSet` lookups.
+- Stock list filtering: `BaseViewSet.List` caps filter conditions at `api.MaxFilterConditions` (`20`, returning `400` `filter_too_complex`) and supports 14 lookups. Use `filter.FilterSet[T]` directly in custom handlers if you need AST-based filtering.
 
 ## Authentication, permissions, and throttling
 

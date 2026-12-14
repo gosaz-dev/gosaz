@@ -1,20 +1,24 @@
 package integration_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	admincore "github.com/gosaz-dev/gosaz/admin/core"
-	"github.com/gosaz-dev/gosaz/api/serializers"
+	"github.com/gosaz-dev/gosaz/api"
 	codegen "github.com/gosaz-dev/gosaz/codegen"
 	"github.com/gosaz-dev/gosaz/db/migrate"
 	migratecore "github.com/gosaz-dev/gosaz/db/migrate/core"
 	"github.com/gosaz-dev/gosaz/db/migrate/state"
 	"github.com/gosaz-dev/gosaz/tests/testdata/models/conformance"
+	"github.com/gosaz-dev/gosaz/validate"
 )
 
 func TestSharedFactsConformance(t *testing.T) {
@@ -99,64 +103,88 @@ func TestSharedFactsConformance(t *testing.T) {
 	assertAdminRelation(t, adminMeta.Relations, "owner_id", "ForeignKey", "Owner", "CASCADE", "")
 	assertAdminRelation(t, adminMeta.Relations, "tags", "ManyToMany", "Tag", "", "catalog_item_tags")
 
-	// REST serializer metadata and validation both derive from FromSchema.
-	serializer := serializers.FromSchema[conformance.CatalogItem](conformance.CatalogItem{})
-	restMeta := serializer.SchemaMetadata()
-	if _, err := json.Marshal(restMeta); err != nil {
-		t.Fatalf("REST schema metadata is not JSON serializable: %v", err)
+	// REST API viewset + schema validation enforce the same defaults, nullability, required, and max_length rules.
+	vs := &api.BaseViewSet{
+		Model:      &conformance.CatalogItem{},
+		Queryset:   &conformanceCatalogStore{},
+		Serializer: func() api.Serializer { return api.NewModelSerializer(conformance.CatalogItem{}) },
 	}
-	assertRESTField(t, restMeta.Fields, "optional_note", false, 40, nil, false)
-	assertRESTField(t, restMeta.Fields, "name", true, 60, nil, false)
-	assertRESTField(t, restMeta.Fields, "state", true, 20, "draft", false)
-	assertRESTField(t, restMeta.Fields, "external_code", true, 32, nil, true)
-	assertRESTRelation(t, restMeta.Relations, "owner_id", "ForeignKey", "Owner", "CASCADE", "")
-	assertRESTRelation(t, restMeta.Relations, "tags", "ManyToMany", "Tag", "", "catalog_item_tags")
-	valid := conformance.CatalogItem{}
-	if err := serializer.Deserialize(map[string]interface{}{
+	postCatalog := func(payload map[string]interface{}) *httptest.ResponseRecorder {
+		raw, err := json.Marshal(payload)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest(http.MethodPost, "/api/catalog-items/", bytes.NewReader(raw))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		vs.Create(rec, req)
+		return rec
+	}
+
+	okRec := postCatalog(map[string]interface{}{
 		"optional_note": nil,
 		"name":          "item",
 		"external_code": "sku-1",
 		"owner_id":      int64(1),
-	}, &valid); err != nil {
-		t.Fatalf("REST serializer rejected optional nullable field/default: %v", err)
+	})
+	if okRec.Code != http.StatusCreated {
+		t.Fatalf("REST Create valid payload = %d (%s), want 201", okRec.Code, okRec.Body.String())
 	}
-	if valid.State != "draft" {
-		t.Errorf("REST serializer default state = %q, want draft", valid.State)
+	var created map[string]interface{}
+	if err := json.Unmarshal(okRec.Body.Bytes(), &created); err != nil {
+		t.Fatalf("REST Create invalid JSON response: %v", err)
 	}
-	tooLong := conformance.CatalogItem{}
-	if err := serializer.Deserialize(map[string]interface{}{"name": strings.Repeat("x", 61), "external_code": "sku-2", "owner_id": int64(1)}, &tooLong); err == nil {
-		t.Error("REST serializer accepted name beyond max length")
+	if created["state"] != "draft" {
+		t.Errorf("REST Create default state = %v, want draft", created["state"])
 	}
-	missingRequired := conformance.CatalogItem{}
-	if err := serializer.Deserialize(map[string]interface{}{"external_code": "sku-3", "owner_id": int64(1)}, &missingRequired); err == nil {
-		t.Error("REST serializer accepted missing required name")
+
+	tooLongRec := postCatalog(map[string]interface{}{
+		"name":          strings.Repeat("x", 61),
+		"external_code": "sku-2",
+		"owner_id":      int64(1),
+	})
+	if tooLongRec.Code != http.StatusBadRequest {
+		t.Errorf("REST Create beyond max_length = %d (%s), want 400", tooLongRec.Code, tooLongRec.Body.String())
+	}
+
+	missingRequiredRec := postCatalog(map[string]interface{}{
+		"external_code": "sku-3",
+		"owner_id":      int64(1),
+	})
+	if missingRequiredRec.Code != http.StatusBadRequest {
+		t.Errorf("REST Create missing required name = %d (%s), want 400", missingRequiredRec.Code, missingRequiredRec.Body.String())
+	}
+
+	// Schema validator enforces the same constraints directly on the struct.
+	schemaValidator := validation.FromSchema[conformance.CatalogItem](conformance.CatalogItem{})
+	if err := schemaValidator.Validate(&conformance.CatalogItem{
+		Name:         "item",
+		State:        "draft",
+		ExternalCode: "sku-1",
+		OwnerID:      1,
+	}); err != nil {
+		t.Fatalf("validate.FromSchema rejected valid CatalogItem: %v", err)
+	}
+	if err := schemaValidator.Validate(&conformance.CatalogItem{
+		Name:         strings.Repeat("x", 61),
+		State:        "draft",
+		ExternalCode: "sku-2",
+		OwnerID:      1,
+	}); err == nil {
+		t.Error("validate.FromSchema accepted name beyond max_length")
 	}
 }
 
-func assertRESTField(t *testing.T, fields []serializers.SchemaFieldMetadata, name string, required bool, maxLength int, defaultValue interface{}, unique bool) {
-	t.Helper()
-	for _, field := range fields {
-		if field.Name == name {
-			if field.Required != required || field.MaxLength != maxLength || field.Default != defaultValue || field.Unique != unique {
-				t.Errorf("REST field %s = required:%v max_length:%d default:%v unique:%v", name, field.Required, field.MaxLength, field.Default, field.Unique)
-			}
-			return
-		}
-	}
-	t.Errorf("REST field %q not found", name)
+type conformanceCatalogStore struct {
+	nextID int64
 }
 
-func assertRESTRelation(t *testing.T, relations []serializers.SchemaRelationMetadata, name, kind, target, onDelete, through string) {
-	t.Helper()
-	for _, relation := range relations {
-		if relation.Name == name {
-			if relation.Type != kind || relation.To != target || relation.OnDelete != onDelete || relation.Through != through {
-				t.Errorf("REST relation %s = %+v", name, relation)
-			}
-			return
-		}
+func (s *conformanceCatalogStore) Create(_ context.Context, model interface{}) error {
+	if item, ok := model.(*conformance.CatalogItem); ok && item.ID == 0 {
+		s.nextID++
+		item.ID = s.nextID
 	}
-	t.Errorf("REST relation %q not found", name)
+	return nil
 }
 
 func parsedModel(t *testing.T, defs []*codegen.ModelDefinition, name string) *codegen.ModelDefinition {

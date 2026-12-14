@@ -113,7 +113,6 @@ ORM notes:
 | Identity: users, passwords, sessions, tokens, permissions | Supported | PostgreSQL; no OAuth/OIDC, social login, or field perms | `identity/...` in `release-evidence-root` (`--require-no-skip`) |
 | API throttling | Partially tested | DB-backed via `NewServer`; custom store supported | `api/throttling`, `stores` tests |
 | Shared stores (database) | Partially tested | PostgreSQL or SQLite; multi-instance tested on PG | `stores` tests, `tests/integration/stores` |
-| Caching (`api/caching`) | Partially tested | In-memory only | `TestMemoryCache_*` |
 | Health, readiness, and liveness endpoints | Supported | `/health/ready` pings DB when wired in `NewServer` | `TestHealthHandlers` |
 | Graceful shutdown | Supported | Drains in-flight requests on `SIGINT`/`SIGTERM` | `TestServeUntilDrainsInFlightRequests` |
 | Idempotency keys (`api/errors`) | Partially tested | `DatabaseStore` (PG/SQLite); `InMemoryStore` for tests | `TestDatabaseStoreFrameworkMigrationsSQLite` |

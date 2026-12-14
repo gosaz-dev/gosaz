@@ -428,8 +428,8 @@ navigation value immediately, at zero backend risk.
 **Phase 2: backend (task 6.2), then frontend upgrade (task 4.2b).**
 The list serializer adds a sibling display key for each relation (`"<field>__display"`),
 carrying the related object's human label. `FieldMetadata`/`RelationMetadata` already
-exist in `admin/core/metadata.go`; the serialization path is
-`api/serializers/typed_serializer.go` → `Serialize`. Note the blast radius:
+exist in `admin/core/metadata.go`; the REST serialization path is
+`api/serializer.go` → `SerializeModel`. Note the blast radius:
 `core.Metadata` has 6 callers across `metadata_builder.go`, `openapi.go`,
 `admin/api/rest/router.go` and `admin/core/admin.go`, with tests in
 `registry_test.go` and `router_test.go`. The change must be **additive**: a new

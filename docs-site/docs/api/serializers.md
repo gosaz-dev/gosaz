@@ -63,7 +63,7 @@ When `serializer.Validate()` returns an error, `BaseViewSet` responds with HTTP 
 }
 ```
 
-Outside a viewset, `api.SerializeModel(model)` and `api.SerializeMany(models)` convert structs to `map[string]interface{}` while enforcing schema `Serialize: false` visibility. The `github.com/gosaz-dev/gosaz/api/serializers` subpackage also provides standalone `TypedSerializer[T]`, `EnhancedSerializer`, and typed fields (`api/serializers/fields`), though `BaseViewSet` uses `api.Serializer`.
+Outside a viewset, `api.SerializeModel(model)` and `api.SerializeMany(models)` convert structs to `map[string]interface{}` while enforcing schema `Serialize: false` visibility. Custom serializers can embed `*api.BaseSerializer` and register `AddComputedField`, `AddValidator`, and `AddFieldValidator` hooks.
 
 ## Field selection and visibility rules
 

@@ -87,7 +87,7 @@ Set `server.trusted_proxies` (`GOSAZ_SERVER_TRUSTED_PROXIES`) to your proxy's IP
 Running multiple replicas against one PostgreSQL database is **Partially tested** per [Support contract](./status.md) (shared stores, API throttling, and idempotency keys are Partially tested). All instances must share the same database and `GOSAZ_SECURITY_*` secrets:
 
 - Shared in PostgreSQL: `gosaz_sessions`, `gosaz_rate_limits` (default API throttles and admin login lockouts), `gosaz_admin_tokens`, `gosaz_admin_saved_views`, `gosaz_admin_log`, `gosaz_saved_filters`, and `idempotency_keys`.
-- Process-local (not shared across replicas): `server.RateLimitByIP`, `server.RateLimitByUser`, and `api/caching` `MemoryCache`.
+- Process-local (not shared across replicas): `server.RateLimitByIP` and `server.RateLimitByUser`.
 
 ## Admin UI and static assets
 

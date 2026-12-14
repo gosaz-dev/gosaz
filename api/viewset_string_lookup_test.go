@@ -12,11 +12,9 @@ import (
 )
 
 func TestAPI_IStartsWithAndIEndsWithFilters(t *testing.T) {
-	t.Run("filterLookupAllowed and CommonFilterFuncs include istartswith and iendswith", func(t *testing.T) {
+	t.Run("filterLookupAllowed includes istartswith and iendswith", func(t *testing.T) {
 		assert.True(t, filterLookupAllowed("istartswith"))
 		assert.True(t, filterLookupAllowed("iendswith"))
-		assert.Equal(t, map[string]interface{}{"istartswith": "AB"}, CommonFilterFuncs.IStartsWith("AB"))
-		assert.Equal(t, map[string]interface{}{"iendswith": "ab"}, CommonFilterFuncs.IEndsWith("ab"))
 	})
 
 	manager, handler := setupAPISQLiteViewSet(t)
