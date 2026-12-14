@@ -1,18 +1,27 @@
 package authentication
 
 import (
+	"errors"
 	"net/http"
 )
 
-// APIKeyAuthentication authenticates requests using API keys
-// Can be in header (X-API-Key) or query parameter (api_key)
+// ErrInvalidAPIKey is returned when a supplied API key is not recognized.
+var ErrInvalidAPIKey = errors.New("invalid API key")
+
+// APIKeyAuthentication authenticates requests using API keys.
+// By default keys are read only from HeaderName ("X-API-Key"); set
+// AllowQueryParam to true to also accept QueryParamName in the URL query string.
 type APIKeyAuthentication struct {
 	// HeaderName is the header name for API key (default: "X-API-Key")
 	HeaderName string
 	// QueryParamName is the query parameter name (default: "api_key")
 	QueryParamName string
-	// KeyLookup is a function that looks up a user by API key
-	// Should return (user, nil) if key is valid, (nil, nil) if not found, (nil, error) if error
+	// AllowQueryParam opts into accepting API keys via URL query parameters.
+	// Disabled by default to avoid leaking secrets in server logs and referers.
+	AllowQueryParam bool
+	// KeyLookup is a function that looks up a user by API key.
+	// Should return (user, nil) if key is valid, (nil, nil) if not found, (nil, error) if error.
+	// An unknown key (nil, nil) is rejected with ErrInvalidAPIKey.
 	KeyLookup func(key string) (interface{}, error)
 }
 
@@ -34,8 +43,8 @@ func (a *APIKeyAuthentication) Authenticate(r *http.Request) (*AuthResult, error
 		apiKey = r.Header.Get(a.HeaderName)
 	}
 
-	// Fall back to query parameter
-	if apiKey == "" && a.QueryParamName != "" {
+	// Fall back to query parameter only when explicitly enabled
+	if apiKey == "" && a.AllowQueryParam && a.QueryParamName != "" && r.URL != nil {
 		apiKey = r.URL.Query().Get(a.QueryParamName)
 	}
 
@@ -45,7 +54,7 @@ func (a *APIKeyAuthentication) Authenticate(r *http.Request) (*AuthResult, error
 
 	// Lookup user by API key
 	if a.KeyLookup == nil {
-		return nil, nil
+		return nil, ErrInvalidAPIKey
 	}
 
 	user, err := a.KeyLookup(apiKey)
@@ -54,7 +63,7 @@ func (a *APIKeyAuthentication) Authenticate(r *http.Request) (*AuthResult, error
 	}
 
 	if user == nil {
-		return nil, nil
+		return nil, ErrInvalidAPIKey
 	}
 	if err := validateAccountState(user); err != nil {
 		return nil, err

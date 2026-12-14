@@ -8,8 +8,9 @@ import (
 // Response wraps http.ResponseWriter with API-specific functionality
 type Response struct {
 	http.ResponseWriter
-	statusCode int
-	headers    map[string]string
+	statusCode  int
+	wroteHeader bool
+	headers     map[string]string
 }
 
 // NewResponse creates a new API response
@@ -42,7 +43,7 @@ func (r *Response) JSON(data interface{}) error {
 	}
 
 	// Write status
-	r.ResponseWriter.WriteHeader(r.statusCode)
+	r.WriteHeader(r.statusCode)
 
 	// Encode JSON
 	return json.NewEncoder(r.ResponseWriter).Encode(data)
@@ -60,8 +61,21 @@ func (r *Response) Error(code int, message string, details interface{}) error {
 
 // WriteHeader writes the status code
 func (r *Response) WriteHeader(code int) {
-	if r.statusCode == 0 {
-		r.statusCode = code
+	if r.wroteHeader {
+		return
 	}
-	r.ResponseWriter.WriteHeader(r.statusCode)
+	if code == 0 {
+		code = http.StatusOK
+	}
+	r.statusCode = code
+	r.wroteHeader = true
+	r.ResponseWriter.WriteHeader(code)
+}
+
+// Write writes the body, emitting the status header first if not already written.
+func (r *Response) Write(b []byte) (int, error) {
+	if !r.wroteHeader {
+		r.WriteHeader(r.statusCode)
+	}
+	return r.ResponseWriter.Write(b)
 }

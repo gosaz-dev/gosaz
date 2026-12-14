@@ -2,6 +2,8 @@ package errors
 
 import (
 	"bytes"
+	"context"
+	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -15,6 +17,28 @@ import (
 	"sync"
 	"time"
 )
+
+const defaultIdempotencyMaxBodyBytes int64 = 1 << 20 // 1 MiB
+
+type idempotencyScopeKey struct{}
+
+// WithIdempotencyScope binds an authenticated caller scope to ctx so
+// IdempotencyMiddleware isolates cached responses per caller.
+func WithIdempotencyScope(ctx context.Context, scope string) context.Context {
+	if scope == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, idempotencyScopeKey{}, scope)
+}
+
+// IdempotencyScopeFromContext returns the caller scope bound to ctx, if any.
+func IdempotencyScopeFromContext(ctx context.Context) string {
+	if ctx == nil {
+		return ""
+	}
+	scope, _ := ctx.Value(idempotencyScopeKey{}).(string)
+	return scope
+}
 
 // CachedResponse represents a cached response for idempotency
 type CachedResponse struct {
@@ -61,10 +85,13 @@ func ExtractIdempotencyKey(headerName, key string) *IdempotencyKey {
 	}
 }
 
-// hashKey hashes an idempotency key
+var idempotencyHashDomain = []byte("gosaz:idempotency:v1")
+
+// hashKey hashes an idempotency key with a fixed domain separator.
 func hashKey(key string) string {
-	hash := sha256.Sum256([]byte(key))
-	return hex.EncodeToString(hash[:])
+	mac := hmac.New(sha256.New, idempotencyHashDomain)
+	_, _ = mac.Write([]byte(key))
+	return hex.EncodeToString(mac.Sum(nil))
 }
 
 // ValidateNestingDepth checks the depth of nested JSON objects and arrays
@@ -207,8 +234,9 @@ func IdempotencyMiddleware(store IdempotencyStore, headerName string, ttl time.D
 
 			var body []byte
 			if r.Body != nil {
+				limited := http.MaxBytesReader(w, r.Body, defaultIdempotencyMaxBodyBytes)
 				var err error
-				body, err = io.ReadAll(r.Body)
+				body, err = io.ReadAll(limited)
 				r.Body.Close()
 				if err != nil {
 					status := http.StatusBadRequest
@@ -225,7 +253,7 @@ func IdempotencyMiddleware(store IdempotencyStore, headerName string, ttl time.D
 				WriteError(w, r, NewProblem(ErrorTypeValidation, CodeValidationError, http.StatusBadRequest, "Invalid JSON body", err.Error()))
 				return
 			}
-			key := hashKey(fmt.Sprintf("%s\x00%s\x00%x\x00%s\x00%s", r.Method, r.URL.RequestURI(), sha256.Sum256(body), hashKey(r.Header.Get("Authorization")), extracted.Key))
+			key := hashKey(fmt.Sprintf("%s\x00%s\x00%x\x00%s\x00%s", r.Method, r.URL.RequestURI(), sha256.Sum256(body), idempotencyCallerScope(r), extracted.Key))
 			flight := &idempotencyFlight{done: make(chan struct{})}
 			if actual, loaded := flights.LoadOrStore(key, flight); loaded {
 				active := actual.(*idempotencyFlight)
@@ -276,4 +304,31 @@ func IdempotencyMiddleware(store IdempotencyStore, headerName string, ttl time.D
 			}
 		})
 	}
+}
+
+func idempotencyCallerScope(r *http.Request) string {
+	if scope := strings.TrimSpace(IdempotencyScopeFromContext(r.Context())); scope != "" {
+		return "scope:" + scope
+	}
+	var parts []string
+	for _, headerName := range []string{"Authorization", "X-API-Key", "X-Session-Key"} {
+		if val := strings.TrimSpace(r.Header.Get(headerName)); val != "" {
+			parts = append(parts, headerName+":"+val)
+		}
+	}
+	if cookies := r.Header.Values("Cookie"); len(cookies) > 0 {
+		var nonEmpty []string
+		for _, c := range cookies {
+			if trimmed := strings.TrimSpace(c); trimmed != "" {
+				nonEmpty = append(nonEmpty, trimmed)
+			}
+		}
+		if len(nonEmpty) > 0 {
+			parts = append(parts, "cookie:"+strings.Join(nonEmpty, "; "))
+		}
+	}
+	if len(parts) == 0 {
+		return "anon"
+	}
+	return strings.Join(parts, "\x00")
 }

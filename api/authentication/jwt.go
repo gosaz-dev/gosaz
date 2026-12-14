@@ -200,7 +200,7 @@ func (a *JWTAuthentication) Authenticate(r *http.Request) (*AuthResult, error) {
 	}
 
 	if user == nil {
-		return nil, nil
+		return nil, ErrInvalidToken
 	}
 	if err := validateAccountState(user); err != nil {
 		return nil, err

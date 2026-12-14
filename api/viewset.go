@@ -179,11 +179,16 @@ func NewBaseViewSet(serializer func() Serializer, queryset, model interface{}) *
 
 // objectStore returns the store behind the Queryset. When the Queryset is not
 // a manager it answers 500 "Manager not found" and reports false.
-func (vs *BaseViewSet) objectStore(w http.ResponseWriter) (objectStore, bool) {
+func (vs *BaseViewSet) objectStore(w http.ResponseWriter, r *http.Request) (objectStore, bool) {
 	store, ok := objectStoreFor(vs.Queryset, vs.ReadOnly)
 	if !ok {
-		// nolint:errcheck // HTTP response errors can't be handled meaningfully
-		_ = gosazhttp.SendError(w, http.StatusInternalServerError, "Manager not found")
+		vs.handleException(w, r, apierrors.NewProblem(
+			apierrors.ErrorTypeInternal,
+			apierrors.CodeInternalError,
+			http.StatusInternalServerError,
+			"Internal Server Error",
+			"Manager not found",
+		))
 	}
 	return store, ok
 }
@@ -193,8 +198,13 @@ func (vs *BaseViewSet) objectStore(w http.ResponseWriter) (objectStore, bool) {
 func (vs *BaseViewSet) handleStoreError(w http.ResponseWriter, r *http.Request, err error, classify func(error) error) {
 	var missing *storeMethodError
 	if errors.As(err, &missing) {
-		// nolint:errcheck // HTTP response errors can't be handled meaningfully
-		_ = gosazhttp.SendError(w, http.StatusInternalServerError, missing.msg)
+		vs.handleException(w, r, apierrors.NewProblem(
+			apierrors.ErrorTypeInternal,
+			apierrors.CodeInternalError,
+			http.StatusInternalServerError,
+			"Internal Server Error",
+			missing.msg,
+		))
 		return
 	}
 	vs.handleException(w, r, classify(err))
@@ -268,9 +278,16 @@ func (vs *BaseViewSet) permissionDenied(r *http.Request, message string) error {
 	return exceptions.NewPermissionDenied(message)
 }
 
+func (vs *BaseViewSet) baseViewSet() *BaseViewSet {
+	return vs
+}
+
 func (vs *BaseViewSet) authenticateRequest(r *http.Request) error {
 	result, err := authentication.AuthenticateRequest(r, vs.authenticators())
 	if err != nil {
+		if errors.Is(err, authentication.ErrCSRFCheckFailed) {
+			return exceptions.NewPermissionDenied(err.Error())
+		}
 		return exceptions.NewAuthenticationFailed(err.Error())
 	}
 	if result == nil {
@@ -316,15 +333,15 @@ func (vs *BaseViewSet) checkPermissions(r *http.Request) error {
 		perms = GetDefaultPermissions()
 	}
 	reqView := vs.viewForRequest(r)
-	if permissions.CheckPermissions(r, reqView, perms) {
-		return nil
-	}
 	for _, permission := range perms {
+		if permission == nil {
+			continue
+		}
 		if !permission.HasPermission(r, reqView) {
 			return vs.permissionDenied(r, permission.GetMessage())
 		}
 	}
-	return vs.permissionDenied(r, "Permission denied")
+	return nil
 }
 
 func (vs *BaseViewSet) checkObjectPermissions(r *http.Request, object interface{}) error {
@@ -333,15 +350,15 @@ func (vs *BaseViewSet) checkObjectPermissions(r *http.Request, object interface{
 		perms = GetDefaultPermissions()
 	}
 	reqView := vs.viewForRequest(r)
-	if permissions.CheckObjectPermissions(r, reqView, object, perms) {
-		return nil
-	}
 	for _, permission := range perms {
+		if permission == nil {
+			continue
+		}
 		if !permission.HasObjectPermission(r, reqView, object) {
 			return vs.permissionDenied(r, permission.GetMessage())
 		}
 	}
-	return vs.permissionDenied(r, "Permission denied")
+	return nil
 }
 
 func (vs *BaseViewSet) checkThrottles(r *http.Request) error {
@@ -537,8 +554,13 @@ func (vs *BaseViewSet) List(w http.ResponseWriter, r *http.Request) {
 	// Offset/Limit run in the store instead of loading all rows.
 	qs, ok := listSource(vs.Queryset)
 	if !ok {
-		// nolint:errcheck // HTTP response errors can't be handled meaningfully
-		_ = gosazhttp.SendError(w, http.StatusInternalServerError, "Queryset not set")
+		vs.handleException(w, r, apierrors.NewProblem(
+			apierrors.ErrorTypeInternal,
+			apierrors.CodeInternalError,
+			http.StatusInternalServerError,
+			"Internal Server Error",
+			"Queryset not set",
+		))
 		return
 	}
 
@@ -558,7 +580,13 @@ func (vs *BaseViewSet) List(w http.ResponseWriter, r *http.Request) {
 	// Apply explicit ordering, model Meta ordering, or a stable primary-key fallback.
 	qs, err = applyOrdering(qs, r, vs.Model, defaultOrdering(vs.Model)...)
 	if err != nil {
-		vs.listConfigurationError(w, r, err)
+		if _, ok := err.(*exceptions.ValidationError); ok {
+			vs.handleException(w, r, err)
+		} else if _, ok := err.(*exceptions.APIException); ok {
+			vs.handleException(w, r, err)
+		} else {
+			vs.listConfigurationError(w, r, err)
+		}
 		return
 	}
 	// Object permissions can differ by row. Scan the filtered, ordered queryset
@@ -639,53 +667,90 @@ func (r contentTypeReader) ContentType() string {
 	return r.contentType
 }
 
-func (vs *BaseViewSet) decodeRequestBody(w http.ResponseWriter, r *http.Request, data *map[string]interface{}) bool {
+func (vs *BaseViewSet) decodeRequestBody(w http.ResponseWriter, r *http.Request, data *map[string]interface{}) (func(), bool) {
 	parser := NewContentNegotiator(nil, vs.effectiveParsers()).SelectParser(r)
 	if parser == nil {
 		vs.handleException(w, r, exceptions.NewUnsupportedMediaType("Unsupported media type"))
-		return false
+		return nil, false
 	}
 	if r.ContentLength > MaxRequestBodySize {
-		_ = gosazhttp.SendError(w, http.StatusRequestEntityTooLarge, "Request entity too large")
-		return false
+		vs.handleException(w, r, apierrors.NewProblem(
+			apierrors.ErrorTypeBadRequest,
+			apierrors.CodeValidationError,
+			http.StatusRequestEntityTooLarge,
+			"Request Entity Too Large",
+			"Request entity too large",
+		))
+		return nil, false
 	}
 	if r.Body == nil {
-		_ = gosazhttp.SendError(w, http.StatusBadRequest, "Empty request body")
-		return false
+		vs.handleException(w, r, exceptions.NewParseError("Empty request body"))
+		return nil, false
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, MaxRequestBodySize)
 	if _, ok := parser.(*parsers.JSONParser); ok {
 		if err := gosazhttp.GetJSONUseNumber(r, data); err != nil {
 			var maxBytesErr *http.MaxBytesError
 			if errors.As(err, &maxBytesErr) {
-				_ = gosazhttp.SendError(w, http.StatusRequestEntityTooLarge, "Request entity too large")
-				return false
+				vs.handleException(w, r, apierrors.NewProblem(
+					apierrors.ErrorTypeBadRequest,
+					apierrors.CodeValidationError,
+					http.StatusRequestEntityTooLarge,
+					"Request Entity Too Large",
+					"Request entity too large",
+				))
+				return nil, false
 			}
-			// nolint:errcheck // HTTP response errors can't be handled meaningfully
-			_ = gosazhttp.SendError(w, http.StatusBadRequest, "Invalid JSON")
-			return false
+			vs.handleException(w, r, exceptions.NewParseError("Invalid JSON"))
+			return nil, false
 		}
-		return true
+		return nil, true
 	}
 	contentType, _ := resolveRequestContentType(r)
 	reader := contentTypeReader{
 		Reader:      r.Body,
 		contentType: contentType,
 	}
-	if err := parser.Parse(reader, data); err != nil {
+	var cleanup func()
+	if mp, ok := parser.(*parsers.MultiPartParser); ok {
+		form, err := mp.ParseForm(reader)
+		if err != nil {
+			var maxBytesErr *http.MaxBytesError
+			if errors.As(err, &maxBytesErr) {
+				vs.handleException(w, r, apierrors.NewProblem(
+					apierrors.ErrorTypeBadRequest,
+					apierrors.CodeValidationError,
+					http.StatusRequestEntityTooLarge,
+					"Request Entity Too Large",
+					"Request entity too large",
+				))
+				return nil, false
+			}
+			vs.handleException(w, r, exceptions.NewParseError(err.Error()))
+			return nil, false
+		}
+		cleanup = func() { _ = form.RemoveAll() }
+		mp.PopulateValues(form, data)
+	} else if err := parser.Parse(reader, data); err != nil {
 		var maxBytesErr *http.MaxBytesError
 		if errors.As(err, &maxBytesErr) {
-			_ = gosazhttp.SendError(w, http.StatusRequestEntityTooLarge, "Request entity too large")
-			return false
+			vs.handleException(w, r, apierrors.NewProblem(
+				apierrors.ErrorTypeBadRequest,
+				apierrors.CodeValidationError,
+				http.StatusRequestEntityTooLarge,
+				"Request Entity Too Large",
+				"Request entity too large",
+			))
+			return nil, false
 		}
 		vs.handleException(w, r, exceptions.NewParseError(err.Error()))
-		return false
+		return nil, false
 	}
 	if *data == nil {
 		*data = make(map[string]interface{})
 	}
 	coerceFormBoolFields(vs.Model, *data)
-	return true
+	return cleanup, true
 }
 
 func coerceFormBoolFields(model interface{}, data map[string]interface{}) {
@@ -768,12 +833,15 @@ func (vs *BaseViewSet) Create(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
 	var data map[string]interface{}
-	if !vs.decodeRequestBody(w, r, &data) {
+	cleanup, decoded := vs.decodeRequestBody(w, r, &data)
+	if cleanup != nil {
+		defer cleanup()
+	}
+	if !decoded {
 		return
 	}
 	if data == nil {
-		// nolint:errcheck // HTTP response errors can't be handled meaningfully
-		_ = gosazhttp.SendError(w, http.StatusBadRequest, "Invalid JSON")
+		vs.handleException(w, r, exceptions.NewParseError("Invalid JSON"))
 		return
 	}
 
@@ -786,10 +854,7 @@ func (vs *BaseViewSet) Create(w http.ResponseWriter, r *http.Request) {
 	serializer.SetData(data)
 
 	if err := serializer.Validate(); err != nil {
-		// nolint:errcheck // HTTP response errors can't be handled meaningfully
-		_ = gosazhttp.SendJSON(w, http.StatusBadRequest, map[string]interface{}{
-			"errors": serializer.Errors(),
-		})
+		vs.handleException(w, r, exceptions.NewValidationError(serializer.Errors()))
 		return
 	}
 
@@ -822,7 +887,7 @@ func (vs *BaseViewSet) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Get manager and call Create
-	store, ok := vs.objectStore(w)
+	store, ok := vs.objectStore(w, r)
 	if !ok {
 		return
 	}
@@ -861,20 +926,30 @@ func (vs *BaseViewSet) Retrieve(w http.ResponseWriter, r *http.Request) {
 	// Get ID from URL
 	idStr := gosazhttp.GetParam(r, "id")
 	if idStr == "" {
-		// nolint:errcheck // HTTP response errors can't be handled meaningfully
-		_ = gosazhttp.SendError(w, http.StatusBadRequest, "ID is required")
+		vs.handleException(w, r, apierrors.NewProblem(
+			apierrors.ErrorTypeBadRequest,
+			apierrors.CodeValidationError,
+			http.StatusBadRequest,
+			"Bad Request",
+			"ID is required",
+		))
 		return
 	}
 
 	id, err := strconv.ParseInt(idStr, 10, 64)
 	if err != nil {
-		// nolint:errcheck // HTTP response errors can't be handled meaningfully
-		_ = gosazhttp.SendError(w, http.StatusBadRequest, "Invalid ID")
+		vs.handleException(w, r, apierrors.NewProblem(
+			apierrors.ErrorTypeBadRequest,
+			apierrors.CodeValidationError,
+			http.StatusBadRequest,
+			"Bad Request",
+			"Invalid ID",
+		))
 		return
 	}
 
 	// Get manager and call Get
-	store, ok := vs.objectStore(w)
+	store, ok := vs.objectStore(w, r)
 	if !ok {
 		return
 	}
@@ -900,22 +975,111 @@ func (vs *BaseViewSet) Update(w http.ResponseWriter, r *http.Request) {
 
 func (vs *BaseViewSet) getOperationOnlyFields() []string {
 	var fields []string
-	if len(vs.OperationOnlyFields) > 0 {
-		fields = append(fields, vs.OperationOnlyFields...)
-	}
-	if vs.Model != nil {
-		fields = append(fields, schema.OperationOnlyFieldNames(vs.Model)...)
-	} else {
+	model := vs.Model
+	if model == nil {
 		manager := vs.getManager()
 		if manager.IsValid() {
 			modelType := manager.Type()
 			for modelType.Kind() == reflect.Ptr {
 				modelType = modelType.Elem()
 			}
-			fields = append(fields, schema.OperationOnlyFieldNames(reflect.New(modelType).Interface())...)
+			model = reflect.New(modelType).Interface()
 		}
 	}
+	if len(vs.OperationOnlyFields) > 0 {
+		fields = append(fields, expandFieldAliases(model, vs.OperationOnlyFields)...)
+	}
+	if model != nil {
+		fields = append(fields, expandFieldAliases(model, schema.OperationOnlyFieldNames(model))...)
+	}
 	return dedupeFieldStrings(fields)
+}
+
+func expandFieldAliases(model interface{}, names []string) []string {
+	if len(names) == 0 {
+		return nil
+	}
+	expanded := make([]string, 0, len(names))
+	expanded = append(expanded, names...)
+	if model == nil {
+		return expanded
+	}
+	if s, ok := model.(schema.Schema); ok {
+		for _, field := range schema.FieldsOf(s) {
+			aliases := resolvedFieldNames(model, field)
+			matched := false
+			for _, name := range names {
+				for _, alias := range aliases {
+					if strings.EqualFold(name, alias) {
+						matched = true
+						break
+					}
+				}
+				if matched {
+					break
+				}
+			}
+			if matched {
+				expanded = append(expanded, aliases...)
+			}
+		}
+	}
+	rt := reflect.TypeOf(model)
+	for rt != nil && rt.Kind() == reflect.Ptr {
+		rt = rt.Elem()
+	}
+	if rt != nil && rt.Kind() == reflect.Struct {
+		var walk func(t reflect.Type, depth int)
+		walk = func(t reflect.Type, depth int) {
+			if depth > 8 {
+				return
+			}
+			for i := 0; i < t.NumField(); i++ {
+				f := t.Field(i)
+				if f.Anonymous {
+					et := f.Type
+					for et.Kind() == reflect.Ptr {
+						et = et.Elem()
+					}
+					if et.Kind() == reflect.Struct {
+						walk(et, depth+1)
+					}
+					continue
+				}
+				if !f.IsExported() {
+					continue
+				}
+				aliases := []string{f.Name}
+				if tag := f.Tag.Get("json"); tag != "" && tag != "-" {
+					if jn, _, _ := strings.Cut(tag, ","); jn != "" && jn != "-" {
+						aliases = append(aliases, jn)
+					}
+				}
+				if tag := f.Tag.Get("db"); tag != "" && tag != "-" {
+					if dn, _, _ := strings.Cut(tag, ","); dn != "" && dn != "-" {
+						aliases = append(aliases, dn)
+					}
+				}
+				matched := false
+				for _, name := range names {
+					for _, alias := range aliases {
+						if strings.EqualFold(name, alias) {
+							matched = true
+							break
+						}
+					}
+					if matched {
+						break
+					}
+				}
+				if matched {
+					expanded = append(expanded, aliases...)
+				}
+			}
+		}
+		walk(rt, 0)
+	}
+	return expanded
 }
 
 func dedupeFieldStrings(items []string) []string {
@@ -932,6 +1096,21 @@ func dedupeFieldStrings(items []string) []string {
 		}
 	}
 	return result
+}
+
+func (vs *BaseViewSet) checkOperationOnlyFields(w http.ResponseWriter, r *http.Request, data map[string]interface{}) bool {
+	if opErr := core.CheckOperationOnlyFields(data, vs.getOperationOnlyFields()); opErr != nil {
+		problem := apierrors.NewProblem(
+			apierrors.ErrorTypeAuthorization,
+			opErr.Code(),
+			http.StatusForbidden,
+			"Forbidden",
+			opErr.Error(),
+		).WithMeta("field", opErr.Field)
+		vs.handleException(w, r, problem)
+		return false
+	}
+	return true
 }
 
 func (vs *BaseViewSet) update(w http.ResponseWriter, r *http.Request, action string) {
@@ -951,29 +1130,55 @@ func (vs *BaseViewSet) update(w http.ResponseWriter, r *http.Request, action str
 
 	idStr := gosazhttp.GetParam(r, "id")
 	if idStr == "" {
-		// nolint:errcheck // HTTP response errors can't be handled meaningfully
-		_ = gosazhttp.SendError(w, http.StatusBadRequest, "ID is required")
+		vs.handleException(w, r, apierrors.NewProblem(
+			apierrors.ErrorTypeBadRequest,
+			apierrors.CodeValidationError,
+			http.StatusBadRequest,
+			"Bad Request",
+			"ID is required",
+		))
 		return
 	}
 
 	id, err := strconv.ParseInt(idStr, 10, 64)
 	if err != nil {
-		// nolint:errcheck // HTTP response errors can't be handled meaningfully
-		_ = gosazhttp.SendError(w, http.StatusBadRequest, "Invalid ID")
+		vs.handleException(w, r, apierrors.NewProblem(
+			apierrors.ErrorTypeBadRequest,
+			apierrors.CodeValidationError,
+			http.StatusBadRequest,
+			"Bad Request",
+			"Invalid ID",
+		))
+		return
+	}
+
+	store, ok := vs.objectStore(w, r)
+	if !ok {
+		return
+	}
+	instance, err := store.Get(ctx, id)
+	if err != nil {
+		vs.handleStoreError(w, r, err, lookupException)
+		return
+	}
+	if !vs.allowObject(w, r, instance) {
 		return
 	}
 
 	var data map[string]interface{}
-	if !vs.decodeRequestBody(w, r, &data) {
+	cleanup, decoded := vs.decodeRequestBody(w, r, &data)
+	if cleanup != nil {
+		defer cleanup()
+	}
+	if !decoded {
 		return
 	}
 	if data == nil {
-		// nolint:errcheck // HTTP response errors can't be handled meaningfully
-		_ = gosazhttp.SendError(w, http.StatusBadRequest, "Invalid JSON")
+		vs.handleException(w, r, exceptions.NewParseError("Invalid JSON"))
 		return
 	}
 
-	if !core.EnforceOperationOnlyFields(w, r, data, vs.getOperationOnlyFields()) {
+	if !vs.checkOperationOnlyFields(w, r, data) {
 		return
 	}
 
@@ -985,23 +1190,7 @@ func (vs *BaseViewSet) update(w http.ResponseWriter, r *http.Request, action str
 	serializer.SetData(data)
 
 	if err := serializer.Validate(); err != nil {
-		// nolint:errcheck // HTTP response errors can't be handled meaningfully
-		_ = gosazhttp.SendJSON(w, http.StatusBadRequest, map[string]interface{}{
-			"errors": serializer.Errors(),
-		})
-		return
-	}
-
-	store, ok := vs.objectStore(w)
-	if !ok {
-		return
-	}
-	instance, err := store.Get(ctx, id)
-	if err != nil {
-		vs.handleStoreError(w, r, err, lookupException)
-		return
-	}
-	if !vs.allowObject(w, r, instance) {
+		vs.handleException(w, r, exceptions.NewValidationError(serializer.Errors()))
 		return
 	}
 
@@ -1024,6 +1213,7 @@ func (vs *BaseViewSet) update(w http.ResponseWriter, r *http.Request, action str
 	}
 	ignoredKeys = append(ignoredKeys, serializerReadOnly(serializer)...)
 	ignoredKeys = append(ignoredKeys, vs.ReadOnlyRequestFields...)
+	ignoredKeys = append(ignoredKeys, vs.getOperationOnlyFields()...)
 
 	// PUT replaces the record, so it must carry every required writable
 	// field; omitted optional fields are reset below. PATCH remains partial.
@@ -1104,19 +1294,29 @@ func (vs *BaseViewSet) Destroy(w http.ResponseWriter, r *http.Request) {
 
 	idStr := gosazhttp.GetParam(r, "id")
 	if idStr == "" {
-		// nolint:errcheck // HTTP response errors can't be handled meaningfully
-		_ = gosazhttp.SendError(w, http.StatusBadRequest, "ID is required")
+		vs.handleException(w, r, apierrors.NewProblem(
+			apierrors.ErrorTypeBadRequest,
+			apierrors.CodeValidationError,
+			http.StatusBadRequest,
+			"Bad Request",
+			"ID is required",
+		))
 		return
 	}
 
 	id, err := strconv.ParseInt(idStr, 10, 64)
 	if err != nil {
-		// nolint:errcheck // HTTP response errors can't be handled meaningfully
-		_ = gosazhttp.SendError(w, http.StatusBadRequest, "Invalid ID")
+		vs.handleException(w, r, apierrors.NewProblem(
+			apierrors.ErrorTypeBadRequest,
+			apierrors.CodeValidationError,
+			http.StatusBadRequest,
+			"Bad Request",
+			"Invalid ID",
+		))
 		return
 	}
 
-	store, ok := vs.objectStore(w)
+	store, ok := vs.objectStore(w, r)
 	if !ok {
 		return
 	}
@@ -1168,8 +1368,9 @@ func ViewSetHandler(vs ViewSet, actions []string) http.HandlerFunc {
 		case http.MethodDelete:
 			vs.Destroy(w, r)
 		default:
-			// nolint:errcheck // HTTP response errors can't be handled meaningfully
-			_ = gosazhttp.SendError(w, http.StatusMethodNotAllowed, "Method not allowed")
+			allowed := []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete}
+			w.Header().Set("Allow", strings.Join(allowed, ", "))
+			apierrors.WriteError(w, r, exceptions.NewMethodNotAllowed(allowed))
 		}
 	}
 }
@@ -1185,6 +1386,9 @@ type ActionConfig struct {
 	Methods []string // e.g. http.MethodPost; defaults to GET
 	Detail  bool     // true: /{resource}/{id}/{path}; false: /{resource}/{path}
 	URLPath string   // defaults to the action name
+	// SkipAuth opts out of running the resource ViewSet's authentication,
+	// permission, throttle, and versioning checks before the action handler.
+	SkipAuth bool
 }
 
 type actionRoute struct {
@@ -1300,8 +1504,13 @@ func (r *Router) registerResourceRoutes(router *gosazhttp.Router, resource strin
 		case "destroy":
 			handler = withResource(resource, vs.Destroy)
 		case "metadata":
-			handler = func(w http.ResponseWriter, r *http.Request) {
+			optionsHandler := func(w http.ResponseWriter, r *http.Request) {
 				docs.OptionsHandler(w, r, vs, nil)
+			}
+			if baseVS := extractBaseViewSet(vs); baseVS != nil {
+				handler = baseVS.wrapAction(resource, "metadata", optionsHandler)
+			} else {
+				handler = withResource(resource, optionsHandler)
 			}
 		default:
 			continue
@@ -1310,13 +1519,56 @@ func (r *Router) registerResourceRoutes(router *gosazhttp.Router, resource strin
 	}
 }
 
-func (r *Router) registerActions(router *gosazhttp.Router) {
-	for _, desc := range r.actionDescriptors() {
-		for _, act := range r.actions {
-			if act.resource == desc.Resource && act.name == desc.Action {
-				router.Method(desc.Method, desc.Path, act.handler)
-				break
+func extractBaseViewSet(vs ViewSet) *BaseViewSet {
+	switch v := vs.(type) {
+	case *BaseViewSet:
+		return v
+	case *ConfigurableViewSet:
+		if v != nil {
+			return v.BaseViewSet
+		}
+	case *ViewSetConfig:
+		if v != nil {
+			if cvs, ok := v.getViewSet().(*ConfigurableViewSet); ok && cvs != nil {
+				return cvs.BaseViewSet
 			}
+		}
+	}
+	if provider, ok := vs.(interface{ BaseViewSet() *BaseViewSet }); ok {
+		return provider.BaseViewSet()
+	}
+	if provider, ok := vs.(interface{ baseViewSet() *BaseViewSet }); ok {
+		return provider.baseViewSet()
+	}
+	return nil
+}
+
+func (vs *BaseViewSet) wrapAction(resource, action string, next http.HandlerFunc) http.HandlerFunc {
+	return withResource(resource, func(w http.ResponseWriter, r *http.Request) {
+		var ok bool
+		if r, ok = vs.resolveVersion(w, r); !ok {
+			return
+		}
+		r = withAction(r, action)
+		if !vs.checkRequest(w, r, action) {
+			return
+		}
+		next(w, r)
+	})
+}
+
+func (r *Router) registerActions(router *gosazhttp.Router) {
+	for _, act := range r.actions {
+		handler := act.handler
+		if !act.cfg.SkipAuth {
+			if vs, ok := r.routes[act.resource]; ok {
+				if baseVS := extractBaseViewSet(vs); baseVS != nil {
+					handler = baseVS.wrapAction(act.resource, act.name, handler)
+				}
+			}
+		}
+		for _, desc := range r.actionDescriptorsFor(act) {
+			router.Method(desc.Method, desc.Path, handler)
 		}
 	}
 }
@@ -1373,8 +1625,15 @@ func applyFilters(qs querySource, r *http.Request, vs *BaseViewSet, model interf
 		expression string
 		value      string
 	}
+	queryKeys := make([]string, 0, len(query))
+	for key := range query {
+		queryKeys = append(queryKeys, key)
+	}
+	sort.Strings(queryKeys)
+
 	var filters []filterParam
-	for key, values := range query {
+	for _, key := range queryKeys {
+		values := query[key]
 		if len(values) == 0 || vs.listControlParameter(key) {
 			continue
 		}
@@ -1386,10 +1645,13 @@ func applyFilters(qs querySource, r *http.Request, vs *BaseViewSet, model interf
 		if !filterLookupAllowed(lookup) {
 			return qs, filterParameterError(key, "unsupported lookup")
 		}
-		filters = append(filters, filterParam{
-			expression: strings.Join([]string{resolvedName, lookup}, "__"),
-			value:      values[0],
-		})
+		exprKey := strings.Join([]string{resolvedName, lookup}, "__")
+		for _, val := range values {
+			filters = append(filters, filterParam{
+				expression: exprKey,
+				value:      val,
+			})
+		}
 	}
 
 	for _, filter := range filters {
@@ -1491,14 +1753,17 @@ func parseFilterValue(raw string) interface{} {
 
 // applyOrdering applies request ordering or the supplied model defaults.
 func applyOrdering(qs querySource, r *http.Request, model interface{}, defaults ...string) (querySource, error) {
-	ordering := r.URL.Query().Get("ordering")
-	if ordering == "" {
+	explicitOrdering := r.URL.Query().Get("ordering")
+	explicit := explicitOrdering != ""
+	ordering := explicitOrdering
+	if !explicit {
 		ordering = strings.Join(defaults, ",")
 		if ordering == "" {
 			return qs, nil
 		}
 	}
 
+	_, hasSchema := model.(schema.Schema)
 	rawFields := strings.Split(ordering, ",")
 	args := make([]string, 0, len(rawFields)+1)
 	hasPK := false
@@ -1506,6 +1771,11 @@ func applyOrdering(qs querySource, r *http.Request, model interface{}, defaults 
 	for _, field := range rawFields {
 		parsed, ok := orm.ParseOrderField(field)
 		if !ok {
+			if explicit && strings.TrimSpace(field) != "" {
+				return qs, exceptions.NewValidationError(map[string][]string{
+					"ordering": {fmt.Sprintf("invalid ordering field %q", strings.TrimSpace(field))},
+				})
+			}
 			continue
 		}
 		descending := !parsed.Ascending
@@ -1515,13 +1785,30 @@ func applyOrdering(qs querySource, r *http.Request, model interface{}, defaults 
 				hasPK = true
 			}
 			if !schemaField.Serialize {
+				if explicit {
+					return qs, exceptions.NewValidationError(map[string][]string{
+						"ordering": {fmt.Sprintf("field %q is not orderable", fieldName)},
+					})
+				}
 				continue
 			}
 			field = resolvedName
 			if descending {
 				field = "-" + field
 			}
+		} else if hasSchema {
+			if explicit {
+				return qs, exceptions.NewValidationError(map[string][]string{
+					"ordering": {fmt.Sprintf("field %q is not orderable", fieldName)},
+				})
+			}
+			continue
 		} else {
+			if explicit && (!isSafeOrderIdentifier(fieldName) || isHiddenStructField(model, fieldName)) {
+				return qs, exceptions.NewValidationError(map[string][]string{
+					"ordering": {fmt.Sprintf("field %q is not orderable", fieldName)},
+				})
+			}
 			if fieldName == pkName || fieldName == "id" {
 				hasPK = true
 			}
@@ -1536,11 +1823,49 @@ func applyOrdering(qs querySource, r *http.Request, model interface{}, defaults 
 		// Internal pagination order may use a hidden key, but never the
 		// direction requested for a hidden field. This does not serialize it.
 		args = append(args, pkName)
-	} else if r.URL.Query().Get("ordering") != "" && !hasPK && pkName != "" {
+	} else if explicit && !hasPK && pkName != "" {
 		// Deterministic ordering: when the requested ordering does not include the primary key, append the primary key as a tiebreak.
 		args = append(args, pkName)
 	}
 	return qs.OrderBy(args...)
+}
+
+func isSafeOrderIdentifier(name string) bool {
+	if name == "" {
+		return false
+	}
+	for i := 0; i < len(name); i++ {
+		c := name[i]
+		isAlpha := (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_'
+		isDigit := c >= '0' && c <= '9'
+		if i == 0 && !isAlpha {
+			return false
+		}
+		if !isAlpha && !isDigit {
+			return false
+		}
+	}
+	return true
+}
+
+func isHiddenStructField(model interface{}, name string) bool {
+	if model == nil || name == "" {
+		return false
+	}
+	rt := reflect.TypeOf(model)
+	for rt != nil && rt.Kind() == reflect.Ptr {
+		rt = rt.Elem()
+	}
+	if rt == nil || rt.Kind() != reflect.Struct {
+		return false
+	}
+	for i := 0; i < rt.NumField(); i++ {
+		f := rt.Field(i)
+		if f.Tag.Get("json") == "-" && (strings.EqualFold(f.Name, name) || strings.EqualFold(f.Tag.Get("db"), name)) {
+			return true
+		}
+	}
+	return false
 }
 
 func defaultOrdering(model interface{}) []string {

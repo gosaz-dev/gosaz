@@ -2,6 +2,7 @@ package errors
 
 import (
 	"fmt"
+	"math"
 	"net/http"
 
 	"github.com/gosaz-dev/gosaz/api/exceptions"
@@ -159,7 +160,11 @@ func (m *ErrorMapper) mapThrottled(err *exceptions.Throttled, instance string) *
 
 	// Add retry-after to meta if available
 	if err.RetryAfter > 0 {
-		problem.WithMeta("retry_after_seconds", int(err.RetryAfter.Seconds()))
+		seconds := int(math.Ceil(err.RetryAfter.Seconds()))
+		if seconds < 1 {
+			seconds = 1
+		}
+		problem.WithMeta("retry_after_seconds", seconds)
 	}
 
 	return problem

@@ -2,6 +2,8 @@ package core
 
 import (
 	"context"
+
+	apierrors "github.com/gosaz-dev/gosaz/api/errors"
 	"github.com/gosaz-dev/gosaz/identity/models"
 	"github.com/gosaz-dev/gosaz/identity/principal"
 )
@@ -18,26 +20,43 @@ const (
 	ViewSetKey contextKey = "api_viewset"
 	// ActionKey is the context key for the current action
 	ActionKey contextKey = "api_action"
+	// CSRFCheckedKey marks a request as having passed CSRF verification.
+	CSRFCheckedKey contextKey = "api_csrf_checked"
 )
 
 // WithUser adds a user to the context
 func WithUser(ctx context.Context, user interface{}) context.Context {
 	ctx = context.WithValue(ctx, UserKey, user)
+	switch p := user.(type) {
+	case principal.Principal:
+		return WithPrincipal(ctx, p)
+	case *principal.Principal:
+		if p != nil {
+			return WithPrincipal(ctx, *p)
+		}
+	}
 	if modelUser, ok := user.(*models.User); ok {
 		if p, err := principal.FromUser(modelUser); err == nil {
-			return principal.WithPrincipal(ctx, p)
+			return WithPrincipal(ctx, p)
 		}
 		return principal.WithPrincipal(ctx, principal.Anonymous())
 	}
 	if p, ok := principal.FromBackend(user); ok {
-		return principal.WithPrincipal(ctx, p)
+		return WithPrincipal(ctx, p)
+	}
+	if existing, ok := principal.PrincipalFromContext(ctx); ok && existing.Kind != principal.KindAnonymous {
+		return WithPrincipal(ctx, existing)
 	}
 	return principal.WithPrincipal(ctx, principal.Anonymous())
 }
 
 // WithPrincipal adds a principal to the request context.
 func WithPrincipal(ctx context.Context, p principal.Principal) context.Context {
-	return principal.WithPrincipal(ctx, p)
+	ctx = principal.WithPrincipal(ctx, p)
+	if p.Kind != principal.KindAnonymous && p.ID != "" {
+		ctx = apierrors.WithIdempotencyScope(ctx, string(p.Kind)+":"+p.ID)
+	}
+	return ctx
 }
 
 // PrincipalFromContext retrieves the request principal.
@@ -88,4 +107,18 @@ func ActionFromContext(ctx context.Context) (string, bool) {
 		return s, true
 	}
 	return "", false
+}
+
+// WithCSRFChecked marks ctx as having passed CSRF verification.
+func WithCSRFChecked(ctx context.Context) context.Context {
+	return context.WithValue(ctx, CSRFCheckedKey, true)
+}
+
+// CSRFChecked reports whether ctx was marked as having passed CSRF verification.
+func CSRFChecked(ctx context.Context) bool {
+	if ctx == nil {
+		return false
+	}
+	checked, _ := ctx.Value(CSRFCheckedKey).(bool)
+	return checked
 }

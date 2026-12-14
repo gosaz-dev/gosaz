@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/gosaz-dev/gosaz/api/authentication"
+	"github.com/gosaz-dev/gosaz/identity/principal"
 )
 
 // UserRateThrottle throttles authenticated user requests.
@@ -54,18 +55,32 @@ func (t *UserRateThrottle) AllowRequest(r *http.Request, view interface{}) (bool
 	if store == nil {
 		return true, 0, nil
 	}
-	key := "throttle_user_" + t.GetScope(r, view)
+	scope := t.Scope
+	if scope == "" {
+		scope = "user"
+	}
+	key := "throttle_" + scope + "_" + t.GetScope(r, view)
 	allowed, retryAfter := allow(store, r, key)
 	return allowed, retryAfter, nil
 }
 
-// GetScope returns the authenticated user's ID.
+// GetScope returns the authenticated user's ID, falling back to client IP
+// when the request is unauthenticated or the user has no extractable ID.
 func (t *UserRateThrottle) GetScope(r *http.Request, view interface{}) string {
+	if r == nil {
+		return ""
+	}
+	if actor, ok := principal.PrincipalFromContext(r.Context()); ok && actor.Kind != principal.KindAnonymous && actor.ID != "" {
+		return actor.ID
+	}
 	user, ok := authentication.GetUserFromRequest(r)
 	if !ok {
 		return getClientIP(r)
 	}
-	return formatID(getUserID(user))
+	if id := formatID(getUserID(user)); id != "" {
+		return id
+	}
+	return getClientIP(r)
 }
 
 func getUserID(user interface{}) interface{} {

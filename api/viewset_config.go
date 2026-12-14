@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"sync"
 
 	"github.com/gosaz-dev/gosaz/api/authentication"
 	"github.com/gosaz-dev/gosaz/api/parsers"
@@ -36,7 +37,8 @@ type ViewSetConfig struct {
 	OperationOnlyFields        []string
 
 	// Internal viewset created lazily
-	viewSet *ConfigurableViewSet
+	viewSetOnce sync.Once
+	viewSet     *ConfigurableViewSet
 }
 
 // ConfigurableViewSet is a viewset created from configuration
@@ -79,9 +81,9 @@ func NewConfigurableViewSet(config *ViewSetConfig) *ConfigurableViewSet {
 
 // getViewSet returns the underlying viewset, creating it if necessary
 func (c *ViewSetConfig) getViewSet() ViewSet {
-	if c.viewSet == nil {
+	c.viewSetOnce.Do(func() {
 		c.viewSet = NewConfigurableViewSet(c)
-	}
+	})
 	return c.viewSet
 }
 

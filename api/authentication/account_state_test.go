@@ -44,7 +44,8 @@ func TestAuthenticatorsRejectUnavailableIdentityUsers(t *testing.T) {
 			}
 
 			apiKey := NewAPIKeyAuthentication(func(string) (interface{}, error) { return user, nil })
-			apiKeyReq := httptest.NewRequest("GET", "/?api_key=key", nil)
+			apiKeyReq := httptest.NewRequest("GET", "/", nil)
+			apiKeyReq.Header.Set("X-API-Key", "key")
 			if _, err := apiKey.Authenticate(apiKeyReq); err == nil {
 				t.Fatal("API key authentication accepted unavailable user")
 			}

@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/gosaz-dev/gosaz/api/authentication"
+	"github.com/gosaz-dev/gosaz/identity/principal"
 	"github.com/gosaz-dev/gosaz/netutil"
 )
 
@@ -43,8 +45,23 @@ func (t *AnonRateThrottle) WithStore(store Store) *AnonRateThrottle {
 	return t
 }
 
+func isAuthenticatedRequest(r *http.Request) bool {
+	if r == nil {
+		return false
+	}
+	if actor, ok := principal.PrincipalFromContext(r.Context()); ok && actor.Kind != principal.KindAnonymous && actor.ID != "" {
+		return true
+	}
+	_, ok := authentication.GetUserFromRequest(r)
+	return ok
+}
+
 // AllowRequest checks whether the anonymous request should be allowed.
+// Authenticated requests are skipped.
 func (t *AnonRateThrottle) AllowRequest(r *http.Request, view interface{}) (bool, time.Duration, error) {
+	if isAuthenticatedRequest(r) {
+		return true, 0, nil
+	}
 	store := t.store
 	if store == nil && t.defaults != nil {
 		store = t.defaults.get()
@@ -52,7 +69,11 @@ func (t *AnonRateThrottle) AllowRequest(r *http.Request, view interface{}) (bool
 	if store == nil {
 		return true, 0, nil
 	}
-	key := "throttle_anon_" + t.GetScope(r, view)
+	scope := t.Scope
+	if scope == "" {
+		scope = "anon"
+	}
+	key := "throttle_" + scope + "_" + t.GetScope(r, view)
 	allowed, retryAfter := allow(store, r, key)
 	return allowed, retryAfter, nil
 }

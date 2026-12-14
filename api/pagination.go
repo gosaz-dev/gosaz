@@ -75,7 +75,19 @@ func GetPaginationParams(r *http.Request, defaultPageSize int) (page, pageSize, 
 
 // NewPagination creates a new Pagination instance
 func NewPagination(page, pageSize, totalCount int) *Pagination {
-	totalPages := (totalCount + pageSize - 1) / pageSize // Ceiling division
+	if page < 1 {
+		page = 1
+	}
+	if pageSize <= 0 {
+		pageSize = 1
+	}
+	if totalCount < 0 {
+		totalCount = 0
+	}
+	totalPages := 0
+	if totalCount > 0 {
+		totalPages = (totalCount + pageSize - 1) / pageSize // Ceiling division
+	}
 
 	var nextPage, prevPage *int
 	hasNext := page < totalPages

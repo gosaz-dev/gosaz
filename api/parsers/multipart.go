@@ -31,21 +31,41 @@ func NewMultiPartParser() *MultiPartParser {
 	}
 }
 
-// Parse parses multipart data from a reader
-func (p *MultiPartParser) Parse(r io.Reader, v interface{}) error {
+// ParseForm parses multipart data from a reader and returns the underlying
+// *multipart.Form. Callers are responsible for calling form.RemoveAll() once
+// they have finished reading any uploaded files.
+func (p *MultiPartParser) ParseForm(r io.Reader) (*multipart.Form, error) {
 	boundary, bodyReader, err := p.resolveBoundary(r)
+	if err != nil {
+		return nil, err
+	}
+
+	maxMemory := p.MaxMemory
+	if maxMemory <= 0 {
+		maxMemory = 32 << 20
+	}
+
+	reader := multipart.NewReader(bodyReader, boundary)
+	form, err := reader.ReadForm(maxMemory)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse multipart form: %w", err)
+	}
+	return form, nil
+}
+
+// Parse parses multipart data from a reader. When file headers are populated
+// into v, spilled temporary files are kept on disk so callers can open them;
+// use ParseForm when deterministic temporary-file cleanup is required.
+func (p *MultiPartParser) Parse(r io.Reader, v interface{}) error {
+	form, err := p.ParseForm(r)
 	if err != nil {
 		return err
 	}
 
-	reader := multipart.NewReader(bodyReader, boundary)
-	form, err := reader.ReadForm(p.MaxMemory)
-	if err != nil {
-		return fmt.Errorf("failed to parse multipart form: %w", err)
+	populatedFiles := p.populateValues(form, v)
+	if !populatedFiles {
+		_ = form.RemoveAll()
 	}
-	defer form.RemoveAll()
-
-	p.populateValues(form, v)
 	return nil
 }
 
@@ -94,10 +114,16 @@ func (p *MultiPartParser) extractBoundaryFromStream(r io.Reader) (string, io.Rea
 	return boundary, fullReader, nil
 }
 
-func (p *MultiPartParser) populateValues(form *multipart.Form, v interface{}) {
+// PopulateValues populates v (when v is *map[string]interface{}) with form values
+// and uploaded *multipart.FileHeader entries, returning true if any files were attached.
+func (p *MultiPartParser) PopulateValues(form *multipart.Form, v interface{}) bool {
+	return p.populateValues(form, v)
+}
+
+func (p *MultiPartParser) populateValues(form *multipart.Form, v interface{}) bool {
 	m, ok := v.(*map[string]interface{})
 	if !ok {
-		return
+		return false
 	}
 
 	res := make(map[string]interface{})
@@ -108,7 +134,12 @@ func (p *MultiPartParser) populateValues(form *multipart.Form, v interface{}) {
 			res[k] = vals
 		}
 	}
+	hasFiles := false
 	for k, files := range form.File {
+		if len(files) == 0 {
+			continue
+		}
+		hasFiles = true
 		if len(files) == 1 {
 			res[k] = files[0]
 		} else {
@@ -116,6 +147,7 @@ func (p *MultiPartParser) populateValues(form *multipart.Form, v interface{}) {
 		}
 	}
 	*m = res
+	return hasFiles
 }
 
 // MediaType returns the multipart media type
