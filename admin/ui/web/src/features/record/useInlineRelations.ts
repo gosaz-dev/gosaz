@@ -54,10 +54,19 @@ export function resolveInlineRelationType(
   return "one_to_many";
 }
 
+function getInlineRowId(row?: any): any {
+  const raw = row?.id ?? row?.ID ?? row?.Id ?? row?.pk;
+  if (raw === undefined || raw === null || raw === "") {
+    return undefined;
+  }
+  return raw;
+}
+
 let nextInlineKeySeq = 1;
 function createRowKey(row?: any): string {
-  if (row?.id !== undefined && row?.id !== null && row?.id !== "") {
-    return `id-${String(row.id)}`;
+  const rowId = getInlineRowId(row);
+  if (rowId !== undefined) {
+    return `id-${String(rowId)}`;
   }
   const key = `row-${nextInlineKeySeq}`;
   nextInlineKeySeq += 1;
@@ -402,11 +411,31 @@ export function useInlineRelations({
     for (let detailIndex = 0; detailIndex < inlineRelationDetails.length; detailIndex++) {
       const detail = inlineRelationDetails[detailIndex];
       const relationKey = detail.relation.name;
-      const relatedModel = detail.relatedModel;
-      const relatedField = detail.relatedField;
-      if (!relatedModel || !relatedField) continue;
-
       const inlineMeta = inlineMetadataQueries[detailIndex]?.data;
+      const relatedModel = inlineMeta?.name || detail.relatedModel;
+      const relatedField = detail.relatedField;
+      const currentItems = nextInlineData[relationKey] ?? [];
+      const currentKeys = nextRowKeys[relationKey] ?? [];
+      const originalItems = nextOriginalMap[relationKey] ?? [];
+      if (!relatedModel || !relatedField) {
+        const hasPending =
+          currentItems.length !== originalItems.length ||
+          currentItems.some((row, idx) => {
+            const orig = originalItems[idx];
+            return !orig || JSON.stringify(orig) !== JSON.stringify(row);
+          });
+        if (hasPending) {
+          recordError(relationKey, "relation-config", {
+            fieldErrors: {},
+            formErrors: [
+              `Cannot save inline "${relationKey}": missing related model or foreign-key field metadata.`,
+            ],
+            message: `Cannot save inline "${relationKey}": missing related model or foreign-key field metadata.`,
+          });
+        }
+        continue;
+      }
+
       const metaFields = inlineMeta?.fields ?? [];
       const readOnlySet = new Set<string>(
         metaFields
@@ -419,32 +448,31 @@ export function useInlineRelations({
         detail.relation,
         detail.inlineConfig
       );
-      const currentItems = nextInlineData[relationKey] ?? [];
-      const currentKeys = nextRowKeys[relationKey] ?? [];
-      const originalItems = nextOriginalMap[relationKey] ?? [];
       const originalById = new Map<any, any>(
         originalItems
-          .filter((item) => item?.id !== undefined && item?.id !== null)
-          .map((item) => [item.id, item])
+          .filter((item) => getInlineRowId(item) !== undefined)
+          .map((item) => [getInlineRowId(item), item])
       );
       const currentIds = new Set(
         currentItems
-          .map((item) => item?.id)
-          .filter((id) => id !== undefined && id !== null)
+          .map((item) => getInlineRowId(item))
+          .filter((id) => id !== undefined)
       );
 
       // 1. Delete removed rows
       for (const orig of originalItems) {
-        if (orig?.id !== undefined && orig?.id !== null && !currentIds.has(orig.id)) {
+        const origId = getInlineRowId(orig);
+        if (origId !== undefined && !currentIds.has(origId)) {
           touchedModels.add(relatedModel);
+          if (detail.relatedModel) touchedModels.add(detail.relatedModel);
           try {
-            await adminAPI.deleteObject(relatedModel, orig.id);
+            await adminAPI.deleteObject(relatedModel, origId);
             nextOriginalMap[relationKey] = (
               nextOriginalMap[relationKey] ?? []
-            ).filter((row) => row?.id !== orig.id);
+            ).filter((row) => getInlineRowId(row) !== origId);
           } catch (err) {
             const info = parseApiError(err, "Failed to delete inline item.");
-            recordError(relationKey, `delete-${String(orig.id)}`, {
+            recordError(relationKey, `delete-${String(origId)}`, {
               fieldErrors: info.fieldErrors,
               formErrors: info.formErrors.length ? info.formErrors : [info.message],
               message: info.message,
@@ -480,8 +508,8 @@ export function useInlineRelations({
           continue;
         }
 
-        const itemId = item.id;
-        if (itemId !== undefined && itemId !== null && itemId !== "") {
+        const itemId = getInlineRowId(item);
+        if (itemId !== undefined) {
           const origRow = originalById.get(itemId);
           const diff = origRow
             ? changedFields(origRow, item, metaFields)
@@ -496,6 +524,7 @@ export function useInlineRelations({
 
           const payload = { ...diff, [relatedField]: parentId };
           touchedModels.add(relatedModel);
+          if (detail.relatedModel) touchedModels.add(detail.relatedModel);
           try {
             const updated = await adminAPI.updateObject(
               relatedModel,
@@ -508,7 +537,7 @@ export function useInlineRelations({
                 : { ...item, ...payload };
             nextInlineData[relationKey][idx] = merged;
             const origList = [...(nextOriginalMap[relationKey] ?? [])];
-            const origIdx = origList.findIndex((r) => r?.id === itemId);
+            const origIdx = origList.findIndex((r) => getInlineRowId(r) === itemId);
             if (origIdx >= 0) {
               origList[origIdx] = { ...merged };
             } else {

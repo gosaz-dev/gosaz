@@ -218,7 +218,7 @@ function SidebarContent({
       {/* Scrollable navigation */}
       <nav
         aria-label="Primary"
-        className="flex-1 overflow-y-auto px-2 pb-3 pt-1"
+        className="flex-1 overflow-y-auto px-2 pb-6 pt-1"
       >
         <LayoutGroup id={layoutGroupId}>
           {/* Core workbench links */}
@@ -612,7 +612,7 @@ function SidebarContent({
       </nav>
 
       {/* Footer */}
-      <div className="flex shrink-0 items-center gap-2.5 border-t border-border p-2.5">
+      <div className="relative flex shrink-0 items-center gap-2.5 border-t border-border bg-surface-nav p-2.5 before:pointer-events-none before:absolute before:inset-x-0 before:-top-5 before:h-5 before:bg-gradient-to-t before:from-surface-nav before:to-transparent">
         <div
           aria-hidden
           className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary-soft text-meta font-semibold text-primary-ink"

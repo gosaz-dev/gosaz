@@ -59,8 +59,19 @@ export function ListToolbarBar({
       if (target.closest('[data-testid="filter-button"], [role="listbox"]')) return;
       setIsFilterOpen(false);
     };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) {
+        if (document.querySelector('[role="listbox"]')) return;
+        e.preventDefault();
+        setIsFilterOpen(false);
+      }
+    };
     document.addEventListener("mousedown", onPointerDown);
-    return () => document.removeEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
   }, [isFilterOpen, setIsFilterOpen]);
 
   return (

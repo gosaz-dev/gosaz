@@ -206,7 +206,7 @@ export function ListCell({
         <CheckCircle className="h-3 w-3" aria-hidden /> Yes
       </StatusBadge>
     ) : (
-      <StatusBadge tone="danger">
+      <StatusBadge tone="neutral">
         <XCircle className="h-3 w-3" aria-hidden /> No
       </StatusBadge>
     );
@@ -214,6 +214,22 @@ export function ListCell({
     content = (
       <StatusBadge tone={choiceTone(val)} dot>
         {matchedChoice.label}
+      </StatusBadge>
+    );
+  } else if (
+    typeof val === "string" &&
+    val.trim() !== "" &&
+    (fieldName === "status" ||
+      fieldName.endsWith("_status") ||
+      fieldName === "state" ||
+      fieldName.endsWith("_state"))
+  ) {
+    const labelText = val
+      .replace(/[_-]+/g, " ")
+      .replace(/\b\w/g, (ch) => ch.toUpperCase());
+    content = (
+      <StatusBadge tone={choiceTone(val)} dot>
+        {labelText}
       </StatusBadge>
     );
   } else if (isDate) {

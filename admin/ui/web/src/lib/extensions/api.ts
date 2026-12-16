@@ -330,6 +330,22 @@ function registerFieldEditorFor(
     componentName: `FieldEditor:${key}`,
   });
   fieldEditorRegistry.set(key, WrappedComponent);
+  notifyFieldEditorListeners();
+}
+
+const fieldEditorListeners = new Set<() => void>();
+
+function notifyFieldEditorListeners(): void {
+  for (const listener of fieldEditorListeners) {
+    listener();
+  }
+}
+
+export function subscribeFieldEditors(listener: () => void): () => void {
+  fieldEditorListeners.add(listener);
+  return () => {
+    fieldEditorListeners.delete(listener);
+  };
 }
 
 export function registerFieldEditor(
@@ -355,6 +371,7 @@ export function getRegisteredFieldEditors(): Map<
 
 export function clearRegisteredFieldEditors(): void {
   fieldEditorRegistry.clear();
+  notifyFieldEditorListeners();
 }
 
 function registerActionFormFor(

@@ -117,7 +117,7 @@ export function RecordOutline({
             {objectData.created_at && (
               <>
                 <dt className="text-muted-foreground">Created</dt>
-                <dd className="m-0 text-right font-mono tabular-nums text-foreground">
+                <dd className="m-0 whitespace-nowrap text-right font-mono tabular-nums text-foreground">
                   {formatMetaDate(objectData.created_at)}
                 </dd>
               </>
@@ -125,7 +125,7 @@ export function RecordOutline({
             {objectData.updated_at && (
               <>
                 <dt className="text-muted-foreground">Updated</dt>
-                <dd className="m-0 text-right font-mono tabular-nums text-foreground">
+                <dd className="m-0 whitespace-nowrap text-right font-mono tabular-nums text-foreground">
                   {formatMetaDate(objectData.updated_at)}
                 </dd>
               </>
