@@ -39,6 +39,7 @@ func (c *AddModelCommand) Definition() *cobra.Command {
 	cmd.Flags().String("app", "", "App name (auto-detected if in app directory)")
 	cmd.Flags().String("table", "", "Table name (default: pluralized model name)")
 	cmd.Flags().StringArray("field", nil, "Field definition in name:type[:opt,...] format (repeatable; opts: required, unique, max_length=N, default=V)")
+	cmd.Flags().Bool("no-admin", false, "Skip automatic admin.go registration")
 	cmd.Flags().Bool("dry-run", false, "Preview changes without writing files")
 	return cmd
 }
@@ -99,16 +100,21 @@ func (c *AddModelCommand) Execute(ctx *core.Context, args []string) error {
 		return nil
 	}
 
+	noAdmin, _ := ctx.Cmd.Flags().GetBool("no-admin")
+
 	// Read admin.go before writing models.go so an unreadable admin.go
 	// cannot leave the command half-applied.
 	adminPath := filepath.Join(appPath, "admin.go")
-	adminContent, err := os.ReadFile(filepath.Clean(adminPath))
+	var adminContent []byte
 	adminMissing := false
-	if err != nil {
-		if !errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("cannot read %s: %w", adminPath, err)
+	if !noAdmin {
+		adminContent, err = os.ReadFile(filepath.Clean(adminPath))
+		if err != nil {
+			if !errors.Is(err, fs.ErrNotExist) {
+				return fmt.Errorf("cannot read %s: %w", adminPath, err)
+			}
+			adminMissing = true
 		}
-		adminMissing = true
 	}
 
 	// Generate model code
@@ -120,13 +126,15 @@ func (c *AddModelCommand) Execute(ctx *core.Context, args []string) error {
 		return fmt.Errorf("failed to add model to models.go: %w", err)
 	}
 
-	if adminMissing {
-		fmt.Fprintf(out, "  admin.go not found in app %s; skipped admin registration. Register it with:\n", appName)
-		fmt.Fprintf(out, "  admin.Register(&admin.Config[%s]{})\n", modelName)
-	} else {
-		// Update admin.go to register the model.
-		if err := registerModelInAdmin(adminPath, adminContent, modelName); err != nil {
-			return fmt.Errorf("failed to register model in admin: %w", err)
+	if !noAdmin {
+		if adminMissing {
+			fmt.Fprintf(out, "  admin.go not found in app %s; skipped admin registration. Register it with:\n", appName)
+			fmt.Fprintf(out, "  admin.Register(&admin.Config[%s]{})\n", modelName)
+		} else {
+			// Update admin.go to register the model.
+			if err := registerModelInAdmin(adminPath, adminContent, modelName); err != nil {
+				return fmt.Errorf("failed to register model in admin: %w", err)
+			}
 		}
 	}
 
@@ -497,34 +505,76 @@ func ensureModelSchemaImport(fset *token.FileSet, file *ast.File) string {
 	return "schema"
 }
 
-// adminRegistrationHint returns the commented admin.Register example for
+// adminRegistrationCode returns the active admin.Register statement for
 // modelName, tab-indented for insertion inside a function body.
-func adminRegistrationHint(modelName string) string {
+func adminRegistrationCode(adminPkg, modelName string) string {
 	return strings.Join([]string{
-		fmt.Sprintf("// Register %s in the admin:", modelName),
-		fmt.Sprintf("// if _, err := admin.Register(&admin.Config[%s]{}); err != nil {", modelName),
-		"// \tpanic(err)",
-		"// }",
+		fmt.Sprintf("if _, err := %s.Register(&%s.Config[%s]{}); err != nil {", adminPkg, adminPkg, modelName),
+		"\tpanic(err)",
+		"}",
 	}, "\n\t")
 }
 
-// registerModelInAdmin adds a commented admin registration hint for modelName
-// to admin.go if that model is not already referenced there.
+func ensureAdminImport(fset *token.FileSet, file *ast.File) string {
+	const adminPath = "github.com/gosaz-dev/gosaz/admin"
+	for _, spec := range file.Imports {
+		path, _ := strconv.Unquote(spec.Path.Value)
+		if path == adminPath {
+			if spec.Name == nil {
+				return "admin"
+			}
+			if spec.Name.Name != "_" && spec.Name.Name != "." {
+				return spec.Name.Name
+			}
+		}
+	}
+
+	pos := fset.File(file.Package).LineStart(fset.PositionFor(file.Name.End(), false).Line + 1)
+	spec := &ast.ImportSpec{Path: &ast.BasicLit{ValuePos: pos, Kind: token.STRING, Value: strconv.Quote(adminPath)}}
+	decl := &ast.GenDecl{TokPos: pos, Tok: token.IMPORT, Specs: []ast.Spec{spec}}
+	file.Decls = append([]ast.Decl{decl}, file.Decls...)
+	return "admin"
+}
+
+// registerModelInAdmin ensures the admin import is present and adds an active
+// admin.Register call for modelName to admin.go if not already registered.
 func registerModelInAdmin(adminPath string, content []byte, modelName string) error {
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, adminPath, content, parser.ParseComments|parser.SkipObjectResolution)
+	if err != nil {
+		return err
+	}
+
+	adminPkg := "admin"
+	for _, spec := range file.Imports {
+		path, _ := strconv.Unquote(spec.Path.Value)
+		if path == "github.com/gosaz-dev/gosaz/admin" && spec.Name != nil && spec.Name.Name != "_" && spec.Name.Name != "." {
+			adminPkg = spec.Name.Name
+			break
+		}
+	}
+
 	contentStr := string(content)
-	if strings.Contains(contentStr, "admin.Config["+modelName+"]") {
+	if strings.Contains(contentStr, adminPkg+".Config["+modelName+"]") || strings.Contains(contentStr, "admin.Config["+modelName+"]") {
 		return nil
 	}
 
-	hint := adminRegistrationHint(modelName)
+	adminPkg = ensureAdminImport(fset, file)
+	var withImport bytes.Buffer
+	if err := format.Node(&withImport, fset, file); err != nil {
+		return err
+	}
+
+	updatedStr := withImport.String()
+	stmt := adminRegistrationCode(adminPkg, modelName)
 	var newContent string
-	if strings.Contains(contentStr, "func init() {") {
-		newContent = strings.Replace(contentStr,
+	if strings.Contains(updatedStr, "func init() {") {
+		newContent = strings.Replace(updatedStr,
 			"func init() {",
-			fmt.Sprintf("func init() {\n\t%s", hint),
+			fmt.Sprintf("func init() {\n\t%s", stmt),
 			1)
 	} else {
-		newContent = strings.TrimRight(contentStr, "\n") + "\n\nfunc init() {\n\t" + hint + "\n}\n"
+		newContent = strings.TrimRight(updatedStr, "\n") + "\n\nfunc init() {\n\t" + stmt + "\n}\n"
 	}
 
 	return writeFormattedGoFile(adminPath, []byte(newContent), 0600)
