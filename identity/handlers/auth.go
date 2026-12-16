@@ -2,7 +2,11 @@ package handlers
 
 import (
 	"context"
+	"errors"
+	"math"
 	"net/http"
+	"strconv"
+	"strings"
 
 	"github.com/gosaz-dev/gosaz/api/core"
 	"github.com/gosaz-dev/gosaz/identity/backends"
@@ -106,6 +110,16 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 
 	user, err := h.authService.Authenticate(ctx, req)
 	if err != nil {
+		if errors.Is(err, service.ErrRateLimited) {
+			secs := 1
+			var rlErr *service.RateLimitError
+			if errors.As(err, &rlErr) && rlErr.RetryAfter > 0 {
+				if rounded := int(math.Ceil(rlErr.RetryAfter.Seconds())); rounded > secs {
+					secs = rounded
+				}
+			}
+			w.Header().Set("Retry-After", strconv.Itoa(secs))
+		}
 		sendServiceError(w, err,
 			publicServiceError{service.ErrRateLimited, http.StatusTooManyRequests, "too many login attempts, please try again later"},
 			publicServiceError{service.ErrInvalidCredentials, http.StatusUnauthorized, "invalid credentials"},
@@ -138,17 +152,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	// Get session key from header or body
-	sessionKey := r.Header.Get("X-Session-Key")
-	if sessionKey == "" {
-		var data map[string]interface{}
-		if err := gosazhttp.GetJSON(r, &data); err == nil {
-			if key, ok := data["session_key"].(string); ok {
-				sessionKey = key
-			}
-		}
-	}
-
+	sessionKey := extractLogoutSessionKey(r)
 	if sessionKey == "" {
 		gosazhttp.SendError(w, http.StatusBadRequest, "Session key required")
 		return
@@ -169,6 +173,45 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func extractLogoutSessionKey(r *http.Request) string {
+	if key := strings.TrimSpace(r.Header.Get("X-Session-Key")); key != "" {
+		return key
+	}
+	if authHeader := strings.TrimSpace(r.Header.Get("Authorization")); authHeader != "" {
+		parts := strings.SplitN(authHeader, " ", 2)
+		if len(parts) == 2 && strings.EqualFold(parts[0], "Bearer") {
+			if token := strings.TrimSpace(parts[1]); token != "" {
+				return token
+			}
+		}
+	}
+	var data map[string]interface{}
+	if err := gosazhttp.GetJSON(r, &data); err == nil {
+		if key, ok := data["session_key"].(string); ok {
+			if trimmed := strings.TrimSpace(key); trimmed != "" {
+				return trimmed
+			}
+		}
+	}
+	if isSafeHTTPMethod(r.Method) || gosazhttp.CSRFChecked(r) {
+		if cookie, err := r.Cookie("session_key"); err == nil {
+			if trimmed := strings.TrimSpace(cookie.Value); trimmed != "" {
+				return trimmed
+			}
+		}
+	}
+	return ""
+}
+
+func isSafeHTTPMethod(method string) bool {
+	switch method {
+	case http.MethodGet, http.MethodHead, http.MethodOptions, http.MethodTrace:
+		return true
+	default:
+		return false
+	}
 }
 
 // Me handles GET /auth/me
