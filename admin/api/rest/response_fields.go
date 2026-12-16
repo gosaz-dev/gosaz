@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"reflect"
+	"strings"
 
 	"github.com/gosaz-dev/gosaz/admin/core"
 	gosazerrors "github.com/gosaz-dev/gosaz/errors"
@@ -81,19 +82,141 @@ func respondAdminObjectReq(w http.ResponseWriter, req *http.Request, status int,
 	respondJSON(w, status, data)
 }
 
-func filterAdminList(admin core.AdminInterface, response *core.PaginatedResponse) error {
+func filterAdminList(ctx context.Context, admin core.AdminInterface, user any, response *core.PaginatedResponse) error {
 	hidden := hiddenListResponseFields(admin)
+	computedCols := computedListColumns(ctx, admin, user)
 	items := interfaceSlice(response.Results)
 	results := make([]any, 0, len(items))
 	for _, item := range items {
+		computedVals, err := evaluateComputedColumns(ctx, item, computedCols)
+		if err != nil {
+			return err
+		}
 		safe, err := redactAdminObject(item, hidden)
 		if err != nil {
 			return err
+		}
+		if len(computedVals) > 0 {
+			rowMap, err := toAdminRowMap(safe)
+			if err != nil {
+				return err
+			}
+			for k, v := range computedVals {
+				rowMap[k] = v
+			}
+			safe = rowMap
 		}
 		results = append(results, safe)
 	}
 	response.Results = results
 	return nil
+}
+
+func toAdminRowMap(obj any) (map[string]any, error) {
+	if existing, ok := obj.(map[string]any); ok {
+		return existing, nil
+	}
+	raw, err := json.Marshal(obj)
+	if err != nil {
+		return nil, err
+	}
+	var result map[string]any
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	if err := decoder.Decode(&result); err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+func computedListColumns(ctx context.Context, admin core.AdminInterface, user any) []string {
+	meta, err := admin.GetMetadata(ctx, user)
+	if err != nil || meta == nil || len(meta.ListDisplay) == 0 {
+		return nil
+	}
+	known := make(map[string]struct{}, len(meta.Fields)+len(meta.ListFields))
+	for _, f := range meta.Fields {
+		known[f.Name] = struct{}{}
+	}
+	for _, f := range meta.ListFields {
+		known[f.Name] = struct{}{}
+	}
+	var computed []string
+	for _, col := range meta.ListDisplay {
+		if col == "" || strings.Contains(col, ".") {
+			continue
+		}
+		if _, ok := known[col]; !ok {
+			computed = append(computed, col)
+		}
+	}
+	return computed
+}
+
+var (
+	contextType = reflect.TypeOf((*context.Context)(nil)).Elem()
+	errorType   = reflect.TypeOf((*error)(nil)).Elem()
+)
+
+func evaluateComputedColumns(ctx context.Context, item any, cols []string) (map[string]any, error) {
+	if item == nil || len(cols) == 0 {
+		return nil, nil
+	}
+	rv := reflect.ValueOf(item)
+	var out map[string]any
+	for _, col := range cols {
+		m := rv.MethodByName(col)
+		if !m.IsValid() && rv.Kind() == reflect.Ptr && !rv.IsNil() {
+			m = rv.Elem().MethodByName(col)
+		}
+		if !m.IsValid() {
+			continue
+		}
+		val, ok, err := invokeComputedMethod(ctx, m)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			if out == nil {
+				out = make(map[string]any, len(cols))
+			}
+			out[col] = val
+		}
+	}
+	return out, nil
+}
+
+func invokeComputedMethod(ctx context.Context, m reflect.Value) (any, bool, error) {
+	mt := m.Type()
+	var args []reflect.Value
+	switch mt.NumIn() {
+	case 0:
+		// zero-argument method
+	case 1:
+		if mt.In(0) != contextType {
+			return nil, false, nil
+		}
+		args = []reflect.Value{reflect.ValueOf(ctx)}
+	default:
+		return nil, false, nil
+	}
+
+	switch mt.NumOut() {
+	case 1:
+		res := m.Call(args)
+		return res[0].Interface(), true, nil
+	case 2:
+		if !mt.Out(1).Implements(errorType) {
+			return nil, false, nil
+		}
+		res := m.Call(args)
+		if !res[1].IsNil() {
+			return nil, false, res[1].Interface().(error)
+		}
+		return res[0].Interface(), true, nil
+	default:
+		return nil, false, nil
+	}
 }
 
 // visibleAdminRows applies the same object check used by detail and history

@@ -253,3 +253,22 @@ func TestInferFilterType_DateAndTimeFields(t *testing.T) {
 	assert.Equal(t, "date_range", inferFilterType(schema.Field{Name: "updated_at", Type: schema.TypeDateTime}))
 	assert.Equal(t, "date_range", inferFilterType(schema.Field{Name: "opens_at", Type: schema.TypeTime}))
 }
+
+func TestInferFilterType_ChoicesOverrideFieldType(t *testing.T) {
+	statusField := schema.StringField("status", schema.ChoicesFromPairsOpts("draft", "Draft", "active", "Active"))
+	assert.Equal(t, "choice", inferFilterType(statusField))
+
+	priorityField := schema.Int64Field("priority", schema.ChoicesFromPairsOpts("1", "Low", "2", "High"))
+	assert.Equal(t, "choice", inferFilterType(priorityField))
+}
+
+func TestInferWidget_LongStringStaysSingleLineText(t *testing.T) {
+	slugField := schema.StringField("slug", schema.MaxLength(220))
+	assert.Equal(t, "text", inferWidget(slugField))
+
+	subtitleField := schema.StringField("subtitle", schema.MaxLength(500))
+	assert.Equal(t, "text", inferWidget(subtitleField))
+
+	bodyField := schema.TextField("body")
+	assert.Equal(t, "rich_text", inferWidget(bodyField))
+}

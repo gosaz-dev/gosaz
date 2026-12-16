@@ -366,11 +366,8 @@ func (s *Site) Handler() http.Handler {
 
 	apiRouter.RegisterRoutes(r)
 
-	// 2. Serve Extension Assets
+	// 2. Build Static UI Assets handler so extension routes can fall back to the SPA on browser navigation
 	prefix := normalizeAdminPrefix(s.uiConfig.Prefix)
-	s.mountExtensions(r, prefix)
-
-	// 3. Serve Static UI Assets
 	transformOpt := server.WithIndexTransform(adminIndexTransform(prefix))
 	var handler http.Handler
 	var wrapCSP bool
@@ -392,10 +389,14 @@ func (s *Site) Handler() http.Handler {
 		}
 		handler = httputil.NewSingleHostReverseProxy(target)
 	}
+	if handler != nil && wrapCSP {
+		handler = withAdminCSP(handler)
+	}
+
+	// 3. Serve Extension Assets (with SPA fallback for browser navigation to /ext/<page>)
+	s.mountExtensions(r, prefix, handler)
+
 	if handler != nil {
-		if wrapCSP {
-			handler = withAdminCSP(handler)
-		}
 		r.Handle("/*", handler)
 		if prefix == "" {
 			r.Handle("/", handler)

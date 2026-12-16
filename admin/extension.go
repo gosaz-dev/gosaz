@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/url"
+	"path"
 	"regexp"
 	"strings"
 
@@ -108,7 +109,11 @@ func (s *Site) GetExtensions() []Extension {
 }
 
 // mountExtensions mounts extension asset handlers onto the router.
-func (s *Site) mountExtensions(r chi.Router, prefix string) {
+// When spaHandler is non-nil, browser navigation requests (Accept: text/html
+// without a file extension) under /ext/* that do not match a static extension
+// asset fall back to the Admin SPA so direct loads and refreshes on
+// /admin/ext/<page> succeed.
+func (s *Site) mountExtensions(r chi.Router, prefix string, spaHandler http.Handler) {
 	exts := s.GetExtensions()
 	if len(exts) == 0 {
 		return
@@ -120,7 +125,6 @@ func (s *Site) mountExtensions(r chi.Router, prefix string) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		http.NotFound(w, req)
 	}
-	extR.NotFound(notFound)
 	base := prefix + "/ext"
 	if prefix != "" {
 		extR.Use(func(next http.Handler) http.Handler {
@@ -133,8 +137,17 @@ func (s *Site) mountExtensions(r chi.Router, prefix string) {
 			})
 		})
 	}
+	extR.NotFound(func(w http.ResponseWriter, req *http.Request) {
+		if spaHandler != nil && isExtensionSPANavigation(req) {
+			if prefix == "" || req.URL.Path == base || strings.HasPrefix(req.URL.Path, base+"/") {
+				spaHandler.ServeHTTP(w, req)
+				return
+			}
+		}
+		notFound(w, req)
+	})
 	for _, ext := range exts {
-		handler := extensionAssetHandler(ext)
+		handler := extensionAssetHandler(ext, spaHandler)
 		extR.Handle("/"+ext.Name, handler)
 		extR.Handle("/"+ext.Name+"/*", handler)
 	}
@@ -147,8 +160,27 @@ func (s *Site) mountExtensions(r chi.Router, prefix string) {
 	}
 }
 
+// isExtensionSPANavigation reports whether r looks like a browser document
+// navigation to an extension SPA page rather than an asset or traversal request.
+func isExtensionSPANavigation(r *http.Request) bool {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		return false
+	}
+	if !strings.Contains(strings.ToLower(r.Header.Get("Accept")), "text/html") {
+		return false
+	}
+	raw := r.URL.RawPath
+	if raw == "" {
+		raw = r.URL.Path
+	}
+	if strings.Contains(raw, "..") || strings.Contains(raw, "\\") || strings.Contains(r.URL.Path, "..") || strings.Contains(r.URL.Path, "\\") {
+		return false
+	}
+	return path.Ext(r.URL.Path) == ""
+}
+
 // extensionAssetHandler serves extension files.
-func extensionAssetHandler(ext Extension) http.HandlerFunc {
+func extensionAssetHandler(ext Extension, spaHandler http.Handler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 
@@ -168,12 +200,20 @@ func extensionAssetHandler(ext Extension) http.HandlerFunc {
 			}
 		}
 		if !fs.ValidPath(filePath) {
+			if spaHandler != nil && isExtensionSPANavigation(r) {
+				spaHandler.ServeHTTP(w, r)
+				return
+			}
 			http.NotFound(w, r)
 			return
 		}
 
 		stat, err := fs.Stat(ext.Assets, filePath)
 		if err != nil || stat.IsDir() {
+			if spaHandler != nil && isExtensionSPANavigation(r) {
+				spaHandler.ServeHTTP(w, r)
+				return
+			}
 			http.NotFound(w, r)
 			return
 		}

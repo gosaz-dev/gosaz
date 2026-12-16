@@ -544,9 +544,6 @@ func buildValidatorsMetadata(field schema.Field) []ValidatorMetadata {
 func inferWidget(field schema.Field) string {
 	switch field.Type {
 	case schema.TypeString:
-		if field.MaxLength != nil && *field.MaxLength > 200 {
-			return "textarea"
-		}
 		return "text"
 	case schema.TypeCustom:
 		return "text"
@@ -578,6 +575,9 @@ func inferWidget(field schema.Field) string {
 
 // inferFilterType infers the filter type from field type
 func inferFilterType(field schema.Field) string {
+	if len(field.Choices) > 0 {
+		return "choice"
+	}
 	switch field.Type {
 	case schema.TypeString, schema.TypeText, schema.TypeEmail, schema.TypeCustom:
 		return "text"
@@ -592,9 +592,6 @@ func inferFilterType(field schema.Field) string {
 	case schema.TypeManyToMany:
 		return "relation"
 	default:
-		if len(field.Choices) > 0 {
-			return "choice"
-		}
 		return "text"
 	}
 }

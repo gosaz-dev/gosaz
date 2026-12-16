@@ -97,7 +97,7 @@ func (r *Router) handleList(admin core.AdminInterface) http.HandlerFunc {
 		}
 		response.Results = visibleAdminRows(ctx, admin, user, response.Results)
 
-		if err := filterAdminList(admin, response); err != nil {
+		if err := filterAdminList(ctx, admin, user, response); err != nil {
 			respondInternalError(w, req, "serialization_failed", "Unable to serialize objects", err)
 			return
 		}
