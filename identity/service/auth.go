@@ -20,6 +20,21 @@ var (
 	ErrRateLimited        = fmt.Errorf("too many login attempts")
 )
 
+// RateLimitError wraps ErrRateLimited with the duration until the rate-limit window resets.
+type RateLimitError struct {
+	RetryAfter time.Duration
+}
+
+// Error returns the rate-limit message.
+func (e *RateLimitError) Error() string {
+	return ErrRateLimited.Error()
+}
+
+// Unwrap returns ErrRateLimited so errors.Is(err, ErrRateLimited) matches.
+func (e *RateLimitError) Unwrap() error {
+	return ErrRateLimited
+}
+
 // authService implements AuthService interface
 type authService struct {
 	userRepo                 repository.UserRepository
@@ -125,8 +140,8 @@ func (s *authService) Authenticate(ctx context.Context, req *AuthenticateRequest
 		if id := strings.ToLower(strings.TrimSpace(req.UsernameOrEmail)); id != "" {
 			keys = append(keys, "user:"+id)
 		}
-		if !s.loginLimiter.Allow(now, keys...) {
-			return nil, ErrRateLimited
+		if allowed, retryAfter := s.loginLimiter.AllowWithRetry(now, keys...); !allowed {
+			return nil, &RateLimitError{RetryAfter: retryAfter}
 		}
 	}
 

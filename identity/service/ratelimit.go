@@ -35,8 +35,17 @@ func newSlidingWindowLimiter(limit int, window time.Duration) *slidingWindowLimi
 // the configured limit inside the sliding window, Allow returns false without
 // recording a new hit. Otherwise it records now for each key and returns true.
 func (l *slidingWindowLimiter) Allow(now time.Time, keys ...string) bool {
+	allowed, _ := l.AllowWithRetry(now, keys...)
+	return allowed
+}
+
+// AllowWithRetry checks all non-empty keys atomically. When any key has reached
+// the configured limit inside the sliding window, it returns false and the
+// maximum duration until all limited keys have capacity again without recording
+// a new hit. Otherwise it records now for each key and returns true, 0.
+func (l *slidingWindowLimiter) AllowWithRetry(now time.Time, keys ...string) (bool, time.Duration) {
 	if l == nil {
-		return true
+		return true, 0
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -62,6 +71,8 @@ func (l *slidingWindowLimiter) Allow(now time.Time, keys ...string) bool {
 	}
 
 	validKeys := make([]string, 0, len(keys))
+	var maxRetry time.Duration
+	limited := false
 	for _, k := range keys {
 		if k == "" {
 			continue
@@ -73,9 +84,19 @@ func (l *slidingWindowLimiter) Allow(now time.Time, keys ...string) bool {
 			l.buckets[k] = kept
 		}
 		if len(kept) >= l.limit {
-			return false
+			limited = true
+			// The oldest timestamp in the active window (at index len(kept)-l.limit)
+			// determines when the bucket drops below l.limit.
+			expiresAt := kept[len(kept)-l.limit].Add(l.window)
+			if wait := expiresAt.Sub(now); wait > maxRetry {
+				maxRetry = wait
+			}
+			continue
 		}
 		validKeys = append(validKeys, k)
+	}
+	if limited {
+		return false, maxRetry
 	}
 
 	// Enforce hard memory bound even under cardinality floods of distinct keys.
@@ -85,7 +106,7 @@ func (l *slidingWindowLimiter) Allow(now time.Time, keys ...string) bool {
 		}
 		l.buckets[k] = append(l.buckets[k], now)
 	}
-	return true
+	return true, 0
 }
 
 func evictOldestBucket(buckets map[string][]time.Time) {
