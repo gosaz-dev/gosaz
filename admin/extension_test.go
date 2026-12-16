@@ -363,6 +363,58 @@ func TestExtension_CustomPrefixAssetServing(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, rec.Code)
 }
 
+func TestExtension_SPANavigationFallback(t *testing.T) {
+	site := NewSite("test")
+	cfg := site.GetUIConfig()
+	cfg.Prefix = "/admin"
+	cfg.Source = UISourceEmbedded
+	cfg.EmbedFS = fstest.MapFS{
+		"index.html": {Data: []byte("<html><body>admin-spa</body></html>")},
+	}
+	site.WithUIConfig(cfg)
+	require.NoError(t, site.RegisterExtension(Extension{
+		Name:    "orders",
+		Version: ExtensionAPIVersion,
+		Assets: fstest.MapFS{
+			"index.js": {Data: []byte("console.log('orders');")},
+		},
+	}))
+
+	router := chi.NewRouter()
+	router.Mount("/admin", site.Handler())
+
+	// Browser navigation (Accept: text/html) to extension SPA pages falls back to index.html.
+	for _, navPath := range []string{"/admin/ext/ops-center", "/admin/ext/orders/overview", "/admin/ext/orders"} {
+		req := httptest.NewRequest(http.MethodGet, navPath, nil)
+		req.Header.Set("Accept", "text/html,application/xhtml+xml")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		assert.Equal(t, http.StatusOK, rec.Code, navPath)
+		assert.Contains(t, rec.Body.String(), "admin-spa", navPath)
+	}
+
+	// Real extension asset continues to be served from ext.Assets even with text/html Accept.
+	assetReq := httptest.NewRequest(http.MethodGet, "/admin/ext/orders/index.js", nil)
+	assetReq.Header.Set("Accept", "text/html,*/*")
+	assetRec := httptest.NewRecorder()
+	router.ServeHTTP(assetRec, assetReq)
+	assert.Equal(t, http.StatusOK, assetRec.Code)
+	assert.Equal(t, "console.log('orders');", assetRec.Body.String())
+
+	// Missing asset file with extension still returns 404 even with text/html Accept.
+	missingAssetReq := httptest.NewRequest(http.MethodGet, "/admin/ext/orders/missing.js", nil)
+	missingAssetReq.Header.Set("Accept", "text/html,*/*")
+	missingAssetRec := httptest.NewRecorder()
+	router.ServeHTTP(missingAssetRec, missingAssetReq)
+	assert.Equal(t, http.StatusNotFound, missingAssetRec.Code)
+
+	// Non-HTML request to an unknown /ext/ path still returns 404.
+	apiReq := httptest.NewRequest(http.MethodGet, "/admin/ext/ops-center", nil)
+	apiRec := httptest.NewRecorder()
+	router.ServeHTTP(apiRec, apiReq)
+	assert.Equal(t, http.StatusNotFound, apiRec.Code)
+}
+
 func TestExtension_MountedAssetServing(t *testing.T) {
 	const script = "export default function register() {}"
 	for _, prefix := range []string{"/admin", ""} {

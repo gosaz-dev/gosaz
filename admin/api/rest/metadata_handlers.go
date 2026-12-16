@@ -50,13 +50,19 @@ func (r *Router) handleConfig(w http.ResponseWriter, req *http.Request) {
 		version = defaultAdminVersion()
 	}
 
+	dashboard, err := core.ResolveDashboard(ctx)
+	if err != nil {
+		respondInternalError(w, req, "dashboard_failed", "Failed to load dashboard", err)
+		return
+	}
+
 	config := map[string]interface{}{
 		"title":       title,
 		"version":     version,
 		"user":        user,
 		"plugins":     plugins,
 		"environment": adminEnvironment(),
-		"dashboard":   core.GetDashboard(ctx),
+		"dashboard":   dashboard,
 	}
 
 	respondJSON(w, http.StatusOK, config)
