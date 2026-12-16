@@ -56,6 +56,7 @@ saz add model [model-name] [flags]
 | `--app` |  | `string` |  | App name (auto-detected if in app directory) |
 | `--dry-run` |  | `bool` | `false` | Preview changes without writing files |
 | `--field` |  | `stringArray` | `[]` | Field definition in name\:type[\:opt,...] format (repeatable; opts: required, unique, max_length=N, default=V) |
+| `--no-admin` |  | `bool` | `false` | Skip automatic admin.go registration |
 | `--table` |  | `string` |  | Table name (default: pluralized model name) |
 
 ## `saz auth`

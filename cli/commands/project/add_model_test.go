@@ -320,7 +320,7 @@ func TestAddModelWithoutAdminGoSkipsRegistration(t *testing.T) {
 	require.Contains(t, out.String(), "admin.Register(&admin.Config[Post]{})")
 }
 
-func TestAddModelInsertsCurrentAdminRegistrationHint(t *testing.T) {
+func TestAddModelInsertsActiveAdminRegistration(t *testing.T) {
 	root := setupTestAppForAddModel(t, "blog")
 
 	origWD, err := os.Getwd()
@@ -333,10 +333,32 @@ func TestAddModelInsertsCurrentAdminRegistrationHint(t *testing.T) {
 
 	require.NoError(t, NewAddModelCommand().Execute(&core.Context{Cmd: cmd}, []string{"Post"}))
 
-	admin := readScaffold(t, filepath.Join(root, "app", "blog", "admin.go"))
-	require.Contains(t, admin, "admin.Config[Post]")
-	require.NotContains(t, admin, "NewManager")
-	require.NotContains(t, admin, "schemaInstance")
+	adminSrc := readScaffold(t, filepath.Join(root, "app", "blog", "admin.go"))
+	require.Contains(t, adminSrc, `"github.com/gosaz-dev/gosaz/admin"`)
+	require.Contains(t, adminSrc, "if _, err := admin.Register(&admin.Config[Post]{}); err != nil {")
+	require.NotContains(t, adminSrc, "// if _, err := admin.Register")
+	require.NotContains(t, adminSrc, "NewManager")
+	require.NotContains(t, adminSrc, "schemaInstance")
+}
+
+func TestAddModelNoAdminFlagSkipsAdminRegistration(t *testing.T) {
+	root := setupTestAppForAddModel(t, "blog")
+	adminPath := filepath.Join(root, "app", "blog", "admin.go")
+	beforeAdmin := readScaffold(t, adminPath)
+
+	origWD, err := os.Getwd()
+	require.NoError(t, err)
+	require.NoError(t, os.Chdir(root))
+	t.Cleanup(func() { _ = os.Chdir(origWD) })
+
+	cmd := NewAddModelCommand().Definition()
+	require.NoError(t, cmd.ParseFlags([]string{"--app", "blog", "--no-admin", "--field", "tag_id:int64:required"}))
+
+	require.NoError(t, NewAddModelCommand().Execute(&core.Context{Cmd: cmd}, []string{"PostTag"}))
+
+	models := readScaffold(t, filepath.Join(root, "app", "blog", "models.go"))
+	require.Contains(t, models, "type PostTag struct")
+	require.Equal(t, beforeAdmin, readScaffold(t, adminPath))
 }
 
 func TestAddModelUpdatesScaffoldedAdminForMultipleModelsAndDeduplicates(t *testing.T) {
@@ -350,17 +372,18 @@ func TestAddModelUpdatesScaffoldedAdminForMultipleModelsAndDeduplicates(t *testi
 	adminSrc := readScaffold(t, adminPath)
 	_, err := parser.ParseFile(token.NewFileSet(), adminPath, adminSrc, parser.ParseComments)
 	require.NoError(t, err, "admin.go must be valid Go:\n%s", adminSrc)
-	require.Contains(t, adminSrc, "admin.Config[Product]")
-	require.Contains(t, adminSrc, "admin.Config[Category]")
+	require.Equal(t, 1, strings.Count(adminSrc, `"github.com/gosaz-dev/gosaz/admin"`), "admin import must not be duplicated:\n%s", adminSrc)
+	require.Contains(t, adminSrc, "if _, err := admin.Register(&admin.Config[Product]{}); err != nil {")
+	require.Contains(t, adminSrc, "if _, err := admin.Register(&admin.Config[Category]{}); err != nil {")
 	require.Equal(t, 1, strings.Count(adminSrc, "func init()"), "admin.go must contain exactly one init():\n%s", adminSrc)
 
-	// Adding Product a second time must not duplicate its hint.
+	// Adding Product a second time must not duplicate its registration.
 	scaffoldRun(t, NewAddModelCommand(), []string{"--app", "catalog", "--field", "name:string:required"}, "Product")
 	adminSrcAfter := readScaffold(t, adminPath)
 	_, err = parser.ParseFile(token.NewFileSet(), adminPath, adminSrcAfter, parser.ParseComments)
 	require.NoError(t, err, "admin.go must remain valid Go:\n%s", adminSrcAfter)
-	require.Equal(t, 1, strings.Count(adminSrcAfter, "admin.Config[Product]"), "Product hint must not be duplicated:\n%s", adminSrcAfter)
-	require.Equal(t, 1, strings.Count(adminSrcAfter, "admin.Config[Category]"), "Category hint must be preserved:\n%s", adminSrcAfter)
+	require.Equal(t, 1, strings.Count(adminSrcAfter, "admin.Config[Product]"), "Product registration must not be duplicated:\n%s", adminSrcAfter)
+	require.Equal(t, 1, strings.Count(adminSrcAfter, "admin.Config[Category]"), "Category registration must be preserved:\n%s", adminSrcAfter)
 	require.Equal(t, 1, strings.Count(adminSrcAfter, "func init()"))
 }
 
