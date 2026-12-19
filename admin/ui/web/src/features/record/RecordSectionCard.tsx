@@ -157,15 +157,8 @@ export function RecordSectionCard({
                     errors?.length && "ring-1 ring-danger/40"
                   )}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    {isBooleanKind ? (
-                      <span className="text-meta font-medium text-foreground">
-                        {field.label}
-                        {effectiveField.required && !readOnly && (
-                          <span className="ml-1 text-primary">*</span>
-                        )}
-                      </span>
-                    ) : (
+                  {!isBooleanKind ? (
+                    <div className="flex items-center justify-between gap-2">
                       <label
                         htmlFor={field.name}
                         className="text-meta font-medium text-foreground"
@@ -175,16 +168,25 @@ export function RecordSectionCard({
                           <span className="ml-1 text-primary">*</span>
                         )}
                       </label>
-                    )}
-                    {isChanged && (
+                      {isChanged && (
+                        <span
+                          data-testid={`edited-tag-${field.name}`}
+                          className="rounded-sm bg-warning-surface px-1.5 py-0.5 text-micro font-semibold uppercase tracking-wider text-warning"
+                        >
+                          Edited
+                        </span>
+                      )}
+                    </div>
+                  ) : isChanged ? (
+                    <div className="flex justify-end">
                       <span
                         data-testid={`edited-tag-${field.name}`}
                         className="rounded-sm bg-warning-surface px-1.5 py-0.5 text-micro font-semibold uppercase tracking-wider text-warning"
                       >
                         Edited
                       </span>
-                    )}
-                  </div>
+                    </div>
+                  ) : null}
 
                   <FieldRenderer
                     field={effectiveField}

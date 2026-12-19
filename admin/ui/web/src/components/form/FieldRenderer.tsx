@@ -1,8 +1,8 @@
-import React from "react";
+import React, { useSyncExternalStore } from "react";
 import { Input } from "../ui/input";
-import { Checkbox } from "../ui/checkbox";
 import { SearchableSelect } from "../ui/searchable-select";
 import { Switch } from "../ui/switch";
+import { Button } from "../ui/button";
 import { useUIComponent } from "../../hooks/useUIComponent";
 import {
   fromDateInput,
@@ -19,7 +19,10 @@ import {
 import { JsonFieldEditor } from "./JsonFieldEditor";
 import { M2MFieldEditor } from "./M2MFieldEditor";
 import type { FieldRendererProps } from "./types";
-import { getFieldEditor } from "../../lib/extensions/api";
+import {
+  getFieldEditor,
+  subscribeFieldEditors,
+} from "../../lib/extensions/api";
 import { cn } from "../../lib/utils";
 
 const INPUT_CLS =
@@ -79,8 +82,11 @@ export function FieldRenderer({
 
   const fieldOverride = overrideKey;
   const isReadOnly = Boolean(field.read_only || readOnly);
-  const isSwitchWidget =
-    field.widget === "switch" || field.widget === "toggle";
+  const customFieldEditor = useSyncExternalStore(
+    subscribeFieldEditors,
+    () => (metadata?.name ? getFieldEditor(metadata.name, field.name) : undefined),
+    () => undefined
+  );
 
   if (fieldOverride) {
     return (
@@ -95,18 +101,30 @@ export function FieldRenderer({
     );
   }
 
-  const customFieldEditor = metadata?.name
-    ? getFieldEditor(metadata.name, field.name)
-    : undefined;
   if (customFieldEditor) {
+    const safeOnChange = (next: any) => {
+      if (
+        next &&
+        typeof next === "object" &&
+        "target" in next &&
+        typeof next.preventDefault === "function"
+      ) {
+        onChange(next.target?.value);
+        return;
+      }
+      onChange(next);
+    };
     return React.createElement(customFieldEditor, {
       field,
       value,
-      onChange,
+      onChange: safeOnChange,
       relation,
       mode,
       metadata,
       readOnly: isReadOnly,
+      disabled: isReadOnly,
+      invalid,
+      describedBy,
     });
   }
 
@@ -138,31 +156,12 @@ export function FieldRenderer({
 
   switch (kind) {
     case "boolean":
-      if (isSwitchWidget) {
-        return (
-          <div className={BOOL_BOX_CLS}>
-            <Switch
-              id={field.name}
-              checked={!!value}
-              onCheckedChange={(checked) => onChange(checked)}
-              disabled={isReadOnly}
-              {...ariaProps}
-            />
-            <label
-              htmlFor={field.name}
-              className="text-body font-medium leading-none cursor-pointer select-none"
-            >
-              {field.label}
-            </label>
-          </div>
-        );
-      }
       return (
         <div className={BOOL_BOX_CLS}>
-          <Checkbox
+          <Switch
             id={field.name}
             checked={!!value}
-            onChange={(e) => onChange(e.target.checked)}
+            onCheckedChange={(checked) => onChange(checked)}
             disabled={isReadOnly}
             {...ariaProps}
           />
@@ -232,35 +231,95 @@ export function FieldRenderer({
 
     case "date":
       return (
-        <Input
-          type="date"
-          id={field.name}
-          value={toDateInput(value)}
-          onChange={(e) =>
-            onChange(fromDateInput(e.target.value, !field.required))
-          }
-          className={cn(INPUT_CLS, "font-mono tabular-nums")}
-          required={field.required}
-          disabled={isReadOnly}
-          {...ariaProps}
-        />
+        <div className="flex items-center gap-1.5">
+          <Input
+            type="date"
+            id={field.name}
+            value={toDateInput(value)}
+            onChange={(e) =>
+              onChange(fromDateInput(e.target.value, !field.required))
+            }
+            className={cn(INPUT_CLS, "flex-1 font-mono tabular-nums")}
+            required={field.required}
+            disabled={isReadOnly}
+            {...ariaProps}
+          />
+          {!isReadOnly && (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-9 px-2 text-meta"
+                onClick={() => {
+                  const today = new Date().toISOString().slice(0, 10);
+                  onChange(fromDateInput(today, !field.required));
+                }}
+              >
+                Today
+              </Button>
+              {!field.required && Boolean(toDateInput(value)) && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-9 px-2 text-meta text-muted-foreground"
+                  onClick={() => onChange(fromDateInput("", true))}
+                >
+                  Clear
+                </Button>
+              )}
+            </>
+          )}
+        </div>
       );
 
     case "datetime":
       return (
-        <Input
-          type="datetime-local"
-          step="1"
-          id={field.name}
-          value={toDateTimeLocal(value)}
-          onChange={(e) =>
-            onChange(fromDateTimeLocal(e.target.value, !field.required))
-          }
-          className={cn(INPUT_CLS, "font-mono tabular-nums")}
-          required={field.required}
-          disabled={isReadOnly}
-          {...ariaProps}
-        />
+        <div className="flex items-center gap-1.5">
+          <Input
+            type="datetime-local"
+            step="1"
+            id={field.name}
+            value={toDateTimeLocal(value)}
+            onChange={(e) =>
+              onChange(fromDateTimeLocal(e.target.value, !field.required))
+            }
+            className={cn(INPUT_CLS, "flex-1 font-mono tabular-nums")}
+            required={field.required}
+            disabled={isReadOnly}
+            {...ariaProps}
+          />
+          {!isReadOnly && (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-9 px-2 text-meta"
+                onClick={() => {
+                  const now = new Date();
+                  const pad = (n: number) => String(n).padStart(2, "0");
+                  const local = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+                  onChange(fromDateTimeLocal(local, !field.required));
+                }}
+              >
+                Now
+              </Button>
+              {!field.required && Boolean(toDateTimeLocal(value)) && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-9 px-2 text-meta text-muted-foreground"
+                  onClick={() => onChange(fromDateTimeLocal("", true))}
+                >
+                  Clear
+                </Button>
+              )}
+            </>
+          )}
+        </div>
       );
 
     case "time":

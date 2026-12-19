@@ -10,7 +10,7 @@
     --surface-nav: 220 18.7% 93.7%;
     --foreground: 218 16.7% 9.4%;
     --muted-foreground: 218 12.9% 33.3%;
-    --subtle-foreground: 218 8.9% 51.8%;
+    --subtle-foreground: 218 11% 39.5%;
     --border-subtle: 218 21.1% 92.5%;
     --border: 217 16% 90.2%;
     --border-strong: 217 14.3% 82.2%;
@@ -110,6 +110,7 @@
 
 @layer base {
   .dark {
+    color-scheme: dark;
     --surface-1: 220 15.8% 7.5%;
     --surface-2: 218 15.4% 10.2%;
     --surface-3: 218 16.4% 13.1%;
@@ -119,7 +120,7 @@
     --surface-nav: 216 18.5% 5.3%;
     --foreground: 218 21.1% 92.5%;
     --muted-foreground: 218 12.3% 69.6%;
-    --subtle-foreground: 218 8.7% 49.4%;
+    --subtle-foreground: 218 10% 60%;
     --border-subtle: 215 16.2% 14.5%;
     --border: 217 14.9% 17.1%;
     --border-strong: 217 14.5% 24.3%;

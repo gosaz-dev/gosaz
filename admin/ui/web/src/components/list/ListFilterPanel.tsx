@@ -92,7 +92,7 @@ export function ListFilterPanel({
             return (
               <fieldset
                 key={filter.name}
-                className="space-y-1.5 border-0 p-0 m-0 min-w-0"
+                className="space-y-1.5 border-0 p-0 m-0 min-w-0 md:col-span-2"
               >
                 <legend className="text-meta font-semibold text-muted-foreground">
                   {filter.label}
@@ -108,7 +108,7 @@ export function ListFilterPanel({
                     <Input
                       id={`filter-${filter.name}-from`}
                       type="date"
-                      className="h-9 text-meta"
+                      className="h-9 min-w-[140px] text-meta"
                       value={activeFilters[`${filter.name}__gte`] ?? ""}
                       onChange={(event) =>
                         setFilterValue(`${filter.name}__gte`, event.target.value)
@@ -125,7 +125,7 @@ export function ListFilterPanel({
                     <Input
                       id={`filter-${filter.name}-to`}
                       type="date"
-                      className="h-9 text-meta"
+                      className="h-9 min-w-[140px] text-meta"
                       value={activeFilters[`${filter.name}__lte`] ?? ""}
                       onChange={(event) =>
                         setFilterValue(`${filter.name}__lte`, event.target.value)

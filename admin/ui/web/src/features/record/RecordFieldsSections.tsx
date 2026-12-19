@@ -118,7 +118,7 @@ export function RecordFieldsSections({
   };
 
   return (
-    <form ref={formRef} onSubmit={onSubmit} className="space-y-5">
+    <form ref={formRef} onSubmit={onSubmit} noValidate className="space-y-5">
       {serverUpdateAvailable && onReloadFromServer && (
         <div
           role="status"
