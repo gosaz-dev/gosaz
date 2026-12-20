@@ -2,6 +2,7 @@ package core
 
 import (
 	"fmt"
+	"reflect"
 	"strings"
 	"sync"
 )
@@ -35,7 +36,8 @@ func (r *Registry) Register(admin AdminInterface) error {
 	return nil
 }
 
-// Get retrieves an admin by model name
+// Get retrieves an admin by model name, registered alias, package-qualified
+// Go type name (e.g. "orders.Order"), or short Go type name.
 func (r *Registry) Get(modelName string) (AdminInterface, error) {
 	if modelName == "" {
 		return nil, fmt.Errorf("admin for model %q not found", modelName)
@@ -44,24 +46,49 @@ func (r *Registry) Get(modelName string) (AdminInterface, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
-	admin, ok := r.admins[modelName]
-	if ok {
+	if admin, ok := r.findLocked(modelName); ok {
 		return admin, nil
 	}
 
+	return nil, fmt.Errorf("admin for model %q not found", modelName)
+}
+
+func (r *Registry) findLocked(modelName string) (AdminInterface, bool) {
+	if admin, ok := r.admins[modelName]; ok {
+		return admin, true
+	}
+
+	// Prefer exact registered name or package-qualified Go type name before
+	// falling back to unqualified struct names.
+	var shortMatch AdminInterface
 	for name, a := range r.admins {
 		if strings.EqualFold(name, modelName) {
-			return a, nil
+			return a, true
 		}
-		if a.ModelType() != nil {
-			typeName := a.ModelType().Name()
-			if typeName != "" && strings.EqualFold(typeName, modelName) {
-				return a, nil
+		t := derefType(a.ModelType())
+		if t == nil {
+			continue
+		}
+		if qualified := t.String(); qualified != "" && strings.EqualFold(qualified, modelName) {
+			return a, true
+		}
+		if shortMatch == nil {
+			if typeName := t.Name(); typeName != "" && strings.EqualFold(typeName, modelName) {
+				shortMatch = a
 			}
 		}
 	}
+	if shortMatch != nil {
+		return shortMatch, true
+	}
+	return nil, false
+}
 
-	return nil, fmt.Errorf("admin for model %q not found", modelName)
+func derefType(t reflect.Type) reflect.Type {
+	for t != nil && t.Kind() == reflect.Ptr {
+		t = t.Elem()
+	}
+	return t
 }
 
 // GetAll returns all registered admins
@@ -87,21 +114,8 @@ func (r *Registry) Has(modelName string) bool {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
-	if _, ok := r.admins[modelName]; ok {
-		return true
-	}
-	for name, a := range r.admins {
-		if strings.EqualFold(name, modelName) {
-			return true
-		}
-		if a.ModelType() != nil {
-			typeName := a.ModelType().Name()
-			if typeName != "" && strings.EqualFold(typeName, modelName) {
-				return true
-			}
-		}
-	}
-	return false
+	_, ok := r.findLocked(modelName)
+	return ok
 }
 
 // Unregister removes an admin from the registry

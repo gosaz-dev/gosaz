@@ -23,6 +23,7 @@ import (
 	"github.com/gosaz-dev/gosaz/admin/api/rest"
 	"github.com/gosaz-dev/gosaz/admin/core"
 	"github.com/gosaz-dev/gosaz/admin/ui"
+	"github.com/gosaz-dev/gosaz/audit"
 	"github.com/gosaz-dev/gosaz/db"
 	"github.com/gosaz-dev/gosaz/identity/repository"
 	"github.com/gosaz-dev/gosaz/orm"
@@ -44,8 +45,9 @@ type Site struct {
 	loginAuthenticator rest.LoginAuthenticator
 	userStore          rest.AdminUserStore
 	// history and apiStores are set by UseDatabaseStores.
-	history   core.HistoryManager
-	apiStores rest.Stores
+	history     core.HistoryManager
+	auditReader audit.Reader
+	apiStores   rest.Stores
 	// corsAllowedOrigins is the exact-origin allow-list passed to the admin
 	// REST router. Empty means no CORS middleware (same-origin only).
 	corsAllowedOrigins []string
@@ -65,6 +67,14 @@ func (s *Site) SetLoginAuthenticator(a rest.LoginAuthenticator) {
 // SetUserStore configures the identity records used to authorize admin API tokens.
 func (s *Site) SetUserStore(users rest.AdminUserStore) *Site {
 	s.userStore = users
+	return s
+}
+
+// SetAuditReader overrides the audit event reader used by the admin activity
+// and record history endpoints. When unset on a database-backed site, Gosaz
+// automatically reads gosaz_audit_events once the audit migration is applied.
+func (s *Site) SetAuditReader(reader audit.Reader) *Site {
+	s.auditReader = reader
 	return s
 }
 
@@ -351,6 +361,13 @@ func (s *Site) Handler() http.Handler {
 	}
 	apiRouter.SetStores(s.apiStores)
 	apiRouter.SetHistory(s.history)
+	auditReader := s.auditReader
+	if auditReader == nil && s.db != nil {
+		auditReader = newOptionalSQLAuditReader(s.db)
+	}
+	if auditReader != nil {
+		apiRouter.SetAuditReader(auditReader)
+	}
 	apiRouter.WithAdminPrefix(s.uiConfig.Prefix)
 
 	var extInfos []rest.ExtensionMetadata

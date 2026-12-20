@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/gosaz-dev/gosaz/admin/core"
 	apicore "github.com/gosaz-dev/gosaz/api/core"
+	"github.com/gosaz-dev/gosaz/audit"
 )
 
 // handleHistory returns change history for an object
@@ -48,8 +49,33 @@ func (r *Router) handleHistory(admin core.AdminInterface) http.HandlerFunc {
 			return
 		}
 
+		entries := filterHistoryEntries(admin, history)
+		if r.auditReader != nil {
+			auditEvents, auditErr := r.auditReader.List(ctx, audit.Query{
+				Models:   adminModelAliases(admin),
+				ObjectID: idStr,
+				Outcome:  audit.OutcomeSuccess,
+				Limit:    maxAuditActivityEntries,
+			})
+			if auditErr != nil {
+				respondInternalError(w, req, "history_failed", "Failed to load object audit history", auditErr)
+				return
+			}
+			merged := 0
+			for _, event := range auditEvents {
+				if event.Outcome != audit.OutcomeSuccess || event.ObjectID != idStr {
+					continue
+				}
+				entries = append(entries, filterHistoryEntry(admin, auditEventToLogEntry(event, admin.ModelName())))
+				merged++
+			}
+			if merged > 0 {
+				sortActivityEntries(entries)
+			}
+		}
+
 		respondJSON(w, http.StatusOK, map[string]interface{}{
-			"entries": filterHistoryEntries(admin, history),
+			"entries": entries,
 		})
 	}
 }
