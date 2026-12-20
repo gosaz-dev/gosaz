@@ -81,7 +81,18 @@ export const ChartWidget: React.FC<ChartWidgetProps> = ({
   const renderChart = () => {
     const commonProps = {
       data: chartData,
-      margin: { top: 8, right: 16, left: 0, bottom: 5 },
+      margin: { top: 12, right: 24, left: 8, bottom: 12 },
+    };
+    const xAxisProps = {
+      ...axisProps,
+      dataKey: xAxisKey,
+      interval: chartData.length <= 8 ? 0 : ("preserveStartEnd" as const),
+      tickMargin: 8,
+      padding: { left: 12, right: 12 },
+    };
+    const yAxisProps = {
+      ...axisProps,
+      width: 48,
     };
 
     switch (chartType) {
@@ -89,8 +100,8 @@ export const ChartWidget: React.FC<ChartWidgetProps> = ({
         return (
           <BarChart {...commonProps}>
             <CartesianGrid {...gridProps} />
-            <XAxis dataKey={xAxisKey} {...axisProps} />
-            <YAxis {...axisProps} />
+            <XAxis {...xAxisProps} />
+            <YAxis {...yAxisProps} />
             <Tooltip
               content={<ChartTooltip />}
               cursor={{ fill: "hsl(var(--surface-sunken))" }}
@@ -110,8 +121,8 @@ export const ChartWidget: React.FC<ChartWidgetProps> = ({
         return (
           <AreaChart {...commonProps}>
             <CartesianGrid {...gridProps} />
-            <XAxis dataKey={xAxisKey} {...axisProps} />
-            <YAxis {...axisProps} />
+            <XAxis {...xAxisProps} />
+            <YAxis {...yAxisProps} />
             <Tooltip
               content={<ChartTooltip />}
               cursor={{ stroke: "hsl(var(--border-strong))" }}
@@ -136,8 +147,8 @@ export const ChartWidget: React.FC<ChartWidgetProps> = ({
         return (
           <LineChart {...commonProps}>
             <CartesianGrid {...gridProps} />
-            <XAxis dataKey={xAxisKey} {...axisProps} />
-            <YAxis {...axisProps} />
+            <XAxis {...xAxisProps} />
+            <YAxis {...yAxisProps} />
             <Tooltip
               content={<ChartTooltip />}
               cursor={{ stroke: "hsl(var(--border-strong))" }}

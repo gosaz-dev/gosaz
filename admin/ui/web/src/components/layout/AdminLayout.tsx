@@ -121,8 +121,10 @@ export default function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { data: modelsData } = useModels();
-  const { data: configData } = useConfig();
+  const hasAuthToken =
+    typeof window !== "undefined" && Boolean(localStorage.getItem("admin_token"));
+  const { data: modelsData } = useModels({ enabled: hasAuthToken });
+  const { data: configData } = useConfig({ enabled: hasAuthToken });
   const navigate = useNavigate();
   const logoutMutation = useLogout({
     onSettled: () => navigate({ to: "/login" }),
@@ -387,6 +389,12 @@ export default function AdminLayout({
 
   return (
     <div className="grid min-h-screen grid-cols-1 bg-background lg:grid-cols-[248px_minmax(0,1fr)]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-ui focus:font-medium focus:text-primary-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+      >
+        Skip to main content
+      </a>
       <Sidebar
         siteTitle={siteTitle}
         siteSubtitle={siteSubtitle}
@@ -412,7 +420,7 @@ export default function AdminLayout({
       />
 
       {/* Main content column */}
-      <main className="flex min-h-screen min-w-0 flex-col">
+      <main id="main-content" tabIndex={-1} className="flex min-h-screen min-w-0 flex-col focus:outline-none">
         <TopBar
           models={models}
           userName={userName}

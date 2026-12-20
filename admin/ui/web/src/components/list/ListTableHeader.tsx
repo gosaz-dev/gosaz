@@ -53,7 +53,9 @@ export function ListTableHeader({
           const field = fieldsByName.get(fieldName);
           const sortable = sortableBy?.includes(fieldName) ?? true;
           const active = sortable && sortField === fieldName;
-          const isNumeric = colIdx > 0 && isNumericFieldType(field?.type);
+          const isNumeric =
+            colIdx > 0 &&
+            (isNumericFieldType(field?.type) || fieldName === "id");
           return (
             <TableHead
               key={fieldName}

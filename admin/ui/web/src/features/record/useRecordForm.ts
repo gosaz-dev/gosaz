@@ -34,10 +34,29 @@ function buildRecordSchema(
       continue;
     }
     const kind = resolveFieldKind(field, relationsByName.get(field.name));
+    const isRequired = Boolean(field.required && !field.read_only && kind !== "boolean");
+    const checkRequired = (val: unknown, ctx: z.RefinementCtx): boolean => {
+      if (!isRequired) return false;
+      const empty =
+        val === undefined ||
+        val === null ||
+        val === "" ||
+        (typeof val === "string" && val.trim() === "") ||
+        (Array.isArray(val) && val.length === 0);
+      if (empty) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `${field.label || field.name} is required`,
+        });
+        return true;
+      }
+      return false;
+    };
     if (kind === "json") {
       shape[field.name] = z
         .any()
         .superRefine((val, ctx) => {
+          if (checkRequired(val, ctx)) return;
           if (isInvalidJsonDraft(val)) {
             ctx.addIssue({
               code: z.ZodIssueCode.custom,
@@ -52,22 +71,26 @@ function buildRecordSchema(
       shape[field.name] = z
         .any()
         .superRefine((val, ctx) => {
+          if (checkRequired(val, ctx)) return;
           if (val === undefined || val === null || val === "") return;
+          let numericVal: number | undefined;
           if (typeof val === "number") {
             if (!Number.isFinite(val)) {
               ctx.addIssue({
                 code: z.ZodIssueCode.custom,
                 message: "Must be a valid number",
               });
-            } else if (isInt && !Number.isInteger(val)) {
+              return;
+            }
+            if (isInt && !Number.isInteger(val)) {
               ctx.addIssue({
                 code: z.ZodIssueCode.custom,
                 message: "Must be an integer",
               });
+              return;
             }
-            return;
-          }
-          if (typeof val === "string") {
+            numericVal = val;
+          } else if (typeof val === "string") {
             const trimmed = val.trim();
             if (isInt) {
               if (!INT_RE.test(trimmed)) {
@@ -75,30 +98,88 @@ function buildRecordSchema(
                   code: z.ZodIssueCode.custom,
                   message: "Must be an integer",
                 });
+                return;
               }
-              return;
-            }
-            if (isDec) {
+              numericVal = Number(trimmed);
+            } else if (isDec) {
               if (!DEC_RE.test(trimmed)) {
                 ctx.addIssue({
                   code: z.ZodIssueCode.custom,
                   message: "Must be a valid decimal number",
                 });
+                return;
               }
-              return;
+              numericVal = Number(trimmed);
+            } else {
+              const parsed = Number(trimmed);
+              if (!Number.isFinite(parsed)) {
+                ctx.addIssue({
+                  code: z.ZodIssueCode.custom,
+                  message: "Must be a valid number",
+                });
+                return;
+              }
+              numericVal = parsed;
             }
-            const parsed = Number(trimmed);
-            if (!Number.isFinite(parsed)) {
+          }
+          if (numericVal !== undefined && Number.isFinite(numericVal)) {
+            if (field.min_value !== undefined && numericVal < field.min_value) {
               ctx.addIssue({
                 code: z.ZodIssueCode.custom,
-                message: "Must be a valid number",
+                message: `Must be at least ${field.min_value}`,
+              });
+            }
+            if (field.max_value !== undefined && numericVal > field.max_value) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: `Must be at most ${field.max_value}`,
               });
             }
           }
         })
         .optional();
     } else {
-      shape[field.name] = z.any().optional();
+      shape[field.name] = z
+        .any()
+        .superRefine((val, ctx) => {
+          if (checkRequired(val, ctx)) return;
+          if (typeof val !== "string" || val === "") return;
+          if (field.min_length !== undefined && val.length < field.min_length) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: `Must be at least ${field.min_length} characters`,
+            });
+          }
+          if (field.max_length !== undefined && val.length > field.max_length) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: `Must be at most ${field.max_length} characters`,
+            });
+          }
+          if (kind === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: "Enter a valid email address",
+            });
+          }
+          if (kind === "url") {
+            try {
+              const parsed = new URL(val);
+              if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+                ctx.addIssue({
+                  code: z.ZodIssueCode.custom,
+                  message: "Enter a valid http(s) URL",
+                });
+              }
+            } catch {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: "Enter a valid URL",
+              });
+            }
+          }
+        })
+        .optional();
     }
   }
   return z.object(shape).passthrough();
@@ -259,19 +340,11 @@ export function useRecordForm({
 
   const effectiveBaseline = baselineData ?? (isExisting ? objectData : {});
 
-  const changedMap = useMemo(() => {
-    if (!metadata) return {};
-    return changedFields(
-      effectiveBaseline,
-      watchedValues,
-      metadata.fields ?? []
-    );
-  }, [metadata, effectiveBaseline, watchedValues]);
+  const changedMap = metadata
+    ? changedFields(effectiveBaseline, watchedValues, metadata.fields ?? [])
+    : {};
 
-  const changedFieldNames = useMemo(
-    () => new Set(Object.keys(changedMap)),
-    [changedMap]
-  );
+  const changedFieldNames = new Set(Object.keys(changedMap));
 
   const dirtyCount = changedFieldNames.size + inlineChangeCount;
   const isDirty = dirtyCount > 0;
