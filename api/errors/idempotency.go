@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -42,14 +43,19 @@ func IdempotencyScopeFromContext(ctx context.Context) string {
 
 // CachedResponse represents a cached response for idempotency
 type CachedResponse struct {
-	StatusCode int
-	Headers    http.Header
-	Body       []byte
-	Timestamp  time.Time
+	StatusCode         int
+	Headers            http.Header
+	Body               []byte
+	Timestamp          time.Time
+	RequestFingerprint string `json:"request_fingerprint,omitempty"`
 }
 
 // ErrIdempotencyMiss indicates an absent or expired response.
 var ErrIdempotencyMiss = errors.New("idempotency key not found")
+
+// ErrIdempotencyInFlight indicates another instance currently holds an active
+// claim on the idempotency key and has not stored a final response yet.
+var ErrIdempotencyInFlight = errors.New("idempotency request in progress")
 
 // IdempotencyStore is the interface for idempotency key storage
 type IdempotencyStore interface {
@@ -125,8 +131,47 @@ func (r *idempotencyRecorder) Write(b []byte) (int, error) {
 }
 
 type idempotencyFlight struct {
-	done     chan struct{}
-	response *CachedResponse
+	done        chan struct{}
+	fingerprint string
+	response    *CachedResponse
+}
+
+type idempotencyClaimer interface {
+	Claim(key string, ttl time.Duration) (bool, error)
+}
+
+func requestFingerprint(rawQuery string, body []byte) string {
+	h := sha256.New()
+	_, _ = fmt.Fprintf(h, "%d:%s:", len(rawQuery), rawQuery)
+	_, _ = h.Write(body)
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+func fingerprintsMatch(stored, current string) bool {
+	if stored == "" {
+		return true
+	}
+	return subtle.ConstantTimeCompare([]byte(stored), []byte(current)) == 1
+}
+
+func writeIdempotencyMismatch(w http.ResponseWriter, r *http.Request) {
+	WriteError(w, r, NewProblem(
+		ErrorTypeConflict,
+		CodeIdempotencyConflict,
+		http.StatusUnprocessableEntity,
+		"Idempotency key conflict",
+		"The idempotency key was already used with a different request payload",
+	))
+}
+
+func writeIdempotencyInFlight(w http.ResponseWriter, r *http.Request) {
+	WriteError(w, r, NewProblem(
+		ErrorTypeConflict,
+		CodeIdempotencyInFlight,
+		http.StatusConflict,
+		"Idempotency request in progress",
+		"A request with this idempotency key is currently being processed",
+	))
 }
 
 func validateJSONDepth(body []byte, contentType string, limit int) error {
@@ -253,10 +298,22 @@ func IdempotencyMiddleware(store IdempotencyStore, headerName string, ttl time.D
 				WriteError(w, r, NewProblem(ErrorTypeValidation, CodeValidationError, http.StatusBadRequest, "Invalid JSON body", err.Error()))
 				return
 			}
-			key := hashKey(fmt.Sprintf("%s\x00%s\x00%x\x00%s\x00%s", r.Method, r.URL.RequestURI(), sha256.Sum256(body), idempotencyCallerScope(r), extracted.Key))
-			flight := &idempotencyFlight{done: make(chan struct{})}
+			key := hashKey(fmt.Sprintf("%s\x00%s\x00%s\x00%s", r.Method, r.URL.Path, idempotencyCallerScope(r), extracted.Key))
+			fingerprint := requestFingerprint(r.URL.RawQuery, body)
+
+			// Fast path: check persisted store before creating a flight so
+			// mismatched retries cannot contend with or poison active flights.
+			if handled := serveStoredIdempotency(w, r, store, key, fingerprint, nil); handled {
+				return
+			}
+
+			flight := &idempotencyFlight{done: make(chan struct{}), fingerprint: fingerprint}
 			if actual, loaded := flights.LoadOrStore(key, flight); loaded {
 				active := actual.(*idempotencyFlight)
+				if !fingerprintsMatch(active.fingerprint, fingerprint) {
+					writeIdempotencyMismatch(w, r)
+					return
+				}
 				select {
 				case <-r.Context().Done():
 					return
@@ -265,26 +322,48 @@ func IdempotencyMiddleware(store IdempotencyStore, headerName string, ttl time.D
 						WriteError(w, r, fmt.Errorf("idempotent request did not complete"))
 						return
 					}
+					if !fingerprintsMatch(active.response.RequestFingerprint, fingerprint) {
+						writeIdempotencyMismatch(w, r)
+						return
+					}
 					replayResponse(w, r, active.response)
 					return
 				}
 			}
+
+			claimed := false
+			persisted := false
 			defer func() {
+				if claimed && !persisted {
+					if delErr := store.Delete(key); delErr != nil {
+						log.Printf("failed to release idempotency claim: %v", delErr)
+					}
+				}
 				// Delete first so retries awakened by close can own a fresh flight.
 				flights.Delete(key)
 				close(flight.done)
 			}()
 
-			cached, err := store.Get(key)
-			if err != nil && !errors.Is(err, ErrIdempotencyMiss) {
-				WriteError(w, r, fmt.Errorf("read idempotency response: %w", err))
+			if handled := serveStoredIdempotency(w, r, store, key, fingerprint, flight); handled {
 				return
 			}
-			if cached != nil {
-				flight.response = cached
-				replayResponse(w, r, cached)
-				return
+
+			if claimer, ok := store.(idempotencyClaimer); ok {
+				won, err := claimer.Claim(key, ttl)
+				if err != nil {
+					WriteError(w, r, fmt.Errorf("claim idempotency key: %w", err))
+					return
+				}
+				if !won {
+					if handled := serveStoredIdempotency(w, r, store, key, fingerprint, flight); handled {
+						return
+					}
+					writeIdempotencyInFlight(w, r)
+					return
+				}
+				claimed = true
 			}
+
 			rec := &idempotencyRecorder{ResponseWriter: w}
 			next.ServeHTTP(rec, r)
 			status := rec.status
@@ -295,15 +374,50 @@ func IdempotencyMiddleware(store IdempotencyStore, headerName string, ttl time.D
 			headers.Del("Set-Cookie")
 			headers.Del(RequestIDHeader)
 			headers.Del(requestIDPolicy(r).header)
-			flight.response = &CachedResponse{StatusCode: status, Headers: headers, Body: rec.body.Bytes(), Timestamp: time.Now()}
+			flight.response = &CachedResponse{
+				StatusCode:         status,
+				Headers:            headers,
+				Body:               rec.body.Bytes(),
+				Timestamp:          time.Now(),
+				RequestFingerprint: fingerprint,
+			}
 			if status < 500 {
 				if err := store.Set(key, flight.response, ttl); err != nil {
 					// The mutation has already completed and its response is committed.
 					log.Printf("failed to persist idempotency response: %v", err)
+				} else {
+					persisted = true
 				}
 			}
 		})
 	}
+}
+
+func serveStoredIdempotency(w http.ResponseWriter, r *http.Request, store IdempotencyStore, key, fingerprint string, flight *idempotencyFlight) bool {
+	cached, err := store.Get(key)
+	if err != nil {
+		if errors.Is(err, ErrIdempotencyMiss) {
+			return false
+		}
+		if errors.Is(err, ErrIdempotencyInFlight) {
+			writeIdempotencyInFlight(w, r)
+			return true
+		}
+		WriteError(w, r, fmt.Errorf("read idempotency response: %w", err))
+		return true
+	}
+	if cached == nil {
+		return false
+	}
+	if flight != nil {
+		flight.response = cached
+	}
+	if !fingerprintsMatch(cached.RequestFingerprint, fingerprint) {
+		writeIdempotencyMismatch(w, r)
+		return true
+	}
+	replayResponse(w, r, cached)
+	return true
 }
 
 func idempotencyCallerScope(r *http.Request) string {

@@ -191,7 +191,7 @@ func (s *DatabaseStore) Get(key string) (*CachedResponse, error) {
 		return nil, ErrIdempotencyMiss
 	}
 	if !payload.Valid {
-		return nil, fmt.Errorf("response not completed")
+		return nil, ErrIdempotencyInFlight
 	}
 	var response CachedResponse
 	if err := json.Unmarshal([]byte(payload.String), &response); err != nil {

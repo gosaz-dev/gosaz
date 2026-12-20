@@ -112,9 +112,11 @@ const (
 	CodeRecordNotFound   = "RECORD_NOT_FOUND"
 
 	// Conflict errors
-	CodeConflict          = "CONFLICT"
-	CodeDuplicateResource = "DUPLICATE_RESOURCE"
-	CodeResourceExists    = "RESOURCE_EXISTS"
+	CodeConflict            = "CONFLICT"
+	CodeDuplicateResource   = "DUPLICATE_RESOURCE"
+	CodeResourceExists      = "RESOURCE_EXISTS"
+	CodeIdempotencyConflict = "IDEMPOTENCY_CONFLICT"
+	CodeIdempotencyInFlight = "IDEMPOTENCY_IN_PROGRESS"
 
 	// Rate limit errors
 	CodeRateLimitExceeded = "RATE_LIMIT_EXCEEDED"
@@ -180,6 +182,8 @@ func init() {
 	registerCode(CodeConflict, "Conflict", 409, ErrorTypeConflict)
 	registerCode(CodeDuplicateResource, "Duplicate resource", 409, ErrorTypeConflict)
 	registerCode(CodeResourceExists, "Resource already exists", 409, ErrorTypeConflict)
+	registerCode(CodeIdempotencyConflict, "Idempotency key reused with a different request payload", 422, ErrorTypeConflict)
+	registerCode(CodeIdempotencyInFlight, "Request with this idempotency key is already in progress", 409, ErrorTypeConflict)
 
 	// Rate limit errors
 	registerCode(CodeRateLimitExceeded, "Rate limit exceeded", 429, ErrorTypeRateLimit)

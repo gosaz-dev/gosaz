@@ -123,9 +123,10 @@ srv.RegisterRoutes(func(r *server.Router) {
 `IdempotencyMiddlewareFromSettings` wraps `api/errors.IdempotencyMiddleware` and behaves as follows:
 
 - Applies to `POST`, `PUT`, `PATCH`, and `DELETE` requests that include the configured header (default `Idempotency-Key`, max 255 characters). Requests without the header pass through.
-- Computes the cache key from HTTP method, request URI, SHA-256 of the request body, SHA-256 of the `Authorization` header, and SHA-256 of the idempotency key. For cookie-authenticated routes without an `Authorization` header, isolate the store per principal.
+- Keys idempotency records by `(HTTP method, URL path, caller scope, idempotency key)` and stores a SHA-256 request fingerprint (query string + body) alongside the cached response.
+- Rejects reusing an idempotency key with a different body or query string with HTTP `422 Unprocessable Entity` (`IDEMPOTENCY_CONFLICT`, RFC 7807 Problem Details) without executing the handler or overwriting the original cached response.
 - Rejects JSON bodies deeper than `errors.idempotency.max_nesting_depth` (default `10`) with HTTP `400`.
-- Coalesces concurrent retries with the same scoped key within the same process instance.
+- Coalesces concurrent retries with matching payloads within the same process instance, and returns HTTP `409 Conflict` (`IDEMPOTENCY_IN_PROGRESS`) when another instance holds an active database claim on the key.
 - Caches responses with status `< 500` for `errors.idempotency.cache_ttl` seconds (default `3600`), stripping `Set-Cookie` and the request ID header before caching and replaying.
 
 `errors.idempotency.store_type` supports `"memory"` (default, `errors.NewInMemoryStore()`) and `"database"` (`errors.NewDatabaseStore(database, "")`, default table `idempotency_keys`). Framework migrations (`saz migrate up` or `stores.Migrate`) create `idempotency_keys` automatically; call `EnsureSchema(ctx)` only if you construct a standalone `errors.NewDatabaseStore` without running framework migrations.

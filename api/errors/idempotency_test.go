@@ -2,6 +2,7 @@ package errors
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -96,9 +97,13 @@ func TestIdempotencyScopeAndReplay(t *testing.T) {
 		w.WriteHeader(202)
 		fmt.Fprintf(w, "%d %s", calls, body)
 	})))
+
+	// Distinct (method, path, caller) tuples are isolated scopes.
 	for i, tc := range []struct{ method, url, body, auth string }{
-		{"POST", "/a?q=1", "one", "A"}, {"PUT", "/a?q=1", "one", "A"}, {"POST", "/b?q=1", "one", "A"},
-		{"POST", "/a?q=2", "one", "A"}, {"POST", "/a?q=1", "two", "A"}, {"POST", "/a?q=1", "one", "B"},
+		{"POST", "/a?q=1", "one", "A"},
+		{"PUT", "/a?q=1", "one", "A"},
+		{"POST", "/b?q=1", "one", "A"},
+		{"POST", "/a?q=1", "one", "B"},
 	} {
 		for attempt := range 2 {
 			req := httptest.NewRequest(tc.method, tc.url, strings.NewReader(tc.body))
@@ -115,6 +120,80 @@ func TestIdempotencyScopeAndReplay(t *testing.T) {
 			require.Equal(t, attempt == 0, rec.Header().Get("Set-Cookie") != "")
 		}
 	}
+	require.Equal(t, 4, calls)
+
+	// Reusing the same key on the same (method, path, caller) with a different
+	// body or query string MUST fail with 422 Unprocessable Entity (RFC 7807)
+	// without executing the handler or clobbering the stored response.
+	for _, mismatch := range []struct{ name, url, body string }{
+		{"different body", "/a?q=1", "two"},
+		{"different query", "/a?q=2", "one"},
+	} {
+		t.Run(mismatch.name, func(t *testing.T) {
+			req := httptest.NewRequest("POST", mismatch.url, strings.NewReader(mismatch.body))
+			req.Header.Set("Idempotency-Key", "same")
+			req.Header.Set("Authorization", "A")
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+
+			require.Equal(t, http.StatusUnprocessableEntity, rec.Code)
+			require.Equal(t, "application/problem+json", rec.Header().Get("Content-Type"))
+			var problem Problem
+			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &problem))
+			require.Equal(t, http.StatusUnprocessableEntity, problem.Status)
+			require.Equal(t, CodeIdempotencyConflict, problem.Code)
+			require.Equal(t, 4, calls, "mismatched replay must not invoke handler")
+		})
+	}
+
+	// Original payload still replays the cached response cleanly.
+	replayReq := httptest.NewRequest("POST", "/a?q=1", strings.NewReader("one"))
+	replayReq.Header.Set("Idempotency-Key", "same")
+	replayReq.Header.Set("Authorization", "A")
+	replayRec := httptest.NewRecorder()
+	h.ServeHTTP(replayRec, replayReq)
+	require.Equal(t, http.StatusCreated, replayRec.Code)
+	require.Equal(t, "1 one", replayRec.Body.String())
+	require.Equal(t, 4, calls)
+}
+
+func TestIdempotencyConcurrentMismatchReturns422WithoutBlocking(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var calls atomic.Int32
+		started := make(chan struct{})
+		release := make(chan struct{})
+		h := IdempotencyMiddleware(nil, "", time.Minute, 0)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			calls.Add(1)
+			close(started)
+			<-release
+			w.WriteHeader(http.StatusCreated)
+			_, _ = w.Write([]byte("order-1"))
+		}))
+
+		firstRec := httptest.NewRecorder()
+		go func() {
+			req := httptest.NewRequest(http.MethodPost, "/checkout", strings.NewReader(`{"item":1}`))
+			req.Header.Set("Idempotency-Key", "k-race")
+			h.ServeHTTP(firstRec, req)
+		}()
+
+		<-started
+
+		// Conflicting payload while first request is still in-flight fails immediately with 422.
+		conflictReq := httptest.NewRequest(http.MethodPost, "/checkout", strings.NewReader(`{"item":2}`))
+		conflictReq.Header.Set("Idempotency-Key", "k-race")
+		conflictRec := httptest.NewRecorder()
+		h.ServeHTTP(conflictRec, conflictReq)
+		require.Equal(t, http.StatusUnprocessableEntity, conflictRec.Code)
+		require.Equal(t, "application/problem+json", conflictRec.Header().Get("Content-Type"))
+
+		close(release)
+		synctest.Wait()
+
+		require.Equal(t, http.StatusCreated, firstRec.Code)
+		require.Equal(t, "order-1", firstRec.Body.String())
+		require.EqualValues(t, 1, calls.Load())
+	})
 }
 
 func TestIdempotencyMaxNestingDepth(t *testing.T) {
