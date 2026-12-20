@@ -100,13 +100,21 @@ func TestBuildFieldsMetadata_UploadSupported(t *testing.T) {
 
 type fieldsetTestModel struct {
 	schema.BaseSchema
-	ID       int64  `db:"id" json:"id"`
-	Name     string `db:"name" json:"name"`
-	Email    string `db:"email" json:"email"`
-	Secret   string `db:"secret" json:"secret"`
-	Internal string `db:"internal" json:"internal"`
-	AuditTag string `db:"audit_tag" json:"audit_tag"`
-	OpField  string `db:"op_field" json:"op_field"`
+	ID           int64  `db:"id" json:"id"`
+	Name         string `db:"name" json:"name"`
+	Email        string `db:"email" json:"email"`
+	Secret       string `db:"secret" json:"secret"`
+	SecretOpOnly string `db:"secret_op_only" json:"secret_op_only"`
+	Internal     string `db:"internal" json:"internal"`
+	AuditTag     string `db:"audit_tag" json:"audit_tag"`
+	OpField      string `db:"op_field" json:"op_field"`
+	MetaOpField  string `db:"meta_op_field" json:"meta_op_field"`
+}
+
+func (fieldsetTestModel) Meta() schema.Meta {
+	return schema.Meta{
+		OperationOnlyFields: []string{"meta_op_field"},
+	}
 }
 
 func (fieldsetTestModel) Fields() []schema.Field {
@@ -115,9 +123,11 @@ func (fieldsetTestModel) Fields() []schema.Field {
 		schema.StringField("name", schema.Required()),
 		schema.StringField("email"),
 		schema.StringField("secret", schema.WriteOnly()),
+		schema.StringField("secret_op_only", schema.WriteOnly(), schema.OperationOnly()),
 		schema.StringField("internal"),
-		schema.StringField("audit_tag"),
-		schema.StringField("op_field", schema.OperationOnly()),
+		schema.StringField("audit_tag", schema.Required()),
+		schema.StringField("op_field", schema.Required(), schema.OperationOnly()),
+		schema.StringField("meta_op_field", schema.Required()),
 	}
 }
 
@@ -147,18 +157,31 @@ func TestBuildMetadata_Fieldsets(t *testing.T) {
 			},
 		},
 		{
-			name: "hidden excluded operation-only and unknown fields removed and empty fieldset dropped",
+			name: "hidden excluded and unknown fields removed while operation-only fields stay in declared fieldsets",
 			config: &Config[fieldsetTestModel]{
 				Exclude:             []Field[fieldsetTestModel]{Name[fieldsetTestModel]("internal")},
 				OperationOnlyFields: []Field[fieldsetTestModel]{Name[fieldsetTestModel]("audit_tag")},
 				Fieldsets: []Fieldset[fieldsetTestModel]{
-					NewFieldset[fieldsetTestModel]("Visible", Name[fieldsetTestModel]("name"), Name[fieldsetTestModel]("secret"), Name[fieldsetTestModel]("internal"), Name[fieldsetTestModel]("audit_tag"), Name[fieldsetTestModel]("op_field"), Name[fieldsetTestModel]("missing"), Name[fieldsetTestModel]("email")),
-					NewFieldset[fieldsetTestModel]("AllRestricted", Name[fieldsetTestModel]("secret"), Name[fieldsetTestModel]("internal"), Name[fieldsetTestModel]("audit_tag"), Name[fieldsetTestModel]("op_field")),
+					NewFieldset[fieldsetTestModel](
+						"Visible",
+						Name[fieldsetTestModel]("name"),
+						Name[fieldsetTestModel]("secret"),
+						Name[fieldsetTestModel]("secret_op_only"),
+						Name[fieldsetTestModel]("internal"),
+						Name[fieldsetTestModel]("audit_tag"),
+						Name[fieldsetTestModel]("op_field"),
+						Name[fieldsetTestModel]("meta_op_field"),
+						Name[fieldsetTestModel]("missing"),
+						Name[fieldsetTestModel]("email"),
+					),
+					NewFieldset[fieldsetTestModel]("AllRestricted", Name[fieldsetTestModel]("secret"), Name[fieldsetTestModel]("secret_op_only"), Name[fieldsetTestModel]("internal"), Name[fieldsetTestModel]("missing")),
+					NewFieldset[fieldsetTestModel]("Lifecycle", Name[fieldsetTestModel]("audit_tag"), Name[fieldsetTestModel]("op_field"), Name[fieldsetTestModel]("meta_op_field")),
 					NewFieldset[fieldsetTestModel]("SecondVisible", Name[fieldsetTestModel]("id")),
 				},
 			},
 			expected: []FieldsetMetadata{
-				{Name: "Visible", Fields: []string{"name", "email"}},
+				{Name: "Visible", Fields: []string{"name", "audit_tag", "op_field", "meta_op_field", "email"}},
+				{Name: "Lifecycle", Fields: []string{"audit_tag", "op_field", "meta_op_field"}},
 				{Name: "SecondVisible", Fields: []string{"id"}},
 			},
 		},
@@ -177,6 +200,35 @@ func TestBuildMetadata_Fieldsets(t *testing.T) {
 			assert.Equal(t, tc.expected, decoded.Fieldsets)
 		})
 	}
+}
+
+func TestBuildMetadata_OperationOnlyFieldsMarkedReadOnlyAndNotRequired(t *testing.T) {
+	meta, err := buildMetadata(fieldsetTestModel{}, &Config[fieldsetTestModel]{
+		OperationOnlyFields: []Field[fieldsetTestModel]{Name[fieldsetTestModel]("audit_tag")},
+		Fieldsets: []Fieldset[fieldsetTestModel]{
+			NewFieldset[fieldsetTestModel]("Order Lifecycle", Name[fieldsetTestModel]("name"), Name[fieldsetTestModel]("audit_tag"), Name[fieldsetTestModel]("op_field"), Name[fieldsetTestModel]("meta_op_field")),
+		},
+	}, "fieldset_test_model")
+	require.NoError(t, err)
+
+	byName := make(map[string]FieldMetadata, len(meta.Fields))
+	for _, field := range meta.Fields {
+		byName[field.Name] = field
+	}
+
+	assert.False(t, byName["name"].ReadOnly)
+	assert.True(t, byName["name"].Required)
+
+	for _, fieldName := range []string{"audit_tag", "op_field", "meta_op_field"} {
+		field, ok := byName[fieldName]
+		require.True(t, ok, "expected field %q in metadata", fieldName)
+		assert.True(t, field.ReadOnly, "operation-only field %q must be read-only", fieldName)
+		assert.False(t, field.Required, "operation-only field %q must not be required on generic forms", fieldName)
+	}
+
+	assert.Equal(t, []FieldsetMetadata{
+		{Name: "Order Lifecycle", Fields: []string{"name", "audit_tag", "op_field", "meta_op_field"}},
+	}, meta.Fieldsets)
 }
 
 func TestBuildMetadata_FormSelectionAndListOptions(t *testing.T) {
