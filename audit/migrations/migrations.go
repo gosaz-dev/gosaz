@@ -15,10 +15,15 @@ var files embed.FS
 // Table records which built-in audit migrations are applied.
 const Table = "gosaz_audit_migrations"
 
+// ErrNotMigrated is returned by CheckMigrated when the built-in audit table has
+// not been migrated yet.
+var ErrNotMigrated = embeddedmigrate.ErrNotMigrated
+
 var migrationSet = embeddedmigrate.Set{
-	Name:  "audit",
-	FS:    files,
-	Table: Table,
+	Name:           "audit",
+	FS:             files,
+	Table:          Table,
+	ErrNotMigrated: ErrNotMigrated,
 }
 
 // Migrate applies the built-in audit migrations.

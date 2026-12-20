@@ -72,21 +72,21 @@ In `admin/core`, model create, update, and delete run the model write and admin 
 
 ## Reading recorded events
 
-Package `audit` provides write-only sink APIs (`audit.Sink`, `audit.SQLSink`) and does not ship a query helper or HTTP endpoint. Query `gosaz_audit_events` directly through `*db.DB`:
+`audit.SQLSink` implements `audit.Reader` via `List(ctx, audit.Query)`, returning matching rows ordered newest first (`occurred_at DESC, id DESC`):
 
 ```go
-rows, err := database.QueryContext(ctx, database.RebindPlaceholders(`
-	SELECT id, occurred_at, actor_id, operation, outcome, correlation_id
-	FROM gosaz_audit_events
-	WHERE model = $1 AND object_id = $2
-	ORDER BY occurred_at DESC
-	LIMIT 50
-`), "orders", "42")
+sink := audit.NewSQLSink(database)
+events, err := sink.List(ctx, audit.Query{
+	Model:    "orders",
+	ObjectID: "42",
+	Outcome:  audit.OutcomeSuccess,
+	Limit:    50,
+})
 ```
 
-Filtering by `model` and `object_id` with `ORDER BY occurred_at` uses `gosaz_audit_events_target_idx`.
+Filtering by `Model` and `ObjectID` uses `gosaz_audit_events_target_idx`.
 
-The admin activity endpoints (`GET /admin/api/activity` and `GET /admin/api/<model>/{id}/history`) read the admin history store, not `gosaz_audit_events`.
+The admin activity endpoints (`GET /admin/api/activity` and `GET /admin/api/<model>/{id}/history`) merge admin CRUD history (`gosaz_admin_log`) with successful (`outcome = "success"`) `gosaz_audit_events` for registered models the signed-in staff user is permitted to view. Denied/failed audit events and unregistered models remain excluded from the operational activity feed, and non-serializable fields are redacted from `changes` before returning responses. On a database-backed `admin.Site`, `gosaz_audit_events` is queried automatically once the audit migration is applied (or you can provide a custom reader with `site.SetAuditReader`).
 
 ## See also
 

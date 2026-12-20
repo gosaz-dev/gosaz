@@ -15,6 +15,7 @@ import (
 	"github.com/go-chi/cors"
 	"github.com/gosaz-dev/gosaz/admin/core"
 	apicore "github.com/gosaz-dev/gosaz/api/core"
+	"github.com/gosaz-dev/gosaz/audit"
 	"github.com/gosaz-dev/gosaz/identity/models"
 	"github.com/gosaz-dev/gosaz/identity/principal"
 	"github.com/gosaz-dev/gosaz/identity/repository"
@@ -36,6 +37,7 @@ type Router struct {
 	savedViews    SavedViewStore
 	loginAttempts LoginAttemptStore
 	history       core.HistoryManager
+	auditReader   audit.Reader
 
 	extensionsMu sync.RWMutex
 	extensions   []ExtensionMetadata
@@ -109,6 +111,13 @@ func (r *Router) SetUserRepository(users AdminUserStore) *Router {
 // SetHistory configures the shared history manager used by global activity endpoints.
 func (r *Router) SetHistory(history core.HistoryManager) *Router {
 	r.history = history
+	return r
+}
+
+// SetAuditReader configures the audit event reader merged into global activity
+// and per-record history endpoints.
+func (r *Router) SetAuditReader(reader audit.Reader) *Router {
+	r.auditReader = reader
 	return r
 }
 

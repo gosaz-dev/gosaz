@@ -7,17 +7,21 @@ import (
 	"github.com/gosaz-dev/gosaz/db"
 )
 
-// LogEntry represents a single change in the admin system
+// LogEntry represents a single change or audited operation in the admin system.
 type LogEntry struct {
-	ID          int64      `json:"id"`
-	Timestamp   time.Time  `json:"timestamp"`
-	UserID      string     `json:"user_id"`
-	UserName    string     `json:"user_name"`
-	ModelName   string     `json:"model_name"`
-	ObjectID    string     `json:"object_id"`
-	ObjectRepr  string     `json:"object_repr"`
-	Action      ActionType `json:"action"`
-	ChangeStats string     `json:"change_stats"` // JSON of changed fields
+	ID            int64      `json:"id"`
+	Timestamp     time.Time  `json:"timestamp"`
+	UserID        string     `json:"user_id"`
+	UserName      string     `json:"user_name"`
+	ModelName     string     `json:"model_name"`
+	ObjectID      string     `json:"object_id"`
+	ObjectRepr    string     `json:"object_repr"`
+	Action        ActionType `json:"action"`
+	ChangeStats   string     `json:"change_stats"` // JSON of changed fields
+	Source        string     `json:"source,omitempty"`
+	Operation     string     `json:"operation,omitempty"`
+	Outcome       string     `json:"outcome,omitempty"`
+	CorrelationID string     `json:"correlation_id,omitempty"`
 }
 
 type ActionType string
