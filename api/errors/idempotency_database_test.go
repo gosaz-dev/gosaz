@@ -3,7 +3,10 @@ package errors
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
+	"errors"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -165,5 +168,133 @@ func TestDatabaseStoreReadsLegacyHeaders(t *testing.T) {
 	}
 	if response.StatusCode != 201 || response.Headers.Get("Content-Type") != "application/json" {
 		t.Fatalf("unexpected legacy response: %+v", response)
+	}
+}
+
+func TestIdempotencyDatabaseStore_MismatchCrossInstanceInFlightAnd5xxRelease(t *testing.T) {
+	store := newSQLiteIdempotencyStore(t)
+
+	// Two separate middleware instances sharing the same DatabaseStore simulate
+	// horizontal scaling across multiple backend replicas.
+	var calls atomic.Int32
+	handlerA := IdempotencyMiddleware(store, "", time.Minute, 0)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n := calls.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte(`{"order_id":` + string(rune('0'+n)) + `}`))
+	}))
+	handlerB := IdempotencyMiddleware(store, "", time.Minute, 0)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		w.WriteHeader(http.StatusCreated)
+	}))
+
+	// 1. First request on instance A persists response + fingerprint.
+	req1 := httptest.NewRequest(http.MethodPost, "/api/v1/checkout", strings.NewReader(`{"sku":"A"}`))
+	req1.Header.Set("Idempotency-Key", "checkout-key-1")
+	rec1 := httptest.NewRecorder()
+	handlerA.ServeHTTP(rec1, req1)
+	if rec1.Code != http.StatusCreated {
+		t.Fatalf("req1 status = %d, want 201", rec1.Code)
+	}
+
+	// 2. Identical retry on instance B replays persisted response without calling handler.
+	req2 := httptest.NewRequest(http.MethodPost, "/api/v1/checkout", strings.NewReader(`{"sku":"A"}`))
+	req2.Header.Set("Idempotency-Key", "checkout-key-1")
+	rec2 := httptest.NewRecorder()
+	handlerB.ServeHTTP(rec2, req2)
+	if rec2.Code != http.StatusCreated || rec2.Body.String() != rec1.Body.String() {
+		t.Fatalf("req2 = %d %q, want 201 %q", rec2.Code, rec2.Body.String(), rec1.Body.String())
+	}
+	if calls.Load() != 1 {
+		t.Fatalf("calls = %d, want 1", calls.Load())
+	}
+
+	// 3. Reusing the same key on instance B with a different payload returns 422 Problem Details.
+	req3 := httptest.NewRequest(http.MethodPost, "/api/v1/checkout", strings.NewReader(`{"sku":"B"}`))
+	req3.Header.Set("Idempotency-Key", "checkout-key-1")
+	rec3 := httptest.NewRecorder()
+	handlerB.ServeHTTP(rec3, req3)
+	if rec3.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("req3 status = %d, want 422, body=%s", rec3.Code, rec3.Body.String())
+	}
+	var problem Problem
+	if err := json.Unmarshal(rec3.Body.Bytes(), &problem); err != nil {
+		t.Fatalf("decode problem: %v", err)
+	}
+	if problem.Code != CodeIdempotencyConflict {
+		t.Fatalf("problem.Code = %q, want %q", problem.Code, CodeIdempotencyConflict)
+	}
+	if calls.Load() != 1 {
+		t.Fatalf("calls after mismatch = %d, want 1", calls.Load())
+	}
+
+	// 4. Concurrent cross-instance in-flight request returns 409 Conflict.
+	started := make(chan struct{})
+	release := make(chan struct{})
+	slowA := IdempotencyMiddleware(store, "", time.Minute, 0)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(started)
+		<-release
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/checkout", strings.NewReader(`{"sku":"C"}`))
+		req.Header.Set("Idempotency-Key", "in-flight-key")
+		slowA.ServeHTTP(httptest.NewRecorder(), req)
+	}()
+	<-started
+
+	inFlightReq := httptest.NewRequest(http.MethodPost, "/api/v1/checkout", strings.NewReader(`{"sku":"C"}`))
+	inFlightReq.Header.Set("Idempotency-Key", "in-flight-key")
+	inFlightRec := httptest.NewRecorder()
+	handlerB.ServeHTTP(inFlightRec, inFlightReq)
+	if inFlightRec.Code != http.StatusConflict {
+		t.Fatalf("in-flight status = %d, want 409, body=%s", inFlightRec.Code, inFlightRec.Body.String())
+	}
+	var inFlightProblem Problem
+	if err := json.Unmarshal(inFlightRec.Body.Bytes(), &inFlightProblem); err != nil {
+		t.Fatalf("decode in-flight problem: %v", err)
+	}
+	if inFlightProblem.Code != CodeIdempotencyInFlight {
+		t.Fatalf("in-flight code = %q, want %q", inFlightProblem.Code, CodeIdempotencyInFlight)
+	}
+	close(release)
+	wg.Wait()
+
+	// 5. A 500 failure releases the database claim so a retry succeeds cleanly.
+	var failCalls atomic.Int32
+	flaky := IdempotencyMiddleware(store, "", time.Minute, 0)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if failCalls.Add(1) == 1 {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusCreated)
+	}))
+	failReq1 := httptest.NewRequest(http.MethodPost, "/api/v1/checkout", strings.NewReader(`{"sku":"D"}`))
+	failReq1.Header.Set("Idempotency-Key", "flaky-key")
+	failRec1 := httptest.NewRecorder()
+	flaky.ServeHTTP(failRec1, failReq1)
+	if failRec1.Code != http.StatusInternalServerError {
+		t.Fatalf("failRec1 = %d, want 500", failRec1.Code)
+	}
+
+	failReq2 := httptest.NewRequest(http.MethodPost, "/api/v1/checkout", strings.NewReader(`{"sku":"D"}`))
+	failReq2.Header.Set("Idempotency-Key", "flaky-key")
+	failRec2 := httptest.NewRecorder()
+	flaky.ServeHTTP(failRec2, failReq2)
+	if failRec2.Code != http.StatusCreated {
+		t.Fatalf("failRec2 = %d, want 201 after 500 claim release", failRec2.Code)
+	}
+
+	// Verify DatabaseStore.Get returns ErrIdempotencyInFlight on an active claim.
+	won, err := store.Claim("raw-claim", time.Minute)
+	if err != nil || !won {
+		t.Fatalf("Claim = %v, %v", won, err)
+	}
+	if _, err := store.Get("raw-claim"); !errors.Is(err, ErrIdempotencyInFlight) {
+		t.Fatalf("Get(raw-claim) err = %v, want ErrIdempotencyInFlight", err)
 	}
 }
