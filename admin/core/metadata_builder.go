@@ -20,6 +20,7 @@ func buildMetadata[T any](s schema.Schema, config *Config[T], name string) (*Met
 		return nil, err
 	}
 	markConfiguredReadOnly(fieldsMetadata, Paths(config.ReadOnlyFields))
+	markOperationOnlyReadOnly(fieldsMetadata, s, config)
 
 	// Build relations metadata
 	relationsMetadata := buildRelationsMetadata(s, config)
@@ -265,8 +266,9 @@ func buildFieldsMetadata(s schema.Schema) ([]FieldMetadata, error) {
 }
 
 // buildFieldsetsMetadata resolves configured static fieldsets, filtering
-// out hidden, excluded, operation-only, and unknown field names and dropping
-// any fieldset that ends up empty.
+// out hidden, excluded, and unknown field names and dropping any fieldset
+// that ends up empty. Operation-only fields remain in their declared
+// fieldsets and are marked read-only in field metadata.
 func buildFieldsetsMetadata[T any](
 	s schema.Schema,
 	config *Config[T],
@@ -321,25 +323,68 @@ func buildDisallowedFieldsetNames[T any](s schema.Schema, config *Config[T]) map
 
 	if config != nil {
 		addNames(Paths(config.Exclude)...)
-		addNames(Paths(config.OperationOnlyFields)...)
 	}
 
 	if s != nil {
-		addNames(s.Meta().OperationOnlyFields...)
 		for _, field := range schema.FieldsOf(s) {
-			if !field.Serialize || field.OperationOnly {
+			if !field.Serialize {
 				addNames(field.Name, field.DBColumn)
 			}
 		}
 		addNames(schema.NonSerializableFieldNames(s)...)
-		addNames(schema.OperationOnlyFieldNames(s)...)
 	}
 
 	var zero T
 	addNames(schema.NonSerializableFieldNames(&zero)...)
-	addNames(schema.OperationOnlyFieldNames(&zero)...)
 
 	return disallowed
+}
+
+// markOperationOnlyReadOnly marks schema-level and config-level operation-only
+// fields as read-only and non-required in form metadata so they render inside
+// their declared fieldsets without being submitted on generic CRUD edits.
+func markOperationOnlyReadOnly[T any](fields []FieldMetadata, s schema.Schema, config *Config[T]) {
+	opOnly := make(map[string]bool)
+	addNames := func(names ...string) {
+		for _, name := range names {
+			if trimmed := strings.TrimSpace(name); trimmed != "" {
+				opOnly[strings.ToLower(trimmed)] = true
+			}
+		}
+	}
+
+	if config != nil {
+		addNames(Paths(config.OperationOnlyFields)...)
+	}
+
+	dbColumns := make(map[string]string)
+	if s != nil {
+		addNames(s.Meta().OperationOnlyFields...)
+		for _, field := range schema.FieldsOf(s) {
+			if field.DBColumn != "" {
+				dbColumns[strings.ToLower(field.Name)] = strings.ToLower(field.DBColumn)
+			}
+			if field.OperationOnly {
+				addNames(field.Name, field.DBColumn)
+			}
+		}
+		addNames(schema.OperationOnlyFieldNames(s)...)
+	}
+
+	var zero T
+	addNames(schema.OperationOnlyFieldNames(&zero)...)
+
+	if len(opOnly) == 0 {
+		return
+	}
+
+	for i := range fields {
+		lowerName := strings.ToLower(fields[i].Name)
+		if opOnly[lowerName] || (dbColumns[lowerName] != "" && opOnly[dbColumns[lowerName]]) {
+			fields[i].ReadOnly = true
+			fields[i].Required = false
+		}
+	}
 }
 
 // markConfiguredReadOnly flags the admin's ReadOnlyFields as read-only in the
