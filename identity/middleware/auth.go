@@ -177,7 +177,7 @@ func (m *AuthenticationMiddleware) RequirePermission(permission string) func(htt
 			if m.permissionSvc != nil {
 				hasPermission, err := m.permissionSvc.CheckPermission(ctx, user.ID, permission)
 				if err != nil {
-					gosazhttp.SendError(w, http.StatusInternalServerError, "Permission check failed")
+					_ = gosazhttp.SendErrorWithRequest(w, r, http.StatusInternalServerError, "Permission check failed", err)
 					return
 				}
 				if !hasPermission {

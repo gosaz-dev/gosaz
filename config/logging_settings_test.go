@@ -50,3 +50,36 @@ func TestSettingsWarnings_ValidOrMissingLoggingOutputs(t *testing.T) {
 		t.Fatalf("nil Config SettingsWarnings() = %q, want none", warnings)
 	}
 }
+
+func TestLoggingAccessSettingsDefaultsAndOverrides(t *testing.T) {
+	cfg := NewConfig()
+	settings := LoadSettings(cfg)
+
+	if settings.Logging.Access.Quiet {
+		t.Fatalf("Logging.Access.Quiet = true, want false by default")
+	}
+	wantSkip := []string{"/static/", "/admin/assets/"}
+	if len(settings.Logging.Access.SkipPaths) != len(wantSkip) ||
+		settings.Logging.Access.SkipPaths[0] != wantSkip[0] ||
+		settings.Logging.Access.SkipPaths[1] != wantSkip[1] {
+		t.Fatalf("Logging.Access.SkipPaths = %v, want %v", settings.Logging.Access.SkipPaths, wantSkip)
+	}
+	if len(settings.Logging.Access.Fields) != 0 {
+		t.Fatalf("Logging.Access.Fields = %v, want empty", settings.Logging.Access.Fields)
+	}
+
+	cfg.Set("logging.access.quiet", true)
+	cfg.Set("logging.access.skip_paths", []string{})
+	cfg.Set("logging.access.fields", []string{"bytes", "ip"})
+	overridden := LoadSettings(cfg)
+
+	if !overridden.Logging.Access.Quiet {
+		t.Fatalf("Logging.Access.Quiet = false, want true")
+	}
+	if len(overridden.Logging.Access.SkipPaths) != 0 {
+		t.Fatalf("Logging.Access.SkipPaths = %v, want empty when overridden", overridden.Logging.Access.SkipPaths)
+	}
+	if len(overridden.Logging.Access.Fields) != 2 || overridden.Logging.Access.Fields[0] != "bytes" || overridden.Logging.Access.Fields[1] != "ip" {
+		t.Fatalf("Logging.Access.Fields = %v, want [bytes ip]", overridden.Logging.Access.Fields)
+	}
+}

@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { parseApiError, getApiErrorStatus, isRetryableError } from "./errors";
+import {
+  parseApiError,
+  formatApiError,
+  formatApiErrorMessage,
+  getApiErrorStatus,
+  isRetryableError,
+} from "./errors";
 
 describe("parseApiError", () => {
   it("parses nested error shape correctly", () => {
@@ -183,6 +189,87 @@ describe("parseApiError", () => {
     const info = parseApiError(error, "Default fallback");
 
     expect(info.message).toBe("validation failed: password too short");
+  });
+
+  it("extracts request_id from body, meta, or X-Request-ID header", () => {
+    const fromBody = parseApiError(
+      {
+        response: {
+          data: {
+            error: { code: "list_failed", message: "no such table: examples2" },
+            request_id: "req-body-123",
+          },
+        },
+      },
+      "Fallback"
+    );
+    expect(fromBody.message).toBe("no such table: examples2");
+    expect(fromBody.requestId).toBe("req-body-123");
+    expect(formatApiError(fromBody)).toBe(
+      "no such table: examples2 (Request ID: req-body-123)"
+    );
+
+    const fromRfc7807 = parseApiError(
+      {
+        response: {
+          data: {
+            title: "Internal Server Error",
+            detail: "Database unavailable",
+            meta: { request_id: "req-meta-456" },
+          },
+        },
+      },
+      "Fallback"
+    );
+    expect(fromRfc7807.message).toBe("Database unavailable");
+    expect(fromRfc7807.requestId).toBe("req-meta-456");
+
+    const fromHeader = parseApiError(
+      {
+        response: {
+          headers: { "X-Request-ID": "req-hdr-789" },
+          data: { error: { message: "Failed to save" } },
+        },
+      },
+      "Fallback"
+    );
+    expect(fromHeader.requestId).toBe("req-hdr-789");
+    expect(
+      formatApiErrorMessage(
+        {
+          response: {
+            headers: { "x-request-id": "req-hdr-789" },
+            data: { error: { message: "Failed to save" } },
+          },
+        },
+        "Fallback"
+      )
+    ).toBe("Failed to save (Request ID: req-hdr-789)");
+  });
+
+  it("extracts debug stack separately instead of polluting fieldErrors", () => {
+    const info = parseApiError(
+      {
+        response: {
+          data: {
+            error: {
+              code: "list_failed",
+              message: "no such table: examples2",
+              details: {
+                stack: "github.com/gosaz-dev/gosaz/admin/api/rest.handleList\n\tcrud_read_handlers.go:95",
+              },
+            },
+            request_id: "req-dbg-1",
+          },
+        },
+      },
+      "Fallback"
+    );
+
+    expect(info.fieldErrors).toEqual({});
+    expect(info.formErrors).toEqual([]);
+    expect(info.stack).toContain("crud_read_handlers.go:95");
+    expect(info.requestId).toBe("req-dbg-1");
   });
 });
 

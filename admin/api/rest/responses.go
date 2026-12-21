@@ -69,10 +69,7 @@ func respondInternalError(w http.ResponseWriter, req *http.Request, code string,
 				if origin := gosazerrors.Origin(wrapped); origin != "" {
 					fields = append(fields, zap.String("origin", sanitizeAdminLogString(origin)))
 				}
-				if reqID := apierrors.GetRequestIDFromContext(ctx); reqID != "" {
-					fields = append(fields, zap.String("request_id", sanitizeAdminLogString(reqID)))
-				}
-				logger.Error("Admin internal error", fields...)
+				logger.WithRequestID(apierrors.GetRequestIDFromContext(ctx)).Error("Admin internal error", fields...)
 			}
 		}
 	}
@@ -102,7 +99,7 @@ func respondServiceUnavailable(w http.ResponseWriter, req *http.Request, code st
 				zap.String("path", sanitizeAdminLogString(req.URL.Path)),
 			}
 			fields = append(fields, apierrors.ErrorLogFields(wrapped)...)
-			logger.Error("Admin service unavailable", fields...)
+			logger.WithRequestID(apierrors.GetRequestIDFromContext(req.Context())).Error("Admin service unavailable", fields...)
 		}
 	}
 	respondErrorReq(w, req, http.StatusServiceUnavailable, code, message, nil)

@@ -2,10 +2,13 @@ package core
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"sync"
 	"time"
+
+	apierrors "github.com/gosaz-dev/gosaz/api/errors"
 )
 
 // Notification represents a real-time event
@@ -74,7 +77,7 @@ func (h *NotificationHub) Notify(n Notification) {
 func (h *NotificationHub) SSEHandler(w http.ResponseWriter, r *http.Request) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {
-		http.Error(w, "Streaming unsupported", http.StatusInternalServerError)
+		apierrors.WriteError(w, r, errors.New("streaming unsupported"))
 		return
 	}
 

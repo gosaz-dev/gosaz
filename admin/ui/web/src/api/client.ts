@@ -376,13 +376,30 @@ export class AdminAPIClient {
     }
     if (!response.ok) {
       let message = `Export failed (${response.status})`;
+      let requestId = response.headers.get("X-Request-ID") || undefined;
       try {
         const data = await response.json();
-        if (data?.error?.message) message = data.error.message;
+        if (data?.error?.message) {
+          message = data.error.message;
+        } else if (typeof data?.detail === "string" && data.detail.trim()) {
+          message = data.detail;
+        } else if (typeof data?.message === "string" && data.message.trim()) {
+          message = data.message;
+        }
+        if (typeof data?.request_id === "string" && data.request_id.trim()) {
+          requestId = data.request_id.trim();
+        } else if (typeof data?.meta?.request_id === "string" && data.meta.request_id.trim()) {
+          requestId = data.meta.request_id.trim();
+        }
       } catch {
         /* keep default message */
       }
-      throw new Error(message);
+      const err = new Error(message) as Error & { status?: number; requestId?: string };
+      err.status = response.status;
+      if (requestId) {
+        err.requestId = requestId;
+      }
+      throw err;
     }
     const blob = await response.blob();
     const disposition = response.headers.get("Content-Disposition") || "";

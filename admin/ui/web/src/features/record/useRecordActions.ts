@@ -1,7 +1,7 @@
 import { useState, type MutableRefObject } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { adminAPI } from "../../api/client";
-import { parseApiError } from "../../api/errors";
+import { formatApiErrorMessage } from "../../api/errors";
 import { adminKeys, useDeleteObject } from "../../api/hooks/adminHooks";
 import type { ActionMetadata, BulkActionResponse, Metadata } from "../../api/types";
 import { useToast } from "../../hooks/use-toast";
@@ -80,7 +80,7 @@ export function useRecordActions({
     onError: (err) => {
       toast({
         title: "Action failed",
-        description: parseApiError(err, "Failed to execute action").message,
+        description: formatApiErrorMessage(err, "Failed to execute action"),
         variant: "destructive",
       });
       setPendingAction(null);
@@ -111,7 +111,7 @@ export function useRecordActions({
       onDeleteStateChange?.(false);
       toast({
         title: "Deletion failed",
-        description: parseApiError(err, "Failed to delete record.").message,
+        description: formatApiErrorMessage(err, "Failed to delete record."),
         variant: "destructive",
       });
     } finally {

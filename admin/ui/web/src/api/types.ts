@@ -142,11 +142,15 @@ export interface PaginatedResponse<T = any> {
 }
 
 export interface ErrorResponse {
-  error: {
+  error?: {
     code: string;
     message: string;
     details?: Record<string, any>;
   };
+  detail?: string;
+  title?: string;
+  request_id?: string;
+  meta?: Record<string, any>;
 }
 
 export interface BulkActionRequest {

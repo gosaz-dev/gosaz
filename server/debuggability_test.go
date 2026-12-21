@@ -110,3 +110,36 @@ func TestServerSingleAccessLogWithRealErrorAndDebugVsProdFields(t *testing.T) {
 		})
 	}
 }
+
+func TestRecovererInsideLogMiddlewareDoesNotDuplicateRequestID(t *testing.T) {
+	obsCore, logs := observer.New(zapcore.DebugLevel)
+	logger := log.NewLoggerWithCore(obsCore)
+
+	handler := RequestIDMiddleware()(
+		log.Middleware(logger)(
+			RecovererWithLogger(nil)(
+				http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+					panic("boom-inside")
+				}),
+			),
+		),
+	)
+
+	req := httptest.NewRequest(http.MethodGet, "/panic-inner", nil)
+	req.Header.Set(apierrors.RequestIDHeader, "req-once-77")
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+
+	require.Equal(t, http.StatusInternalServerError, rec.Code)
+
+	entries := logs.FilterMessage("Panic recovered").All()
+	require.Len(t, entries, 1)
+	reqIDCount := 0
+	for _, f := range entries[0].Context {
+		if f.Key == "request_id" {
+			reqIDCount++
+			assert.Equal(t, "req-once-77", f.String)
+		}
+	}
+	assert.Equal(t, 1, reqIDCount, "request_id must appear exactly once on Panic recovered log")
+}

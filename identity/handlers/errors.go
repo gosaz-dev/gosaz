@@ -14,12 +14,14 @@ type publicServiceError struct {
 }
 
 // sendServiceError only exposes explicitly classified errors to clients.
-func sendServiceError(w http.ResponseWriter, err error, known ...publicServiceError) {
+// Unclassified errors are recorded on the request context for structured access
+// logging while returning a generic 500 response with request_id.
+func sendServiceError(w http.ResponseWriter, r *http.Request, err error, known ...publicServiceError) {
 	for _, item := range known {
 		if errors.Is(err, item.err) {
-			gosazhttp.SendError(w, item.status, item.message)
+			_ = gosazhttp.SendErrorWithRequest(w, r, item.status, item.message, nil)
 			return
 		}
 	}
-	gosazhttp.SendError(w, http.StatusInternalServerError, "Internal server error")
+	_ = gosazhttp.SendErrorWithRequest(w, r, http.StatusInternalServerError, "Internal server error", err)
 }

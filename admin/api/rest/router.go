@@ -254,7 +254,7 @@ func (r *Router) authMiddleware(next http.Handler) http.Handler {
 		}
 
 		if r.tokens == nil {
-			respondError(w, http.StatusServiceUnavailable, "token_store_unavailable", "Token store is not configured", nil)
+			respondServiceUnavailable(w, req, "token_store_unavailable", "Token store is not configured", nil)
 			return
 		}
 

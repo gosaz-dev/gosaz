@@ -56,7 +56,7 @@ func (h *UserHandler) List(w http.ResponseWriter, r *http.Request) {
 	// Get users
 	users, count, err := h.userService.ListUsers(ctx, filters)
 	if err != nil {
-		sendServiceError(w, err)
+		sendServiceError(w, r, err)
 		return
 	}
 
@@ -108,7 +108,7 @@ func (h *UserHandler) Create(w http.ResponseWriter, r *http.Request) {
 	// Create user
 	user, err := h.userService.CreateUser(ctx, req)
 	if err != nil {
-		sendServiceError(w, err,
+		sendServiceError(w, r, err,
 			publicServiceError{service.ErrEmailExists, http.StatusConflict, "email already exists"},
 			publicServiceError{service.ErrUsernameExists, http.StatusConflict, "username already exists"})
 		return
@@ -137,7 +137,7 @@ func (h *UserHandler) Retrieve(w http.ResponseWriter, r *http.Request) {
 	// Get user
 	user, err := h.userService.GetUser(ctx, id)
 	if err != nil {
-		sendServiceError(w, err, publicServiceError{service.ErrUserNotFound, http.StatusNotFound, "User not found"})
+		sendServiceError(w, r, err, publicServiceError{service.ErrUserNotFound, http.StatusNotFound, "User not found"})
 		return
 	}
 
@@ -207,7 +207,7 @@ func (h *UserHandler) Update(w http.ResponseWriter, r *http.Request) {
 	// Update user
 	user, err := h.userService.UpdateUser(ctx, id, req)
 	if err != nil {
-		sendServiceError(w, err,
+		sendServiceError(w, r, err,
 			publicServiceError{service.ErrUserNotFound, http.StatusNotFound, "User not found"},
 			publicServiceError{service.ErrEmailExists, http.StatusConflict, "email already exists"})
 		return
@@ -235,7 +235,7 @@ func (h *UserHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 	// Delete user
 	if err := h.userService.DeleteUser(ctx, id); err != nil {
-		sendServiceError(w, err, publicServiceError{service.ErrUserNotFound, http.StatusNotFound, "User not found"})
+		sendServiceError(w, r, err, publicServiceError{service.ErrUserNotFound, http.StatusNotFound, "User not found"})
 		return
 	}
 

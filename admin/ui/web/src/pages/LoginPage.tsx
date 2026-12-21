@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { adminAPI } from "../api/client";
+import { formatApiError, parseApiError } from "../api/errors";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { safeRedirectPath, withAdminPrefix } from "../lib/admin-prefix";
@@ -12,7 +13,8 @@ export function resolveLoginError(err: unknown): string {
   const errObj = err as {
     response?: {
       status?: number;
-      data?: { error?: { message?: string }; message?: string };
+      data?: { error?: { message?: string }; detail?: string; message?: string; request_id?: string };
+      headers?: Record<string, string>;
     };
   } | null;
 
@@ -20,28 +22,23 @@ export function resolveLoginError(err: unknown): string {
     return "Can't reach the server. Check your connection.";
   }
 
-  const { status, data } = errObj.response;
-  const serverMessage =
-    (typeof data?.error?.message === "string" && data.error.message.trim()) ||
-    (typeof data?.message === "string" && data.message.trim()) ||
-    "";
-  if (serverMessage) {
-    return serverMessage;
+  const { status } = errObj.response;
+  const parsed = parseApiError(err, "");
+  if (parsed.message) {
+    return formatApiError(parsed);
   }
 
+  let fallback = "Invalid username or password";
   if (status === 400 || status === 401) {
-    return "Invalid username or password";
+    fallback = "Invalid username or password";
+  } else if (status === 429) {
+    fallback = "Too many attempts. Try again in a moment.";
+  } else if (status === 503) {
+    fallback = "Admin login is not configured on the server.";
+  } else if (typeof status === "number" && status >= 500 && status <= 599) {
+    fallback = "The server could not sign you in. Try again.";
   }
-  if (status === 429) {
-    return "Too many attempts. Try again in a moment.";
-  }
-  if (status === 503) {
-    return "Admin login is not configured on the server.";
-  }
-  if (typeof status === "number" && status >= 500 && status <= 599) {
-    return "The server could not sign you in. Try again.";
-  }
-  return "Invalid username or password";
+  return formatApiError({ message: fallback, requestId: parsed.requestId });
 }
 
 function resolveSiteTitle(): string {

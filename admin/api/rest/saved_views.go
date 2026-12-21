@@ -81,7 +81,7 @@ func userKey(user interface{}) string {
 
 func (r *Router) handleSavedViewsList(w http.ResponseWriter, req *http.Request) {
 	if r.savedViews == nil {
-		respondError(w, http.StatusServiceUnavailable, "saved_views_unavailable", "Saved view store is not configured", nil)
+		respondServiceUnavailable(w, req, "saved_views_unavailable", "Saved view store is not configured", nil)
 		return
 	}
 	ctx := req.Context()
@@ -110,7 +110,7 @@ func (r *Router) handleSavedViewsList(w http.ResponseWriter, req *http.Request) 
 
 func (r *Router) handleSavedViewSave(w http.ResponseWriter, req *http.Request) {
 	if r.savedViews == nil {
-		respondError(w, http.StatusServiceUnavailable, "saved_views_unavailable", "Saved view store is not configured", nil)
+		respondServiceUnavailable(w, req, "saved_views_unavailable", "Saved view store is not configured", nil)
 		return
 	}
 	ctx := req.Context()
@@ -152,7 +152,7 @@ func (r *Router) handleSavedViewSave(w http.ResponseWriter, req *http.Request) {
 
 func (r *Router) handleSavedViewDelete(w http.ResponseWriter, req *http.Request) {
 	if r.savedViews == nil {
-		respondError(w, http.StatusServiceUnavailable, "saved_views_unavailable", "Saved view store is not configured", nil)
+		respondServiceUnavailable(w, req, "saved_views_unavailable", "Saved view store is not configured", nil)
 		return
 	}
 	ctx := req.Context()

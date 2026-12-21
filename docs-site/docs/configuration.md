@@ -135,6 +135,9 @@ For JWT rotation setup, see [API authentication](./api/authentication.md).
 | `logging.level` | `GOSAZ_LOGGING_LEVEL` | `string` | `"info"` | `log.NewLoggerFromSettings` (`trace`, `debug`, `info`, `warn`, `error`, `fatal`) |
 | `logging.format` | `GOSAZ_LOGGING_FORMAT` | `string` | `"json"` | `log.NewLoggerFromSettings` (`json`, `text`, `console`) |
 | `logging.outputs` | YAML list (`type`, `enabled`, `level`, `format`, `path`) | `[]LoggingOutputConfig` | `nil` (console output) | `log.NewLoggerFromSettings` (`console` or `file`; `remote` returns `NotImplemented`) |
+| `logging.access.quiet` | `GOSAZ_LOGGING_ACCESS_QUIET` | `bool` | `false` | `log.Middleware` (log 2xx/3xx requests at `debug` instead of `info`) |
+| `logging.access.skip_paths` | `GOSAZ_LOGGING_ACCESS_SKIP_PATHS` | `[]string` | `["/static/", "/admin/assets/"]` | `log.Middleware` (omit `< 400` responses matching prefixes; 4xx/5xx always log) |
+| `logging.access.fields` | `GOSAZ_LOGGING_ACCESS_FIELDS` | `[]string` | `[]` | `log.Middleware` (opt-in `bytes`, `ip`, `user_agent` for `console` mode) |
 
 ```yaml
 logging:

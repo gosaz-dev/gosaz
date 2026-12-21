@@ -15,7 +15,7 @@ import { cn } from "../../lib/utils";
 import { widgetRegistry } from "../../lib/widgets";
 import { safeRedirectPath, withAdminPrefix } from "../../lib/admin-prefix";
 import apiClient from "../../api/client";
-import { parseApiError } from "../../api/errors";
+import { formatApiErrorMessage } from "../../api/errors";
 
 // recharts is heavy (~113 kB gzipped) and only needed for chart widgets, so the
 // SDUI ChartWidget is loaded lazily to keep it out of the initial bundle.
@@ -507,8 +507,7 @@ const SDButton: React.FC<any> = ({
         );
         toast.success(res?.message || "Action completed");
       } catch (err) {
-        const parsed = parseApiError(err, "Action failed");
-        toast.error(parsed.message);
+        toast.error(formatApiErrorMessage(err, "Action failed"));
       } finally {
         setPending(false);
       }

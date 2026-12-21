@@ -280,7 +280,15 @@ func TestSettingsReferenceMatchesNewConfigSetDefaults(t *testing.T) {
 		got := cfg.Viper.Get(key)
 		switch expected := want.(type) {
 		case []any:
-			require.Empty(t, cfg.GetStringSlice(key, nil), "key %q slice default mismatch", key)
+			wantSlice := make([]string, 0, len(expected))
+			for _, item := range expected {
+				wantSlice = append(wantSlice, fmt.Sprint(item))
+			}
+			if len(wantSlice) == 0 {
+				require.Empty(t, cfg.GetStringSlice(key, nil), "key %q slice default mismatch", key)
+			} else {
+				require.Equal(t, wantSlice, cfg.GetStringSlice(key, nil), "key %q slice default mismatch", key)
+			}
 		case int:
 			require.Equal(t, expected, cfg.GetInt(key, -999999), "key %q int default mismatch", key)
 		case bool:

@@ -74,23 +74,53 @@ func sanitizeLogString(s string) string {
 // Middleware creates a logging middleware that emits one access log line per
 // request, attaching the real recorded error (and its error-site origin/stack
 // in development) without ever attaching the logging middleware's own stack.
+// Access-log options (quiet, skip_paths, fields) are read from logger's config
+// when present.
 func Middleware(logger *Logger) func(http.Handler) http.Handler {
+	var access AccessLogConfig
+	if logger != nil && logger.config != nil {
+		access = logger.config.Access
+	}
+	return MiddlewareWithConfig(logger, access)
+}
+
+// MiddlewareWithConfig creates HTTP access logging middleware with explicit
+// access-log options (quiet 2xx/3xx level, skip_paths, opt-in console fields).
+func MiddlewareWithConfig(logger *Logger, access AccessLogConfig) func(http.Handler) http.Handler {
 	if logger == nil || logger.Logger == nil {
 		return func(next http.Handler) http.Handler { return next }
 	}
 	// Request logs are access logs, not error reports: never attach the
-	// logging middleware's own stack trace to them. Stack traces belong to
-	// error sites and Recoverer. Build the derived logger once, not per request.
-	accessLogger := logger.WithOptions(zap.AddStacktrace(zapcore.FatalLevel))
+	// logging middleware's own caller or stack trace to them. Stack traces
+	// belong to error sites and Recoverer. Build the derived logger once, not
+	// per request.
+	accessLogger := logger.WithOptions(zap.WithCaller(false), zap.AddStacktrace(zapcore.FatalLevel))
 	compactDev := logger.config != nil && logger.config.Format == FormatConsole
+
+	skipPaths := normalizeSkipPaths(access.SkipPaths)
+	var includeBytes, includeIP, includeUserAgent bool
+	for _, raw := range access.Fields {
+		switch strings.ToLower(strings.TrimSpace(raw)) {
+		case "bytes":
+			includeBytes = true
+		case "ip":
+			includeIP = true
+		case "user_agent":
+			includeUserAgent = true
+		}
+	}
+
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			start := time.Now()
 
-			// Attach the request error slot and zap logger to the request context
-			// so downstream handlers and recovery middleware share them.
+			// Attach the request error slot and request-scoped zap logger
+			// (with request_id bound when available) to the request context so
+			// downstream handlers, services, and recovery middleware share them.
+			requestID := errors.GetRequestIDFromContext(r.Context())
+			reqLogger := logger.WithRequestID(requestID)
 			ctx := errors.WithErrorRecorder(r.Context())
-			ctx = WithLogger(ctx, logger)
+			ctx = WithLogger(ctx, reqLogger)
 			r = r.WithContext(ctx)
 
 			// Wrap response writer to capture status code
@@ -98,10 +128,17 @@ func Middleware(logger *Logger) func(http.Handler) http.Handler {
 
 			next.ServeHTTP(ww, r)
 
+			statusCode := ww.status()
+			if statusCode < http.StatusBadRequest && shouldSkipAccessPath(r.URL.Path, skipPaths) {
+				return
+			}
+
 			duration := time.Since(start)
 
-			// Get request ID from context
-			requestID := errors.GetRequestIDFromContext(r.Context())
+			// Re-check request ID in case downstream middleware populated it.
+			if requestID == "" {
+				requestID = errors.GetRequestIDFromContext(r.Context())
+			}
 			redactedQuery := sanitizeLogString(redactQuery(r.URL.RawQuery))
 
 			var fields []zap.Field
@@ -113,16 +150,23 @@ func Middleware(logger *Logger) func(http.Handler) http.Handler {
 				if redactedQuery != "" {
 					fields = append(fields, zap.String("query", redactedQuery))
 				}
-				fields = append(fields,
-					zap.Int("status", ww.status()),
-					zap.Duration("duration", duration),
-				)
+				fields = append(fields, zap.Int("status", statusCode))
+				if includeBytes {
+					fields = append(fields, zap.Int("bytes", ww.written()))
+				}
+				fields = append(fields, zap.Duration("duration", duration))
+				if includeIP {
+					fields = append(fields, zap.String("ip", sanitizeLogString(r.RemoteAddr)))
+				}
+				if includeUserAgent {
+					fields = append(fields, zap.String("user_agent", sanitizeLogString(r.UserAgent())))
+				}
 			} else {
 				fields = []zap.Field{
 					zap.String("method", sanitizeLogString(r.Method)),
 					zap.String("path", sanitizeLogString(r.URL.Path)),
 					zap.String("query", redactedQuery),
-					zap.Int("status", ww.status()),
+					zap.Int("status", statusCode),
 					zap.Int("bytes", ww.written()),
 					zap.Duration("duration", duration),
 					zap.String("ip", sanitizeLogString(r.RemoteAddr)),
@@ -152,15 +196,49 @@ func Middleware(logger *Logger) func(http.Handler) http.Handler {
 			}
 
 			// Log at appropriate level
-			if ww.status() >= 500 {
+			switch {
+			case statusCode >= 500:
 				accessLogger.Error("HTTP request", fields...)
-			} else if ww.status() >= 400 {
+			case statusCode >= 400:
 				accessLogger.Warn("HTTP request", fields...)
-			} else {
+			case access.Quiet:
+				accessLogger.Debug("HTTP request", fields...)
+			default:
 				accessLogger.Info("HTTP request", fields...)
 			}
 		})
 	}
+}
+
+func normalizeSkipPaths(paths []string) []string {
+	out := make([]string, 0, len(paths))
+	for _, raw := range paths {
+		p := strings.TrimSpace(raw)
+		if p == "" {
+			continue
+		}
+		if !strings.HasPrefix(p, "/") {
+			p = "/" + p
+		}
+		out = append(out, p)
+	}
+	return out
+}
+
+func shouldSkipAccessPath(reqPath string, skipPaths []string) bool {
+	if len(skipPaths) == 0 {
+		return false
+	}
+	for _, p := range skipPaths {
+		if p == "/" {
+			return true
+		}
+		trimmed := strings.TrimRight(p, "/")
+		if reqPath == trimmed || strings.HasPrefix(reqPath, trimmed+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 type loggingResponseWriter interface {
