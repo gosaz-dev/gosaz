@@ -419,20 +419,17 @@ func structToMap(v reflect.Value, model interface{}, schemaFields map[string]sch
 				switch raw := value.Interface().(type) {
 				case schema.JSON:
 					trimmed := bytes.TrimSpace(raw)
-					if len(trimmed) == 0 {
+					switch {
+					case len(trimmed) == 0:
 						result[key] = nil
-						break
-					}
-					if json.Valid(trimmed) {
+					case json.Valid(trimmed):
 						result[key] = json.RawMessage(raw)
-						break
+					default:
+						result[key] = raw
 					}
-					result[key] = raw
-					break
 				case []byte:
 					if json.Valid(raw) {
 						result[key] = json.RawMessage(raw)
-						break
 					}
 				}
 				if _, set := result[key]; set {
