@@ -88,8 +88,13 @@ func (r *Router) handleExport(admin core.AdminInterface) http.HandlerFunc {
 			}
 
 			for _, item := range visibleAdminRows(ctx, admin, user, items) {
+				safeItem, err := redactAdminObject(item, nil)
+				if err != nil {
+					respondInternalError(w, req, "export_failed", "Failed to serialize objects for export", err)
+					return
+				}
 				rowMap := make(map[string]interface{}, len(listFields))
-				itemMap := objectToMap(item)
+				itemMap := objectToMap(safeItem)
 				for _, field := range listFields {
 					rowMap[field] = getMapValue(itemMap, field)
 				}
@@ -253,6 +258,11 @@ func formatExportValue(value interface{}) string {
 		return typed.Format(time.RFC3339)
 	case fmt.Stringer:
 		return typed.String()
+	case map[string]interface{}, []interface{}:
+		if raw, err := json.Marshal(typed); err == nil {
+			return string(raw)
+		}
+		return fmt.Sprint(value)
 	default:
 		return fmt.Sprint(value)
 	}

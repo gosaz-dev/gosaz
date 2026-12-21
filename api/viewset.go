@@ -2900,6 +2900,16 @@ func setFieldValue(field reflect.Value, value interface{}, schemaField ...*schem
 			field.SetBytes(encoded)
 			return nil
 		}
+		if field.Kind() == reflect.Ptr && field.Type().Elem().Kind() == reflect.Slice && field.Type().Elem().Elem().Kind() == reflect.Uint8 {
+			if value == nil {
+				field.SetZero()
+				return nil
+			}
+			ptr := reflect.New(field.Type().Elem())
+			ptr.Elem().SetBytes(encoded)
+			field.Set(ptr)
+			return nil
+		}
 		decoded := reflect.New(field.Type())
 		if err := json.Unmarshal(encoded, decoded.Interface()); err != nil {
 			return fmt.Errorf("invalid JSON value for %s: %w", field.Type(), err)

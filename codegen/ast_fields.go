@@ -369,7 +369,7 @@ func (p *ASTParser) mapFieldTypeToGoType(fieldType string) string {
 		"Email":      "string",
 		"URL":        "string",
 		"UUID":       "string",
-		"JSON":       "[]byte",
+		"JSON":       "schema.JSON",
 		"Bytes":      "[]byte",
 		"Float64":    "float64",
 		"Float32":    "float32",

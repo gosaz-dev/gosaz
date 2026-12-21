@@ -129,11 +129,11 @@ func TestQuerySetLookupsUseGeneratedFieldTypes(t *testing.T) {
 	database := openMemoryQuerySetDB(t, `
 		CREATE TABLE lookup_kind_records (
 			id INTEGER PRIMARY KEY, body TEXT, email TEXT, website TEXT, uuid TEXT,
-			payload BLOB, day DATE, created_at DATETIME, start_time TIME
+			payload TEXT, day DATE, created_at DATETIME, start_time TIME
 		);
 		INSERT INTO lookup_kind_records VALUES
 			(1, 'hello world', 'a@example.com', 'https://example.com', 'e59534fc-9fc9-4c7a-b406-46df3ab68a5f',
-			 x'7B7D', '2026-01-02', '2026-01-02 12:00:00', '12:00:00'),
+			 '{}', '2026-01-02', '2026-01-02 12:00:00', '12:00:00'),
 			(2, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
 	`)
 	qs, err := NewQuerySet[lookupKindsModel](table)
@@ -148,7 +148,7 @@ func TestQuerySetLookupsUseGeneratedFieldTypes(t *testing.T) {
 		{"Email", NewField[string]("email", table).Eq("a@example.com")},
 		{"URL", NewField[string]("website", table).Eq("https://example.com")},
 		{"UUID", NewField[string]("uuid", table).Eq("e59534fc-9fc9-4c7a-b406-46df3ab68a5f")},
-		{"JSON", NewField[[]byte]("payload", table).Eq([]byte("{}"))},
+		{"JSON", NewField[schema.JSON]("payload", table).Eq(schema.JSON("{}"))},
 		{"Date", NewField[time.Time]("day", table).IsNotNull()},
 		{"DateTime", NewField[time.Time]("created_at", table).Lt(time.Date(2026, 1, 3, 0, 0, 0, 0, time.UTC))},
 		{"Time", NewField[time.Time]("start_time", table).IsNotNull()},

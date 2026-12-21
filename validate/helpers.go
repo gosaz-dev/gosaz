@@ -97,6 +97,8 @@ func isEmptyValue(value interface{}) bool {
 		return v == ""
 	case []byte:
 		return len(v) == 0
+	case schema.JSON:
+		return len(v) == 0
 	case []interface{}:
 		return len(v) == 0
 	case map[string]interface{}:

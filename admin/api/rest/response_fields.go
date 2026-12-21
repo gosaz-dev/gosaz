@@ -37,13 +37,18 @@ func safeAdminObject(admin core.AdminInterface, obj any) (any, error) {
 	return redactAdminObject(obj, hiddenResponseFields(admin))
 }
 
-// redactAdminObject encodes custom fields through their codec and removes
-// the hidden fields.
+// redactAdminObject encodes custom fields through their codec, normalizes
+// legacy []byte JSON schema fields to raw JSON, and removes hidden fields.
 func redactAdminObject(obj any, hidden []string) (any, error) {
 	if obj == nil {
 		return nil, nil
 	}
+	originalObj := obj
 	obj, err := customfields.EncodeModel(obj)
+	if err != nil {
+		return nil, err
+	}
+	obj, err = encodeJSONByteFields(originalObj, obj)
 	if err != nil {
 		return nil, err
 	}
@@ -69,6 +74,84 @@ func redactAdminObject(obj any, hidden []string) (any, error) {
 	}
 	for _, name := range hidden {
 		delete(result, name)
+	}
+	return result, nil
+}
+
+// encodeJSONByteFields converts valid []byte fields declared as schema.TypeJSON
+// into json.RawMessage so hand-written or pre-schema.JSON models still serialize
+// structured JSON instead of base64, while schema.TypeBytes fields stay base64.
+func encodeJSONByteFields(model any, current any) (any, error) {
+	modelSchema, ok := model.(schema.Schema)
+	if !ok {
+		return current, nil
+	}
+	v := reflect.ValueOf(model)
+	for v.Kind() == reflect.Ptr {
+		if v.IsNil() {
+			return current, nil
+		}
+		v = v.Elem()
+	}
+	if v.Kind() != reflect.Struct {
+		return current, nil
+	}
+
+	type jsonByteReplacement struct {
+		key   string
+		value any
+	}
+	var replacements []jsonByteReplacement
+	for _, field := range schema.FieldsOf(modelSchema) {
+		if field.Type != schema.TypeJSON {
+			continue
+		}
+		resolved, ok := schema.ResolveField(model, field)
+		if !ok || resolved.JSONName == "-" {
+			continue
+		}
+		fv, err := v.FieldByIndexErr(resolved.StructField.Index)
+		if err != nil || !fv.IsValid() || !fv.CanInterface() {
+			continue
+		}
+		raw, ok := fv.Interface().([]byte)
+		if !ok {
+			continue
+		}
+		key := resolved.JSONName
+		if key == "" {
+			key = resolved.GoName
+		}
+		trimmed := bytes.TrimSpace(raw)
+		if len(trimmed) == 0 {
+			replacements = append(replacements, jsonByteReplacement{key: key, value: nil})
+		} else if json.Valid(trimmed) {
+			replacements = append(replacements, jsonByteReplacement{key: key, value: json.RawMessage(raw)})
+		}
+	}
+	if len(replacements) == 0 {
+		return current, nil
+	}
+
+	var result map[string]any
+	if existing, ok := current.(map[string]any); ok {
+		result = make(map[string]any, len(existing))
+		for k, val := range existing {
+			result[k] = val
+		}
+	} else {
+		raw, err := json.Marshal(current)
+		if err != nil {
+			return nil, err
+		}
+		decoder := json.NewDecoder(bytes.NewReader(raw))
+		decoder.UseNumber()
+		if err := decoder.Decode(&result); err != nil {
+			return nil, err
+		}
+	}
+	for _, repl := range replacements {
+		result[repl.key] = repl.value
 	}
 	return result, nil
 }

@@ -181,3 +181,41 @@ func TestSerializeModel_JSONFieldResolvesAnonymousEmbedding(t *testing.T) {
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"data":{"enabled":true}}`, string(serialized))
 }
+
+type schemaJSONModel struct {
+	schema.BaseSchema
+	ID       int64       `json:"id" db:"id"`
+	Metadata schema.JSON `json:"metadata" db:"metadata"`
+	Optional schema.JSON `json:"optional" db:"optional"`
+	Blob     []byte      `json:"blob" db:"blob"`
+}
+
+func (schemaJSONModel) Fields() []schema.Field {
+	return []schema.Field{
+		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
+		schema.JSONField("metadata"),
+		schema.JSONField("optional", schema.Optional()),
+		schema.BytesField("blob"),
+	}
+}
+
+func TestSerializeModel_SchemaJSONFieldRoundTrip(t *testing.T) {
+	model := &schemaJSONModel{
+		ID:       7,
+		Metadata: schema.JSON(`{"warranty":"2 years","nested":{"ok":true}}`),
+		Blob:     []byte("hello"),
+	}
+
+	serialized, err := json.Marshal(SerializeModel(model))
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"id":7,"metadata":{"warranty":"2 years","nested":{"ok":true}},"optional":null,"blob":"aGVsbG8="}`, string(serialized))
+
+	// populateFromMap sets schema.JSON from parsed JSON values cleanly.
+	var target schemaJSONModel
+	require.NoError(t, populateFromMap(&target, map[string]interface{}{
+		"metadata": map[string]interface{}{"tier": "pro"},
+		"optional": nil,
+	}))
+	assert.JSONEq(t, `{"tier":"pro"}`, target.Metadata.String())
+	assert.Equal(t, schema.JSON("null"), target.Optional)
+}
