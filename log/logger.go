@@ -20,8 +20,9 @@ import (
 // Logger wraps zap.Logger with enhanced functionality
 type Logger struct {
 	*zap.Logger
-	config    *LoggingConfig
-	resources *loggerResources
+	config         *LoggingConfig
+	resources      *loggerResources
+	requestIDBound bool
 }
 
 // NewLogger creates a new logger with framework defaults
@@ -222,9 +223,30 @@ func Error(err error) zap.Field {
 // With creates a child logger with fields
 func (l *Logger) With(fields ...zapcore.Field) *Logger {
 	return &Logger{
-		Logger:    l.Logger.With(fields...),
-		config:    l.config,
-		resources: l.resources,
+		Logger:         l.Logger.With(fields...),
+		config:         l.config,
+		resources:      l.resources,
+		requestIDBound: l.requestIDBound,
+	}
+}
+
+// WithRequestID returns a child logger with request_id bound once.
+// Calling it on a logger that already has request_id bound (such as one
+// obtained from log.FromContext inside log.Middleware) returns l unchanged so
+// request_id is never duplicated.
+func (l *Logger) WithRequestID(requestID string) *Logger {
+	if l == nil || l.Logger == nil {
+		return l
+	}
+	id := sanitizeLogString(requestID)
+	if id == "" || l.requestIDBound {
+		return l
+	}
+	return &Logger{
+		Logger:         l.Logger.With(zap.String("request_id", id)),
+		config:         l.config,
+		resources:      l.resources,
+		requestIDBound: true,
 	}
 }
 

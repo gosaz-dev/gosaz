@@ -75,7 +75,7 @@ func loginKeys(req *http.Request, username string) (string, string) {
 
 func (r *Router) checkLoginRateLimit(w http.ResponseWriter, req *http.Request, ipKey, userKey string) bool {
 	if r.loginAttempts == nil {
-		respondError(w, http.StatusServiceUnavailable, "login_limiter_unavailable", "Login limiter is not configured", nil)
+		respondServiceUnavailable(w, req, "login_limiter_unavailable", "Login limiter is not configured", nil)
 		return false
 	}
 	ctx := req.Context()
@@ -157,7 +157,7 @@ func (r *Router) authenticateAdmin(ctx context.Context, username, password strin
 
 func (r *Router) issueAdminSession(w http.ResponseWriter, req *http.Request, username string) {
 	if r.tokens == nil {
-		respondError(w, http.StatusServiceUnavailable, "token_store_unavailable", "Token store is not configured", nil)
+		respondServiceUnavailable(w, req, "token_store_unavailable", "Token store is not configured", nil)
 		return
 	}
 	token, err := r.tokens.IssueToken(req.Context(), username, 24*time.Hour)
@@ -184,7 +184,7 @@ func (r *Router) handleLogin(w http.ResponseWriter, req *http.Request) {
 	}
 
 	if r.tokens == nil {
-		respondError(w, http.StatusServiceUnavailable, "token_store_unavailable", "Token store is not configured", nil)
+		respondServiceUnavailable(w, req, "token_store_unavailable", "Token store is not configured", nil)
 		return
 	}
 
@@ -199,11 +199,11 @@ func (r *Router) handleLogin(w http.ResponseWriter, req *http.Request) {
 
 	canonicalUser, err := r.authenticateAdmin(req.Context(), username, password)
 	if errors.Is(err, errAdminLoginDisabled) {
-		respondError(w, http.StatusServiceUnavailable, "admin_login_disabled", "Admin login is not configured (set GOSAZ_ADMIN_USERNAME and GOSAZ_ADMIN_PASSWORD)", nil)
+		respondServiceUnavailable(w, req, "admin_login_disabled", "Admin login is not configured (set GOSAZ_ADMIN_USERNAME and GOSAZ_ADMIN_PASSWORD)", nil)
 		return
 	}
 	if errors.Is(err, errAdminPasswordWeak) {
-		respondError(w, http.StatusServiceUnavailable, "admin_password_weak",
+		respondServiceUnavailable(w, req, "admin_password_weak",
 			fmt.Sprintf("GOSAZ_ADMIN_PASSWORD is shorter than %d characters; admin login with env credentials is disabled in production", minAdminPasswordLength), nil)
 		return
 	}
@@ -230,7 +230,7 @@ func (r *Router) handleLogout(w http.ResponseWriter, req *http.Request) {
 	}
 
 	if r.tokens == nil {
-		respondError(w, http.StatusServiceUnavailable, "token_store_unavailable", "Token store is not configured", nil)
+		respondServiceUnavailable(w, req, "token_store_unavailable", "Token store is not configured", nil)
 		return
 	}
 

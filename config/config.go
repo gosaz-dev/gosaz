@@ -68,6 +68,9 @@ func NewConfig() *Config {
 	v.SetDefault("admin.title", "gosaz Admin")
 	v.SetDefault("admin.header_title", "gosaz")
 	v.SetDefault("admin.site_name", "gosaz")
+	v.SetDefault("logging.access.quiet", false)
+	v.SetDefault("logging.access.skip_paths", append([]string(nil), DefaultAccessSkipPaths...))
+	v.SetDefault("logging.access.fields", []string{})
 
 	// Read config file (ignore errors if file doesn't exist)
 	_ = v.ReadInConfig()

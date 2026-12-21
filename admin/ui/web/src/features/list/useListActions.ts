@@ -8,7 +8,7 @@ import {
   useSaveSavedView,
 } from "../../api/hooks/adminHooks";
 import { adminAPI } from "../../api/client";
-import { parseApiError } from "../../api/errors";
+import { formatApiErrorMessage } from "../../api/errors";
 import type { ActionMetadata, BulkActionRequest, Metadata } from "../../api/types";
 import {
   bulkErrorsFromRejection,
@@ -87,7 +87,7 @@ export function useListActions({
       onError: (err: any) => {
         toast({
           title: "Could not save view",
-          description: err.message || "Failed to save view",
+          description: formatApiErrorMessage(err, "Failed to save view"),
           variant: "destructive",
         });
       },
@@ -130,7 +130,7 @@ export function useListActions({
       );
       toast({
         title: "Action failed",
-        description: parseApiError(err, "Failed to execute action").message,
+        description: formatApiErrorMessage(err, "Failed to execute action"),
         variant: "destructive",
       });
       setBulkAction(null);
@@ -156,7 +156,7 @@ export function useListActions({
     } catch (err: any) {
       toast({
         title: "Delete failed",
-        description: parseApiError(err, "The item could not be removed.").message,
+        description: formatApiErrorMessage(err, "The item could not be removed."),
         variant: "destructive",
       });
       throw err;
@@ -207,7 +207,7 @@ export function useListActions({
       );
       toast({
         title: "Bulk Delete Failed",
-        description: parseApiError(err, "Failed to delete records.").message,
+        description: formatApiErrorMessage(err, "Failed to delete records."),
         variant: "destructive",
       });
       throw err;
@@ -250,7 +250,7 @@ export function useListActions({
     } catch (err: any) {
       toast({
         title: "Export failed",
-        description: err.message || "Could not export records.",
+        description: formatApiErrorMessage(err, "Could not export records."),
         variant: "destructive",
       });
     } finally {
@@ -288,7 +288,7 @@ export function useListActions({
     } catch (err: any) {
       toast({
         title: "Could not delete view",
-        description: err.message || "Failed to delete view",
+        description: formatApiErrorMessage(err, "Failed to delete view"),
         variant: "destructive",
       });
       throw err;

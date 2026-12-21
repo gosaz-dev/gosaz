@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { parseApiError } from "../../api/errors";
+import { formatApiError, parseApiError } from "../../api/errors";
 import { useCreateObject, useUpdateObject } from "../../api/hooks/adminHooks";
 import type { FieldMetadata, Metadata, RelationMetadata } from "../../api/types";
 import { changedFields } from "../../components/form/changed-fields";
@@ -597,7 +597,7 @@ export function useRecordForm({
         }
         toast({
           title: "Could not save",
-          description: info.message,
+          description: formatApiError(info),
           variant: "destructive",
         });
       }

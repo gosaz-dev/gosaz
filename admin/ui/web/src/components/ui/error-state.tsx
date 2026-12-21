@@ -7,6 +7,7 @@ export interface ErrorStateProps
   title: React.ReactNode;
   description?: React.ReactNode;
   status?: number;
+  requestId?: string;
   action?: React.ReactNode;
   headingLevel?: "h1" | "h2";
   icon?: LucideIcon;
@@ -18,6 +19,7 @@ export const ErrorState = React.forwardRef<HTMLDivElement, ErrorStateProps>(
       title,
       description,
       status,
+      requestId,
       action,
       headingLevel = "h1",
       icon,
@@ -61,6 +63,11 @@ export const ErrorState = React.forwardRef<HTMLDivElement, ErrorStateProps>(
         {description && (
           <p className="max-w-md text-ui text-muted-foreground">
             {description}
+          </p>
+        )}
+        {requestId && (
+          <p className="font-mono text-meta tabular-nums text-subtle-foreground">
+            Request ID: {requestId}
           </p>
         )}
         {action && <div className="pt-1">{action}</div>}

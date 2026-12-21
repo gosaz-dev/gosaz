@@ -2,9 +2,12 @@ package docs
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"regexp"
 	"strings"
+
+	apierrors "github.com/gosaz-dev/gosaz/api/errors"
 )
 
 // Metadata is the interface for API metadata
@@ -38,7 +41,7 @@ func OptionsHandler(w http.ResponseWriter, r *http.Request, view interface{}, me
 	meta := metadata.DetermineMetadata(r, view)
 	body, err := json.Marshal(meta)
 	if err != nil {
-		http.Error(w, "failed to encode metadata", http.StatusInternalServerError)
+		apierrors.WriteError(w, r, fmt.Errorf("encode metadata: %w", err))
 		return
 	}
 

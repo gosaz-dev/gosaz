@@ -193,6 +193,7 @@ function ModelListPageContent({ modelName }: { modelName: string }) {
       <AdminLayout>
         <ErrorState
           status={metaStatus}
+          requestId={parsedMeta.requestId}
           title="Could not load model"
           description={parsedMeta.message}
           action={
@@ -254,6 +255,7 @@ function ModelListPageContent({ modelName }: { modelName: string }) {
       <AdminLayout>
         <ErrorState
           status={status}
+          requestId={parsed.requestId}
           title="Could not load records"
           description={parsed.message}
           action={

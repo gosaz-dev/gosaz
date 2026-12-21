@@ -2,6 +2,7 @@ package log
 
 import (
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -47,8 +48,22 @@ type LoggingConfig struct {
 	Development DevelopmentConfig `yaml:"development" json:"development"`
 	// Production settings
 	Production ProductionConfig `yaml:"production" json:"production"`
+	// Access configures HTTP request access logging middleware
+	Access AccessLogConfig `yaml:"access" json:"access"`
 	// Hooks are lifecycle hooks for log entries
 	Hooks []Hook `yaml:"-" json:"-"`
+}
+
+// AccessLogConfig configures HTTP request access logging middleware.
+type AccessLogConfig struct {
+	// Quiet logs 2xx and 3xx responses at Debug instead of Info.
+	Quiet bool `yaml:"quiet" json:"quiet"`
+	// SkipPaths lists URL path prefixes whose non-error (< 400) responses
+	// are omitted from access logs. 4xx and 5xx responses are always logged.
+	SkipPaths []string `yaml:"skip_paths" json:"skip_paths"`
+	// Fields lists opt-in extra fields for compact console access logs
+	// ("bytes", "ip", "user_agent"). Production json/text logs always include them.
+	Fields []string `yaml:"fields" json:"fields"`
 }
 
 // OutputConfig configures a log output destination
@@ -214,6 +229,26 @@ func (c *LoggingConfig) Validate() error {
 		}
 	}
 
+	if err := ValidateAccessFields(c.Access.Fields); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// ValidateAccessFields validates opt-in logging.access.fields values.
+func ValidateAccessFields(fields []string) error {
+	for _, raw := range fields {
+		f := strings.ToLower(strings.TrimSpace(raw))
+		if f == "" {
+			continue
+		}
+		switch f {
+		case "bytes", "ip", "user_agent":
+		default:
+			return fmt.Errorf("invalid logging.access.fields entry %q (allowed: bytes, ip, user_agent)", raw)
+		}
+	}
 	return nil
 }
 

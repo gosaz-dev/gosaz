@@ -2,12 +2,24 @@ package log
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
 	"go.uber.org/zap"
 	"go.uber.org/zap/buffer"
 	"go.uber.org/zap/zapcore"
+)
+
+const (
+	ansiReset   = "\033[0m"
+	ansiDim     = "\033[90m"
+	ansiRed     = "\033[31m"
+	ansiBoldRed = "\033[1;31m"
+	ansiGreen   = "\033[32m"
+	ansiYellow  = "\033[33m"
+	ansiCyan    = "\033[36m"
+	ansiMagenta = "\033[35m"
 )
 
 // ConsoleEncoder is a custom encoder for development with colored, one-line output
@@ -202,33 +214,12 @@ func (e *ConsoleEncoder) EncodeEntry(entry zapcore.Entry, fields []zapcore.Field
 	return e.Encoder.EncodeEntry(entry, fields)
 }
 
-// encodeOneLine encodes a log entry as a single line
+// encodeOneLine encodes a log entry in a clean, colored development format.
+// HTTP access log entries render as compact method/path/status/duration lines
+// with indented error/origin/stack blocks on failure; regular entries keep the
+// structured one-line format with readable colors and indented multiline stacks.
 func (e *ConsoleEncoder) encodeOneLine(entry zapcore.Entry, fields []zapcore.Field) (*buffer.Buffer, error) {
 	buf := buffer.NewPool().Get()
-
-	// Timestamp
-	timestamp := entry.Time.Format("15:04:05.000")
-	buf.AppendString(timestamp)
-	buf.AppendString(" ")
-
-	// Level with color
-	levelStr := e.formatLevel(entry.Level)
-	buf.AppendString(levelStr)
-	buf.AppendString(" ")
-
-	// Caller (file:line)
-	if e.caller && entry.Caller.Defined {
-		caller := fmt.Sprintf("%s:%d", entry.Caller.File, entry.Caller.Line)
-		// Shorten path
-		if idx := strings.LastIndex(caller, "/"); idx >= 0 {
-			caller = caller[idx+1:]
-		}
-		buf.AppendString(caller)
-		buf.AppendString(" ")
-	}
-
-	// Message
-	buf.AppendString(entry.Message)
 
 	// Bound fields are already rendered and qualified. Call fields inherit the
 	// bound namespace; namespaces opened by this entry must not affect siblings.
@@ -247,53 +238,333 @@ func (e *ConsoleEncoder) encodeOneLine(entry zapcore.Entry, fields []zapcore.Fie
 		allFields = append(allFields, zap.String(key, e.formatFieldValue(field)))
 	}
 
-	if len(allFields) > 0 {
-		buf.AppendString(" | ")
-		for i, field := range allFields {
-			if i > 0 {
-				buf.AppendString(" ")
-			}
-			buf.AppendString(field.Key)
-			buf.AppendString("=")
-			buf.AppendString(field.String)
+	if isHTTPAccessEntry(entry, allFields) {
+		e.encodePrettyHTTPAccess(buf, entry, allFields)
+		return buf, nil
+	}
+
+	// Timestamp
+	timestamp := entry.Time.Format("15:04:05.000")
+	buf.AppendString(e.color(ansiDim, timestamp))
+	buf.AppendString(" ")
+
+	// Level with color
+	buf.AppendString(e.formatLevel(entry.Level))
+	buf.AppendString(" ")
+
+	// Caller (file:line)
+	if e.caller && entry.Caller.Defined {
+		caller := fmt.Sprintf("%s:%d", entry.Caller.File, entry.Caller.Line)
+		if idx := strings.LastIndex(caller, "/"); idx >= 0 {
+			caller = caller[idx+1:]
+		}
+		buf.AppendString(e.color(ansiDim, caller))
+		buf.AppendString(" ")
+	}
+
+	// Message
+	buf.AppendString(entry.Message)
+
+	var inlineFields []zapcore.Field
+	var multilineFields []zapcore.Field
+	for _, field := range allFields {
+		if strings.Contains(field.String, "\n") {
+			multilineFields = append(multilineFields, field)
+		} else {
+			inlineFields = append(inlineFields, field)
 		}
 	}
 
-	// Stack trace
-	if e.stacktrace && entry.Stack != "" {
-		buf.AppendString(" | stack=")
-		// Truncate stack trace for one-line format
-		stack := entry.Stack
-		if len(stack) > 200 {
-			stack = stack[:200] + "..."
+	if len(inlineFields) > 0 {
+		buf.AppendString(e.color(ansiDim, " | "))
+		for i, field := range inlineFields {
+			if i > 0 {
+				buf.AppendString(" ")
+			}
+			buf.AppendString(e.color(ansiDim, field.Key+"="))
+			if field.Key == "error" || field.Key == "panic" {
+				buf.AppendString(e.color(ansiRed, field.String))
+			} else {
+				buf.AppendString(field.String)
+			}
 		}
-		buf.AppendString(strings.ReplaceAll(stack, "\n", " "))
+	}
+
+	for _, field := range multilineFields {
+		e.appendIndentedBlock(buf, field.Key, field.String, 0)
+	}
+
+	// Stack trace from zap (for non-access error logs when stacktrace is enabled)
+	if e.stacktrace && entry.Stack != "" {
+		e.appendIndentedBlock(buf, "stack", entry.Stack, 16)
 	}
 
 	buf.AppendString("\n")
 	return buf, nil
 }
 
-// formatLevel formats the log level with optional color
-func (e *ConsoleEncoder) formatLevel(level zapcore.Level) string {
-	levelStr := traceLevelString(level)
-	if e.colored {
-		switch level {
-		case traceZapLevel:
-			return "\033[35m" + levelStr + "\033[0m" // Magenta
-		case zapcore.DebugLevel:
-			return "\033[36m" + levelStr + "\033[0m" // Cyan
-		case zapcore.InfoLevel:
-			return "\033[32m" + levelStr + "\033[0m" // Green
-		case zapcore.WarnLevel:
-			return "\033[33m" + levelStr + "\033[0m" // Yellow
-		case zapcore.ErrorLevel, zapcore.FatalLevel, zapcore.PanicLevel:
-			return "\033[31m" + levelStr + "\033[0m" // Red
-		default:
-			return levelStr
+func (e *ConsoleEncoder) color(code, s string) string {
+	if !e.colored || code == "" || s == "" {
+		return s
+	}
+	return code + s + ansiReset
+}
+
+func isHTTPAccessEntry(entry zapcore.Entry, fields []zapcore.Field) bool {
+	if entry.Message != "HTTP request" {
+		return false
+	}
+	var hasMethod, hasPath, hasStatus bool
+	for _, f := range fields {
+		switch f.Key {
+		case "method":
+			hasMethod = true
+		case "path":
+			hasPath = true
+		case "status":
+			hasStatus = true
 		}
 	}
-	return levelStr
+	return hasMethod && hasPath && hasStatus
+}
+
+func (e *ConsoleEncoder) encodePrettyHTTPAccess(buf *buffer.Buffer, entry zapcore.Entry, fields []zapcore.Field) {
+	byKey := make(map[string]string, len(fields))
+	var extraInline []zapcore.Field
+	var extraMultiline []zapcore.Field
+
+	for _, f := range fields {
+		switch f.Key {
+		case "method", "path", "query", "status", "duration", "bytes", "ip", "user_agent",
+			"request_id", "error", "error_class", "origin", "error_stack",
+			"db_driver", "sqlstate", "sqlstate_name", "db_schema", "db_table",
+			"db_column", "db_constraint", "db_data_type", "sqlite_code", "sqlite_extended_code":
+			byKey[f.Key] = f.String
+		default:
+			if strings.Contains(f.String, "\n") {
+				extraMultiline = append(extraMultiline, f)
+			} else {
+				extraInline = append(extraInline, f)
+			}
+		}
+	}
+
+	// Line 1: <time> <LEVEL> <METHOD> <path>[?query]  <status>  <duration>  [bytes] [req=<id>] [ip=...] [ua=...]
+	buf.AppendString(e.color(ansiDim, entry.Time.Format("15:04:05.000")))
+	buf.AppendString(" ")
+	buf.AppendString(e.formatPaddedLevel(entry.Level))
+	buf.AppendString(" ")
+	buf.AppendString(e.formatMethod(byKey["method"]))
+	buf.AppendString(" ")
+	buf.AppendString(byKey["path"])
+	if q := byKey["query"]; q != "" {
+		if !strings.HasPrefix(q, "?") {
+			q = "?" + q
+		}
+		buf.AppendString(e.color(ansiDim, q))
+	}
+
+	statusCode, _ := strconv.Atoi(byKey["status"])
+	buf.AppendString("  ")
+	buf.AppendString(e.formatStatus(statusCode, byKey["status"]))
+
+	if durRaw := byKey["duration"]; durRaw != "" {
+		buf.AppendString("  ")
+		buf.AppendString(e.formatDuration(durRaw))
+	}
+
+	if b := byKey["bytes"]; b != "" {
+		buf.AppendString("  ")
+		buf.AppendString(e.color(ansiDim, b+"B"))
+	}
+
+	if reqID := byKey["request_id"]; reqID != "" {
+		buf.AppendString("  ")
+		buf.AppendString(e.color(ansiDim, "req="))
+		buf.AppendString(reqID)
+	}
+
+	if ip := byKey["ip"]; ip != "" {
+		buf.AppendString("  ")
+		buf.AppendString(e.color(ansiDim, "ip="))
+		buf.AppendString(ip)
+	}
+
+	if ua := byKey["user_agent"]; ua != "" {
+		buf.AppendString("  ")
+		buf.AppendString(e.color(ansiDim, "ua="))
+		buf.AppendString(ua)
+	}
+
+	for _, f := range extraInline {
+		buf.AppendString("  ")
+		buf.AppendString(e.color(ansiDim, f.Key+"="))
+		buf.AppendString(f.String)
+	}
+
+	// Indented error diagnostic block (only present when a handler recorded an error)
+	if errMsg := formatAccessErrorSummary(byKey); errMsg != "" {
+		buf.AppendString("\n  ")
+		buf.AppendString(e.color(ansiBoldRed, "error:"))
+		buf.AppendString(" ")
+		buf.AppendString(e.color(ansiRed, errMsg))
+	}
+	if origin := byKey["origin"]; origin != "" {
+		buf.AppendString("\n  ")
+		buf.AppendString(e.color(ansiDim, "at"))
+		buf.AppendString(" ")
+		buf.AppendString(e.color(ansiYellow, origin))
+	}
+	if stack := byKey["error_stack"]; stack != "" {
+		e.appendIndentedBlock(buf, "stack", stack, 0)
+	}
+	for _, f := range extraMultiline {
+		e.appendIndentedBlock(buf, f.Key, f.String, 0)
+	}
+
+	buf.AppendString("\n")
+}
+
+func formatAccessErrorSummary(byKey map[string]string) string {
+	if msg := byKey["error"]; msg != "" {
+		return msg
+	}
+	if driver := byKey["db_driver"]; driver != "" {
+		parts := []string{driver}
+		if code := byKey["sqlstate"]; code != "" {
+			if name := byKey["sqlstate_name"]; name != "" {
+				parts = append(parts, fmt.Sprintf("%s (%s)", code, name))
+			} else {
+				parts = append(parts, code)
+			}
+		} else if code := byKey["sqlite_code"]; code != "" {
+			parts = append(parts, code)
+		}
+		for _, kv := range []struct{ key, label string }{
+			{"db_table", "table"},
+			{"db_column", "column"},
+			{"db_constraint", "constraint"},
+		} {
+			if v := byKey[kv.key]; v != "" {
+				parts = append(parts, kv.label+"="+v)
+			}
+		}
+		return strings.Join(parts, " ")
+	}
+	return byKey["error_class"]
+}
+
+func (e *ConsoleEncoder) appendIndentedBlock(buf *buffer.Buffer, label, text string, maxLines int) {
+	trimmed := strings.TrimRight(text, "\n")
+	if trimmed == "" {
+		return
+	}
+	buf.AppendString("\n  ")
+	buf.AppendString(e.color(ansiDim, label+":"))
+	lines := strings.Split(trimmed, "\n")
+	truncated := false
+	if maxLines > 0 && len(lines) > maxLines {
+		lines = lines[:maxLines]
+		truncated = true
+	}
+	for _, line := range lines {
+		if strings.HasPrefix(line, "\t") {
+			buf.AppendString("\n      ")
+			buf.AppendString(e.color(ansiDim, strings.TrimLeft(line, "\t")))
+		} else {
+			buf.AppendString("\n    ")
+			buf.AppendString(line)
+		}
+	}
+	if truncated {
+		buf.AppendString("\n    ")
+		buf.AppendString(e.color(ansiDim, "..."))
+	}
+}
+
+func (e *ConsoleEncoder) formatPaddedLevel(level zapcore.Level) string {
+	levelStr := fmt.Sprintf("%-5s", traceLevelString(level))
+	return e.colorLevel(level, levelStr)
+}
+
+func (e *ConsoleEncoder) formatMethod(method string) string {
+	padded := fmt.Sprintf("%-6s", method)
+	switch method {
+	case "GET", "HEAD", "OPTIONS":
+		return e.color(ansiCyan, padded)
+	case "POST":
+		return e.color(ansiGreen, padded)
+	case "PUT", "PATCH":
+		return e.color(ansiYellow, padded)
+	case "DELETE":
+		return e.color(ansiRed, padded)
+	default:
+		return padded
+	}
+}
+
+func (e *ConsoleEncoder) formatStatus(code int, raw string) string {
+	switch {
+	case code >= 500:
+		return e.color(ansiBoldRed, raw)
+	case code >= 400:
+		return e.color(ansiYellow, raw)
+	case code >= 300:
+		return e.color(ansiCyan, raw)
+	case code >= 200:
+		return e.color(ansiGreen, raw)
+	default:
+		return raw
+	}
+}
+
+func (e *ConsoleEncoder) formatDuration(raw string) string {
+	d, err := time.ParseDuration(raw)
+	if err != nil {
+		return e.color(ansiDim, raw)
+	}
+	pretty := formatPrettyDuration(d)
+	switch {
+	case d >= 500*time.Millisecond:
+		return e.color(ansiRed, pretty)
+	case d >= 100*time.Millisecond:
+		return e.color(ansiYellow, pretty)
+	default:
+		return e.color(ansiDim, pretty)
+	}
+}
+
+func formatPrettyDuration(d time.Duration) string {
+	switch {
+	case d < time.Millisecond:
+		return fmt.Sprintf("%.0fµs", float64(d)/float64(time.Microsecond))
+	case d < time.Second:
+		return fmt.Sprintf("%.1fms", float64(d)/float64(time.Millisecond))
+	default:
+		return fmt.Sprintf("%.2fs", d.Seconds())
+	}
+}
+
+func (e *ConsoleEncoder) colorLevel(level zapcore.Level, text string) string {
+	switch level {
+	case traceZapLevel:
+		return e.color(ansiMagenta, text)
+	case zapcore.DebugLevel:
+		return e.color(ansiCyan, text)
+	case zapcore.InfoLevel:
+		return e.color(ansiGreen, text)
+	case zapcore.WarnLevel:
+		return e.color(ansiYellow, text)
+	case zapcore.ErrorLevel, zapcore.FatalLevel, zapcore.PanicLevel:
+		return e.color(ansiBoldRed, text)
+	default:
+		return text
+	}
+}
+
+// formatLevel formats the log level with optional color
+func (e *ConsoleEncoder) formatLevel(level zapcore.Level) string {
+	return e.colorLevel(level, traceLevelString(level))
 }
 
 // formatFieldValue formats a field value

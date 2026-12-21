@@ -111,6 +111,7 @@ export default function DashboardPage() {
       <AdminLayout>
         <ErrorState
           status={getApiErrorStatus(configError)}
+          requestId={parsedError.requestId}
           title="Configuration Error"
           description={parsedError.message}
           action={
@@ -138,6 +139,7 @@ export default function DashboardPage() {
       <AdminLayout>
         <ErrorState
           status={getApiErrorStatus(metaError)}
+          requestId={parsedError.requestId}
           title="Metadata Error"
           description={parsedError.message}
           action={

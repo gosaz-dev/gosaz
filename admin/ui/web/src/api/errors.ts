@@ -1,12 +1,48 @@
 export interface ApiErrorInfo {
   code?: string;
   message: string;
+  requestId?: string;
+  stack?: string;
   fieldErrors: Record<string, string[]>;
   formErrors: string[];
 }
 
 function isObject(val: unknown): val is Record<string, unknown> {
   return typeof val === "object" && val !== null;
+}
+
+function nonEmptyString(val: unknown): string | undefined {
+  if (typeof val === "string") {
+    const trimmed = val.trim();
+    if (trimmed !== "") {
+      return trimmed;
+    }
+  }
+  return undefined;
+}
+
+function extractHeaderRequestId(error: Record<string, unknown>): string | undefined {
+  if (!("response" in error) || !isObject(error.response)) {
+    return undefined;
+  }
+  const headers = error.response.headers;
+  if (!headers) {
+    return undefined;
+  }
+  if (typeof (headers as { get?: unknown }).get === "function") {
+    const val = (headers as { get: (name: string) => unknown }).get("x-request-id");
+    const found = nonEmptyString(val);
+    if (found) return found;
+  }
+  if (isObject(headers)) {
+    for (const [k, v] of Object.entries(headers)) {
+      if (k.toLowerCase() === "x-request-id") {
+        const found = nonEmptyString(v);
+        if (found) return found;
+      }
+    }
+  }
+  return undefined;
 }
 
 export function getApiErrorStatus(error: unknown): number | undefined {
@@ -32,6 +68,17 @@ export function isRetryableError(error: unknown): boolean {
   return !isClientErrorStatus(getApiErrorStatus(error));
 }
 
+export function formatApiError(info: Pick<ApiErrorInfo, "message" | "requestId">): string {
+  if (info.requestId) {
+    return `${info.message} (Request ID: ${info.requestId})`;
+  }
+  return info.message;
+}
+
+export function formatApiErrorMessage(error: unknown, fallback: string): string {
+  return formatApiError(parseApiError(error, fallback));
+}
+
 export function parseApiError(error: unknown, fallback: string): ApiErrorInfo {
   try {
     if (!isObject(error)) {
@@ -50,7 +97,7 @@ export function parseApiError(error: unknown, fallback: string): ApiErrorInfo {
     const body =
       responseData !== undefined
         ? responseData
-        : "error" in error || "details" in error
+        : "error" in error || "details" in error || "detail" in error || "request_id" in error
           ? error
           : undefined;
 
@@ -63,6 +110,20 @@ export function parseApiError(error: unknown, fallback: string): ApiErrorInfo {
       }
     }
 
+    let requestId: string | undefined;
+    if (isObject(body)) {
+      requestId =
+        nonEmptyString(body.request_id) ??
+        (isObject(body.meta) ? nonEmptyString(body.meta.request_id) : undefined) ??
+        (isObject(body.error) ? nonEmptyString(body.error.request_id) : undefined);
+    }
+    if (!requestId) {
+      requestId =
+        nonEmptyString(error.requestId) ??
+        nonEmptyString(error.request_id) ??
+        extractHeaderRequestId(error);
+    }
+
     let message: string | undefined;
     if (isObject(body)) {
       if (
@@ -72,10 +133,20 @@ export function parseApiError(error: unknown, fallback: string): ApiErrorInfo {
       ) {
         message = body.error.message;
       } else if (
+        typeof body.detail === "string" &&
+        body.detail.trim() !== ""
+      ) {
+        message = body.detail;
+      } else if (
         typeof body.message === "string" &&
         body.message.trim() !== ""
       ) {
         message = body.message;
+      } else if (
+        typeof body.title === "string" &&
+        body.title.trim() !== ""
+      ) {
+        message = body.title;
       }
     }
 
@@ -109,9 +180,14 @@ export function parseApiError(error: unknown, fallback: string): ApiErrorInfo {
 
     const fieldErrors: Record<string, string[]> = {};
     const formErrors: string[] = [];
+    let stack: string | undefined;
 
     if (isObject(details) && !Array.isArray(details)) {
       for (const [key, val] of Object.entries(details)) {
+        if (key === "stack" && typeof val === "string") {
+          stack = val;
+          continue;
+        }
         let strings: string[] = [];
         if (Array.isArray(val)) {
           strings = val.filter(
@@ -143,6 +219,12 @@ export function parseApiError(error: unknown, fallback: string): ApiErrorInfo {
 
     if (code !== undefined) {
       result.code = code;
+    }
+    if (requestId !== undefined) {
+      result.requestId = requestId;
+    }
+    if (stack !== undefined) {
+      result.stack = stack;
     }
 
     return result;

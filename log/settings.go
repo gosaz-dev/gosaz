@@ -47,6 +47,11 @@ func ConfigFromSettings(settings config.LoggingSettings) *LoggingConfig {
 	if len(cfg.Outputs) == 0 {
 		cfg.Outputs = []OutputConfig{{Type: OutputConsole, Enabled: true, Level: cfg.Level}}
 	}
+	cfg.Access = AccessLogConfig{
+		Quiet:     settings.Access.Quiet,
+		SkipPaths: append([]string(nil), settings.Access.SkipPaths...),
+		Fields:    append([]string(nil), settings.Access.Fields...),
+	}
 	return cfg
 }
 

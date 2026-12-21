@@ -269,6 +269,7 @@ function RecordPageContent({
       <AdminLayout>
         <ErrorState
           status={metaStatus}
+          requestId={parsedMeta.requestId}
           title="Unable to load record"
           description={parsedMeta.message}
           action={
@@ -334,6 +335,7 @@ function RecordPageContent({
       <AdminLayout>
         <ErrorState
           status={status}
+          requestId={parsed.requestId}
           title="Unable to load record"
           description={parsed.message}
           action={

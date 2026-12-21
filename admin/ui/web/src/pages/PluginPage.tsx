@@ -94,6 +94,7 @@ export default function PluginPage() {
       <AdminLayout>
         <ErrorState
           status={status}
+          requestId={parsed.requestId}
           title="Could not load plugin page"
           description={parsed.message}
           action={

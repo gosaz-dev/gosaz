@@ -144,6 +144,7 @@ func RecovererWithLogger(logger *log.Logger) Middleware {
 					target = defaultZapLogger()
 				}
 				reqID := sanitizeMiddlewareLogField(apierrors.GetRequestIDFromContext(r.Context()))
+				target = target.WithRequestID(reqID)
 				var panicField zap.Field
 				if err, ok := rec.(error); ok {
 					panicField = zap.Dict("panic", apierrors.ErrorLogFields(err)...)
@@ -155,9 +156,6 @@ func RecovererWithLogger(logger *log.Logger) Middleware {
 					zap.String("method", sanitizeMiddlewareLogField(r.Method)),
 					zap.String("path", sanitizeMiddlewareLogField(r.URL.Path)),
 					zap.String("stack", string(debug.Stack())),
-				}
-				if reqID != "" {
-					fields = append(fields, zap.String("request_id", reqID))
 				}
 				target.Error("Panic recovered", fields...)
 

@@ -23,8 +23,10 @@ import (
 	"github.com/gosaz-dev/gosaz/admin/api/rest"
 	"github.com/gosaz-dev/gosaz/admin/core"
 	"github.com/gosaz-dev/gosaz/admin/ui"
+	apierrors "github.com/gosaz-dev/gosaz/api/errors"
 	"github.com/gosaz-dev/gosaz/audit"
 	"github.com/gosaz-dev/gosaz/db"
+	gosazerrors "github.com/gosaz-dev/gosaz/errors"
 	"github.com/gosaz-dev/gosaz/identity/repository"
 	"github.com/gosaz-dev/gosaz/orm"
 	"github.com/gosaz-dev/gosaz/server"
@@ -277,19 +279,22 @@ func (s *Site) IndexView() http.HandlerFunc {
 		}
 
 		w.Header().Set("Content-Type", "application/json")
-		respondJSON(w, http.StatusOK, map[string]interface{}{
+		respondJSON(w, r, http.StatusOK, map[string]interface{}{
 			"models":  models,
 			"plugins": plugins,
 		})
 	}
 }
 
-func respondJSON(w http.ResponseWriter, status int, data interface{}) {
+func respondJSON(w http.ResponseWriter, r *http.Request, status int, data interface{}) {
+	body, err := json.Marshal(data)
+	if err != nil {
+		_ = server.SendErrorWithRequest(w, r, http.StatusInternalServerError, "Failed to encode response", err)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	if err := json.NewEncoder(w).Encode(data); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
+	_, _ = w.Write(body)
 }
 
 func (s *Site) logStoresError(err error) {
@@ -331,9 +336,14 @@ func (s *Site) Handler() http.Handler {
 			s.storesErrOnce.Do(func() {
 				s.logStoresError(s.storesErr)
 			})
-			respondJSON(w, http.StatusServiceUnavailable, map[string]string{
+			apierrors.RecordRequestError(r.Context(), gosazerrors.WithStackSkip(s.storesErr, 0))
+			payload := map[string]string{
 				"error": "admin stores unavailable: run saz migrate up",
-			})
+			}
+			if reqID := apierrors.GetRequestIDFromRequest(r); reqID != "" {
+				payload["request_id"] = reqID
+			}
+			respondJSON(w, r, http.StatusServiceUnavailable, payload)
 		})
 	}
 

@@ -66,7 +66,7 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 
 	user, err := h.userService.Register(ctx, req)
 	if err != nil {
-		sendServiceError(w, err,
+		sendServiceError(w, r, err,
 			publicServiceError{service.ErrEmailExists, http.StatusConflict, "email already exists"},
 			publicServiceError{service.ErrUsernameExists, http.StatusConflict, "username already exists"})
 		return
@@ -120,7 +120,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 			}
 			w.Header().Set("Retry-After", strconv.Itoa(secs))
 		}
-		sendServiceError(w, err,
+		sendServiceError(w, r, err,
 			publicServiceError{service.ErrRateLimited, http.StatusTooManyRequests, "too many login attempts, please try again later"},
 			publicServiceError{service.ErrInvalidCredentials, http.StatusUnauthorized, "invalid credentials"},
 			publicServiceError{service.ErrUserInactive, http.StatusForbidden, "user account is inactive"},
@@ -138,7 +138,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 
 	session, err := h.authService.CreateSession(ctx, user.ID, sessionReq)
 	if err != nil {
-		gosazhttp.SendError(w, http.StatusInternalServerError, "Failed to create session")
+		_ = gosazhttp.SendErrorWithRequest(w, r, http.StatusInternalServerError, "Failed to create session", err)
 		return
 	}
 
@@ -159,7 +159,7 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	}
 	session, err := h.authService.GetSession(ctx, sessionKey)
 	if err != nil {
-		sendServiceError(w, err)
+		sendServiceError(w, r, err)
 		return
 	}
 	if !authorizeUser(w, r, session.UserID, accessSelf) {
@@ -168,7 +168,7 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 
 	// Logout
 	if err := h.authService.Logout(ctx, sessionKey); err != nil {
-		sendServiceError(w, err)
+		sendServiceError(w, r, err)
 		return
 	}
 

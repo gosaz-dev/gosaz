@@ -1,10 +1,22 @@
 package config
 
+// DefaultAccessSkipPaths are the default URL path prefixes omitted from
+// non-error (< 400) HTTP access logs.
+var DefaultAccessSkipPaths = []string{"/static/", "/admin/assets/"}
+
+// AccessLoggingSettings configures HTTP request access logging behavior.
+type AccessLoggingSettings struct {
+	Quiet     bool
+	SkipPaths []string
+	Fields    []string
+}
+
 // LoggingSettings contains logging configuration
 type LoggingSettings struct {
 	Level   string
 	Format  string
 	Outputs []LoggingOutputConfig
+	Access  AccessLoggingSettings
 }
 
 // defaultLoggingFormat returns the configured logging.format when explicitly set,

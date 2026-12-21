@@ -132,7 +132,7 @@ func serveStaticRequest(w http.ResponseWriter, r *http.Request, pattern string, 
 	defer file.Close()
 	stat, err := file.Stat()
 	if err != nil {
-		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		_ = SendErrorWithRequest(w, r, http.StatusInternalServerError, "Internal server error", err)
 		return
 	}
 	if stat.IsDir() {
@@ -307,7 +307,7 @@ func modifiedSince(r *http.Request, modTime time.Time) bool {
 func serveTransformedStaticFile(w http.ResponseWriter, r *http.Request, file fs.File, transform func([]byte) []byte) {
 	data, err := io.ReadAll(file)
 	if err != nil {
-		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		_ = SendErrorWithRequest(w, r, http.StatusInternalServerError, "Internal server error", err)
 		return
 	}
 	data = transform(data)

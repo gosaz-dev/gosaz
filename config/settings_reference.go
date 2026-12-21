@@ -498,6 +498,33 @@ var SettingsReference = []SettingDoc{
 		},
 		Env: "GOSAZ_LOGGING_OUTPUTS",
 	},
+	{
+		Key:     "logging.access.quiet",
+		Default: "false",
+		Comment: []string{
+			"When true, log 2xx and 3xx HTTP access entries at debug instead of info.",
+			"4xx stays warn and 5xx stays error.",
+		},
+		Env: "GOSAZ_LOGGING_ACCESS_QUIET",
+	},
+	{
+		Key:     "logging.access.skip_paths",
+		Default: `["/static/", "/admin/assets/"]`,
+		Comment: []string{
+			"URL path prefixes omitted from non-error (< 400) HTTP access logs.",
+			"4xx and 5xx responses are always logged. Set to [] to log all paths.",
+		},
+		Env: "GOSAZ_LOGGING_ACCESS_SKIP_PATHS",
+	},
+	{
+		Key:     "logging.access.fields",
+		Default: "[]",
+		Comment: []string{
+			"Opt-in extra fields for compact console access logs: bytes, ip, user_agent.",
+			"Production json and text access logs always include all fields.",
+		},
+		Env: "GOSAZ_LOGGING_ACCESS_FIELDS",
+	},
 
 	// Errors
 	{

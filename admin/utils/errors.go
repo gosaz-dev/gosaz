@@ -1,7 +1,7 @@
 package utils
 
 import (
-	"fmt"
+	"encoding/json"
 	"net/http"
 )
 
@@ -52,13 +52,18 @@ var (
 	ErrExportFailed     = NewAdminError(http.StatusInternalServerError, "Export failed")
 )
 
-// HandleAdminError handles an admin error and writes HTTP response
+// HandleAdminError handles an admin error and writes a JSON HTTP response.
+// Unclassified errors return a generic 500 message instead of leaking raw error text.
 func HandleAdminError(w http.ResponseWriter, err error) {
 	adminErr, ok := err.(*AdminError)
 	if !ok {
-		adminErr = NewAdminError(http.StatusInternalServerError, err.Error())
+		adminErr = NewAdminError(http.StatusInternalServerError, "Internal server error")
 	}
 
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(adminErr.HTTPStatus())
-	fmt.Fprintf(w, `{"error": "%s", "code": %d}`, adminErr.Message, adminErr.Code)
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"error": adminErr.Message,
+		"code":  adminErr.Code,
+	})
 }

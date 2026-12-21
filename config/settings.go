@@ -198,6 +198,11 @@ func LoadSettings(cfg *Config) *Settings {
 			Level:   cfg.GetString("logging.level", "info"),
 			Format:  defaultLoggingFormat(cfg),
 			Outputs: loggingOutputs(cfg),
+			Access: AccessLoggingSettings{
+				Quiet:     cfg.GetBool("logging.access.quiet", false),
+				SkipPaths: splitList(cfg.GetStringSlice("logging.access.skip_paths", DefaultAccessSkipPaths)),
+				Fields:    splitList(cfg.GetStringSlice("logging.access.fields", nil)),
+			},
 		},
 		Errors: ErrorSettings{
 			ProblemDetails: ProblemDetailsSettings{
