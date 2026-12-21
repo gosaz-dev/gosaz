@@ -133,7 +133,7 @@ type Order struct {
 Two schema field types have dedicated wire handling in `SerializeModel` and `BaseViewSet`:
 
 - Custom fields (`schema.TypedField` / `schema.TypeCustom`): on output, `SerializeModel` uses `json.Marshaler` (including pointer receivers, even when the struct is passed by value) and falls back to `driver.Valuer`. On input, `BaseViewSet` uses `json.Unmarshaler` and falls back to `sql.Scanner`. Go-side schema `Default` values are assigned directly without calling `Scan`.
-- JSON fields (`schema.JSONField` / `schema.TypeJSON`): stored as `[]byte`. When the bytes are valid JSON, `SerializeModel` emits `json.RawMessage` so responses contain structured JSON instead of base64 (unlike `schema.BytesField`, which stays base64). Invalid stored bytes fall back to `[]byte` without panicking. Sending `null` for a `TypeJSON` `[]byte` field writes the bytes `null`.
+- JSON fields (`schema.JSONField` / `schema.TypeJSON`): codegen generates `schema.JSON` (which implements `json.Marshaler`, `json.Unmarshaler`, `sql.Scanner`, and `driver.Valuer`, marshaling directly as structured JSON or `null` when empty). Hand-written `[]byte` fields declared with `schema.TypeJSON` are also emitted as `json.RawMessage` by `SerializeModel` and the Admin API when they contain valid JSON (unlike `schema.BytesField`, which stays base64); invalid `[]byte` values fall back to `[]byte` without panicking. Sending `null` for a `TypeJSON` `schema.JSON` / `[]byte` field writes the JSON bytes `null` in `BaseViewSet`.
 
 ## Unknown keys, nulls, and `PUT` vs `PATCH`
 
@@ -162,7 +162,7 @@ A key is considered known when it matches a visible or write-only model field, a
 | Explicit zero (`0`, `""`, `false`) | Written as sent, except zero-valued columns omitted on `INSERT`. |
 | `null` on pointer, slice, map, or interface | Clears the field to `nil`. |
 | `null` on value type (`string`, `int64`, `bool`) | Ignored; keeps the current value instead of setting zero. |
-| `null` on `schema.TypeJSON` `[]byte` | Writes the JSON bytes `null`. |
+| `null` on `schema.TypeJSON` `schema.JSON` / `[]byte` | Writes the JSON bytes `null`. |
 
 Notes:
 

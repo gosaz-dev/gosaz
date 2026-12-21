@@ -1,6 +1,8 @@
 package core
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"reflect"
@@ -197,6 +199,28 @@ func staticDefault(def interface{}) interface{} {
 	return def
 }
 
+func staticDefaultForField(field schema.Field) interface{} {
+	def := staticDefault(field.Default)
+	if def == nil || field.Type != schema.TypeJSON {
+		return def
+	}
+	switch raw := def.(type) {
+	case schema.JSON:
+		if trimmed := bytes.TrimSpace(raw); len(trimmed) > 0 && json.Valid(trimmed) {
+			return json.RawMessage(trimmed)
+		}
+	case []byte:
+		if trimmed := bytes.TrimSpace(raw); len(trimmed) > 0 && json.Valid(trimmed) {
+			return json.RawMessage(trimmed)
+		}
+	case string:
+		if trimmed := bytes.TrimSpace([]byte(raw)); len(trimmed) > 0 && json.Valid(trimmed) {
+			return json.RawMessage(trimmed)
+		}
+	}
+	return def
+}
+
 // buildFieldsMetadata builds field metadata from schema fields
 func buildFieldsMetadata(s schema.Schema) ([]FieldMetadata, error) {
 	fields := schema.FieldsOf(s)
@@ -218,7 +242,7 @@ func buildFieldsMetadata(s schema.Schema) ([]FieldMetadata, error) {
 			Required:     field.Required && !isAutoManaged(field),
 			ReadOnly:     !field.Editable || isAutoManaged(field), // Auto-managed fields or non-editable fields are read-only
 			Widget:       inferWidget(field),
-			DefaultValue: staticDefault(field.Default),
+			DefaultValue: staticDefaultForField(field),
 			HasDefault:   field.Default != nil,
 			Unique:       field.Unique,
 		}

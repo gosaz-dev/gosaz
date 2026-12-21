@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"encoding/json"
 	"reflect"
 	"strings"
@@ -415,8 +416,26 @@ func structToMap(v reflect.Value, model interface{}, schemaFields map[string]sch
 			}
 		case reflect.Slice, reflect.Array:
 			if fieldSchema.Type == schema.TypeJSON {
-				if raw, ok := value.Interface().([]byte); ok && json.Valid(raw) {
-					result[key] = json.RawMessage(raw)
+				switch raw := value.Interface().(type) {
+				case schema.JSON:
+					trimmed := bytes.TrimSpace(raw)
+					if len(trimmed) == 0 {
+						result[key] = nil
+						break
+					}
+					if json.Valid(trimmed) {
+						result[key] = json.RawMessage(raw)
+						break
+					}
+					result[key] = raw
+					break
+				case []byte:
+					if json.Valid(raw) {
+						result[key] = json.RawMessage(raw)
+						break
+					}
+				}
+				if _, set := result[key]; set {
 					break
 				}
 			}

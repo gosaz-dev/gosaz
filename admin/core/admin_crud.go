@@ -231,6 +231,10 @@ func (a *Admin[T]) updateObject(ctx context.Context, tx *db.Tx, id interface{}, 
 		if err != nil {
 			return nil, err
 		}
+		decoded, err = a.prepareJSONUpdateValues(instance, decoded)
+		if err != nil {
+			return nil, fmt.Errorf("failed to decode data: %w", err)
+		}
 		if err := a.manager.UpdateFields(ctx, intID, decoded); err != nil {
 			return nil, err
 		}
@@ -302,6 +306,10 @@ func (a *Admin[T]) buildChangeDiffJSON(before, after *T, updates orm.UpdateMap) 
 				}
 				oldVal, foundOld = fieldValueByIndex(before, resolved.StructField.Index)
 				newVal, foundNew = fieldValueByIndex(after, resolved.StructField.Index)
+				if field.Type == schema.TypeJSON {
+					oldVal = normalizeJSONHistoryValue(oldVal)
+					newVal = normalizeJSONHistoryValue(newVal)
+				}
 			}
 		}
 
@@ -584,6 +592,13 @@ func (a *Admin[T]) decodeSchemaFields(data map[string]interface{}, instance *T) 
 			continue
 		}
 
+		if field.Type == schema.TypeJSON {
+			if err := setAdminJSONField(dst, val); err != nil {
+				return fmt.Errorf("field %q: %w", key, err)
+			}
+			continue
+		}
+
 		decoder, err := newMapstructureDecoder(dst.Addr().Interface())
 		if err != nil {
 			return fmt.Errorf("field %q: %w", key, err)
@@ -594,6 +609,144 @@ func (a *Admin[T]) decodeSchemaFields(data map[string]interface{}, instance *T) 
 	}
 
 	return nil
+}
+
+func encodeAdminJSONBytes(val interface{}) ([]byte, error) {
+	switch v := val.(type) {
+	case schema.JSON:
+		trimmed := bytes.TrimSpace(v)
+		if len(trimmed) == 0 {
+			return nil, nil
+		}
+		if !json.Valid(trimmed) {
+			return nil, fmt.Errorf("invalid JSON value")
+		}
+		return append([]byte(nil), v...), nil
+	case *schema.JSON:
+		if v == nil {
+			return nil, nil
+		}
+		return encodeAdminJSONBytes(*v)
+	case json.RawMessage:
+		trimmed := bytes.TrimSpace(v)
+		if len(trimmed) == 0 {
+			return nil, nil
+		}
+		if !json.Valid(trimmed) {
+			return nil, fmt.Errorf("invalid JSON value")
+		}
+		return append([]byte(nil), v...), nil
+	case []byte:
+		trimmed := bytes.TrimSpace(v)
+		if len(trimmed) == 0 {
+			return nil, nil
+		}
+		if !json.Valid(trimmed) {
+			return nil, fmt.Errorf("invalid JSON value")
+		}
+		return append([]byte(nil), v...), nil
+	default:
+		encoded, err := json.Marshal(val)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON value: %w", err)
+		}
+		return encoded, nil
+	}
+}
+
+func setAdminJSONField(dst reflect.Value, val interface{}) error {
+	encoded, err := encodeAdminJSONBytes(val)
+	if err != nil {
+		return err
+	}
+	if dst.Kind() == reflect.Slice && dst.Type().Elem().Kind() == reflect.Uint8 {
+		if encoded == nil {
+			dst.Set(reflect.Zero(dst.Type()))
+		} else {
+			dst.SetBytes(encoded)
+		}
+		return nil
+	}
+	if dst.Kind() == reflect.Ptr && dst.Type().Elem().Kind() == reflect.Slice && dst.Type().Elem().Elem().Kind() == reflect.Uint8 {
+		if encoded == nil {
+			dst.Set(reflect.Zero(dst.Type()))
+			return nil
+		}
+		ptr := reflect.New(dst.Type().Elem())
+		ptr.Elem().SetBytes(encoded)
+		dst.Set(ptr)
+		return nil
+	}
+	if encoded == nil {
+		dst.Set(reflect.Zero(dst.Type()))
+		return nil
+	}
+	decoded := reflect.New(dst.Type())
+	if err := json.Unmarshal(encoded, decoded.Interface()); err != nil {
+		return fmt.Errorf("invalid JSON value for %s: %w", dst.Type(), err)
+	}
+	dst.Set(decoded.Elem())
+	return nil
+}
+
+func (a *Admin[T]) prepareJSONUpdateValues(instance *T, updates map[string]interface{}) (map[string]interface{}, error) {
+	if a.schema == nil || len(updates) == 0 {
+		return updates, nil
+	}
+	fields := schema.FieldsOf(a.schema)
+	jsonFields := make(map[string]schema.Field)
+	for _, field := range fields {
+		if field.Type == schema.TypeJSON {
+			jsonFields[field.Name] = field
+		}
+	}
+	if len(jsonFields) == 0 {
+		return updates, nil
+	}
+
+	result := make(map[string]interface{}, len(updates))
+	for key, value := range updates {
+		field, isJSON := jsonFields[key]
+		if !isJSON || value == nil {
+			result[key] = value
+			continue
+		}
+		resolved, ok := schema.ResolveField(instance, field)
+		if !ok {
+			encoded, err := encodeAdminJSONBytes(value)
+			if err != nil {
+				return nil, fmt.Errorf("field %q: %w", key, err)
+			}
+			result[key] = schema.JSON(encoded)
+			continue
+		}
+		dst := reflect.New(resolved.StructField.Type).Elem()
+		if err := setAdminJSONField(dst, value); err != nil {
+			return nil, fmt.Errorf("field %q: %w", key, err)
+		}
+		result[key] = dst.Interface()
+	}
+	return result, nil
+}
+
+func normalizeJSONHistoryValue(val interface{}) interface{} {
+	switch raw := val.(type) {
+	case []byte:
+		if len(bytes.TrimSpace(raw)) == 0 {
+			return nil
+		}
+		if json.Valid(raw) {
+			return json.RawMessage(raw)
+		}
+		return raw
+	case schema.JSON:
+		if len(bytes.TrimSpace(raw)) == 0 {
+			return nil
+		}
+		return raw
+	default:
+		return val
+	}
 }
 
 // stringToDateTimeHook handles conversion from string (ISO8601 or similar) to time.Time

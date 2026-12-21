@@ -22,15 +22,16 @@ func NewFieldValidator(v *Validator) *FieldValidator {
 
 // ValidateField validates a field value against its schema definition
 func (fv *FieldValidator) ValidateField(field schema.Field, value interface{}) error {
+	empty := isEmptyForField(field, value)
 	// Check required
 	if field.Required {
-		if value == nil || isEmpty(value) {
+		if value == nil || empty {
 			return fmt.Errorf("%s: is required", field.Name)
 		}
 	}
 
 	// If value is empty and field allows blank, skip other validations
-	if isEmpty(value) && field.Blank {
+	if empty && field.Blank {
 		return nil
 	}
 
@@ -214,6 +215,37 @@ func (fv *FieldValidator) validateDecimal(field schema.Field, value interface{})
 	}
 
 	return nil
+}
+
+// isEmptyForField checks whether value is empty for the given schema field.
+// For JSON fields, empty JSON objects ({}) and arrays ([]) are valid non-empty
+// JSON documents; only nil, empty string, and zero-length byte/JSON slices are empty.
+func isEmptyForField(field schema.Field, value interface{}) bool {
+	if field.Type != schema.TypeJSON {
+		return isEmpty(value)
+	}
+	if value == nil {
+		return true
+	}
+	switch v := value.(type) {
+	case string:
+		return strings.TrimSpace(v) == ""
+	case []byte:
+		return len(strings.TrimSpace(string(v))) == 0
+	case schema.JSON:
+		return len(strings.TrimSpace(string(v))) == 0
+	case json.RawMessage:
+		return len(strings.TrimSpace(string(v))) == 0
+	default:
+		rv := reflect.ValueOf(value)
+		if rv.Kind() == reflect.Ptr || rv.Kind() == reflect.Interface {
+			if rv.IsNil() {
+				return true
+			}
+			return isEmptyForField(field, rv.Elem().Interface())
+		}
+		return false
+	}
 }
 
 // isEmpty checks if a value is empty

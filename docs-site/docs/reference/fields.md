@@ -47,7 +47,7 @@ Every built-in constructor takes `(name string, opts ...schema.FieldOpt)` and re
 | `TimeField` | `time.Time`; `*time.Time` with `Optional()` | `TIMESTAMP WITH TIME ZONE` | `TIMESTAMP` | `required` (omitted for DB function defaults) |
 | `DateTimeField` | `time.Time`; `*time.Time` with `Optional()` | `TIMESTAMP WITH TIME ZONE` | `TIMESTAMP` | `required` (omitted for DB function defaults) |
 | `DateField` | `time.Time`; `*time.Time` with `Optional()` | `DATE` | `DATE` | `required` (omitted for DB function defaults) |
-| `JSONField` | `[]byte` | `JSONB` | `TEXT` | `required` |
+| `JSONField` | `schema.JSON` | `JSONB` | `TEXT` | `required` |
 | `BytesField` | `[]byte` | `BYTEA` | `BLOB` | `required` |
 | `TypedField[T, PT](name, sqlType, opts...)` | `T` if `Required()`, else `*T` | `sqlType` (or `DBType`) | `SQLiteType` if set, else `TEXT` | none (no `validate` tag emitted) |
 
@@ -58,6 +58,7 @@ Notes on specific types:
 - `DecimalField` maps to SQL `NUMERIC(p,s)` (using `MaxDigits` and `DecimalPlaces`, defaulting to `10` and `2`), while its generated Go field is `float64`. Go arithmetic on that field uses IEEE-754 floating point, not fixed-point decimal arithmetic.
 - `Primary()` combined with `AutoIncrement()` emits `PRIMARY KEY GENERATED ALWAYS AS IDENTITY` on PostgreSQL and `INTEGER PRIMARY KEY AUTOINCREMENT` on SQLite (for both `Int64Field` and `Int32Field`).
 - `Required()` does not add a `required` struct tag on `bool`, `int*`, or `float*` fields because `0` and `false` are valid scalar values.
+- `JSONField` generates `schema.JSON`, a `[]byte`-backed type implementing `json.Marshaler`, `json.Unmarshaler`, `sql.Scanner`, and `driver.Valuer`. It marshals directly as structured JSON (or `null` when empty) instead of base64, and scans/writes cleanly on both PostgreSQL `JSONB` and SQLite `TEXT` columns.
 - `TypedField[T, PT]` requires `T` to implement `driver.Valuer` and `*T` to implement `sql.Scanner`. It panics if `sqlType` is empty or whitespace.
 - `schema.RegisterFieldType` and `schema.ListRegisteredFieldTypes` remain as deprecated compatibility APIs; use `TypedField` for custom column types.
 
