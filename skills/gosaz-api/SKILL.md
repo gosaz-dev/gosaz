@@ -1,11 +1,11 @@
 ---
 name: gosaz-api
-description: Guides Gosaz v0.6.x REST API development with BaseViewSet, ViewSetConfig, serializers, api.Router, authentication, permissions, throttling, pagination, versioning, RFC 7807 errors, OpenAPI, and apitest. Use when building or testing HTTP API endpoints in Gosaz. Do NOT use for schema models, ORM queries, or migrations (use gosaz-data), admin UI or admin REST routes (use gosaz-admin), server middleware, config, or identity setup (use gosaz-server), or general project routing (use gosaz).
+description: Guides Gosaz v0.7.x REST API development with BaseViewSet, ViewSetConfig, serializers, api.Router, authentication, permissions, throttling, pagination, versioning, RFC 7807 errors, OpenAPI, and apitest. Use when building or testing HTTP API endpoints in Gosaz. Do NOT use for schema models, ORM queries, or migrations (use gosaz-data), admin UI or admin REST routes (use gosaz-admin), server middleware, config, or identity setup (use gosaz-server), or general project routing (use gosaz).
 license: MIT
-compatibility: Go 1.26.11+, github.com/gosaz-dev/gosaz v0.6.x
+compatibility: Go 1.26.11+, github.com/gosaz-dev/gosaz v0.7.x
 metadata:
   author: gosaz-dev
-  version: "0.6.0"
+  version: "0.7.0"
 ---
 
 # REST API in Gosaz

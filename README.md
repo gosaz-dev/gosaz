@@ -18,7 +18,7 @@ Define a model once. Get migrations, a REST API and an admin panel.
 
 </div>
 
-Gosaz is pre-1.0 (`v0.6.0`). Public APIs, generated code and CLI flags can change between minor releases. PostgreSQL 15 is the CI-gated database; SQLite is partially tested and SQLite migration apply is experimental. Check the [support status](https://gosaz-dev.github.io/gosaz/docs/status) before deploying.
+Gosaz is pre-1.0 (`v0.7.0`). Public APIs, generated code and CLI flags can change between minor releases. PostgreSQL 15 is the CI-gated database; SQLite is partially tested and SQLite migration apply is experimental. Check the [support status](https://gosaz-dev.github.io/gosaz/docs/status) before deploying.
 
 ## Install
 

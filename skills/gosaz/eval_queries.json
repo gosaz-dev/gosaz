@@ -12,7 +12,7 @@
     "expected_trigger": true
   },
   {
-    "query": "Which Gosaz v0.6.0 features are stubs or ignored so I should avoid relying on them?",
+    "query": "Which Gosaz v0.7.0 features are stubs or ignored so I should avoid relying on them?",
     "expected_trigger": true
   },
   {

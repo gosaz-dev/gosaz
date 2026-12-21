@@ -1,11 +1,11 @@
 ---
 name: gosaz-admin
-description: Guides Gosaz v0.6.x admin site registration, admin.Config[T], bulk actions, list filters, saved views, login and lockout, embedded React UI builds, and admin UI extensions. Use when mounting or customizing the Gosaz admin panel. Do NOT use for schema models, ORM, or migrations (use gosaz-data), public REST ViewSets (use gosaz-api), server middleware, config, or identity setup (use gosaz-server), or general project routing (use gosaz).
+description: Guides Gosaz v0.7.x admin site registration, admin.Config[T], bulk actions, list filters, saved views, login and lockout, embedded React UI builds, and admin UI extensions. Use when mounting or customizing the Gosaz admin panel. Do NOT use for schema models, ORM, or migrations (use gosaz-data), public REST ViewSets (use gosaz-api), server middleware, config, or identity setup (use gosaz-server), or general project routing (use gosaz).
 license: MIT
-compatibility: Go 1.26.11+, github.com/gosaz-dev/gosaz v0.6.x
+compatibility: Go 1.26.11+, github.com/gosaz-dev/gosaz v0.7.x
 metadata:
   author: gosaz-dev
-  version: "0.6.0"
+  version: "0.7.0"
 ---
 
 # Admin panel in Gosaz

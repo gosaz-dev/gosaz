@@ -5,7 +5,7 @@ description: How Gosaz publishes llms.txt documentation indexes and five install
 
 # AI agent skills and `llms.txt`
 
-Gosaz publishes build-time Markdown indexes (`llms.txt` and `llms-full.txt`) and five task-focused Agent Skills (`agentskills.io` format) so coding agents read verified `v0.6.0` APIs instead of guessing from training data.
+Gosaz publishes build-time Markdown indexes (`llms.txt` and `llms-full.txt`) and five task-focused Agent Skills (`agentskills.io` format) so coding agents read verified `v0.7.0` APIs instead of guessing from training data.
 
 ## `llms.txt` and `llms-full.txt`
 

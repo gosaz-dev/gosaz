@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Gosaz (`github.com/gosaz-dev/gosaz`, `v0.6.0`, Go `1.26.11+`) is a pre-1.0, schema-first Go web framework with AST code generation, a typed ORM, SQL migrations, a DRF-style REST API, identity management, and an embedded React admin panel. This file is the source of truth for agents and humans working on the Gosaz repository itself.
+Gosaz (`github.com/gosaz-dev/gosaz`, `v0.7.0`, Go `1.26.11+`) is a pre-1.0, schema-first Go web framework with AST code generation, a typed ORM, SQL migrations, a DRF-style REST API, identity management, and an embedded React admin panel. This file is the source of truth for agents and humans working on the Gosaz repository itself.
 
 ## Repository map
 
