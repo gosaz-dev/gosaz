@@ -6,6 +6,30 @@ Gosaz is pre-1.0. See the [support contract](https://gosaz-dev.github.io/gosaz/d
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-21
+
+### Added
+
+- `schema.JSON` type (`schema/json.go`) for `schema.JSONField`, implementing `json.Marshaler`, `json.Unmarshaler`, `sql.Scanner`, and `driver.Valuer` so JSON fields serialize as native JSON values instead of base64 strings across REST serializers, admin CRUD/export, validation, and ORM lookups (#705, #732).
+- Pretty color-coded development console logging (`log/encoder.go`), HTTP access-log configuration (`logging.access.quiet`, `logging.access.skip_paths`, `logging.access.fields`), request-scoped `log.FromContext(ctx)` loggers carrying `request_id` via `Logger.WithRequestID`, an AST lint test (`server/no_direct_5xx_test.go`) forbidding direct 5xx writes outside error helpers, and Admin UI error detail + `Request ID` surfacing across toasts, login/export errors, and `<ErrorState />` (#637, #733).
+- Admin activity feed (`/api/activity`) and per-record history (`/api/{model}/{id}/history`) now merge transactional business operation audit events from `gosaz_audit_events` (#708, #724).
+- Per-request admin dashboard data provider, admin UI extension SPA fallback routing, choice field filters, and computed columns in admin lists (#707, #708, #709, #713, #721).
+- `saz add model` emits active `admin.go` registrations by default with a `--no-admin` opt-out flag (#704, #720).
+
+### Changed
+
+- Breaking: `saz generate` now emits `schema.JSON` instead of `[]byte` for `schema.JSONField` columns, and `orm.ModelSchema` maps `schema.TypeJSON` to `schema.JSON` (`schema.BytesField` continues to generate `[]byte`). Re-run `saz generate` and update typed references or ORM field lookups for JSON columns (#705, #732).
+- Breaking: `IdempotencyMiddleware` now rejects reused idempotency keys whose request payload differs with HTTP `422 Unprocessable Entity` and concurrent in-flight duplicate keys with HTTP `409 Conflict` (#717, #725).
+
+### Fixed
+
+- Admin `OperationOnlyFields` stay in their declared `Fieldsets` as read-only (`ReadOnly: true`, `Required: false`) instead of being hidden or shifted out of layout (#706, #723).
+- Admin UI inline persistence, custom field editors, WCAG 2.2 accessibility, and widget/table polish (#708, #710, #711, #712, #713, #714, #715, #722).
+- Identity logout now supports `Authorization: Bearer` tokens and CSRF-checked cookies in addition to `X-Session-Key`, and login rate-limit `429` responses include `Retry-After` (#716, #718, #719).
+- Remaining direct/request-less 5xx responses across `admin`, `api/docs`, `identity`, and `server/static` now record underlying errors and include `request_id` without leaking raw error text (#637, #733).
+- CI install-smoke and upgrade docs now use zero-config `saz generate` and `go list` version discovery (#702, #703).
+- Updated Go (`go-sqlite3`, `golang.org/x/*`), Admin UI (`lucide-react`, `@fontsource/geist`, `postcss`, devDependencies, transitive `semver`), and GitHub Actions dependencies (#722, #726, #727, #728, #729, #730, #731).
+
 ## [0.6.0] - 2026-12-14
 
 ### Added

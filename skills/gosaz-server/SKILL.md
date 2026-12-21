@@ -1,11 +1,11 @@
 ---
 name: gosaz-server
-description: Guides Gosaz v0.6.x HTTP server setup, middleware, health probes, YAML and GOSAZ_* configuration, zap logging, built-in identity, transactional business operations, and deployment. Use when wiring server.NewServer, configuring middleware or env vars, setting up identity or logging, or deploying a Gosaz binary. Do NOT use for models, ORM, or migrations (use gosaz-data), REST ViewSets and serializers (use gosaz-api), admin UI configuration (use gosaz-admin), or general project routing (use gosaz).
+description: Guides Gosaz v0.7.x HTTP server setup, middleware, health probes, YAML and GOSAZ_* configuration, zap logging, built-in identity, transactional business operations, and deployment. Use when wiring server.NewServer, configuring middleware or env vars, setting up identity or logging, or deploying a Gosaz binary. Do NOT use for models, ORM, or migrations (use gosaz-data), REST ViewSets and serializers (use gosaz-api), admin UI configuration (use gosaz-admin), or general project routing (use gosaz).
 license: MIT
-compatibility: Go 1.26.11+, github.com/gosaz-dev/gosaz v0.6.x
+compatibility: Go 1.26.11+, github.com/gosaz-dev/gosaz v0.7.x
 metadata:
   author: gosaz-dev
-  version: "0.6.0"
+  version: "0.7.0"
 ---
 
 # Server, identity, and operations in Gosaz

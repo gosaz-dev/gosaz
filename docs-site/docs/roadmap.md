@@ -5,7 +5,7 @@ description: Planned future work for Gosaz; items on this page are plans, not sh
 
 # Roadmap
 
-This page lists planned work. Everything listed below is a plan without a release date. For what Gosaz `v0.6.0` supports today, read the [support contract](./status.md).
+This page lists planned work. Everything listed below is a plan without a release date. For what Gosaz `v0.7.0` supports today, read the [support contract](./status.md).
 
 ## Planned framework work
 

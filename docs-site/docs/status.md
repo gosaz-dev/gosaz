@@ -1,13 +1,13 @@
 ---
 title: Support contract
-description: What Gosaz v0.6.0 supports, how each capability is verified in CI, what is excluded, and the versioning and stability policy.
+description: What Gosaz v0.7.0 supports, how each capability is verified in CI, what is excluded, and the versioning and stability policy.
 ---
 
 # Support contract
 
 This page is the canonical statement of what Gosaz supports. Other pages, the [architecture notes](https://github.com/gosaz-dev/gosaz/blob/master/docs/ARCHITECTURE.md), and the README link here instead of repeating it. When this page and another page disagree, this page wins.
 
-Gosaz is pre-1.0 (`v0.6.0`). See [Versioning and stability](#versioning-and-stability) for what that means for upgrades and compatibility.
+Gosaz is pre-1.0 (`v0.7.0`). See [Versioning and stability](#versioning-and-stability) for what that means for upgrades and compatibility.
 
 ## Support tiers
 
@@ -168,7 +168,7 @@ The tiers above describe the framework itself and are backed by framework tests.
 
 ## Versioning and stability
 
-Gosaz uses [Semantic Versioning 2.0.0](https://semver.org/) (`vMAJOR.MINOR.PATCH`). The current release line is `v0.6.x`.
+Gosaz uses [Semantic Versioning 2.0.0](https://semver.org/) (`vMAJOR.MINOR.PATCH`). The current release line is `v0.7.x`.
 
 ### Public API surface
 
@@ -186,8 +186,8 @@ Packages under `internal/`, unexported admin frontend internals, and test fixtur
 
 ### Pre-1.0 policy (`v0.x`, current)
 
-- Minor releases (`v0.4.0`, `v0.5.0`, `v0.6.0`, ...) may break the public API, generated code, CLI flags, configuration keys, or migration bookkeeping. Breaking changes and upgrade steps are listed in the [changelog](./changelog.md) and [upgrading guide](./upgrading.md).
-- Patch releases (`v0.6.1`, ...) contain bug and security fixes and avoid intentional breaking changes.
+- Minor releases (`v0.4.0`, `v0.5.0`, `v0.6.0`, `v0.7.0`, ...) may break the public API, generated code, CLI flags, configuration keys, or migration bookkeeping. Breaking changes and upgrade steps are listed in the [changelog](./changelog.md) and [upgrading guide](./upgrading.md).
+- Patch releases (`v0.7.1`, ...) contain bug and security fixes and avoid intentional breaking changes.
 - Re-run `saz generate` after every upgrade. `gen.go` is overwritten on each run; an existing `api.go` is preserved, so API changes after upgrading may require manual edits to `api.go`.
 - Applied migrations are never rewritten by Gosaz.
 
@@ -206,13 +206,13 @@ The commitments below describe maintainer policy for the future v1.x line (not y
 
 | Version | Status | Notes |
 | --- | --- | --- |
-| `v0.6.x` | Current | Active pre-1.0 minor series. |
-| `< v0.6.0` | Unsupported | Earlier pre-1.0 releases; upgrade to `v0.6.x`. |
+| `v0.7.x` | Current | Active pre-1.0 minor series. |
+| `< v0.7.0` | Unsupported | Earlier pre-1.0 releases; upgrade to `v0.7.x`. |
 | `v1.0.0`, `v1.0.1` | Retracted | Retracted in `go.mod`; ignored by `@latest`. |
 
 `v1.0.0` has no Go packages and `v1.0.1` only retracted `v1.0.0`. `go get github.com/gosaz-dev/gosaz@latest` ignores both, and the first real v1 release will be numbered above `v1.0.1`.
 
-Maintenance and security fixes target the latest minor release (`v0.6.x`). Do not report security vulnerabilities in public issues; follow [`SECURITY.md`](https://github.com/gosaz-dev/gosaz/blob/master/SECURITY.md). The release cut and verification process is in [`docs/RELEASING.md`](https://github.com/gosaz-dev/gosaz/blob/master/docs/RELEASING.md).
+Maintenance and security fixes target the latest minor release (`v0.7.x`). Do not report security vulnerabilities in public issues; follow [`SECURITY.md`](https://github.com/gosaz-dev/gosaz/blob/master/SECURITY.md). The release cut and verification process is in [`docs/RELEASING.md`](https://github.com/gosaz-dev/gosaz/blob/master/docs/RELEASING.md).
 
 ## See also
 

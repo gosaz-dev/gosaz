@@ -5,7 +5,7 @@ description: How to upgrade between Gosaz releases, regenerate model and API cod
 
 # Upgrading Gosaz
 
-Gosaz is pre-1.0 (`v0.6.0`). Minor releases can break the public API, generated code, CLI flags, configuration keys, or migration bookkeeping. Follow the standard checklist on every upgrade, then apply the version-specific notes for each minor release you cross.
+Gosaz is pre-1.0 (`v0.7.0`). Minor releases can break the public API, generated code, CLI flags, configuration keys, or migration bookkeeping. Follow the standard checklist on every upgrade, then apply the version-specific notes for each minor release you cross.
 
 ## Standard upgrade checklist
 
@@ -33,6 +33,20 @@ saz migrate recover --verify
 ```
 
 `saz migrate up` applies new framework store migrations (`gosaz_framework_migrations`), optional identity and audit migrations, and your application migrations in order.
+
+## Upgrading from `v0.6.x` to `v0.7.0`
+
+1. Update both the Go module and the `saz` CLI to `v0.7.0`:
+
+   ```bash
+   go get github.com/gosaz-dev/gosaz@v0.7.0
+   go mod tidy
+   go install github.com/gosaz-dev/gosaz/cmd/saz@v0.7.0
+   ```
+
+2. Regenerate every app package with `saz generate`. Columns declared with `schema.JSONField` now generate `schema.JSON` instead of `[]byte` (binary `schema.BytesField` columns continue to generate `[]byte`). Update any Go code assigning raw `[]byte` literals or using `orm.NewField[[]byte]` on JSON columns to use `schema.JSON` (or `schema.NewJSON(...)`). REST API and admin endpoints now serialize JSON fields as native JSON objects/arrays/primitives instead of base64-encoded strings.
+3. If clients reuse an `Idempotency-Key` header with a different request payload, `IdempotencyMiddleware` now returns `422 Unprocessable Entity` (and `409 Conflict` while an identical key is still in flight). Update any client retry or error-handling logic that previously expected the cached response on payload mismatch.
+4. Optional: configure `logging.access.quiet`, `logging.access.skip_paths` (defaults to `["/static/", "/admin/assets/"]`, omitting `< 400` asset logs while always logging 4xx/5xx), or `logging.access.fields` (`bytes`, `ip`, `user_agent` in `console` mode) if you want to customize development access logging.
 
 ## Upgrading from `v0.5.x` to `v0.6.0`
 
