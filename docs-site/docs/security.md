@@ -1,6 +1,8 @@
 ---
-title: Security
-description: HTTP security middleware, CSRF, headers, CORS, secret validation, password storage, and admin access control in Gosaz.
+title: Go web security, CSRF, CORS, and auth controls
+sidebar_label: Security
+description: HTTP security middleware, CSRF tokens, security headers, CORS, production secret checks, bcrypt password hashing, and admin access control in Go.
+keywords: [go web security, go csrf protection, go cors security headers, go password hashing, gosaz security]
 ---
 
 # Security

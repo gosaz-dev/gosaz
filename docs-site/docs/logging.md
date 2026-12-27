@@ -1,6 +1,8 @@
 ---
-title: Logging
-description: Setting up structured logging, levels, formats, automatic redaction, and HTTP request logging with package log.
+title: Structured Go logging and HTTP access logs
+sidebar_label: Logging
+description: Configure structured Go logging, dev console formatting, secret redaction, log levels, and HTTP access logs with Gosaz package log.
+keywords: [go structured logging, go http access log, go log redaction, gosaz logging]
 ---
 
 # Logging

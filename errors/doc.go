@@ -11,4 +11,6 @@
 // Packages such as orm, config, and api return and inspect these error types
 // so callers and HTTP error handlers can distinguish lookup, validation,
 // configuration, and storage failures.
+//
+// See https://gosaz-dev.github.io/gosaz/docs/api/errors for the guide.
 package errors

@@ -1,6 +1,8 @@
 ---
-title: Admin UI, dashboard, and plugins
-description: How the React admin SPA works, its views, shortcuts, theming, server-driven dashboard, plugins, and embedding model.
+title: Embedded React admin UI and dashboard
+sidebar_label: Admin UI, dashboard, and plugins
+description: How the embedded React 19 admin SPA works in Go binaries, including views, keyboard shortcuts, theming, dynamic dashboards, and plugins.
+keywords: [react admin panel go, go embed admin ui, go dashboard ui, gosaz admin ui]
 ---
 
 # Admin UI, dashboard, and plugins

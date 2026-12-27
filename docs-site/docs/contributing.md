@@ -1,6 +1,8 @@
 ---
-title: Contributing
-description: Where to ask questions, report bugs, disclose security issues, and contribute to Gosaz.
+title: Contributing guide
+sidebar_label: Contributing
+description: Local Go setup, CI test gates, code review rules, bug reports, security disclosures, and pull request workflow for Gosaz contributors.
+keywords: [contributing gosaz, go open source contributing]
 ---
 
 # Contributing

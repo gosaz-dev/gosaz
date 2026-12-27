@@ -1,6 +1,8 @@
 ---
-title: Middleware
-description: Middleware mounted by server.NewServer in execution order and opt-in middleware available in package server.
+title: Go HTTP server middleware stack
+sidebar_label: Middleware
+description: Default middleware execution order in server.NewServer plus opt-in CORS, CSRF, security headers, request ID, ETag, and rate-limit middleware.
+keywords: [go http middleware, go csrf middleware, go cors middleware, gosaz middleware]
 ---
 
 # Middleware

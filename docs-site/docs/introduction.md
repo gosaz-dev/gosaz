@@ -1,7 +1,9 @@
 ---
-title: Introduction
+title: Go web framework overview
+sidebar_label: Introduction
 slug: /
-description: Gosaz is a Go web framework that turns one model definition into a database schema, typed queries, migrations, a REST API and an admin panel.
+description: Gosaz is a schema-first Go web framework that turns Go structs into PostgreSQL migrations, typed ORM queries, REST APIs, and an embedded admin panel.
+keywords: [gosaz, go web framework, django for go, go orm, go rest api, go admin panel]
 image: /social-card.png
 ---
 

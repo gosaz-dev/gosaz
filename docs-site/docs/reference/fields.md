@@ -1,7 +1,11 @@
 ---
-title: Field and schema reference
-description: Lookup reference for every field constructor, field option, and Meta setting in github.com/gosaz-dev/gosaz/schema, with generated Go types and SQL column types.
+title: Go schema field and Meta API reference
+sidebar_label: Field and schema reference
+description: Reference for every field constructor, option, and Meta setting in gosaz/schema, with generated Go types and PostgreSQL or SQLite SQL columns.
+keywords: [gosaz schema fields, go orm field types, postgresql column types go, schema meta go]
 ---
+
+# Field and schema reference
 
 This reference lists the public model-declaration API in `github.com/gosaz-dev/gosaz/schema`, the Go types that `saz generate` emits, and the SQL column types that `saz makemigrations` generates for PostgreSQL and SQLite.
 

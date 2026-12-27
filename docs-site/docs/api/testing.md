@@ -1,6 +1,8 @@
 ---
-title: Testing APIs
-description: Test Gosaz REST endpoints in-process using github.com/gosaz-dev/gosaz/api/testing and standard net/http/httptest.
+title: Testing Go REST APIs with httptest
+sidebar_label: Testing APIs
+description: Test Gosaz Go REST endpoints in-process using github.com/gosaz-dev/gosaz/api/testing and standard library net/http/httptest.
+keywords: [testing go rest api, go httptest api, gosaz api testing]
 ---
 
 # Testing APIs

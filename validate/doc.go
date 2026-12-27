@@ -12,4 +12,6 @@
 // Package schema supplies the field definitions inspected by FromSchema and
 // BuildValidationTag, and package orm supplies FieldExpression values and
 // invokes model validation before persistence.
+//
+// See https://gosaz-dev.github.io/gosaz/docs/models for the guide.
 package validation

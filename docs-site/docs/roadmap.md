@@ -1,6 +1,8 @@
 ---
-title: Roadmap
-description: Planned future work for Gosaz; items on this page are plans, not shipped features or release dates.
+title: Roadmap and planned Go features
+sidebar_label: Roadmap
+description: Planned future work for the Gosaz Go web framework; items on this page are plans, not shipped features or guaranteed release dates.
+keywords: [gosaz roadmap, go web framework roadmap]
 ---
 
 # Roadmap

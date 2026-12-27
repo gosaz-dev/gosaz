@@ -4,6 +4,7 @@ import Link from '@docusaurus/Link';
 import CodeBlock from '@theme/CodeBlock';
 import ThemedImage from '@theme/ThemedImage';
 import useBaseUrl from '@docusaurus/useBaseUrl';
+import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import SEOHead from '@site/src/components/SEOHead';
 import styles from './index.module.css';
 
@@ -35,25 +36,25 @@ admin.Register(&admin.Config[Brand]{
 
 const DOC_SECTIONS = [
   {
-    title: 'Models and data',
+    title: 'Models, ORM and migrations',
     description:
-      'Declare fields, relations, indexes and hooks in Go; generate typed managers and SQL migrations.',
+      'Declare fields, relations, indexes and hooks in Go; generate typed ORM managers and SQL migrations.',
     to: '/docs/models',
   },
   {
     title: 'REST API',
     description:
-      'Mount CRUD ViewSets with serializers, pagination, throttling, content negotiation and OpenAPI 3.0 output.',
+      'Mount DRF-style CRUD ViewSets with serializers, pagination, throttling, filtering and OpenAPI 3.0 output.',
     to: '/docs/api/overview',
   },
   {
-    title: 'Admin',
+    title: 'Admin panel',
     description:
       'Register models to expose an embedded React admin with filters, bulk actions, change history and extensions.',
     to: '/docs/admin/overview',
   },
   {
-    title: 'Users and security',
+    title: 'Identity and security',
     description:
       'Built-in user models, bcrypt passwords, JWT and session auth, CSRF protection and production secret checks.',
     to: '/docs/identity',
@@ -61,19 +62,19 @@ const DOC_SECTIONS = [
   {
     title: 'Server and operations',
     description:
-      'Chi-based HTTP server with graceful shutdown, structured logging, health checks and transactional operations.',
+      'Chi-based Go HTTP server with graceful shutdown, structured logging, health checks and transactional operations.',
     to: '/docs/server/overview',
   },
   {
-    title: 'Reference',
+    title: 'API and CLI reference',
     description:
-      'Field builders, QuerySet methods, Manager operations, hooks and CLI commands.',
+      'Field builders, QuerySet methods, Manager operations, hooks and saz CLI commands.',
     to: '/docs/reference/fields',
   },
   {
     title: 'Project status',
     description:
-      'What CI tests on PostgreSQL and SQLite, and which features are partial or planned.',
+      'What CI tests on PostgreSQL 15 and SQLite, and which features are partial or planned.',
     to: '/docs/status',
   },
   {
@@ -84,94 +85,111 @@ const DOC_SECTIONS = [
   },
 ];
 
+const HOME_TITLE = 'Gosaz | Go Web Framework for ORM, Migrations, REST API & Admin';
+const HOME_DESCRIPTION =
+  'Schema-first Go web framework. Define models once in Go for PostgreSQL migrations, typed ORM queries, DRF-style REST APIs, and an embedded React admin.';
+
 export default function Home() {
+  const {siteConfig} = useDocusaurusContext();
+  const releaseVersion = siteConfig.customFields?.releaseVersion || 'v0.7.0';
   const logoLight = useBaseUrl('/img/brand/gosaz-horizontal-light.svg');
   const logoDark = useBaseUrl('/img/brand/gosaz-horizontal-dark.svg');
   const adminLight = useBaseUrl('/img/admin-products.png');
   const adminDark = useBaseUrl('/img/admin-products-dark.png');
 
   return (
-    <>
+    <Layout title={HOME_TITLE} description={HOME_DESCRIPTION}>
       <SEOHead
-        title="Gosaz"
-        description="Define a model once. Get migrations, a REST API and an admin panel."
+        title={HOME_TITLE}
+        description={HOME_DESCRIPTION}
         keywords={[
+          'gosaz',
           'go web framework',
+          'golang web framework',
+          'django for go',
           'go orm',
-          'go migrations',
-          'go rest api',
+          'go sql migrations',
+          'go rest api framework',
           'go admin panel',
+          'postgresql go',
         ]}
         url="/"
       />
-      <Layout
-        title="Gosaz"
-        description="Define a model once. Get migrations, a REST API and an admin panel.">
-        <header className={styles.hero}>
+      <header className={styles.hero}>
+        <div className={styles.container}>
+          <ThemedImage
+            className={styles.heroLogo}
+            alt="Gosaz Go web framework"
+            sources={{light: logoLight, dark: logoDark}}
+            width={240}
+            height={70}
+          />
+          <h1 className={styles.heroTitle}>
+            Define a model once. Get migrations, a REST API and an admin panel.
+          </h1>
+          <p className={styles.heroStatus}>
+            Gosaz is a schema-first Go web framework for PostgreSQL and SQLite,
+            with a typed ORM, SQL migrations, ViewSets and an embedded React
+            admin. It is <Link to="/docs/status">pre-1.0</Link> ({releaseVersion}):
+            APIs can still change.
+          </p>
+          <div className={styles.heroActions}>
+            <Link className={styles.btnPrimary} to="/docs/installation">
+              Get started
+            </Link>
+            <Link className={styles.btnSecondary} to="/docs/tutorial">
+              Tutorial
+            </Link>
+            <Link className={styles.btnSecondary} href="https://github.com/gosaz-dev/gosaz">
+              GitHub
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      <main className={styles.main}>
+        <section
+          className={styles.exampleSection}
+          aria-label="Go model, REST ViewSet, and admin panel example">
           <div className={styles.container}>
-            <ThemedImage
-              className={styles.heroLogo}
-              alt="Gosaz"
-              sources={{light: logoLight, dark: logoDark}}
-              width={240}
-              height={70}
-            />
-            <h1 className={styles.heroTitle}>
-              Define a model once. Get migrations, a REST API and an admin panel.
-            </h1>
-            <p className={styles.heroStatus}>
-              Gosaz is a Go web framework. It is{' '}
-              <Link to="/docs/status">pre-1.0</Link> (v0.5): APIs can still change.
-            </p>
-            <div className={styles.heroActions}>
-              <Link className={styles.btnPrimary} to="/docs/installation">
-                Get started
-              </Link>
-              <Link className={styles.btnSecondary} href="https://github.com/gosaz-dev/gosaz">
-                GitHub
-              </Link>
+            <div className={styles.codeWrap}>
+              <CodeBlock language="go" title="app/catalog">
+                {MODEL_SAMPLE}
+              </CodeBlock>
+            </div>
+            <figure className={styles.screenshotFigure}>
+              <ThemedImage
+                className={styles.adminShot}
+                alt="Gosaz embedded React admin panel listing products with filters and search"
+                sources={{light: adminLight, dark: adminDark}}
+                width={1800}
+                height={1075}
+                loading="lazy"
+              />
+              <figcaption className={styles.screenshotCaption}>
+                Embedded admin UI rendered from models in the{' '}
+                <Link href="https://github.com/gosaz-dev/ecommerce-example">
+                  ecommerce example
+                </Link>
+                .
+              </figcaption>
+            </figure>
+          </div>
+        </section>
+
+        <section className={styles.docsSection} aria-label="Documentation sections">
+          <div className={styles.container}>
+            <div className={styles.docsGrid}>
+              {DOC_SECTIONS.map((section) => (
+                <Link key={section.title} to={section.to} className={styles.docCard}>
+                  <h2 className={styles.docCardTitle}>{section.title}</h2>
+                  <p className={styles.docCardDesc}>{section.description}</p>
+                </Link>
+              ))}
             </div>
           </div>
-        </header>
-
-        <main className={styles.main}>
-          <section className={styles.exampleSection}>
-            <div className={styles.container}>
-              <div className={styles.codeWrap}>
-                <CodeBlock language="go" title="app/catalog">
-                  {MODEL_SAMPLE}
-                </CodeBlock>
-              </div>
-              <figure className={styles.screenshotFigure}>
-                <ThemedImage
-                  className={styles.adminShot}
-                  alt="Gosaz admin panel showing the product list from the ecommerce example"
-                  sources={{light: adminLight, dark: adminDark}}
-                  width={1800}
-                  height={1075}
-                  loading="lazy"
-                />
-                <figcaption className={styles.screenshotCaption}>
-                  Embedded admin UI rendered from models in the ecommerce example.
-                </figcaption>
-              </figure>
-            </div>
-          </section>
-
-          <section className={styles.docsSection}>
-            <div className={styles.container}>
-              <div className={styles.docsGrid}>
-                {DOC_SECTIONS.map((section) => (
-                  <Link key={section.title} to={section.to} className={styles.docCard}>
-                    <h2 className={styles.docCardTitle}>{section.title}</h2>
-                    <p className={styles.docCardDesc}>{section.description}</p>
-                  </Link>
-                ))}
-              </div>
-            </div>
-          </section>
-        </main>
-      </Layout>
-    </>
+        </section>
+      </main>
+    </Layout>
   );
 }

@@ -1,6 +1,8 @@
 ---
-title: Admin UI extensions
-description: Register embedded ES-module UI extensions in Go and use window.GosazAdmin to add widgets, pages, field editors, and action forms.
+title: Go admin UI extensions with ES modules
+sidebar_label: Admin UI extensions
+description: Register embedded ES-module UI extensions in Go and use window.GosazAdmin to add dashboard widgets, custom pages, field editors, and action forms.
+keywords: [go admin ui extensions, custom admin widgets go, gosaz admin extensions]
 ---
 
 # Admin UI extensions

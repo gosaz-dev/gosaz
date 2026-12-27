@@ -17,6 +17,8 @@
 // applies them before the application's migrations and records them in
 // gosaz_framework_migrations, separately from the application's gosaz_migrations.
 // Call Migrate to apply them from Go instead. Nothing creates tables at runtime.
+//
+// See https://gosaz-dev.github.io/gosaz/docs/admin/overview for the guide.
 package stores
 
 import (

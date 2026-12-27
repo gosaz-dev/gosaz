@@ -1,6 +1,8 @@
 ---
-title: Identity
-description: Built-in users, sessions, tokens, permissions, password hashing, and HTTP handlers in package identity.
+title: Go user auth, sessions, and identity
+sidebar_label: Identity
+description: Built-in Go user models, bcrypt password hashing, session and token auth, lockout rate limits, groups, and permissions on PostgreSQL.
+keywords: [go user authentication, go session auth, go bcrypt users, go rbac permissions, gosaz identity]
 ---
 
 # Identity

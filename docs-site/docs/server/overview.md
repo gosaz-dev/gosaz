@@ -1,6 +1,8 @@
 ---
-title: Server overview
-description: Creating a Gosaz HTTP server, registering routes, serving static files, and handling graceful shutdown.
+title: Go HTTP server and Chi router setup
+sidebar_label: Server overview
+description: Create a Chi-based Go HTTP server with server.NewServer, register routes, serve static files, bind a database, and handle graceful shutdown.
+keywords: [go http server, go chi router, graceful shutdown go, gosaz server]
 ---
 
 # Server overview

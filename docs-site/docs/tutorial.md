@@ -1,6 +1,8 @@
 ---
-title: Build your first app
-description: Build a small PostgreSQL-backed catalog with Gosaz, from saz new to a working REST API and admin panel.
+title: Go REST API and admin tutorial
+sidebar_label: Build your first app
+description: Build a PostgreSQL-backed Go catalog app with Gosaz, from saz new and models to SQL migrations, typed queries, a REST API, and an admin panel.
+keywords: [go web framework tutorial, go rest api tutorial, go admin panel tutorial, postgresql go tutorial, gosaz tutorial]
 ---
 
 # Build your first app

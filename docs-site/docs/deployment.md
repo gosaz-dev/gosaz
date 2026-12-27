@@ -1,6 +1,8 @@
 ---
-title: Deploy a Gosaz application
-description: Build a Gosaz binary, configure production settings, run migrations, wire health probes and a reverse proxy, and package admin UI assets.
+title: Deploy a Go app to production
+sidebar_label: Deploy a Gosaz application
+description: Build a single Go binary with embedded admin UI, configure production secrets, run SQL migrations, wire health probes, and set up a reverse proxy.
+keywords: [deploy go web app, single binary go admin, go postgresql production, gosaz deployment]
 ---
 
 # Deploy a Gosaz application

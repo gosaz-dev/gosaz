@@ -1,6 +1,8 @@
 ---
 title: AI agent skills and llms.txt
-description: How Gosaz publishes llms.txt documentation indexes and five installable Agent Skills for coding assistants.
+sidebar_label: AI agent skills and llms.txt
+description: How Gosaz publishes llms.txt documentation indexes and five installable Agent Skills for coding assistants building Go apps.
+keywords: [gosaz ai skills, llms.txt go docs, coding agent skills go]
 ---
 
 # AI agent skills and `llms.txt`

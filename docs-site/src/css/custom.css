@@ -1,9 +1,8 @@
 /**
  * Gosaz documentation theme.
  * Palette: ink #0F1720, amber #E67E22, white #FFFFFF.
+ * Webfonts are loaded via <link> stylesheets in docusaurus.config.js.
  */
-
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 
 :root {
   /* Brand tokens */

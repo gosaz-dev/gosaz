@@ -6,7 +6,7 @@
     "docusaurus": "docusaurus",
     "generate-artifacts": "node ./scripts/generate-site-artifacts.mjs",
     "start": "node ./scripts/generate-site-artifacts.mjs && docusaurus start --port 3000",
-    "build": "node ./scripts/generate-site-artifacts.mjs && docusaurus build --no-minify",
+    "build": "node ./scripts/generate-site-artifacts.mjs && docusaurus build",
     "build:fast": "node ./scripts/generate-site-artifacts.mjs && docusaurus build --no-minify",
     "swizzle": "docusaurus swizzle",
     "deploy": "docusaurus deploy",

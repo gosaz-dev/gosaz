@@ -1,7 +1,11 @@
 ---
-title: Relations
-description: Declare foreign keys, one-to-one, and many-to-many relations in Gosaz models, with referential actions, join-table synthesis, and what codegen and migrations produce.
+title: Go ORM foreign keys and relations
+sidebar_label: Relations
+description: Declare foreign key, one-to-one, and many-to-many relations in Go models with referential actions, join tables, codegen, and SQL migrations.
+keywords: [go orm relations, go foreign key, go many to many, postgresql foreign key go, gosaz relations]
 ---
+
+# Relations
 
 Models declare relationships in `Relations() []schema.Relation` using `schema.ForeignKeyField`, `schema.OneToOneField`, and `schema.ManyToManyField`. Each relation links models for migration DDL and ORM metadata.
 

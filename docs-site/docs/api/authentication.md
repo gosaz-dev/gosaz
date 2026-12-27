@@ -1,6 +1,8 @@
 ---
-title: Authentication
-description: Configure REST API authenticators, read authenticated principals in handlers, and rotate JWT signing keys.
+title: Go REST API authentication and JWT
+sidebar_label: Authentication
+description: Configure JWT, token, session, basic, and API key authenticators for Go REST APIs, read principals in handlers, and rotate signing keys.
+keywords: [go rest api authentication, go jwt auth, go api key auth, gosaz authentication]
 ---
 
 # Authentication

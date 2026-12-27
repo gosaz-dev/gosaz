@@ -1,6 +1,8 @@
 ---
-title: Installation
-description: Install the Gosaz CLI and Go module, configure PostgreSQL or SQLite, and build binaries with or without the embedded admin UI.
+title: Install the saz CLI and Go module
+sidebar_label: Installation
+description: Install the saz CLI and Go module, configure PostgreSQL 15 or SQLite, and build Go binaries with or without the embedded React admin UI.
+keywords: [install gosaz, saz cli, go web framework setup, postgresql go setup, sqlite go]
 ---
 
 # Installation

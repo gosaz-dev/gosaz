@@ -1,4 +1,8 @@
-// Package audit writes durable, transaction-aware audit events.
+// Package audit writes durable, transaction-aware audit events to the
+// gosaz_audit_events ledger in PostgreSQL or SQLite, with configurable
+// failure policies and admin activity log integration.
+//
+// See https://gosaz-dev.github.io/gosaz/docs/audit-log for the guide.
 package audit
 
 import "time"

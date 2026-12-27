@@ -1,6 +1,8 @@
 ---
 title: Admin list filters and saved views
-description: Configure declarative list filters, query lookup operators, custom filter handlers, and per-user saved views.
+sidebar_label: List filters and saved views
+description: Configure declarative Go admin list filters, ORM lookup operators, custom filter handlers, and database-backed per-user saved views.
+keywords: [go admin filters, admin saved views go, gosaz admin filters]
 ---
 
 # Admin list filters and saved views

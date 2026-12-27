@@ -1,7 +1,11 @@
 ---
-title: Code generation
-description: Run saz generate to build gen.go and optional api.go files from Go model schemas, including CLI flags, writable-ID rules, file ownership, and unsupported DSL diagnostics.
+title: Go AST code generation with saz generate
+sidebar_label: Code generation
+description: Run saz generate to build gen.go and editable api.go files from Go model ASTs, with CLI flags, file ownership, and strict DSL diagnostics.
+keywords: [go code generation, go ast codegen, saz generate, typed go orm codegen]
 ---
+
+# Code generation
 
 `saz generate` parses your Go model source files using Go's AST parser and writes `gen.go` with struct fields, typed `orm.ModelField[M, V]` query accessors, `Validate()`, and an `orm.Manager[T]` per model. By default, it also scaffolds an editable `api.go` file for REST endpoints and keeps `app/routes_gen.go` (`RegisterAll`) in sync.
 

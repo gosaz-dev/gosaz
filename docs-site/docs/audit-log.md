@@ -1,6 +1,8 @@
 ---
-title: Audit log
-description: Durable transaction-aware audit events, the gosaz_audit_events schema and migration stream, failure policies, and reading recorded events.
+title: Transactional database audit log in Go
+sidebar_label: Audit log
+description: Write durable transaction-aware audit events in Go with gosaz_audit_events, fail-closed policies, and admin activity history integration.
+keywords: [go audit log, postgresql audit trail go, transactional audit log go, gosaz audit]
 ---
 
 # Audit log

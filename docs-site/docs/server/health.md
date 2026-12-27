@@ -1,6 +1,8 @@
 ---
-title: Health checks and operational endpoints
-description: Built-in health, readiness, liveness, metrics, info, and profiling endpoints in server.NewServer.
+title: Go health, readiness, and liveness checks
+sidebar_label: Health checks and ops endpoints
+description: Built-in /health, /health/ready, /health/live, metrics, info, and pprof endpoints in Gosaz server.NewServer with database readiness probes.
+keywords: [go health check endpoint, go readiness probe, kubernetes health check go, gosaz health]
 ---
 
 # Health checks and operational endpoints

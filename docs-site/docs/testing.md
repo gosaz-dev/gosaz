@@ -1,6 +1,8 @@
 ---
-title: Testing Gosaz applications
-description: Open isolated SQLite or PostgreSQL test databases, apply migrations in tests, build model test helpers, and isolate writes with rollback transactions.
+title: Testing Go apps with SQLite and PostgreSQL
+sidebar_label: Testing Gosaz applications
+description: Open isolated SQLite or PostgreSQL test databases in Go, apply migrations in tests, build model helpers, and isolate writes with rollback transactions.
+keywords: [testing go web apps, go database testing, postgresql test rollback go, gosaz testing]
 ---
 
 # Testing Gosaz applications

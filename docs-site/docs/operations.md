@@ -1,6 +1,8 @@
 ---
-title: Business operations
-description: Defining and running transactional, authorized, audited business operations and HTTP idempotency in Gosaz.
+title: Transactional Go business operations
+sidebar_label: Business operations
+description: Run transactional, authorized, audited business operations with post-commit effects and HTTP idempotency keys in Go using Gosaz.
+keywords: [go transactional operations, go idempotency key middleware, go domain operations, gosaz operations]
 ---
 
 # Business operations
