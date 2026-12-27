@@ -1,6 +1,8 @@
 ---
-title: Querying and writes
-description: Query and mutate Gosaz models with managers, immutable querysets, typed lookups, relations, projections, scalar aggregates, and raw SQL.
+title: Go ORM querying, filters, and writes
+sidebar_label: Querying and writes
+description: Query and mutate Go models with typed ORM managers, immutable querysets, compile-time lookups, SelectRelated, PrefetchRelated, aggregates, and raw SQL.
+keywords: [go orm, golang orm, typed go queryset, go postgresql query builder, gosaz orm]
 ---
 
 # Querying and writes

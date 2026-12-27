@@ -1,6 +1,8 @@
 ---
-title: Admin overview
-description: Mount the embedded Gosaz admin site, configure login and database stores, and understand its CORS and permission model.
+title: Embedded Go admin panel overview
+sidebar_label: Admin overview
+description: Mount the embedded React admin panel in a Go binary, wire PostgreSQL or SQLite stores, and configure login, CORS, and admin permissions.
+keywords: [go admin panel, golang admin panel, django admin for go, embedded react admin go, gosaz admin]
 ---
 
 # Admin overview

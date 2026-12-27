@@ -1,6 +1,8 @@
 ---
-title: Transactions
-description: Run multi-step writes atomically with db.DB.WithTx, savepoints, and transaction-bound managers.
+title: Go database transactions and savepoints
+sidebar_label: Transactions
+description: Run atomic multi-step database writes in Go with db.DB.WithTx, nested savepoints, and transaction-bound ORM managers in Gosaz.
+keywords: [go sql transactions, go orm transaction, postgresql savepoints go, gosaz transactions]
 ---
 
 # Transactions

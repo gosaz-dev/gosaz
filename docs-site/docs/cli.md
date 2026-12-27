@@ -1,6 +1,8 @@
 ---
-title: Using the saz CLI
-description: Install saz and run the project scaffolding, code generation, migration, and local development workflows.
+title: Using the saz CLI for Go codegen and migrations
+sidebar_label: Using the saz CLI
+description: Install the saz CLI and run Go project scaffolding, AST code generation, SQL migration workflows, shell completion, and local dev checks.
+keywords: [saz cli, go scaffold cli, go migration cli, gosaz cli]
 ---
 
 # Using the saz CLI

@@ -1,6 +1,8 @@
 ---
-title: Migrations
-description: Generate, apply, inspect, lint, and recover single-file SQL and Go migrations in Gosaz.
+title: SQL and Go database migrations
+sidebar_label: Migrations
+description: Generate, apply, inspect, lint, and roll back single-file SQL and Go data migrations for PostgreSQL and SQLite with saz makemigrations and saz migrate.
+keywords: [go database migrations, go sql migrations, postgresql migrations go, saz makemigrations, django makemigrations go]
 ---
 
 # Migrations

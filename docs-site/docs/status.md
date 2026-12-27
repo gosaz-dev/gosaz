@@ -1,6 +1,8 @@
 ---
-title: Support contract
-description: What Gosaz v0.7.0 supports, how each capability is verified in CI, what is excluded, and the versioning and stability policy.
+title: Support contract and tested platforms
+sidebar_label: Support contract
+description: What Gosaz v0.7.0 supports, how each feature is verified in CI on PostgreSQL 15 and SQLite, what is excluded, and the pre-1.0 versioning policy.
+keywords: [gosaz support matrix, go web framework stability, postgresql sqlite go support]
 ---
 
 # Support contract

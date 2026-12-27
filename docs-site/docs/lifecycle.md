@@ -1,7 +1,11 @@
 ---
-title: Model lifecycle and hooks
-description: Canonical execution order of lifecycle hooks, Clean, validation, API prevalidation, and bulk write paths in Gosaz.
+title: Go ORM model lifecycle hooks and Clean
+sidebar_label: Model lifecycle and hooks
+description: Execution order of BeforeCreate, BeforeUpdate, BeforeSave, Clean, validation, and AfterSave hooks across ORM and REST API writes in Gosaz.
+keywords: [go orm hooks, model lifecycle hooks go, before save hook go, gosaz validation]
 ---
+
+# Model lifecycle and hooks
 
 Gosaz runs model hooks and validation around `orm.Manager` create, update, and delete calls. You can declare hooks as direct receiver methods on the model struct or return them from `Hooks() *schema.ModelHooks`.
 

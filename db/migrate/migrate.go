@@ -1,7 +1,3 @@
-// Package migrate provides a public API for migration generation, state management,
-// and SQL generation. This is the main entry point for the migration system.
-//
-// Core types are re-exported from the core sub-package for convenience.
 package migrate
 
 import (

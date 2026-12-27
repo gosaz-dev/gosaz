@@ -1,6 +1,8 @@
 ---
-title: QuerySet reference
-description: Lookup reference for every exported method on orm.QuerySet[T], ValuesQuerySet[T], ValuesListQuerySet[T], and UpdateBuilder[T].
+title: Go ORM QuerySet API reference
+sidebar_label: QuerySet reference
+description: Lookup reference for every exported method on orm.QuerySet[T], ValuesQuerySet[T], ValuesListQuerySet[T], and UpdateBuilder[T] in Gosaz.
+keywords: [go orm queryset, orm queryset reference, gosaz queryset methods]
 ---
 
 # QuerySet reference

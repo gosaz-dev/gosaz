@@ -1,6 +1,8 @@
 ---
-title: Errors and validation
-description: Understand RFC 7807 error responses, framework error codes, validation formats, persistence error mapping, custom errors, and error settings.
+title: RFC 7807 errors and validation in Go APIs
+sidebar_label: Errors and validation
+description: Handle RFC 7807 problem+json responses, validation errors, database constraint mapping, and custom error codes in Go REST APIs.
+keywords: [go rfc 7807 errors, problem json go, go api validation errors, gosaz errors]
 ---
 
 # Errors and validation

@@ -1,6 +1,8 @@
 ---
-title: Permissions
-description: Control viewset and object access with built-in permission classes, default rules, and custom permissions.
+title: Go REST API and object permissions
+sidebar_label: Permissions
+description: Control Go REST viewset and per-object access with built-in permission classes, default authorization rules, and custom permission checks.
+keywords: [go api permissions, go object level permissions, go authorization, gosaz permissions]
 ---
 
 # Permissions

@@ -62,8 +62,10 @@ func main() {
 func Generate(root *cobra.Command) []byte {
 	var buf bytes.Buffer
 	buf.WriteString("---\n")
-	buf.WriteString("title: CLI reference\n")
-	buf.WriteString("description: Generated reference of every saz command, subcommand, and flag.\n")
+	buf.WriteString("title: saz CLI command and flag reference\n")
+	buf.WriteString("sidebar_label: CLI reference\n")
+	buf.WriteString("description: Generated reference of every saz CLI command, subcommand, and flag for Gosaz scaffolding, codegen, database migrations, and server checks.\n")
+	buf.WriteString("keywords: [saz cli reference, gosaz cli flags, saz makemigrations, saz generate]\n")
 	buf.WriteString("---\n\n")
 	buf.WriteString("# CLI reference\n\n")
 	buf.WriteString("This file is generated from `cli.BuildRootCommand()`. Regenerate it with `go run ./internal/tools/clidocs`.\n")

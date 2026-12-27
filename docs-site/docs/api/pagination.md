@@ -1,6 +1,8 @@
 ---
-title: Pagination
-description: Configure page-number pagination, page-size limits, response links, and paginated custom handlers in Gosaz REST APIs.
+title: Go REST API pagination and page limits
+sidebar_label: Pagination
+description: Configure page-number pagination, max page sizes, next and previous response links, and paginated custom handlers in Go REST APIs.
+keywords: [go rest api pagination, page number pagination go, gosaz pagination]
 ---
 
 # Pagination

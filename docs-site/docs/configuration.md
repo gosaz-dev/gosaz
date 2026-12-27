@@ -1,6 +1,8 @@
 ---
-title: Configuration
-description: Reference for how Gosaz loads YAML files, .env files, and GOSAZ_* environment variables, plus every setting in package config.
+title: Go app configuration with YAML and env vars
+sidebar_label: Configuration
+description: Load Go application config from YAML files, .env files, and GOSAZ_* environment variables, with every setting in package config.
+keywords: [go yaml configuration, go env config, gosaz configuration]
 ---
 
 # Configuration

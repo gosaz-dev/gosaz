@@ -1,6 +1,8 @@
 ---
-title: Manager reference
-description: Lookup reference for every exported constructor and method on orm.Manager[T], plus custom manager embedding.
+title: Go ORM Manager API reference
+sidebar_label: Manager reference
+description: Lookup reference for every exported constructor and method on orm.Manager[T], including CRUD writes, raw SQL, and custom manager embedding.
+keywords: [go orm manager, orm manager reference, gosaz manager methods]
 ---
 
 # Manager reference

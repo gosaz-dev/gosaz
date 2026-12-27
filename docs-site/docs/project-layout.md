@@ -1,6 +1,8 @@
 ---
-title: Project layout
-description: Understand the directories and files created by saz new, where generated code and migrations live, and what to commit to Git.
+title: Go project layout and generated files
+sidebar_label: Project layout
+description: Understand the Go directories and files created by saz new, where generated code and SQL migrations live, and what to commit to Git.
+keywords: [go project layout, gosaz project structure, saz new, go codegen layout]
 ---
 
 # Project layout

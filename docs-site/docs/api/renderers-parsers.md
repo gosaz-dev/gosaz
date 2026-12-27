@@ -1,6 +1,8 @@
 ---
-title: Renderers and parsers
-description: Negotiate response formats and request body parsers with built-in renderers, parsers, and content negotiation rules.
+title: Go REST API renderers and parsers
+sidebar_label: Renderers and parsers
+description: Negotiate JSON and custom response formats and request body parsers in Go REST APIs using built-in renderers, parsers, and Accept rules.
+keywords: [go content negotiation, go rest renderers, go request parsers, gosaz api]
 ---
 
 # Renderers and parsers

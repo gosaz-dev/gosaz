@@ -1,6 +1,8 @@
 ---
-title: REST API overview
-description: Build HTTP CRUD endpoints in Gosaz with BaseViewSet, serializers, and api.Router mounted on a server router.
+title: Go REST API framework overview
+sidebar_label: REST API overview
+description: Build DRF-style HTTP CRUD endpoints in Go with BaseViewSet, serializers, filtering, throttling, and api.Router mounted on a Chi server.
+keywords: [go rest api framework, drf for go, go crud api, go viewsets, gosaz api]
 ---
 
 # REST API overview

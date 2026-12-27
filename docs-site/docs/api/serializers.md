@@ -1,6 +1,8 @@
 ---
-title: Serializers and field contract
-description: Shape REST API responses, validate request payloads, configure read-only, write-only, and operation-only fields, and understand PUT, PATCH, and validation order.
+title: Go REST API serializers and field contract
+sidebar_label: Serializers and field contract
+description: Shape Go REST API responses, validate JSON payloads, configure read-only, write-only, and operation-only fields, and handle PUT and PATCH.
+keywords: [go rest serializer, drf serializer go, go json validation, gosaz serializers]
 ---
 
 # Serializers and field contract

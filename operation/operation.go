@@ -1,5 +1,7 @@
-// Package operation runs authorized business operations atomically with audit
-// records and post-commit effects.
+// Package operation runs authorized Go business operations atomically inside
+// database transactions with durable audit records and post-commit effects.
+//
+// See https://gosaz-dev.github.io/gosaz/docs/operations for the guide.
 package operation
 
 import (

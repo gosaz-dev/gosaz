@@ -1,6 +1,8 @@
 ---
 title: Admin bulk actions, exports, and audit history
-description: Configure bulk actions, CSV and JSON exports, transactional audit history, and the global activity endpoint.
+sidebar_label: Bulk actions, exports, and audit
+description: Configure Go admin bulk actions, CSV and JSON exports, transactional change history, and the merged audit activity endpoint.
+keywords: [go admin actions, go csv json export, admin audit history go, gosaz admin actions]
 ---
 
 # Admin bulk actions, exports, and audit history

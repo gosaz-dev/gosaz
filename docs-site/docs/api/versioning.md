@@ -1,6 +1,8 @@
 ---
-title: Versioning
-description: Extract API versions from URL paths, query parameters, or headers and read them in viewset handlers.
+title: Go REST API versioning strategies
+sidebar_label: Versioning
+description: Extract API versions from URL paths, query parameters, or HTTP headers in Go and read the resolved version inside viewset handlers.
+keywords: [go api versioning, rest api versioning go, gosaz versioning]
 ---
 
 # Versioning

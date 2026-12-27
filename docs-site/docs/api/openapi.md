@@ -1,6 +1,8 @@
 ---
-title: OpenAPI
-description: What api/docs generates today, how to pass routes with api.DocsRoutes, and current schema and error-format limits.
+title: OpenAPI 3.0 generation for Go REST APIs
+sidebar_label: OpenAPI
+description: Generate OpenAPI 3.0 specs from Gosaz Go REST routes with api/docs and api.DocsRoutes, including current schema and error-format limits.
+keywords: [go openapi 3.0, go swagger generator, go rest api docs, gosaz openapi]
 ---
 
 # OpenAPI

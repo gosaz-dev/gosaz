@@ -1,6 +1,8 @@
 ---
-title: ViewSets
-description: Configure BaseViewSet and ViewSetConfig for CRUD endpoints, custom actions, queryset scoping, data-access checks, and list filtering.
+title: Go REST API ViewSets and CRUD endpoints
+sidebar_label: ViewSets
+description: Configure Go BaseViewSet and ViewSetConfig for CRUD endpoints, custom actions, queryset scoping, authorization checks, and list filtering.
+keywords: [go viewsets, drf viewset go, go crud viewset, gosaz viewsets]
 ---
 
 # ViewSets

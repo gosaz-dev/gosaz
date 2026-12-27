@@ -2,10 +2,10 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs-site/static/img/brand/gosaz-horizontal-dark.svg">
-  <img src="docs-site/static/img/brand/gosaz-horizontal-light.svg" alt="Gosaz" width="320">
+  <img src="docs-site/static/img/brand/gosaz-horizontal-light.svg" alt="Gosaz Go web framework" width="320">
 </picture>
 
-Define a model once. Get migrations, a REST API and an admin panel.
+Schema-first Go web framework. Define a model once to get migrations, typed ORM queries, a REST API and an admin panel.
 
 [![Tests](https://github.com/gosaz-dev/gosaz/actions/workflows/test.yml/badge.svg?branch=master)](https://github.com/gosaz-dev/gosaz/actions/workflows/test.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/gosaz-dev/gosaz.svg)](https://pkg.go.dev/github.com/gosaz-dev/gosaz)
@@ -18,7 +18,7 @@ Define a model once. Get migrations, a REST API and an admin panel.
 
 </div>
 
-Gosaz is pre-1.0 (`v0.7.0`). Public APIs, generated code and CLI flags can change between minor releases. PostgreSQL 15 is the CI-gated database; SQLite is partially tested and SQLite migration apply is experimental. Check the [support status](https://gosaz-dev.github.io/gosaz/docs/status) before deploying.
+Gosaz is a Go web framework for PostgreSQL and SQLite with AST code generation, a typed ORM, single-file SQL migrations, DRF-style REST viewsets and an embedded React admin panel. It is pre-1.0 (`v0.7.0`): public APIs, generated code and CLI flags can change between minor releases. PostgreSQL 15 is the CI-gated database; SQLite is partially tested and SQLite migration apply is experimental. Check the [support status](https://gosaz-dev.github.io/gosaz/docs/status) before deploying.
 
 ## Install
 
@@ -110,7 +110,7 @@ To try a larger application first, run the standalone [ecommerce example](https:
 - [Tutorial](https://gosaz-dev.github.io/gosaz/docs/tutorial): models, REST API and admin panel
 - [Models](https://gosaz-dev.github.io/gosaz/docs/models), [Querying](https://gosaz-dev.github.io/gosaz/docs/querying) and [Migrations](https://gosaz-dev.github.io/gosaz/docs/migrations)
 - [REST API](https://gosaz-dev.github.io/gosaz/docs/api/overview), [Admin](https://gosaz-dev.github.io/gosaz/docs/admin/overview) and [Identity](https://gosaz-dev.github.io/gosaz/docs/identity)
-- [Deployment](https://gosaz-dev.github.io/gosaz/docs/deployment) and [Support status](https://gosaz-dev.github.io/gosaz/docs/status)
+- [CLI guide](https://gosaz-dev.github.io/gosaz/docs/cli), [Deployment](https://gosaz-dev.github.io/gosaz/docs/deployment) and [Support status](https://gosaz-dev.github.io/gosaz/docs/status)
 - [Architecture and contributor docs](docs/README.md)
 
 ## Contributing and security

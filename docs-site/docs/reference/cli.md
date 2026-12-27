@@ -1,6 +1,8 @@
 ---
-title: CLI reference
-description: Generated reference of every saz command, subcommand, and flag.
+title: saz CLI command and flag reference
+sidebar_label: CLI reference
+description: Generated reference of every saz CLI command, subcommand, and flag for Gosaz scaffolding, codegen, database migrations, and server checks.
+keywords: [saz cli reference, gosaz cli flags, saz makemigrations, saz generate]
 ---
 
 # CLI reference

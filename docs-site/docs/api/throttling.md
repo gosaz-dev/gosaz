@@ -1,6 +1,8 @@
 ---
-title: Throttling
-description: Limit API request rates with fixed-window throttles, shared database counters, and HTTP 429 responses.
+title: Go REST API rate limiting and throttling
+sidebar_label: Throttling
+description: Limit Go REST API request rates with fixed-window throttles, shared PostgreSQL or SQLite counters, custom stores, and HTTP 429 responses.
+keywords: [go api rate limiting, go throttling, http 429 go, gosaz throttling]
 ---
 
 # Throttling

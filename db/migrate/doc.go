@@ -1,13 +1,17 @@
-// Package migrate provides a comprehensive migration system for database schema management.
+// Package migrate provides SQL and Go database migration generation, linting,
+// state inspection, and execution for PostgreSQL and SQLite in Gosaz.
 //
-// The migrate package is organized into workflow-oriented sub-packages:
+// Subpackages organize the migration pipeline:
 //
-//   - generate: Migration generation from model definitions
-//   - apply: Migration execution and application
-//   - schema: Schema state management
-//   - sqlparse: SQL parsing for state reconstruction
-//   - sqlgen: SQL generation from changes
-//   - verify: Validation and verification
+//   - core: shared migration, change, and schema state types
+//   - generate: AST model diffing and migration file generation
+//   - parse: SQL DDL parsing for schema state reconstruction
+//   - runner: single-file SQL and Go migration execution against native ledgers
+//   - sql: dialect-specific SQL DDL generation
+//   - sqlfile: single-file up/down SQL migration splitting
+//   - state: schema state diffing and serialization
+//   - verify: migration lint and checksum verification
+//   - appcli: embedded migration CLI helpers for application binaries
 //
-// The root package provides the public API facade and core types.
+// See https://gosaz-dev.github.io/gosaz/docs/migrations for the guide.
 package migrate

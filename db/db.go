@@ -1,4 +1,3 @@
-// Package db provides database functionality
 package db
 
 import (

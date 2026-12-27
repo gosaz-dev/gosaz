@@ -1,6 +1,8 @@
 ---
-title: Filtering
-description: Parse HTTP query parameters into ORM filters with FilterSet, configure security limits, persist saved filters, and understand how REST and admin filtering differ.
+title: Go HTTP query filtering with FilterSet
+sidebar_label: Filtering
+description: Parse HTTP query parameters into typed Go ORM filters with FilterSet, field allowlists, security limits, and persisted saved filters.
+keywords: [go query filtering, django filter go, go rest api filter, gosaz filterset]
 ---
 
 # Filtering

@@ -1,6 +1,8 @@
 ---
-title: Admin model configuration
-description: Reference for every admin.Config[T] field, its default value, and how it affects list views, forms, permissions, and persistence.
+title: Go admin model configuration reference
+sidebar_label: Admin model configuration
+description: Reference for admin.Config[T] fields and defaults controlling Go admin list views, forms, fieldsets, inline rows, permissions, and persistence.
+keywords: [go admin config, django modeladmin go, admin fieldset go, gosaz admin models]
 ---
 
 # Admin model configuration
