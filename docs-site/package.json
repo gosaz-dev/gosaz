@@ -55,7 +55,7 @@
       "uuid": "^11.1.1"
     },
     "tinypool": "^2.2.0",
-    "postcss-selector-parser": "^7.1.7",
+    "postcss-selector-parser": "^7.2.1",
     "follow-redirects": "^1.16.2",
     "launch-editor": "^2.14.2",
     "websocket-driver": ">=0.8.0"
@@ -66,7 +66,7 @@
       "serialize-javascript": "^7.1.1",
       "sockjs>uuid": "^11.1.1",
       "tinypool": "^2.2.0",
-      "postcss-selector-parser": "^7.1.7",
+      "postcss-selector-parser": "^7.2.1",
       "follow-redirects": "^1.16.2",
       "launch-editor": "^2.14.2"
     }
