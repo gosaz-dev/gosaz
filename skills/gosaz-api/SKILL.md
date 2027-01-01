@@ -5,7 +5,7 @@ license: MIT
 compatibility: Go 1.26.11+, github.com/gosaz-dev/gosaz v0.7.x
 metadata:
   author: gosaz-dev
-  version: "0.7.0"
+  version: "0.7.1"
 ---
 
 # REST API in Gosaz

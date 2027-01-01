@@ -7,7 +7,7 @@ keywords: [install gosaz, saz cli, go web framework setup, postgresql go setup, 
 
 # Installation
 
-Install the `saz` CLI and set up a database before creating a Gosaz project. Gosaz is pre-1.0 (`v0.7.0`) and requires Go `1.26.11` or newer, as declared in `go.mod`.
+Install the `saz` CLI and set up a database before creating a Gosaz project. Gosaz is pre-1.0 (`v0.7.1`) and requires Go `1.26.11` or newer, as declared in `go.mod`.
 
 ## Prerequisites
 
@@ -35,13 +35,13 @@ Confirm that the binary is on your `PATH`:
 saz version
 ```
 
-Expected output for a `v0.7.0` release build:
+Expected output for a `v0.7.1` release build:
 
 ```text
-Gosaz v0.7.0
+Gosaz v0.7.1
 ```
 
-`saz version` reads the module version from Go build metadata when installed from a release tag, and falls back to its embedded release string (`v0.7.0`) for local or dirty builds.
+`saz version` reads the module version from Go build metadata when installed from a release tag, and falls back to its embedded release string (`v0.7.1`) for local or dirty builds.
 
 If your shell reports that `saz` is not found, add `$(go env GOPATH)/bin` (or `$(go env GOBIN)` if set) to your `PATH`:
 

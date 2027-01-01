@@ -18,7 +18,7 @@ Schema-first Go web framework. Define a model once to get migrations, typed ORM 
 
 </div>
 
-Gosaz is a Go web framework for PostgreSQL and SQLite with AST code generation, a typed ORM, single-file SQL migrations, DRF-style REST viewsets and an embedded React admin panel. It is pre-1.0 (`v0.7.0`): public APIs, generated code and CLI flags can change between minor releases. PostgreSQL 15 is the CI-gated database; SQLite is partially tested and SQLite migration apply is experimental. Check the [support status](https://gosaz-dev.github.io/gosaz/docs/status) before deploying.
+Gosaz is a Go web framework for PostgreSQL and SQLite with AST code generation, a typed ORM, single-file SQL migrations, DRF-style REST viewsets and an embedded React admin panel. It is pre-1.0 (`v0.7.1`): public APIs, generated code and CLI flags can change between minor releases. PostgreSQL 15 is the CI-gated database; SQLite is partially tested and SQLite migration apply is experimental. Check the [support status](https://gosaz-dev.github.io/gosaz/docs/status) before deploying.
 
 ## Install
 
