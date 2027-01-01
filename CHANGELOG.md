@@ -6,6 +6,24 @@ Gosaz is pre-1.0. See the [support contract](https://gosaz-dev.github.io/gosaz/d
 
 ## [Unreleased]
 
+## [0.7.1] - 2027-01-01
+
+### Added
+
+- Portal-mounted `DateInput` interactive calendar and time picker for `date` and `datetime-local` inputs across record forms, inline relations, and list filters (#750).
+- Collapsible toggles across record form sections, inline relations, audit history, JSON payload, record outline/metadata cards, dashboard panels, model groups, and the desktop sidebar (#750).
+
+### Changed
+
+- Overhauled the embedded Admin UI design tokens to a Minimalism & Swiss Style light/dark palette with Trust Cobalt default primary, complete light/dark `--primary-soft` / `--primary-ink` theme presets, Deep Slate dark surfaces, capped control corner radii, and `--switch-thumb` contrast token (#750).
+- Promoted app-configured SDUI dashboards above the fold, capped `ModelsPanel` height, elevated plugin workspaces and extensions in the sidebar, and replaced the login brand emblem with the Gosaz arch (#750).
+- Improved docs site SEO, structured data, favicons, and package documentation (#737).
+
+### Fixed
+
+- Fixed dark-mode contrast on sticky `RecordSaveBar` and `BulkBar`, eliminated the stray vertical scrollbar on `ListViewTabs`, fixed colliding/clipped X-axis bar chart labels, deduplicated plugin breadcrumbs and record ID headers, and humanized camelCase table headers and dot-notation activity verbs (#750).
+- Updated Go, Admin UI (`vite`, `minimatch`, and runtime/dev packages), docs site (`postcss-selector-parser`), and GitHub Actions dependencies (#736, #740, #741, #748, #749).
+
 ## [0.7.0] - 2026-12-21
 
 ### Added

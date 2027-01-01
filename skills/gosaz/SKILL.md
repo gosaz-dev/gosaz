@@ -5,12 +5,12 @@ license: MIT
 compatibility: Go 1.26.11+, github.com/gosaz-dev/gosaz v0.7.x
 metadata:
   author: gosaz-dev
-  version: "0.7.0"
+  version: "0.7.1"
 ---
 
 # Gosaz application router
 
-Gosaz (`github.com/gosaz-dev/gosaz`, CLI `saz`) is a pre-1.0 Go web framework (`v0.7.0`) targeting Go `1.26.11+` and PostgreSQL 15. Start here to pick the right skill and follow project-wide invariants.
+Gosaz (`github.com/gosaz-dev/gosaz`, CLI `saz`) is a pre-1.0 Go web framework (`v0.7.1`) targeting Go `1.26.11+` and PostgreSQL 15. Start here to pick the right skill and follow project-wide invariants.
 
 ## Before you write code
 
@@ -51,7 +51,7 @@ Gosaz (`github.com/gosaz-dev/gosaz`, CLI `saz`) is a pre-1.0 Go web framework (`
 - Static AST parsing: keep `Fields()`, `Relations()`, and `Meta()` to direct `schema.*` calls and literals. Helpers, `for` loops, and `if` branches cannot be evaluated by `saz generate` or `saz makemigrations`.
 - Commit generated files: commit `gen.go`, `api.go`, and `migrations/`; never commit `.env` or local `*.db` files.
 
-## Known gaps in v0.7.0
+## Known gaps in v0.7.1
 
 Do not rely on these unimplemented or ignored APIs:
 
