@@ -93,7 +93,7 @@ const gscVerificationToken = process.env.GOSAZ_GSC_VERIFICATION || '';
 const config = {
   title: 'Gosaz',
   tagline: 'Schema-first Go web framework for migrations, typed ORM queries, REST APIs and an embedded admin panel.',
-  favicon: 'img/brand/gosaz-icon-light.svg',
+  favicon: 'favicon.ico',
 
   url: siteUrl,
   baseUrl,
@@ -147,23 +147,42 @@ const config = {
       attributes: {
         rel: 'icon',
         type: 'image/png',
-        sizes: '512x512',
-        href: `${baseUrl}img/brand/gosaz-icon-light-512.png`,
+        sizes: '48x48',
+        href: `${baseUrl}img/brand/gosaz-favicon-48.png`,
       },
     },
     {
       tagName: 'link',
       attributes: {
-        rel: 'shortcut icon',
-        href: `${baseUrl}img/brand/gosaz-favicon-light.ico`,
+        rel: 'icon',
+        type: 'image/png',
+        sizes: '96x96',
+        href: `${baseUrl}img/brand/gosaz-favicon-96.png`,
+      },
+    },
+    {
+      tagName: 'link',
+      attributes: {
+        rel: 'icon',
+        type: 'image/png',
+        sizes: '192x192',
+        href: `${baseUrl}img/brand/gosaz-favicon-192.png`,
+      },
+    },
+    {
+      tagName: 'link',
+      attributes: {
+        rel: 'icon',
+        type: 'image/svg+xml',
+        href: `${baseUrl}img/brand/gosaz-icon-light.svg`,
       },
     },
     {
       tagName: 'link',
       attributes: {
         rel: 'apple-touch-icon',
-        sizes: '512x512',
-        href: `${baseUrl}img/brand/gosaz-icon-light-512.png`,
+        sizes: '180x180',
+        href: `${baseUrl}img/brand/gosaz-apple-touch-icon.png`,
       },
     },
     {
