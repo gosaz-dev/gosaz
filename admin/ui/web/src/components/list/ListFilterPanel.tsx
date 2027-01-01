@@ -2,7 +2,7 @@ import type React from "react";
 import type { FilterMetadata } from "../../api/types";
 import { fieldTypeKind } from "../../lib/field-types";
 import { Button } from "../ui/button";
-import { Input } from "../ui/input";
+import { DateInput } from "../ui/date-input";
 import {
   Select,
   SelectContent,
@@ -48,8 +48,8 @@ export function ListFilterPanel({
 
   return (
     <div className={cn("p-4 bg-background rounded-lg border border-border-subtle", className)}>
-      <div className="flex items-center justify-between gap-2 mb-4">
-        <p className="text-body font-medium text-muted-foreground">
+      <div className="flex items-center justify-between gap-2 border-b border-border-subtle pb-3 mb-4">
+        <p className="text-body font-semibold text-foreground">
           Filters
         </p>
         <div className="flex items-center gap-2">
@@ -57,7 +57,7 @@ export function ListFilterPanel({
             variant="ghost"
             size="sm"
             data-testid="reset-filters"
-            className="text-meta text-muted-foreground hover:text-foreground"
+            className="h-7 px-2.5 text-meta text-muted-foreground hover:text-foreground"
             onClick={() => {
               setActiveFilters({});
               resetPage();
@@ -67,10 +67,10 @@ export function ListFilterPanel({
           </Button>
           {onClose && (
             <Button
-              variant="ghost"
+              variant="outline"
               size="sm"
               data-testid="close-filters"
-              className="text-meta text-muted-foreground hover:text-foreground"
+              className="h-7 px-2.5 text-meta"
               onClick={onClose}
             >
               Done
@@ -94,7 +94,7 @@ export function ListFilterPanel({
                 key={filter.name}
                 className="space-y-1.5 border-0 p-0 m-0 min-w-0 md:col-span-2"
               >
-                <legend className="text-meta font-semibold text-muted-foreground">
+                <legend className="text-meta font-semibold text-foreground/90">
                   {filter.label}
                 </legend>
                 <div className="flex flex-col sm:flex-row gap-2">
@@ -105,13 +105,13 @@ export function ListFilterPanel({
                     >
                       <span className="sr-only">{filter.label} </span>From
                     </label>
-                    <Input
+                    <DateInput
                       id={`filter-${filter.name}-from`}
                       type="date"
-                      className="h-9 min-w-[140px] text-meta"
+                      className="h-9 min-w-[150px] text-meta"
                       value={activeFilters[`${filter.name}__gte`] ?? ""}
-                      onChange={(event) =>
-                        setFilterValue(`${filter.name}__gte`, event.target.value)
+                      onValueChange={(next) =>
+                        setFilterValue(`${filter.name}__gte`, next)
                       }
                     />
                   </div>
@@ -122,13 +122,13 @@ export function ListFilterPanel({
                     >
                       <span className="sr-only">{filter.label} </span>To
                     </label>
-                    <Input
+                    <DateInput
                       id={`filter-${filter.name}-to`}
                       type="date"
-                      className="h-9 min-w-[140px] text-meta"
+                      className="h-9 min-w-[150px] text-meta"
                       value={activeFilters[`${filter.name}__lte`] ?? ""}
-                      onChange={(event) =>
-                        setFilterValue(`${filter.name}__lte`, event.target.value)
+                      onValueChange={(next) =>
+                        setFilterValue(`${filter.name}__lte`, next)
                       }
                     />
                   </div>

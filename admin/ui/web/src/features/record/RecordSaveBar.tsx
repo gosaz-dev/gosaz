@@ -35,17 +35,20 @@ export function RecordSaveBar({
       role="region"
       aria-label="Unsaved changes"
       data-testid="record-save-bar"
-      className="sticky bottom-4 z-20 flex flex-wrap items-center gap-3 rounded-lg border border-border-strong bg-foreground px-4 py-2.5 text-background shadow-overlay"
+      className="sticky bottom-4 z-20 flex flex-wrap items-center gap-3 rounded-lg border border-border-strong bg-surface-3 px-4 py-2.5 text-foreground shadow-dialog"
     >
-      <span
-        aria-live="polite"
-        className="font-mono text-meta tabular-nums font-medium"
-      >
-        {isCreate
-          ? dirtyCount > 0
-            ? `Draft · ${countLabel}`
-            : "Draft · not saved yet"
-          : countLabel}
+      <span className="inline-flex items-center gap-2 font-mono text-meta tabular-nums font-medium text-foreground">
+        <span
+          aria-hidden="true"
+          className="h-2 w-2 shrink-0 rounded-full bg-warning"
+        />
+        <span aria-live="polite">
+          {isCreate
+            ? dirtyCount > 0
+              ? `Draft · ${countLabel}`
+              : "Draft · not saved yet"
+            : countLabel}
+        </span>
       </span>
 
       <span className="flex-1" />
@@ -53,24 +56,22 @@ export function RecordSaveBar({
       {isCreate ? (
         <Button
           type="button"
-          variant="ghost"
+          variant="outline"
           size="sm"
           data-testid="cancel-button"
           onClick={onCancel}
           disabled={isSubmitting}
-          className="text-background hover:bg-background/15 hover:text-background"
         >
           Cancel
         </Button>
       ) : (
         <Button
           type="button"
-          variant="ghost"
+          variant="outline"
           size="sm"
           data-testid="discard-button"
           onClick={onDiscard}
           disabled={isSubmitting}
-          className="text-background hover:bg-background/15 hover:text-background"
         >
           Discard
         </Button>

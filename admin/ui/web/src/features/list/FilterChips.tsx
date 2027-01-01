@@ -96,7 +96,7 @@ export function FilterChips({
         <span
           key={chip.key}
           data-testid={`filter-chip-${chip.key}`}
-          className="inline-flex h-7 items-center gap-1.5 rounded-full bg-primary-soft px-2.5 text-meta text-primary-ink"
+          className="inline-flex h-7 items-center gap-1.5 rounded-full border border-primary/25 bg-primary-soft px-2.5 text-meta text-primary-ink"
         >
           <span>
             {chip.label}:{" "}

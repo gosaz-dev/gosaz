@@ -49,48 +49,53 @@ export function RecordSectionCard({
       data-record-section
       className="rounded-lg border border-border bg-surface-2 scroll-mt-20"
     >
-      <header className="flex items-center justify-between gap-3 border-b border-border-subtle px-5 py-3.5">
-        <div className="flex flex-wrap items-baseline gap-2.5 min-w-0">
-          {section.collapsed ? (
+      <header
+        className={cn(
+          "flex items-center justify-between gap-3 px-5 py-3.5",
+          !isCollapsed && "border-b border-border-subtle"
+        )}
+      >
+        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+          <h2 id={headingId} className="m-0">
             <button
               type="button"
               aria-expanded={!isCollapsed}
               aria-controls={bodyId}
               onClick={() => onToggleCollapse(section.id)}
-              className="inline-flex items-center gap-2 text-left font-display text-lead font-semibold text-foreground hover:text-primary transition-colors"
+              className="inline-flex items-center gap-2 rounded-sm text-left font-display text-lead font-semibold text-foreground hover:text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {isCollapsed ? (
                 <ChevronRight
-                  className="h-4 w-4 text-muted-foreground"
+                  className="h-4 w-4 shrink-0 text-muted-foreground"
                   aria-hidden
                 />
               ) : (
                 <ChevronDown
-                  className="h-4 w-4 text-muted-foreground"
+                  className="h-4 w-4 shrink-0 text-muted-foreground"
                   aria-hidden
                 />
               )}
-              <span id={headingId}>{section.title}</span>
+              <span>{section.title}</span>
             </button>
-          ) : (
-            <h2
-              id={headingId}
-              className="font-display text-lead font-semibold text-foreground"
-            >
-              {section.title}
-            </h2>
-          )}
+          </h2>
           {section.description && (
             <p className="text-meta text-muted-foreground">
               {section.description}
             </p>
           )}
         </div>
-        {errorCount > 0 && (
-          <span className="rounded-sm bg-danger-surface px-1.5 py-0.5 font-mono text-micro text-danger">
-            {errorCount} {errorCount === 1 ? "error" : "errors"}
-          </span>
-        )}
+        <div className="flex shrink-0 items-center gap-2">
+          {isCollapsed && (
+            <span className="rounded-sm bg-surface-sunken px-1.5 py-0.5 font-mono text-micro tabular-nums text-subtle-foreground">
+              {section.fields.length} {section.fields.length === 1 ? "field" : "fields"}
+            </span>
+          )}
+          {errorCount > 0 && (
+            <span className="rounded-sm bg-danger-surface px-1.5 py-0.5 font-mono text-micro text-danger">
+              {errorCount} {errorCount === 1 ? "error" : "errors"}
+            </span>
+          )}
+        </div>
       </header>
 
       {!isCollapsed &&
@@ -164,18 +169,25 @@ export function RecordSectionCard({
                         className="text-meta font-medium text-foreground"
                       >
                         {field.label}
-                        {effectiveField.required && !readOnly && (
+                        {effectiveField.required && !readOnly && !effectiveField.read_only && (
                           <span className="ml-1 text-primary">*</span>
                         )}
                       </label>
-                      {isChanged && (
-                        <span
-                          data-testid={`edited-tag-${field.name}`}
-                          className="rounded-sm bg-warning-surface px-1.5 py-0.5 text-micro font-semibold uppercase tracking-wider text-warning"
-                        >
-                          Edited
-                        </span>
-                      )}
+                      <div className="flex items-center gap-1.5">
+                        {effectiveField.read_only && !readOnly && (
+                          <span className="rounded-sm border border-border-subtle bg-surface-sunken px-1.5 py-0.5 font-mono text-micro uppercase tracking-wider text-subtle-foreground">
+                            Read-only
+                          </span>
+                        )}
+                        {isChanged && (
+                          <span
+                            data-testid={`edited-tag-${field.name}`}
+                            className="rounded-sm bg-warning-surface px-1.5 py-0.5 text-micro font-semibold uppercase tracking-wider text-warning"
+                          >
+                            Edited
+                          </span>
+                        )}
+                      </div>
                     </div>
                   ) : isChanged ? (
                     <div className="flex justify-end">

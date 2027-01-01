@@ -53,6 +53,7 @@ export default {
         "border-subtle": "hsl(var(--border-subtle))",
         "border-strong": "hsl(var(--border-strong))",
         "grid-line": "hsl(var(--grid-line))",
+        "switch-thumb": "hsl(var(--switch-thumb))",
         success: {
           DEFAULT: "hsl(var(--success))",
           fg: "hsl(var(--success-fg))",

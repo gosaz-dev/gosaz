@@ -74,7 +74,7 @@ export function ListViewTabs({
 
   return (
     <>
-    <div className="flex items-center gap-1 border-b border-border-subtle overflow-x-auto">
+    <div className="flex items-center gap-1 border-b border-border-subtle overflow-x-auto overflow-y-hidden">
       <div
         role="tablist"
         aria-label="Saved views"
@@ -89,7 +89,7 @@ export function ListViewTabs({
           data-testid="view-tab-all"
           onClick={() => onSelectView("")}
           className={cn(
-            "inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 text-ui transition-colors -mb-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "relative inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 text-ui transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
             selectedSavedView === ""
               ? "border-primary text-foreground font-medium"
               : "border-transparent text-muted-foreground hover:text-foreground"
@@ -115,7 +115,7 @@ export function ListViewTabs({
               data-testid={`view-tab-${view.id}`}
               onClick={() => onSelectView(view.id)}
               className={cn(
-                "inline-flex h-9 shrink-0 items-center whitespace-nowrap border-b-2 px-3 text-ui transition-colors -mb-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "relative inline-flex h-9 shrink-0 items-center whitespace-nowrap border-b-2 px-3 text-ui transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                 isSelected
                   ? "border-primary text-foreground font-medium"
                   : "border-transparent text-muted-foreground hover:text-foreground"

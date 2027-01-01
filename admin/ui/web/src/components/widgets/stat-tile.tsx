@@ -62,17 +62,20 @@ export const StatTile = forwardRef<HTMLElement, StatTileProps>(
             ? `-${Math.abs(delta)}%`
             : "0%";
 
+    const valueStr = String(value);
+    const isLongValue = valueStr.length >= 11;
+
     return (
       <article
         ref={ref}
         className={cn(
-          "group flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-surface-2 px-4 pb-3 pt-3.5 transition-colors duration-fast ease-out hover:border-border-strong",
+          "group flex min-w-0 flex-col justify-between gap-2.5 rounded-lg border border-border bg-surface-2 px-4 pb-3.5 pt-3.5 transition-colors duration-fast ease-out hover:border-border-strong",
           className
         )}
         {...props}
       >
         <div className="flex items-start justify-between gap-2">
-          <p className="min-w-0 break-words text-micro uppercase text-subtle-foreground">
+          <p className="min-w-0 break-words text-micro uppercase tracking-[0.08em] text-subtle-foreground">
             {label}
           </p>
           {Icon && (
@@ -82,8 +85,13 @@ export const StatTile = forwardRef<HTMLElement, StatTileProps>(
           )}
         </div>
 
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <p className="font-mono text-display font-medium tabular-nums text-foreground">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <p
+            className={cn(
+              "min-w-0 font-mono font-semibold leading-tight tracking-tight tabular-nums text-foreground",
+              isLongValue ? "text-lead sm:text-title" : "text-title sm:text-display"
+            )}
+          >
             {value}
           </p>
           {delta !== undefined && (

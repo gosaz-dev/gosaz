@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Copy } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { useToast } from "../../hooks/use-toast";
+import { cn } from "../../lib/utils";
 
 interface RecordJsonSectionProps {
   objectData: Record<string, any>;
@@ -13,6 +14,7 @@ interface RecordJsonSectionProps {
 export function RecordJsonSection({ objectData }: RecordJsonSectionProps) {
   const { toast } = useToast();
   const [copiedJSON, setCopiedJSON] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const payload = useMemo(
@@ -69,13 +71,34 @@ export function RecordJsonSection({ objectData }: RecordJsonSectionProps) {
       data-testid="record-json-section"
       className="rounded-lg border border-border bg-surface-2 scroll-mt-20"
     >
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle px-5 py-3.5">
-        <div className="flex flex-wrap items-baseline gap-2.5">
-          <h2
-            id="section-json-heading"
-            className="font-display text-lead font-semibold text-foreground"
-          >
-            JSON
+      <header
+        className={cn(
+          "flex flex-wrap items-center justify-between gap-3 px-5 py-3.5",
+          !collapsed && "border-b border-border-subtle"
+        )}
+      >
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h2 id="section-json-heading" className="m-0">
+            <button
+              type="button"
+              aria-expanded={!collapsed}
+              aria-controls="section-json-body"
+              onClick={() => setCollapsed((v) => !v)}
+              className="inline-flex items-center gap-2 rounded-sm text-left font-display text-lead font-semibold text-foreground hover:text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {collapsed ? (
+                <ChevronRight
+                  className="h-4 w-4 shrink-0 text-muted-foreground"
+                  aria-hidden
+                />
+              ) : (
+                <ChevronDown
+                  className="h-4 w-4 shrink-0 text-muted-foreground"
+                  aria-hidden
+                />
+              )}
+              <span>JSON</span>
+            </button>
           </h2>
           <p className="text-meta text-muted-foreground">Raw record payload</p>
         </div>
@@ -102,14 +125,16 @@ export function RecordJsonSection({ objectData }: RecordJsonSectionProps) {
         </Button>
       </header>
 
-      <div className="p-5">
-        <pre
-          data-testid="record-json-payload"
-          className="max-h-[600px] overflow-x-auto rounded border border-border-subtle bg-surface-sunken p-4 font-mono text-meta text-foreground/90"
-        >
-          {payload}
-        </pre>
-      </div>
+      {!collapsed && (
+        <div id="section-json-body" className="p-5">
+          <pre
+            data-testid="record-json-payload"
+            className="max-h-[600px] overflow-x-auto rounded border border-border-subtle bg-surface-sunken p-4 font-mono text-meta text-foreground/90"
+          >
+            {payload}
+          </pre>
+        </div>
+      )}
     </section>
   );
 }

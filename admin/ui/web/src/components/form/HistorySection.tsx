@@ -1,4 +1,5 @@
-import { Loader2 } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown, ChevronRight, Loader2 } from "lucide-react";
 import { cn } from "../../lib/utils";
 import {
   parseChangeStats,
@@ -60,6 +61,8 @@ export function HistorySection({
   className,
 }: HistorySectionProps) {
   const entries = historyData?.entries ?? [];
+  const [collapsed, setCollapsed] = useState(false);
+  const bodyId = `${sectionId}-body`;
 
   return (
     <section
@@ -71,19 +74,45 @@ export function HistorySection({
         className
       )}
     >
-      <header className="flex flex-wrap items-baseline gap-2.5 border-b border-border-subtle px-5 py-3.5">
-        <h2
-          id={headingId}
-          className="font-display text-lead font-semibold text-foreground"
-        >
-          History
-        </h2>
-        <p className="text-meta text-muted-foreground">
-          From the audit log
-        </p>
+      <header
+        className={cn(
+          "flex flex-wrap items-center justify-between gap-2.5 px-5 py-3.5",
+          !collapsed && "border-b border-border-subtle"
+        )}
+      >
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h2 id={headingId} className="m-0">
+            <button
+              type="button"
+              aria-expanded={!collapsed}
+              aria-controls={bodyId}
+              onClick={() => setCollapsed((v) => !v)}
+              className="inline-flex items-center gap-2 rounded-sm text-left font-display text-lead font-semibold text-foreground hover:text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {collapsed ? (
+                <ChevronRight
+                  className="h-4 w-4 shrink-0 text-muted-foreground"
+                  aria-hidden
+                />
+              ) : (
+                <ChevronDown
+                  className="h-4 w-4 shrink-0 text-muted-foreground"
+                  aria-hidden
+                />
+              )}
+              <span>History</span>
+            </button>
+          </h2>
+          <span className="rounded-sm bg-surface-sunken px-1.5 py-0.5 font-mono text-micro tabular-nums text-subtle-foreground">
+            {entries.length}
+          </span>
+          <p className="text-meta text-muted-foreground">
+            From the audit log
+          </p>
+        </div>
       </header>
 
-      <div className="p-5">
+      {!collapsed && <div id={bodyId} className="p-5">
         {historyLoading ? (
           <div className="flex items-center gap-2 text-body text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -196,7 +225,7 @@ export function HistorySection({
             No history events recorded yet.
           </p>
         )}
-      </div>
+      </div>}
     </section>
   );
 }

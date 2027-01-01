@@ -1,6 +1,7 @@
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { formatDistanceToNowStrict } from "date-fns";
-import { Activity, ChevronRight } from "lucide-react";
+import { Activity, ChevronDown, ChevronRight } from "lucide-react";
 import { useActivity } from "../../api/hooks/adminHooks";
 import { getApiErrorStatus, parseApiError } from "../../api/errors";
 import type { HistoryEntry } from "../../api/types";
@@ -13,7 +14,23 @@ import { cn } from "../../lib/utils";
 import { formatActionVerb, getInitials } from "../activity/activityGrouping";
 
 function getActorName(entry: HistoryEntry): string {
-  return entry.user_name?.trim() || entry.user_id?.trim() || "System";
+  const name = entry.user_name?.trim();
+  if (name) return name;
+  const userId = entry.user_id?.trim();
+  if (!userId) return "System";
+  return /^\d+$/.test(userId) ? `Staff #${userId}` : userId;
+}
+
+function formatReadableAction(action?: string): string {
+  if (!action) return formatActionVerb(action);
+  const trimmed = action.trim();
+  if (trimmed.includes(".")) {
+    const parts = trimmed.split(".").filter(Boolean);
+    const verb = parts[parts.length - 1]?.replace(/[_-]+/g, " ") || trimmed;
+    const domain = parts.slice(0, -1).join(" ").replace(/[_-]+/g, " ");
+    return domain ? `${verb} (${domain})` : verb;
+  }
+  return formatActionVerb(trimmed);
 }
 
 function formatRelativeTime(timestamp?: string): string {
@@ -62,6 +79,7 @@ function isNotFoundError(error: unknown): boolean {
 
 export function RecentActivityPanel() {
   const { data, isLoading, isError, error, refetch } = useActivity({ limit: 8 });
+  const [collapsed, setCollapsed] = useState(false);
   const entries = data?.results ?? [];
   const hasError = Boolean(isError || error);
   const treatAsEmpty = hasError && isNotFoundError(error);
@@ -72,12 +90,26 @@ export function RecentActivityPanel() {
       aria-labelledby="recent-activity-heading"
       className="min-w-0 rounded-lg border border-border bg-surface-2"
     >
-      <header className="flex items-center justify-between gap-2.5 border-b border-border px-4 py-3">
-        <h2
-          id="recent-activity-heading"
-          className="text-ui font-semibold text-foreground"
-        >
-          Recent activity
+      <header
+        className={cn(
+          "flex items-center justify-between gap-2.5 px-4 py-3",
+          !collapsed && "border-b border-border"
+        )}
+      >
+        <h2 id="recent-activity-heading" className="m-0">
+          <button
+            type="button"
+            aria-expanded={!collapsed}
+            onClick={() => setCollapsed((v) => !v)}
+            className="inline-flex items-center gap-1.5 rounded-sm text-ui font-semibold text-foreground hover:text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {collapsed ? (
+              <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden />
+            )}
+            <span>Recent activity</span>
+          </button>
         </h2>
         <Link
           to={"/activity" as never}
@@ -88,7 +120,7 @@ export function RecentActivityPanel() {
         </Link>
       </header>
 
-      {isLoading && !hasError ? (
+      {!collapsed && (isLoading && !hasError ? (
         <ul
           className="divide-y divide-border"
           role="status"
@@ -137,8 +169,8 @@ export function RecentActivityPanel() {
           {entries.map((entry) => {
             const actor = getActorName(entry);
             const isSystem = actor.toLowerCase() === "system";
-            const initials = getInitials(actor);
-            const actionText = formatActionVerb(entry.action);
+            const initials = actor.startsWith("Staff #") ? "ST" : getInitials(actor);
+            const actionText = formatReadableAction(entry.action);
             const modelText = entry.model_name?.trim() || "";
             const objectText =
               entry.object_repr?.trim() ||
@@ -199,7 +231,7 @@ export function RecentActivityPanel() {
             );
           })}
         </ul>
-      )}
+      ))}
     </section>
   );
 }

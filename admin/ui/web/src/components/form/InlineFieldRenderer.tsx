@@ -1,4 +1,5 @@
 import { Input } from "../ui/input";
+import { DateInput } from "../ui/date-input";
 import { Checkbox } from "../ui/checkbox";
 import { SearchableSelect } from "../ui/searchable-select";
 import { Switch } from "../ui/switch";
@@ -138,14 +139,14 @@ export function InlineFieldRenderer({
     }
     case "date":
       return (
-        <Input
+        <DateInput
           type="date"
           id={field.name}
           value={toDateInput(value)}
-          onChange={(e) =>
-            onChange(fromDateInput(e.target.value, !field.required))
+          onValueChange={(next) =>
+            onChange(fromDateInput(next, !field.required))
           }
-          className={cn(INPUT_CLS, "font-mono tabular-nums")}
+          className={INPUT_CLS}
           required={field.required}
           disabled={isReadOnly}
           {...ariaProps}
@@ -153,15 +154,15 @@ export function InlineFieldRenderer({
       );
     case "datetime":
       return (
-        <Input
+        <DateInput
           type="datetime-local"
           step="1"
           id={field.name}
           value={toDateTimeLocal(value)}
-          onChange={(e) =>
-            onChange(fromDateTimeLocal(e.target.value, !field.required))
+          onValueChange={(next) =>
+            onChange(fromDateTimeLocal(next, !field.required))
           }
-          className={cn(INPUT_CLS, "font-mono tabular-nums")}
+          className={INPUT_CLS}
           required={field.required}
           disabled={isReadOnly}
           {...ariaProps}

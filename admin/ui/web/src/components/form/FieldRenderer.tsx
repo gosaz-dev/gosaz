@@ -1,5 +1,6 @@
 import React, { useSyncExternalStore } from "react";
 import { Input } from "../ui/input";
+import { DateInput } from "../ui/date-input";
 import { SearchableSelect } from "../ui/searchable-select";
 import { Switch } from "../ui/switch";
 import { Button } from "../ui/button";
@@ -26,11 +27,11 @@ import {
 import { cn } from "../../lib/utils";
 
 const INPUT_CLS =
-  "rounded border-border-strong bg-surface-2 text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 focus-visible:border-primary transition-colors";
+  "rounded border-border-strong bg-surface-2 text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 focus-visible:border-primary read-only:border-border-subtle read-only:bg-surface-sunken/70 read-only:text-foreground/80 disabled:border-border-subtle disabled:bg-surface-sunken/70 disabled:text-foreground/75 disabled:opacity-85 transition-colors";
 const TEXTAREA_CLS =
-  "flex min-h-[110px] w-full rounded border border-border-strong bg-surface-2 px-3 py-2 text-body ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 focus-visible:border-primary disabled:cursor-not-allowed disabled:opacity-50 transition-colors";
+  "flex min-h-[110px] w-full rounded border border-border-strong bg-surface-2 px-3 py-2 text-body ring-offset-background placeholder:text-subtle-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 focus-visible:border-primary disabled:cursor-not-allowed disabled:border-border-subtle disabled:bg-surface-sunken/70 disabled:text-foreground/75 disabled:opacity-85 transition-colors";
 const SELECT_CLS =
-  "flex h-9 w-full rounded border border-border-strong bg-surface-2 px-3 py-1.5 text-body ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20 focus-visible:border-primary disabled:cursor-not-allowed disabled:opacity-50 transition-colors";
+  "flex h-9 w-full rounded border border-border-strong bg-surface-2 px-3 py-1.5 text-body ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 focus-visible:border-primary disabled:cursor-not-allowed disabled:border-border-subtle disabled:bg-surface-sunken/70 disabled:text-foreground/75 disabled:opacity-85 transition-colors";
 const BOOL_BOX_CLS =
   "flex items-center gap-3 rounded border border-border bg-surface-1 px-3 py-2 transition-colors";
 
@@ -232,14 +233,14 @@ export function FieldRenderer({
     case "date":
       return (
         <div className="flex items-center gap-1.5">
-          <Input
+          <DateInput
             type="date"
             id={field.name}
             value={toDateInput(value)}
-            onChange={(e) =>
-              onChange(fromDateInput(e.target.value, !field.required))
+            onValueChange={(next) =>
+              onChange(fromDateInput(next, !field.required))
             }
-            className={cn(INPUT_CLS, "flex-1 font-mono tabular-nums")}
+            className={INPUT_CLS}
             required={field.required}
             disabled={isReadOnly}
             {...ariaProps}
@@ -250,7 +251,7 @@ export function FieldRenderer({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-9 px-2 text-meta"
+                className="h-9 px-2.5 text-meta"
                 onClick={() => {
                   const today = new Date().toISOString().slice(0, 10);
                   onChange(fromDateInput(today, !field.required));
@@ -277,15 +278,15 @@ export function FieldRenderer({
     case "datetime":
       return (
         <div className="flex items-center gap-1.5">
-          <Input
+          <DateInput
             type="datetime-local"
             step="1"
             id={field.name}
             value={toDateTimeLocal(value)}
-            onChange={(e) =>
-              onChange(fromDateTimeLocal(e.target.value, !field.required))
+            onValueChange={(next) =>
+              onChange(fromDateTimeLocal(next, !field.required))
             }
-            className={cn(INPUT_CLS, "flex-1 font-mono tabular-nums")}
+            className={INPUT_CLS}
             required={field.required}
             disabled={isReadOnly}
             {...ariaProps}
@@ -296,7 +297,7 @@ export function FieldRenderer({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-9 px-2 text-meta"
+                className="h-9 px-2.5 text-meta"
                 onClick={() => {
                   const now = new Date();
                   const pad = (n: number) => String(n).padStart(2, "0");

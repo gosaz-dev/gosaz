@@ -60,9 +60,9 @@ export function BulkBar({
       role="toolbar"
       aria-label="Bulk actions"
       data-testid="bulk-toolbar"
-      className="fixed bottom-5 left-1/2 z-30 -translate-x-1/2 flex max-w-[calc(100%-2rem)] flex-wrap items-center gap-1.5 rounded-lg bg-foreground px-3.5 py-1.5 text-background shadow-dialog"
+      className="fixed bottom-5 left-1/2 z-30 -translate-x-1/2 flex max-w-[calc(100%-2rem)] flex-wrap items-center gap-1.5 rounded-lg border border-border-strong bg-surface-3 px-3.5 py-2 text-foreground shadow-dialog"
     >
-      <span className="font-mono text-meta font-medium tabular-nums mr-1">
+      <span className="font-mono text-meta font-medium tabular-nums text-foreground mr-1">
         {selectedIds.length} selected
       </span>
 
@@ -72,28 +72,28 @@ export function BulkBar({
         size="sm"
         data-testid="bulk-cancel"
         onClick={onClear}
-        className="h-7 px-2 text-meta text-background/80 hover:bg-background/15 hover:text-background"
+        className="h-7 px-2 text-meta text-muted-foreground hover:bg-surface-sunken hover:text-foreground"
       >
         <X className="h-3.5 w-3.5 mr-1" aria-hidden />
         Clear
       </Button>
 
       {(allowedActions.length > 0 || permissions.delete) && (
-        <div className="h-4 w-px bg-background/20 mx-0.5" aria-hidden />
+        <div className="h-4 w-px bg-border mx-0.5" aria-hidden />
       )}
 
       {allowedActions.map((action) => (
         <Button
           key={action.name}
           type="button"
-          variant="ghost"
+          variant="outline"
           size="sm"
           data-testid={`bulk-action-${action.name}`}
           onClick={() => onActionClick(action)}
           disabled={actionLoading}
           className={cn(
-            "h-7 px-2.5 text-meta font-medium text-background hover:bg-background/15 hover:text-background",
-            action.dangerous && "underline decoration-danger/70 underline-offset-4"
+            "h-7 px-2.5 text-meta font-medium",
+            action.dangerous && "border-danger/35 text-danger hover:bg-danger-surface hover:text-danger"
           )}
         >
           {actionLoading ? (

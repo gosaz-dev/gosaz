@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import type { Metadata } from "../../api/types";
 import { isZeroTime } from "../../components/form/datetime";
 import { cn } from "../../lib/utils";
@@ -36,14 +38,30 @@ export function RecordOutline({
   objectData,
 }: RecordOutlineProps) {
   const isExisting = mode === "edit" || mode === "detail";
+  const [sectionsCollapsed, setSectionsCollapsed] = useState(false);
+  const [metaCollapsed, setMetaCollapsed] = useState(false);
 
   return (
     <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
       {items.length > 0 && (
         <div className="rounded-lg border border-border bg-surface-2 p-3.5">
-          <div className="mb-2.5 text-micro text-muted-foreground">
-            On this record
-          </div>
+          <button
+            type="button"
+            aria-expanded={!sectionsCollapsed}
+            onClick={() => setSectionsCollapsed((v) => !v)}
+            className={cn(
+              "flex w-full items-center justify-between gap-2 text-left text-micro uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors",
+              !sectionsCollapsed && "mb-2.5"
+            )}
+          >
+            <span>On this record</span>
+            {sectionsCollapsed ? (
+              <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            )}
+          </button>
+          {!sectionsCollapsed && (
           <nav aria-label="Record sections">
             <ul className="m-0 list-none space-y-0.5 p-0">
               {items.map((item) => {
@@ -97,14 +115,29 @@ export function RecordOutline({
               })}
             </ul>
           </nav>
+          )}
         </div>
       )}
 
       {isExisting && objectData && (
         <div className="rounded-lg border border-border bg-surface-2 p-3.5">
-          <div className="mb-2.5 text-micro text-muted-foreground">
-            Record metadata
-          </div>
+          <button
+            type="button"
+            aria-expanded={!metaCollapsed}
+            onClick={() => setMetaCollapsed((v) => !v)}
+            className={cn(
+              "flex w-full items-center justify-between gap-2 text-left text-micro uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors",
+              !metaCollapsed && "mb-2.5"
+            )}
+          >
+            <span>Record metadata</span>
+            {metaCollapsed ? (
+              <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            )}
+          </button>
+          {!metaCollapsed && (
           <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-meta">
             <dt className="text-muted-foreground">ID</dt>
             <dd className="m-0 text-right font-mono tabular-nums text-foreground">
@@ -131,6 +164,7 @@ export function RecordOutline({
               </>
             )}
           </dl>
+          )}
         </div>
       )}
     </aside>

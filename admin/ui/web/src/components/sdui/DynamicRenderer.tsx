@@ -1,5 +1,5 @@
 import React, { Component, Suspense, useState, type ErrorInfo, type ReactNode } from "react";
-import { AlertCircle, RotateCcw } from "lucide-react";
+import { AlertCircle, ArrowUpRight, ChevronRight, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardHeader, CardTitle, CardContent } from "../ui/card";
 import { Button } from "../ui/button";
@@ -360,13 +360,15 @@ const SDPage: React.FC<any> = ({ title, children }) => {
 };
 
 const SDCard: React.FC<any> = ({ title, children }) => (
-  <Card>
+  <Card className="h-full border-border bg-surface-2">
     {title && (
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
+      <CardHeader className="border-b border-border-subtle px-5 py-3.5">
+        <CardTitle className="text-ui font-semibold text-foreground">
+          {title}
+        </CardTitle>
       </CardHeader>
     )}
-    <CardContent>{children}</CardContent>
+    <CardContent className="space-y-2.5 p-5">{children}</CardContent>
   </Card>
 );
 
@@ -477,20 +479,30 @@ const SDButton: React.FC<any> = ({
   label,
   action,
   href,
-  variant = "default",
+  variant = "outline",
 }) => {
   const [pending, setPending] = useState(false);
   const resolved = resolveButtonAction(action, href);
 
   if (resolved.kind === "link") {
     return (
-      <Button asChild variant={variant}>
+      <Button
+        asChild
+        variant={variant}
+        size="sm"
+        className="h-9 w-full justify-between px-3 text-body font-medium"
+      >
         <a
           href={resolved.href}
           target={resolved.external ? "_blank" : undefined}
           rel={resolved.external ? "noopener noreferrer" : undefined}
         >
-          {label}
+          <span className="truncate">{label}</span>
+          {resolved.external ? (
+            <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-subtle-foreground" aria-hidden />
+          ) : (
+            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-subtle-foreground" aria-hidden />
+          )}
         </a>
       </Button>
     );
