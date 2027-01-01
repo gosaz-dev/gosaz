@@ -24,7 +24,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       })
     }
 
-    root.style.setProperty("--radius", `${radius}rem`)
+    const cappedControlRadius = Math.min(radius, 0.5)
+    root.style.setProperty("--radius", `${cappedControlRadius}rem`)
+    root.style.setProperty("--radius-sm", `${Math.max(0, Math.min(radius * 0.65, 0.35))}rem`)
+    root.style.setProperty("--radius-lg", `${Math.min(radius * 1.35, 0.875)}rem`)
+    root.style.setProperty("--radius-control", `${cappedControlRadius}rem`)
   }, [theme, resolvedTheme, primary, radius])
 
   return <>{children}</>

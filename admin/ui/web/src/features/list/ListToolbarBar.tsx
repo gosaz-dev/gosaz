@@ -56,12 +56,12 @@ export function ListToolbarBar({
       const target = e.target as HTMLElement | null;
       if (!target) return;
       if (filterPopoverRef.current?.contains(target)) return;
-      if (target.closest('[data-testid="filter-button"], [role="listbox"]')) return;
+      if (target.closest('[data-testid="filter-button"], [role="listbox"], [data-date-popover="true"]')) return;
       setIsFilterOpen(false);
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !e.defaultPrevented) {
-        if (document.querySelector('[role="listbox"]')) return;
+        if (document.querySelector('[role="listbox"], [data-date-popover="true"]')) return;
         e.preventDefault();
         setIsFilterOpen(false);
       }

@@ -5,8 +5,8 @@ export type Theme = "light" | "dark" | "system"
 
 export const DEFAULT_THEME = {
   theme: "system" as Theme,
-  primary: "ember",
-  radius: 0.625,
+  primary: "cobalt",
+  radius: 0.375,
 }
 
 interface ThemeState {

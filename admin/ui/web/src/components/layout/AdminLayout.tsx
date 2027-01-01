@@ -115,6 +115,7 @@ export function deriveUserRole(
 
 // Matches Tailwind's `lg` breakpoint, where the sidebar stops being a drawer.
 const DESKTOP_SIDEBAR_QUERY = "(min-width: 1024px)";
+const SIDEBAR_COLLAPSED_STORAGE_KEY = "gosaz.admin.sidebar.collapsed";
 
 export default function AdminLayout({
   children,
@@ -131,6 +132,25 @@ export default function AdminLayout({
   });
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === "true";
+    } catch {
+      return false;
+    }
+  });
+  const toggleSidebarCollapsed = useCallback(() => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(next));
+      } catch {
+        // ignore storage quota errors
+      }
+      return next;
+    });
+  }, []);
   const mobileNavButtonRef = useRef<HTMLButtonElement>(null);
   const [expandedSections, setExpandedSections] = useState<
     Record<string, boolean>
@@ -388,7 +408,13 @@ export default function AdminLayout({
   const entryLabel = activePluginInfo.entry?.label;
 
   return (
-    <div className="grid min-h-screen grid-cols-1 bg-background lg:grid-cols-[248px_minmax(0,1fr)]">
+    <div
+      className={
+        sidebarCollapsed
+          ? "grid min-h-screen grid-cols-1 bg-background"
+          : "grid min-h-screen grid-cols-1 bg-background lg:grid-cols-[248px_minmax(0,1fr)]"
+      }
+    >
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-ui focus:font-medium focus:text-primary-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
@@ -408,6 +434,7 @@ export default function AdminLayout({
         setExpandedSections={setExpandedSections}
         sidebarOpen={sidebarOpen}
         setSidebarOpen={setSidebarOpen}
+        sidebarCollapsed={sidebarCollapsed}
         onReturnFocus={handleReturnMobileNavFocus}
         pathname={location.pathname}
         go={go}
@@ -428,6 +455,8 @@ export default function AdminLayout({
           userInitials={userInitials}
           onOpenMobileNav={() => setSidebarOpen(true)}
           mobileNavButtonRef={mobileNavButtonRef}
+          sidebarCollapsed={sidebarCollapsed}
+          onToggleSidebarCollapsed={toggleSidebarCollapsed}
           onShowHelp={() => setShowHelp(true)}
           onLogout={handleLogout}
           logoutPending={logoutMutation.isPending}

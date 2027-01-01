@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
-const RADIUS_OPTIONS = [0, 0.3, 0.5, 0.625, 0.75, 1.0];
+const RADIUS_OPTIONS = [0, 0.25, 0.375, 0.5, 0.75, 1.0];
 
 export function ThemeCustomizer() {
   const [isOpen, setIsOpen] = useState(false);

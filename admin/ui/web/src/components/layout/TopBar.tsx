@@ -1,5 +1,5 @@
 import type { RefObject } from "react";
-import { Keyboard, LogOut, Menu } from "lucide-react";
+import { Keyboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Breadcrumbs, type BreadcrumbItem } from "./Breadcrumbs";
 import { GlobalSearch } from "./GlobalSearch";
 import { ThemeToggle } from "./ThemeToggle";
@@ -22,6 +22,8 @@ export interface TopBarProps {
   userInitials: string;
   onOpenMobileNav: () => void;
   mobileNavButtonRef?: RefObject<HTMLButtonElement | null>;
+  sidebarCollapsed?: boolean;
+  onToggleSidebarCollapsed?: () => void;
   onShowHelp: () => void;
   onLogout: () => void;
   logoutPending?: boolean;
@@ -37,6 +39,8 @@ export function TopBar({
   userInitials,
   onOpenMobileNav,
   mobileNavButtonRef,
+  sidebarCollapsed = false,
+  onToggleSidebarCollapsed,
   onShowHelp,
   onLogout,
   logoutPending = false,
@@ -49,12 +53,14 @@ export function TopBar({
       ? [
           { label: "Home", path: "/" },
           { label: pluginLabel },
-          ...(entryLabel ? [{ label: entryLabel }] : []),
+          ...(entryLabel && entryLabel.trim().toLowerCase() !== pluginLabel.trim().toLowerCase()
+            ? [{ label: entryLabel }]
+            : []),
         ]
       : undefined;
 
   return (
-    <header className="sticky top-0 z-20 flex h-[52px] shrink-0 items-center gap-3 border-b border-border bg-background px-3 sm:px-5">
+    <header className="sticky top-0 z-20 flex h-[52px] shrink-0 items-center gap-3 border-b border-border bg-surface-2/95 px-3 backdrop-blur-xs sm:px-5">
       <button
         ref={mobileNavButtonRef}
         type="button"
@@ -64,6 +70,24 @@ export function TopBar({
       >
         <Menu className="h-4 w-4" aria-hidden />
       </button>
+
+      {onToggleSidebarCollapsed && (
+        <button
+          type="button"
+          data-testid="sidebar-collapse-toggle"
+          onClick={onToggleSidebarCollapsed}
+          aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-pressed={sidebarCollapsed}
+          title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+          className="hidden h-8 w-8 shrink-0 place-items-center rounded-sm text-muted-foreground transition-colors duration-fast hover:bg-surface-sunken hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:grid"
+        >
+          {sidebarCollapsed ? (
+            <PanelLeftOpen className="h-4 w-4" aria-hidden />
+          ) : (
+            <PanelLeftClose className="h-4 w-4" aria-hidden />
+          )}
+        </button>
+      )}
 
       <div className="min-w-0 flex-1">
         <Breadcrumbs models={models} customItems={pluginBreadcrumbs} />

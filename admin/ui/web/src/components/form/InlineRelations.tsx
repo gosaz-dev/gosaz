@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Loader2, Plus, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Loader2, Plus, X } from "lucide-react";
+import { cn } from "../../lib/utils";
 import { isRetryableError, parseApiError } from "../../api/errors";
 import type { RelationMetadata } from "../../api/types";
 import { Button } from "../ui/button";
@@ -66,6 +68,7 @@ export function InlineRelations({
   onRemoveRow,
 }: InlineRelationsProps) {
   const isDetailView = mode === "detail" || readOnly;
+  const [collapsedByRel, setCollapsedByRel] = useState<Record<string, boolean>>({});
 
   return (
     <>
@@ -111,6 +114,10 @@ export function InlineRelations({
         );
         const sectionId = `section-inline-${relationName}`;
         const headingId = `${sectionId}-heading`;
+        const bodyId = `${sectionId}-body`;
+        const isCollapsed = Boolean(collapsedByRel[relationName]);
+        const displayCount =
+          typeof totalCount === "number" ? totalCount : rawRows.length;
         const isTruncated =
           typeof totalCount === "number" && totalCount > rawRows.length;
 
@@ -122,16 +129,45 @@ export function InlineRelations({
             data-record-section
             className="rounded-lg border border-border bg-surface-2 scroll-mt-20"
           >
-            <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle px-5 py-3.5">
-              <div className="flex flex-wrap items-baseline gap-2.5">
-                <h2
-                  id={headingId}
-                  className="font-display text-lead font-semibold text-foreground"
-                >
-                  {inlineLabel}
+            <header
+              className={cn(
+                "flex flex-wrap items-center justify-between gap-3 px-5 py-3.5",
+                !isCollapsed && "border-b border-border-subtle"
+              )}
+            >
+              <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                <h2 id={headingId} className="m-0">
+                  <button
+                    type="button"
+                    aria-expanded={!isCollapsed}
+                    aria-controls={bodyId}
+                    onClick={() =>
+                      setCollapsedByRel((prev) => ({
+                        ...prev,
+                        [relationName]: !prev[relationName],
+                      }))
+                    }
+                    className="inline-flex items-center gap-2 rounded-sm text-left font-display text-lead font-semibold text-foreground hover:text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {isCollapsed ? (
+                      <ChevronRight
+                        className="h-4 w-4 shrink-0 text-muted-foreground"
+                        aria-hidden
+                      />
+                    ) : (
+                      <ChevronDown
+                        className="h-4 w-4 shrink-0 text-muted-foreground"
+                        aria-hidden
+                      />
+                    )}
+                    <span>{inlineLabel}</span>
+                  </button>
                 </h2>
+                <span className="rounded-sm bg-surface-sunken px-1.5 py-0.5 font-mono text-micro tabular-nums text-subtle-foreground">
+                  {displayCount}
+                </span>
                 <p className="text-meta text-muted-foreground">
-                  Inline relation &middot; {resolvedType.replace(/_/g, " ")}
+                  {resolvedType === "one_to_one" ? "One-to-one" : "One-to-many"}
                 </p>
               </div>
               {allowMultiple && !isDetailView && (
@@ -140,7 +176,15 @@ export function InlineRelations({
                   variant="outline"
                   size="sm"
                   disabled={metaLoading || Boolean(metaError)}
-                  onClick={() => onAddRow(relationName)}
+                  onClick={() => {
+                    if (isCollapsed) {
+                      setCollapsedByRel((prev) => ({
+                        ...prev,
+                        [relationName]: false,
+                      }));
+                    }
+                    onAddRow(relationName);
+                  }}
                   className="gap-1.5"
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden />
@@ -149,7 +193,7 @@ export function InlineRelations({
               )}
             </header>
 
-            <div className="space-y-4 p-5">
+            {!isCollapsed && <div id={bodyId} className="space-y-4 p-5">
               {metaLoading ? (
                 <div
                   role="status"
@@ -383,7 +427,7 @@ export function InlineRelations({
                   })}
                 </>
               )}
-            </div>
+            </div>}
           </section>
         );
       })}

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { Database, Eye, EyeOff, History, Layers, Loader2, ShieldCheck } from "lucide-react";
 import { adminAPI } from "../api/client";
 import { formatApiError, parseApiError } from "../api/errors";
 import { Button } from "../components/ui/button";
@@ -91,173 +91,215 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="grid min-h-screen grid-cols-1 bg-surface-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+    <div className="grid min-h-screen grid-cols-1 bg-surface-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)]">
       {/* Left form column */}
-      <main className="mx-auto flex w-full max-w-[420px] flex-col justify-center gap-6 px-6 py-10">
-        <div className="flex items-center gap-2.5">
-          <div
-            aria-hidden
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-sm bg-foreground"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              className="h-4 w-4 fill-none stroke-primary"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+      <main className="mx-auto flex w-full max-w-[440px] flex-col justify-center px-6 py-10">
+        <div className="rounded-lg border border-border bg-surface-2 p-7 sm:p-8">
+          <div className="mb-6 flex items-center gap-3">
+            <div
+              aria-hidden
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-foreground"
             >
-              <path d="M5 20V6l7-3 7 3v14M5 11h14M9 20v-5h6v5" />
-            </svg>
-          </div>
-          <div className="min-w-0 leading-tight">
-            <span className="block truncate font-display text-ui font-bold text-foreground">
-              {siteTitle}
-            </span>
-            <span className="block font-mono text-meta text-subtle-foreground">
-              admin
-            </span>
-          </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <h1 className="font-display text-display text-foreground">Sign in</h1>
-          <p className="text-body text-muted-foreground">
-            Use your staff account to access the admin console.
-          </p>
-        </div>
-
-        <form onSubmit={handleLogin} className="grid gap-4">
-          <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor="username"
-              className="text-body font-medium text-foreground"
-            >
-              Username
-            </label>
-            <Input
-              id="username"
-              data-testid="username-input"
-              type="text"
-              placeholder="admin"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              autoComplete="username"
-              aria-describedby={error ? LOGIN_ERROR_ID : undefined}
-              aria-invalid={error ? true : undefined}
-              required
-            />
+              <svg viewBox="0 0 112 102" className="h-5 w-5">
+                <path
+                  className="fill-background"
+                  d="M0 102V56a56 56 0 0 1 112 0v46H84V56a28 28 0 0 0-56 0v46Z"
+                />
+                <path className="fill-primary" d="M41 102V62a15 15 0 0 1 30 0v40Z" />
+              </svg>
+            </div>
+            <div className="min-w-0 leading-tight">
+              <span className="block truncate font-display text-ui font-bold text-foreground">
+                {siteTitle}
+              </span>
+              <span className="block font-mono text-meta text-subtle-foreground">
+                admin console
+              </span>
+            </div>
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor="password"
-              className="text-body font-medium text-foreground"
-            >
-              Password
-            </label>
-            <div className="relative">
+          <div className="mb-6 space-y-1.5">
+            <h1 className="font-display text-display font-semibold tracking-tight text-foreground">
+              Sign in
+            </h1>
+            <p className="text-body text-muted-foreground">
+              Use your staff account to access the admin console.
+            </p>
+          </div>
+
+          <form onSubmit={handleLogin} className="grid gap-4">
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="username"
+                className="text-meta font-medium text-foreground"
+              >
+                Username
+              </label>
               <Input
-                id="password"
-                data-testid="password-input"
-                type={showPassword ? "text" : "password"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="current-password"
+                id="username"
+                data-testid="username-input"
+                type="text"
+                placeholder="admin"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                autoComplete="username"
                 aria-describedby={error ? LOGIN_ERROR_ID : undefined}
                 aria-invalid={error ? true : undefined}
-                className="pr-10"
+                className="h-10"
                 required
               />
-              <button
-                type="button"
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                aria-pressed={showPassword}
-                onClick={() => setShowPassword((v) => !v)}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-sm p-1 text-subtle-foreground transition-colors duration-fast hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="password"
+                className="text-meta font-medium text-foreground"
               >
-                {showPassword ? (
-                  <EyeOff className="h-4 w-4" aria-hidden />
-                ) : (
-                  <Eye className="h-4 w-4" aria-hidden />
-                )}
-              </button>
+                Password
+              </label>
+              <div className="relative">
+                <Input
+                  id="password"
+                  data-testid="password-input"
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="current-password"
+                  aria-describedby={error ? LOGIN_ERROR_ID : undefined}
+                  aria-invalid={error ? true : undefined}
+                  className="h-10 pr-10"
+                  required
+                />
+                <button
+                  type="button"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-sm p-1.5 text-subtle-foreground transition-colors duration-fast hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" aria-hidden />
+                  ) : (
+                    <Eye className="h-4 w-4" aria-hidden />
+                  )}
+                </button>
+              </div>
             </div>
-          </div>
 
-          {error && (
-            <div
-              id={LOGIN_ERROR_ID}
-              role="alert"
-              aria-live="assertive"
-              className="rounded border border-danger/30 bg-danger-surface px-3 py-2 text-body font-medium text-danger"
-            >
-              {error}
-            </div>
-          )}
-
-          <Button
-            type="submit"
-            data-testid="login-button"
-            className="h-10 w-full"
-            disabled={loading}
-          >
-            {loading ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />
-                Signing in...
-              </>
-            ) : (
-              "Sign in"
+            {error && (
+              <div
+                id={LOGIN_ERROR_ID}
+                role="alert"
+                aria-live="assertive"
+                className="rounded border border-danger/30 bg-danger-surface px-3 py-2 text-body font-medium text-danger"
+              >
+                {error}
+              </div>
             )}
-          </Button>
-        </form>
+
+            <Button
+              type="submit"
+              data-testid="login-button"
+              className="mt-1 h-10 w-full"
+              disabled={loading}
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />
+                  Signing in...
+                </>
+              ) : (
+                "Sign in"
+              )}
+            </Button>
+          </form>
+        </div>
       </main>
 
-      {/* Quiet right brand panel */}
+      {/* Right Swiss architectural overview panel */}
       <aside
         aria-label="Admin overview"
-        className="relative hidden items-end overflow-hidden border-l border-border bg-nav p-10 md:flex"
+        className="relative hidden flex-col justify-between overflow-hidden border-l border-border bg-nav p-10 lg:p-14 md:flex"
       >
         <svg
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 h-full w-full text-border-strong"
+          className="pointer-events-none absolute inset-0 h-full w-full text-border/80"
         >
           <defs>
             <pattern
-              id="login-grid-dots"
-              width="28"
-              height="28"
+              id="login-grid-lines"
+              width="40"
+              height="40"
               patternUnits="userSpaceOnUse"
             >
-              <circle cx="14" cy="14" r="1" fill="currentColor" />
-            </pattern>
-            <pattern
-              id="login-grid-accent"
-              width="112"
-              height="112"
-              patternUnits="userSpaceOnUse"
-            >
-              <rect
-                x="53"
-                y="53"
-                width="6"
-                height="6"
-                rx="1"
-                className="fill-primary/25"
+              <path
+                d="M 40 0 L 0 0 0 40"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="0.75"
               />
             </pattern>
           </defs>
-          <rect width="100%" height="100%" fill="url(#login-grid-dots)" />
-          <rect width="100%" height="100%" fill="url(#login-grid-accent)" />
+          <rect width="100%" height="100%" fill="url(#login-grid-lines)" />
         </svg>
 
-        <blockquote className="relative m-0 max-w-[42ch] font-display text-lead font-medium leading-snug text-foreground">
-          Every model you register shows up here with list, search, filters,
-          forms and history.
-          <span className="mt-2.5 block font-mono text-meta font-normal text-subtle-foreground">
-            gosaz admin
+        <div className="relative flex items-center justify-between">
+          <span className="inline-flex items-center gap-2 rounded-sm border border-border bg-surface-2 px-2.5 py-1 font-mono text-micro uppercase tracking-wider text-muted-foreground">
+            <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />
+            Schema-First Operations Console
           </span>
-        </blockquote>
+          <span className="font-mono text-meta text-subtle-foreground">
+            gosaz
+          </span>
+        </div>
+
+        <div className="relative my-auto max-w-lg space-y-6 py-8">
+          <div className="space-y-3">
+            <p className="font-display text-display font-semibold leading-tight tracking-tight text-foreground">
+              Data operations built directly from your Go schema.
+            </p>
+            <p className="text-ui leading-relaxed text-muted-foreground">
+              Every model you register shows up here with list views, saved filters,
+              transactional actions, inline relations, and full audit history.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="rounded-md border border-border bg-surface-2 p-3.5">
+              <Database className="mb-2 h-4 w-4 text-primary" aria-hidden />
+              <p className="text-body font-semibold text-foreground">Typed Models</p>
+              <p className="mt-0.5 text-meta text-muted-foreground">
+                Instant CRUD, filters, and relation inspectors.
+              </p>
+            </div>
+            <div className="rounded-md border border-border bg-surface-2 p-3.5">
+              <ShieldCheck className="mb-2 h-4 w-4 text-primary" aria-hidden />
+              <p className="text-body font-semibold text-foreground">Guarded Actions</p>
+              <p className="mt-0.5 text-meta text-muted-foreground">
+                Permission-checked bulk workflows and confirmations.
+              </p>
+            </div>
+            <div className="rounded-md border border-border bg-surface-2 p-3.5">
+              <History className="mb-2 h-4 w-4 text-primary" aria-hidden />
+              <p className="text-body font-semibold text-foreground">Audit Trail</p>
+              <p className="mt-0.5 text-meta text-muted-foreground">
+                Per-record diff logs and unified activity stream.
+              </p>
+            </div>
+            <div className="rounded-md border border-border bg-surface-2 p-3.5">
+              <Layers className="mb-2 h-4 w-4 text-primary" aria-hidden />
+              <p className="text-body font-semibold text-foreground">Live Extensions</p>
+              <p className="mt-0.5 text-meta text-muted-foreground">
+                Server-driven analytics and custom operator workspaces.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <footer className="relative flex items-center justify-between border-t border-border/80 pt-4 font-mono text-meta text-subtle-foreground">
+          <span>gosaz admin</span>
+          <span>keyboard-first · cmd+k</span>
+        </footer>
       </aside>
     </div>
   );

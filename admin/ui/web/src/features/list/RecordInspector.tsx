@@ -126,9 +126,9 @@ function renderFieldValue(
   }
   if (typeof val === "object") {
     return (
-      <code className="font-mono text-meta text-muted-foreground break-all">
-        {JSON.stringify(val)}
-      </code>
+      <pre className="w-full overflow-x-auto rounded border border-border-subtle bg-surface-sunken px-2.5 py-2 font-mono text-micro leading-relaxed text-foreground whitespace-pre-wrap break-words">
+        {JSON.stringify(val, null, 2)}
+      </pre>
     );
   }
   return <span className="break-words">{String(val)}</span>;
@@ -217,7 +217,7 @@ export function RecordInspector({
 
   const inspectorContent = (
     <>
-      <header className="border-b border-border-subtle px-4 py-3.5 space-y-3">
+      <header className="border-b border-border bg-surface-sunken/50 px-4 py-3.5 space-y-3">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
@@ -233,9 +233,11 @@ export function RecordInspector({
                   {primaryTitle}
                 </h2>
               )}
-              <span className="font-mono text-meta text-muted-foreground tabular-nums shrink-0">
-                #{recordId}
-              </span>
+              {!String(primaryTitle).includes(`#${recordId}`) && (
+                <span className="rounded-sm border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-micro text-muted-foreground tabular-nums shrink-0">
+                  #{recordId}
+                </span>
+              )}
             </div>
             {isNarrow ? (
               <DialogDescription className="text-meta text-muted-foreground mt-0.5">
@@ -327,12 +329,12 @@ export function RecordInspector({
               {metadata.fields.map((field) => (
                 <div
                   key={field.name}
-                  className="grid grid-cols-[120px_minmax(0,1fr)] items-center gap-3 py-2 text-body"
+                  className="grid grid-cols-[120px_minmax(0,1fr)] items-start gap-3 py-2.5 text-body"
                 >
-                  <dt className="text-meta text-muted-foreground truncate">
+                  <dt className="pt-0.5 text-meta text-muted-foreground truncate">
                     {field.label || field.name}
                   </dt>
-                  <dd className="min-w-0 text-foreground flex items-center">
+                  <dd className="min-w-0 text-foreground flex items-start">
                     {renderFieldValue(
                       field,
                       record[field.name],

@@ -1,6 +1,7 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, Database, Plus, Search, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Database, Plus, Search, X } from "lucide-react";
+import { cn } from "../../lib/utils";
 import type { ModelListMetadata } from "../../api/types";
 import { ModelIcon } from "../../components/ModelIcon";
 import { EmptyState } from "../../components/ui/empty-state";
@@ -36,6 +37,8 @@ export function ModelsPanel({
     () => (Array.isArray(models) ? (models as ModelListWithGroup[]) : []),
     [models]
   );
+  const [panelCollapsed, setPanelCollapsed] = useState(false);
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const trimmedSearch = search.trim().toLowerCase();
 
   const filteredGroups = useMemo(() => {
@@ -74,13 +77,27 @@ export function ModelsPanel({
         aria-labelledby="models-panel-heading"
         className="min-w-0 rounded-lg border border-border bg-surface-2"
       >
-        <header className="flex items-center justify-between gap-2.5 border-b border-border px-4 py-3">
-          <div className="flex items-baseline gap-2">
-            <h2
-              id="models-panel-heading"
-              className="text-ui font-semibold text-foreground"
-            >
-              Models
+        <header
+          className={cn(
+            "flex items-center justify-between gap-2.5 px-4 py-3",
+            !panelCollapsed && "border-b border-border"
+          )}
+        >
+          <div className="flex items-center gap-2">
+            <h2 id="models-panel-heading" className="m-0">
+              <button
+                type="button"
+                aria-expanded={!panelCollapsed}
+                onClick={() => setPanelCollapsed((v) => !v)}
+                className="inline-flex items-center gap-1.5 rounded-sm text-ui font-semibold text-foreground hover:text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {panelCollapsed ? (
+                  <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden />
+                ) : (
+                  <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden />
+                )}
+                <span>Models</span>
+              </button>
             </h2>
             <span className="font-mono text-meta tabular-nums text-subtle-foreground">
               {safeModels.length}
@@ -95,6 +112,8 @@ export function ModelsPanel({
           </Link>
         </header>
 
+        {!panelCollapsed && (
+        <>
         <div className="border-b border-border px-4 py-2.5">
           <div className="relative">
             <label htmlFor="dashboard-model-filter" className="sr-only">
@@ -154,14 +173,42 @@ export function ModelsPanel({
             className="py-10"
           />
         ) : (
-          <div className="divide-y divide-border">
-            {filteredGroups.map((group) => (
-              <div key={group.label || "__ungrouped"}>
+          <div className="max-h-[420px] overflow-y-auto divide-y divide-border">
+            {filteredGroups.map((group) => {
+              const groupKey = group.label || "__ungrouped";
+              const groupCollapsed = !trimmedSearch && Boolean(collapsedGroups[groupKey]);
+              return (
+              <div key={groupKey}>
                 {showGroupHeadings && (
-                  <h3 className="border-b border-border bg-surface-1 px-4 py-1.5 text-micro uppercase text-subtle-foreground">
-                    {group.label || "General"}
-                  </h3>
+                  <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-border bg-surface-sunken px-4 py-1.5">
+                    <h3 className="m-0 min-w-0 flex-1">
+                      <button
+                        type="button"
+                        aria-expanded={!groupCollapsed}
+                        onClick={() =>
+                          setCollapsedGroups((prev) => ({
+                            ...prev,
+                            [groupKey]: !prev[groupKey],
+                          }))
+                        }
+                        className="flex w-full items-center gap-1.5 text-left text-micro uppercase tracking-[0.08em] text-subtle-foreground hover:text-foreground transition-colors"
+                      >
+                        <ChevronRight
+                          className={cn(
+                            "h-3 w-3 shrink-0 transition-transform duration-fast",
+                            !groupCollapsed && "rotate-90"
+                          )}
+                          aria-hidden
+                        />
+                        <span className="truncate">{group.label || "General"}</span>
+                      </button>
+                    </h3>
+                    <span className="shrink-0 font-mono text-meta tabular-nums text-subtle-foreground">
+                      {group.models.length}
+                    </span>
+                  </div>
                 )}
+                {!groupCollapsed && (
                 <ul className="divide-y divide-border">
                   {group.models.map((model) => {
                     const displayLabel =
@@ -213,9 +260,13 @@ export function ModelsPanel({
                     );
                   })}
                 </ul>
+                )}
               </div>
-            ))}
+              );
+            })}
           </div>
+        )}
+        </>
         )}
       </section>
     </TooltipProvider>

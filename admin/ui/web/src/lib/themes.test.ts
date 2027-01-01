@@ -5,9 +5,9 @@ import { primaries } from "./themes";
 import { DEFAULT_THEME } from "@/store/themeStore";
 
 describe("theme presets", () => {
-  it("lists ember first and uses it as the default primary", () => {
-    expect(primaries[0]?.name).toBe("ember");
-    expect(DEFAULT_THEME.primary).toBe("ember");
+  it("lists cobalt first and uses it as the default primary", () => {
+    expect(primaries[0]?.name).toBe("cobalt");
+    expect(DEFAULT_THEME.primary).toBe("cobalt");
   });
 
   it("matches light and dark --primary tokens in index.css", () => {
@@ -18,10 +18,10 @@ describe("theme presets", () => {
     const lightPrimary = rootBlock.match(/--primary:\s*([^;]+);/)?.[1]?.trim();
     const darkPrimary = darkBlock.match(/--primary:\s*([^;]+);/)?.[1]?.trim();
 
-    const ember = primaries[0];
+    const defaultPrimary = primaries[0];
     expect(lightPrimary).toBeTruthy();
     expect(darkPrimary).toBeTruthy();
-    expect(ember.cssVars.light["--primary"]).toBe(lightPrimary);
-    expect(ember.cssVars.dark["--primary"]).toBe(darkPrimary);
+    expect(defaultPrimary.cssVars.light["--primary"]).toBe(lightPrimary);
+    expect(defaultPrimary.cssVars.dark["--primary"]).toBe(darkPrimary);
   });
 });

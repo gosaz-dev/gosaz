@@ -25,6 +25,8 @@ import {
   ChartTooltip,
   capChartSeries,
   chartColor,
+  formatAxisCategoryLabel,
+  formatCompactAxisNumber,
   renderChartLegendLabel,
 } from "../../../lib/chart-theme";
 
@@ -79,20 +81,40 @@ export const ChartWidget: React.FC<ChartWidgetProps> = ({
   };
 
   const renderChart = () => {
+    const longestLabel = chartData.reduce(
+      (max, row) => Math.max(max, String(row[xAxisKey] ?? "").length),
+      0
+    );
+    const shouldAngleXAxis =
+      chartType === "bar" && (chartData.length > 5 || longestLabel > 10);
+
     const commonProps = {
       data: chartData,
-      margin: { top: 12, right: 24, left: 8, bottom: 12 },
+      margin: {
+        top: 10,
+        right: 16,
+        left: shouldAngleXAxis ? 20 : 4,
+        bottom: shouldAngleXAxis ? 28 : 8,
+      },
     };
     const xAxisProps = {
       ...axisProps,
       dataKey: xAxisKey,
-      interval: chartData.length <= 8 ? 0 : ("preserveStartEnd" as const),
-      tickMargin: 8,
-      padding: { left: 12, right: 12 },
+      interval:
+        chartData.length <= 10 ? 0 : ("preserveStartEnd" as const),
+      tickMargin: shouldAngleXAxis ? 10 : 8,
+      height: shouldAngleXAxis ? 56 : 30,
+      angle: shouldAngleXAxis ? -28 : 0,
+      textAnchor: shouldAngleXAxis ? ("end" as const) : ("middle" as const),
+      tickFormatter: (val: unknown) =>
+        formatAxisCategoryLabel(val, shouldAngleXAxis ? 13 : 16),
+      padding:
+        chartType === "bar" ? { left: 4, right: 4 } : { left: 12, right: 12 },
     };
     const yAxisProps = {
       ...axisProps,
       width: 48,
+      tickFormatter: formatCompactAxisNumber,
     };
 
     switch (chartType) {
@@ -171,13 +193,15 @@ export const ChartWidget: React.FC<ChartWidgetProps> = ({
   };
 
   return (
-    <Card className="col-span-full">
+    <Card className="col-span-full h-full border-border bg-surface-2">
       {title && (
-        <CardHeader>
-          <CardTitle>{title}</CardTitle>
+        <CardHeader className="border-b border-border-subtle px-5 py-3.5">
+          <CardTitle className="text-ui font-semibold text-foreground">
+            {title}
+          </CardTitle>
         </CardHeader>
       )}
-      <CardContent>
+      <CardContent className="p-5">
         {isEmpty ? (
           <EmptyState
             icon={BarChart3}

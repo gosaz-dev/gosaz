@@ -23,15 +23,15 @@ function openCommandPalette() {
 function getKpiGridClass(tileCount: number): string {
   switch (tileCount) {
     case 2:
-      return "grid-cols-1 sm:grid-cols-2";
+      return "grid-cols-2";
     case 3:
-      return "grid-cols-1 sm:grid-cols-3";
+      return "grid-cols-2 sm:grid-cols-3";
     case 4:
-      return "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4";
+      return "grid-cols-2 lg:grid-cols-4";
     case 5:
-      return "grid-cols-1 sm:grid-cols-2 lg:grid-cols-5";
+      return "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5";
     default:
-      return "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4";
+      return "grid-cols-2 lg:grid-cols-4";
   }
 }
 
@@ -161,30 +161,33 @@ export default function DashboardPage() {
   const pageTitle =
     config?.site_title || config?.title || "Dashboard";
   const dashboardConfig = config?.dashboard;
+  const hasCustomDashboard = Boolean(dashboardConfig?.Layout);
   const kpiTileCount = topModels.length + 1;
 
   return (
     <AdminLayout>
       <div className="mx-auto max-w-page space-y-6 pb-12">
-        <header className="flex flex-wrap items-end justify-between gap-4">
+        <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border-subtle pb-5">
           <div className="min-w-0 flex-1 space-y-1">
-            <p className="text-micro uppercase text-subtle-foreground">
+            <p className="text-micro uppercase tracking-[0.08em] text-subtle-foreground">
               {todayLabel}
             </p>
             <h1 className="font-display text-display font-semibold tracking-tight text-foreground">
               {pageTitle}
             </h1>
             <p className="max-w-2xl text-ui text-muted-foreground">
-              Overview of registered models, record volume, and recent activity.
+              {dashboardConfig?.Title && dashboardConfig.Title !== pageTitle && dashboardConfig.Title !== "Dashboard"
+                ? dashboardConfig.Title
+                : "Overview of registered models, record volume, and recent activity."}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <Button
               type="button"
-              variant="outline"
+              variant="default"
               size="sm"
               data-testid="dashboard-create-button"
-              className="h-8 gap-1.5 border-border-strong bg-surface-2 px-3 text-body font-medium text-foreground hover:bg-surface-sunken"
+              className="h-8 gap-1.5 px-3 text-body font-medium"
               onClick={openCommandPalette}
             >
               <Plus className="h-3.5 w-3.5" aria-hidden />
@@ -193,7 +196,19 @@ export default function DashboardPage() {
           </div>
         </header>
 
-        <section aria-label="Key metrics">
+        {/* Promote app-configured executive dashboard widgets above the fold */}
+        {hasCustomDashboard && dashboardConfig?.Layout && (
+          <section aria-label="Configured dashboard widgets" className="space-y-4">
+            <SDUIRoot component={dashboardConfig.Layout} />
+          </section>
+        )}
+
+        <section aria-label="Key metrics" className="space-y-2.5">
+          {hasCustomDashboard && (
+            <p className="text-micro uppercase tracking-[0.08em] text-subtle-foreground">
+              Model volume
+            </p>
+          )}
           <div className={cn("grid gap-3", getKpiGridClass(kpiTileCount))}>
             {topModels.map((model) => (
               <Link
@@ -232,12 +247,6 @@ export default function DashboardPage() {
             />
           </div>
         </div>
-
-        {dashboardConfig?.Layout && (
-          <section aria-label="Configured dashboard widgets" className="space-y-4">
-            <SDUIRoot component={dashboardConfig.Layout} />
-          </section>
-        )}
       </div>
     </AdminLayout>
   );

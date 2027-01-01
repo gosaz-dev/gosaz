@@ -25,7 +25,7 @@ export function ListRowActions({
     <TableCell className="py-0 text-right pr-3">
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex justify-end gap-0.5 opacity-100 focus-within:opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 transition-opacity"
+        className="flex justify-end gap-0.5 opacity-100 focus-within:opacity-100 lg:opacity-60 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 transition-opacity duration-fast"
       >
         {permissions.view && (
           <Button

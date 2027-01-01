@@ -26,17 +26,19 @@ export function Switch({
         onCheckedChange?.(!checked);
       }}
       className={cn(
-        "relative inline-flex h-6 w-11 items-center rounded-full border border-border transition-colors",
-        checked ? "bg-primary" : "bg-muted",
-        disabled && "opacity-60 cursor-not-allowed",
+        "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        checked
+          ? "border-primary bg-primary"
+          : "border-border-strong bg-surface-sunken",
+        disabled && "cursor-not-allowed opacity-55",
         className
       )}
       {...props}
     >
       <span
         className={cn(
-          "inline-block h-5 w-5 transform rounded-full bg-background shadow transition-transform",
-          checked ? "translate-x-5" : "translate-x-1"
+          "pointer-events-none inline-block h-4 w-4 transform rounded-full bg-switch-thumb shadow-sm transition-transform duration-fast",
+          checked ? "translate-x-[22px]" : "translate-x-[3px]"
         )}
       />
     </button>

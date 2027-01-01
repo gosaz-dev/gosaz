@@ -40,6 +40,7 @@ export interface SidebarProps {
   setExpandedSections: Dispatch<SetStateAction<Record<string, boolean>>>;
   sidebarOpen: boolean;
   setSidebarOpen: Dispatch<SetStateAction<boolean>>;
+  sidebarCollapsed?: boolean;
   onReturnFocus?: () => void;
   pathname: string;
   go?: (to: string, params?: Record<string, string>) => void;
@@ -278,8 +279,162 @@ function SidebarContent({
             </Link>
           </div>
 
-          {/* Model filter */}
-          <div className="mt-3 px-0.5">
+          {/* Extensions & Plugins elevated above large model catalogs for quick operator access */}
+          {extensionSections.length > 0 && (
+            <div className="mt-3.5 space-y-0.5 border-t border-border/60 pt-3">
+              <div className="flex items-center justify-between px-2 pb-1">
+                <span className="text-micro uppercase tracking-[0.08em] text-subtle-foreground">
+                  Extensions
+                </span>
+              </div>
+              {extensionSections.map((section) => {
+                const isExpanded = expandedSections[section.id] ?? true;
+                return (
+                  <div key={section.id} className="space-y-0.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedSections((prev) => ({
+                          ...prev,
+                          [section.id]: !isExpanded,
+                        }))
+                      }
+                      aria-expanded={isExpanded}
+                      className="flex h-[30px] w-full items-center gap-2 rounded-sm px-2 text-left text-body font-medium text-muted-foreground transition-colors duration-fast hover:bg-surface-sunken hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <Puzzle
+                        className="h-4 w-4 shrink-0 text-primary"
+                        aria-hidden
+                      />
+                      <span className="flex-1 truncate">{section.label}</span>
+                      <ChevronDown
+                        aria-hidden
+                        className={cn(
+                          "h-3.5 w-3.5 shrink-0 text-subtle-foreground transition-transform duration-fast",
+                          isExpanded && "rotate-180"
+                        )}
+                      />
+                    </button>
+                    {isExpanded && (
+                      <div className="space-y-0.5">
+                        {section.entries.map((entry: any, idx: number) => (
+                          <SidebarItem
+                            key={`${section.id}-${idx}`}
+                            item={entry}
+                            depth={1}
+                            pathname={pathname}
+                            onNavigate={closeDrawer}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {pluginSections.length > 0 && (
+            <div className="mt-3.5 space-y-0.5 border-t border-border/60 pt-3">
+              <div className="flex items-center justify-between px-2 pb-1">
+                <span className="text-micro uppercase tracking-[0.08em] text-subtle-foreground">
+                  Workspaces
+                </span>
+              </div>
+              {pluginSections.map((section) => {
+                const singleEntry =
+                  section.entries?.length === 1 && !section.entries[0]?.children?.length
+                    ? section.entries[0]
+                    : null;
+                if (singleEntry && singleEntry.path) {
+                  return (
+                    <SidebarItem
+                      key={section.id}
+                      item={{ ...singleEntry, label: section.label }}
+                      depth={0}
+                      pathname={pathname}
+                      onNavigate={closeDrawer}
+                    />
+                  );
+                }
+                const isExpanded = expandedSections[section.id] ?? false;
+                return (
+                  <div key={section.id} className="space-y-0.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedSections((prev) => ({
+                          ...prev,
+                          [section.id]: !isExpanded,
+                        }))
+                      }
+                      aria-expanded={isExpanded}
+                      className="flex h-[30px] w-full items-center gap-2 rounded-sm px-2 text-left text-body font-medium text-muted-foreground transition-colors duration-fast hover:bg-surface-sunken hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <Package
+                        className="h-4 w-4 shrink-0 text-subtle-foreground"
+                        aria-hidden
+                      />
+                      <span className="flex-1 truncate">{section.label}</span>
+                      <ChevronDown
+                        aria-hidden
+                        className={cn(
+                          "h-3.5 w-3.5 shrink-0 text-subtle-foreground transition-transform duration-fast",
+                          isExpanded && "rotate-180"
+                        )}
+                      />
+                    </button>
+                    {isExpanded && (
+                      <div className="space-y-0.5">
+                        {section.entries.map((entry: any, idx: number) => (
+                          <SidebarItem
+                            key={`${section.id}-${idx}`}
+                            item={entry}
+                            depth={1}
+                            pathname={pathname}
+                            onNavigate={closeDrawer}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Model filter & group collapse toggle */}
+          <div className="mt-3.5 border-t border-border/60 px-0.5 pt-3">
+            {filteredGroups.length > 1 && normalizedFilter.length === 0 && (
+              <div className="mb-1.5 flex items-center justify-between px-1.5">
+                <span className="text-micro uppercase tracking-[0.08em] text-subtle-foreground">
+                  Models
+                </span>
+                <button
+                  type="button"
+                  data-testid="sidebar-toggle-all-groups"
+                  onClick={() => {
+                    const anyExpanded = filteredGroups.some(
+                      (g) => (expandedSections[`group:${g.label}`] ?? true)
+                    );
+                    setExpandedSections((prev) => {
+                      const next = { ...prev };
+                      filteredGroups.forEach((g) => {
+                        if (g.label) next[`group:${g.label}`] = !anyExpanded;
+                      });
+                      return next;
+                    });
+                  }}
+                  className="rounded-sm px-1.5 py-0.5 text-micro font-medium text-subtle-foreground transition-colors hover:bg-surface-sunken hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {filteredGroups.some(
+                    (g) => (expandedSections[`group:${g.label}`] ?? true)
+                  )
+                    ? "Collapse all"
+                    : "Expand all"}
+                </button>
+              </div>
+            )}
             <div className="relative flex items-center">
               <Search
                 className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-subtle-foreground"
@@ -291,7 +446,7 @@ function SidebarContent({
                 onChange={(event) => setModelFilter(event.target.value)}
                 placeholder="Filter models…"
                 aria-label="Filter models"
-                className="h-8 w-full rounded-sm border border-border bg-surface-1 pl-8 pr-7 text-body text-foreground placeholder:text-subtle-foreground transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-8 w-full rounded-sm border border-border bg-surface-2 pl-8 pr-7 text-body text-foreground placeholder:text-subtle-foreground transition-colors duration-fast focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
               />
               {modelFilter.length > 0 && (
                 <button
@@ -498,116 +653,6 @@ function SidebarContent({
               );
             })
           )}
-
-          {/* Plugins section */}
-          {pluginSections.length > 0 && (
-            <div className="mt-3.5 space-y-0.5">
-              <div className="flex items-center justify-between px-2 pb-1.5">
-                <span className="text-micro uppercase tracking-[0.08em] text-subtle-foreground">
-                  Plugins
-                </span>
-              </div>
-              {pluginSections.map((section) => {
-                const isExpanded = expandedSections[section.id] ?? false;
-                return (
-                  <div key={section.id} className="space-y-0.5">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setExpandedSections((prev) => ({
-                          ...prev,
-                          [section.id]: !isExpanded,
-                        }))
-                      }
-                      aria-expanded={isExpanded}
-                      className="flex h-[30px] w-full items-center gap-2 rounded-sm px-2 text-left text-body font-medium text-muted-foreground transition-colors duration-fast hover:bg-surface-sunken hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <Package
-                        className="h-4 w-4 shrink-0 text-subtle-foreground"
-                        aria-hidden
-                      />
-                      <span className="flex-1 truncate">{section.label}</span>
-                      <ChevronDown
-                        aria-hidden
-                        className={cn(
-                          "h-3.5 w-3.5 shrink-0 text-subtle-foreground transition-transform duration-fast",
-                          isExpanded && "rotate-180"
-                        )}
-                      />
-                    </button>
-                    {isExpanded && (
-                      <div className="space-y-0.5">
-                        {section.entries.map((entry: any, idx: number) => (
-                          <SidebarItem
-                            key={`${section.id}-${idx}`}
-                            item={entry}
-                            depth={1}
-                            pathname={pathname}
-                            onNavigate={closeDrawer}
-                          />
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Extensions section */}
-          {extensionSections.length > 0 && (
-            <div className="mt-3.5 space-y-0.5">
-              <div className="flex items-center justify-between px-2 pb-1.5">
-                <span className="text-micro uppercase tracking-[0.08em] text-subtle-foreground">
-                  Extensions
-                </span>
-              </div>
-              {extensionSections.map((section) => {
-                const isExpanded = expandedSections[section.id] ?? true;
-                return (
-                  <div key={section.id} className="space-y-0.5">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setExpandedSections((prev) => ({
-                          ...prev,
-                          [section.id]: !isExpanded,
-                        }))
-                      }
-                      aria-expanded={isExpanded}
-                      className="flex h-[30px] w-full items-center gap-2 rounded-sm px-2 text-left text-body font-medium text-muted-foreground transition-colors duration-fast hover:bg-surface-sunken hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <Puzzle
-                        className="h-4 w-4 shrink-0 text-subtle-foreground"
-                        aria-hidden
-                      />
-                      <span className="flex-1 truncate">{section.label}</span>
-                      <ChevronDown
-                        aria-hidden
-                        className={cn(
-                          "h-3.5 w-3.5 shrink-0 text-subtle-foreground transition-transform duration-fast",
-                          isExpanded && "rotate-180"
-                        )}
-                      />
-                    </button>
-                    {isExpanded && (
-                      <div className="space-y-0.5">
-                        {section.entries.map((entry: any, idx: number) => (
-                          <SidebarItem
-                            key={`${section.id}-${idx}`}
-                            item={entry}
-                            depth={1}
-                            pathname={pathname}
-                            onNavigate={closeDrawer}
-                          />
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
         </LayoutGroup>
       </nav>
 
@@ -650,22 +695,24 @@ function SidebarContent({
 
 export function Sidebar(props: SidebarProps) {
   const [modelFilter, setModelFilter] = useState("");
-  const { sidebarOpen, setSidebarOpen, onReturnFocus } = props;
+  const { sidebarOpen, setSidebarOpen, sidebarCollapsed = false, onReturnFocus } = props;
 
   return (
     <>
-      {/* Persistent desktop sidebar: display:none below lg so it is never tabbable on mobile */}
-      <aside
-        aria-label="Admin navigation"
-        className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[248px] lg:self-start flex-col border-r border-border bg-nav"
-      >
-        <SidebarContent
-          {...props}
-          modelFilter={modelFilter}
-          setModelFilter={setModelFilter}
-          layoutGroupId="admin-nav"
-        />
-      </aside>
+      {/* Persistent desktop sidebar: display:none below lg or when collapsed on desktop */}
+      {!sidebarCollapsed && (
+        <aside
+          aria-label="Admin navigation"
+          className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[248px] lg:self-start flex-col border-r border-border bg-nav"
+        >
+          <SidebarContent
+            {...props}
+            modelFilter={modelFilter}
+            setModelFilter={setModelFilter}
+            layoutGroupId="admin-nav"
+          />
+        </aside>
+      )}
 
       {/* Mobile off-canvas drawer via Radix Dialog (portal, focus trap, Escape, focus return, scroll lock) */}
       <Dialog open={sidebarOpen} onOpenChange={setSidebarOpen}>

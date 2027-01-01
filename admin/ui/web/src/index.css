@@ -3,41 +3,43 @@
 
 @layer base {
   :root {
-    --surface-1: 220 17.6% 96.7%;
-    --surface-2: 0 0% 100%;
-    --surface-3: 0 0% 100%;
-    --surface-sunken: 216 21.7% 95.5%;
-    --surface-nav: 220 18.7% 93.7%;
-    --foreground: 218 16.7% 9.4%;
-    --muted-foreground: 218 12.9% 33.3%;
-    --subtle-foreground: 218 11% 39.5%;
-    --border-subtle: 218 21.1% 92.5%;
-    --border: 217 16% 90.2%;
-    --border-strong: 217 14.3% 82.2%;
-    --grid-line: 220 18.7% 93.7%;
+    /* ui-ux-pro-max Minimalism & Swiss Style — Light Palette */
+    --surface-1: 210 40% 98%;         /* #F8FAFC page canvas */
+    --surface-2: 0 0% 100%;           /* #FFFFFF cards, tables */
+    --surface-3: 0 0% 100%;           /* #FFFFFF floating overlays */
+    --surface-sunken: 210 40% 95.5%;  /* #EFF4F9 table headers, inset wells */
+    --surface-nav: 214 33% 96.5%;     /* #F3F6FA sidebar rail */
+    --foreground: 222 47% 11%;        /* #0F172A primary ink */
+    --muted-foreground: 215 19% 35%;  /* #475569 secondary text (>=7:1) */
+    --subtle-foreground: 215 16% 44%; /* #5E6E85 metadata & eyebrows (>=4.8:1) */
+    --border-subtle: 214 32% 93%;     /* #E7EEF6 hairline row dividers */
+    --border: 214 32% 89%;            /* #DCE5F0 component border */
+    --border-strong: 213 27% 79%;     /* #BCC9DA emphasized / input border */
+    --grid-line: 214 32% 93%;
 
-    --success: 143 71.6% 29%;
+    --success: 152 69% 28%;
     --success-fg: 0 0% 100%;
-    --success-surface: 140 40.5% 92.7%;
-    --warning: 40 100% 27.1%;
+    --success-surface: 150 55% 94%;
+    --warning: 32 95% 32%;
     --warning-fg: 0 0% 100%;
-    --warning-surface: 44 100% 91%;
-    --danger: 357 65.2% 45.1%;
+    --warning-surface: 43 96% 92%;
+    --danger: 0 72% 46%;
     --danger-fg: 0 0% 100%;
-    --danger-surface: 0 77.8% 94.7%;
-    --info: 218 75.6% 46.7%;
+    --danger-surface: 0 84% 95%;
+    --info: 217 83% 45%;
     --info-fg: 0 0% 100%;
-    --info-surface: 218 78.6% 94.5%;
-    --neutral: 218 10.6% 40.8%;
+    --info-surface: 214 95% 94%;
+    --neutral: 215 16% 38%;
     --neutral-fg: 0 0% 100%;
-    --neutral-surface: 216 16.1% 93.9%;
+    --neutral-surface: 214 25% 94%;
 
-    --chart-1: 243 75% 58%;     /* #4c44e4 iris   */
-    --chart-2:  31 94% 41%;     /* #c96a06 amber  */
-    --chart-3: 192 85% 37%;     /* #0e8fae teal   */
-    --chart-4: 348 70% 60%;     /* #e0516e rose   */
-    --chart-5: 264 42% 52%;     /* #7a52b8 violet */
-    --chart-6: 153 51% 37%;     /* #2e8f63 green  */
+    /* CVD-validated chart ramp (see docs/design/admin-ui-system.md Appendix D) */
+    --chart-1: 221 83% 53%;     /* #2563EB cobalt */
+    --chart-2:  31 94% 41%;     /* #C96A06 amber  */
+    --chart-3: 192 85% 37%;     /* #0E8FAE teal   */
+    --chart-4: 348 70% 60%;     /* #E0516E rose   */
+    --chart-5: 264 42% 52%;     /* #7A52B8 violet */
+    --chart-6: 153 51% 37%;     /* #2E8F63 green  */
 
     --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
     --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
@@ -49,9 +51,9 @@
     --text-ui: 0.875rem;
     --text-lead: 1rem;
     --text-title: 1.375rem;
-    --text-display: 2rem;
-    --text-metric: 2.5rem;
-    --text-metric-xl: 3.25rem;
+    --text-display: 1.875rem;
+    --text-metric: 2.25rem;
+    --text-metric-xl: 3rem;
 
     --row-command: 2rem;
     --pad-command: 0.625rem;
@@ -66,9 +68,11 @@
     --page-max: 96rem;
     --topbar-height: 3.25rem;
 
-    --radius-sm: 5px;
-    --radius: 8px;
-    --radius-lg: 12px;
+    --radius-sm: 4px;
+    --radius: 6px;
+    --radius-lg: 10px;
+    --radius-control: 6px;
+    --switch-thumb: 0 0% 100%;
 
     --dur-fast: 120ms;
     --dur-base: 180ms;
@@ -76,8 +80,8 @@
     --ease-out: cubic-bezier(0.25, 1, 0.5, 1);
     --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
 
-    --elev-overlay: 0 1px 2px rgb(16 20 28 / 0.06), 0 12px 32px -8px rgb(16 20 28 / 0.18);
-    --elev-dialog: 0 16px 48px -8px rgb(0 0 0 / 0.24);
+    --elev-overlay: 0 2px 6px rgb(15 23 42 / 0.06), 0 12px 28px -8px rgb(15 23 42 / 0.16);
+    --elev-dialog: 0 16px 48px -8px rgb(15 23 42 / 0.24);
 
     --background: var(--surface-1);
     --card: var(--surface-2);
@@ -93,12 +97,12 @@
     --destructive-foreground: var(--danger-fg);
     --input: var(--border);
 
-    --primary: 17 88.3% 40.4%;
+    --primary: 221 83% 53%;
     --primary-foreground: 0 0% 100%;
-    --ring: 17 88.3% 40.4%;
-    --primary-soft: 22 78.6% 94.5%;
-    --primary-ink: 15 79.1% 33.7%;
-    --changed: 43 100% 93.9%;
+    --ring: 221 83% 53%;
+    --primary-soft: 214 95% 94%;
+    --primary-ink: 224 76% 42%;
+    --changed: 43 100% 94%;
   }
 
   :root[data-density="compact"],
@@ -111,52 +115,53 @@
 @layer base {
   .dark {
     color-scheme: dark;
-    --surface-1: 220 15.8% 7.5%;
-    --surface-2: 218 15.4% 10.2%;
-    --surface-3: 218 16.4% 13.1%;
-    --surface-sunken: 220 16% 5.5%;
-    --accent: 218 16% 21%;
-    --muted: 220 16% 5.5%;
-    --surface-nav: 216 18.5% 5.3%;
-    --foreground: 218 21.1% 92.5%;
-    --muted-foreground: 218 12.3% 69.6%;
-    --subtle-foreground: 218 10% 60%;
-    --border-subtle: 215 16.2% 14.5%;
-    --border: 217 14.9% 17.1%;
-    --border-strong: 217 14.5% 24.3%;
-    --grid-line: 218 16.4% 13.1%;
+    /* ui-ux-pro-max Minimalism & Swiss Style — Deep Slate Dark Palette */
+    --surface-1: 222 47% 7.5%;        /* #0A101E page ground */
+    --surface-2: 222 39% 11%;         /* #111827 cards, tables */
+    --surface-3: 217 33% 16%;         /* #1B2538 floating overlays */
+    --surface-sunken: 222 45% 9%;     /* #0D1422 table headers, wells */
+    --accent: 217 30% 19%;
+    --muted: 222 45% 9%;
+    --surface-nav: 222 48% 5.5%;      /* #080C16 sidebar rail */
+    --foreground: 210 40% 96%;        /* #F1F5F9 primary ink */
+    --muted-foreground: 215 20% 68%;  /* #9AA9BE secondary text */
+    --subtle-foreground: 215 18% 58%; /* #8091A8 metadata & eyebrows */
+    --border-subtle: 217 28% 16%;
+    --border: 216 26% 21%;
+    --border-strong: 215 24% 30%;
+    --grid-line: 217 28% 15%;
 
-    --success: 143 60% 59.8%;
+    --success: 152 60% 56%;
     --success-fg: 152 70% 8%;
-    --success-surface: 145 42.9% 11%;
-    --warning: 42 86.3% 62.7%;
+    --success-surface: 152 45% 13%;
+    --warning: 42 90% 62%;
     --warning-fg: 32 80% 10%;
-    --warning-surface: 39 44.8% 11.4%;
-    --danger: 0 100% 74.1%;
+    --warning-surface: 39 48% 13%;
+    --danger: 0 90% 70%;
     --danger-fg: 356 70% 10%;
-    --danger-surface: 355 37.3% 13.1%;
-    --info: 219 100% 75.5%;
+    --danger-surface: 355 42% 15%;
+    --info: 213 94% 72%;
     --info-fg: 214 70% 10%;
-    --info-surface: 218 47.9% 14.3%;
-    --neutral: 218 11.1% 66.5%;
-    --neutral-fg: 240 10% 10%;
-    --neutral-surface: 217 16.9% 15.1%;
+    --info-surface: 218 50% 15%;
+    --neutral: 215 16% 70%;
+    --neutral-fg: 222 47% 10%;
+    --neutral-surface: 217 24% 17%;
 
-    --chart-1: 245 80% 67%;     /* #7369ee */
-    --chart-2:  34 63% 45%;     /* #bc7d2a */
-    --chart-3: 193 65% 43%;     /* #2695b5 */
-    --chart-4: 348 59% 61%;     /* #d65f76 */
-    --chart-5: 260 43% 61%;     /* #8c6fc6 */
-    --chart-6: 151 42% 43%;     /* #3f9a6e */
+    --chart-1: 217 91% 65%;     /* #5B94F8 cobalt */
+    --chart-2:  34 75% 56%;     /* #E0983A amber  */
+    --chart-3: 193 70% 50%;     /* #26A4C7 teal   */
+    --chart-4: 348 68% 66%;     /* #E36D84 rose   */
+    --chart-5: 260 52% 67%;     /* #9A7FD6 violet */
+    --chart-6: 151 50% 50%;     /* #40BF82 green  */
 
-    --elev-overlay: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 40px -8px rgb(0 0 0 / 0.6);
+    --elev-overlay: 0 2px 6px rgb(0 0 0 / 0.4), 0 16px 40px -8px rgb(0 0 0 / 0.65);
 
-    --primary: 19 100% 62%;
-    --primary-foreground: 22 86.2% 5.7%;
-    --ring: 19 100% 62%;
-    --primary-soft: 21 43.3% 11.8%;
-    --primary-ink: 20 100% 71%;
-    --changed: 44 35.5% 12.2%;
+    --primary: 217 91% 62%;
+    --primary-foreground: 222 47% 9%;
+    --ring: 217 91% 62%;
+    --primary-soft: 221 56% 16%;
+    --primary-ink: 213 94% 76%;
+    --changed: 44 38% 13%;
   }
 }
 
@@ -174,6 +179,11 @@
     outline: 2px solid hsl(var(--ring));
     outline-offset: 2px;
   }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  a[href] {
+    cursor: pointer;
+  }
   body {
     @apply bg-background text-foreground antialiased;
     font-family: var(--font-sans);
@@ -184,7 +194,15 @@
   }
   .font-display {
     font-family: var(--font-display);
-    letter-spacing: -0.01em;
+    letter-spacing: -0.015em;
+  }
+  /* Hide awkwardly positioned native browser calendar glyphs when using Gosaz DateInput */
+  .gosaz-date-input::-webkit-calendar-picker-indicator {
+    opacity: 0;
+    pointer-events: none;
+    width: 0;
+    margin: 0;
+    padding: 0;
   }
 }
 

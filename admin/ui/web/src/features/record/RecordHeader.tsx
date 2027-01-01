@@ -123,22 +123,24 @@ export function RecordHeader({
 
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="font-display text-title text-foreground truncate">
-              {title}
+              {title === `#${objectId}` ? `${metadata.verbose_name} #${objectId}` : title}
             </h1>
             {isExisting && objectId && (
               <span className="inline-flex items-center gap-1 rounded-sm border border-border bg-surface-sunken px-1.5 py-0.5 font-mono text-meta tabular-nums text-muted-foreground">
-                #{objectId}
+                {title !== `#${objectId}` && <>#{objectId}</>}
                 <button
                   type="button"
                   onClick={copyId}
                   aria-label="Copy record ID"
-                  className="ml-0.5 text-subtle-foreground hover:text-foreground transition-colors"
+                  title={`Copy ID #${objectId}`}
+                  className="inline-flex items-center gap-1 text-subtle-foreground hover:text-foreground transition-colors"
                 >
                   {copiedId ? (
                     <Check className="h-3 w-3 text-success" aria-hidden />
                   ) : (
                     <Copy className="h-3 w-3" aria-hidden />
                   )}
+                  {title === `#${objectId}` && <span className="text-micro">Copy ID</span>}
                 </button>
               </span>
             )}
